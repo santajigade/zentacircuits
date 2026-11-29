@@ -1,5 +1,53 @@
-# Permanent redirects for changed URLs. Keep this file minimal: HTTPS is handled by Hostinger.
+# ZentaCircuits: Apache / LiteSpeed rules for Hostinger. Deployed from public/.htaccess on every build.
+
+Options -Indexes
 ErrorDocument 404 /404.html
-Redirect 301 /digital/and-gate/ https://zentacircuits.com/digital/and-gate-digital-electronics/
-Redirect 301 /digital/or-gate/ https://zentacircuits.com/digital/or-gate-digital-electronics/
-Redirect 301 /digital/nor-gate/ https://zentacircuits.com/digital/nor-gate-digital-electronics/
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # One canonical host: https://zentacircuits.com (no www). Checks X-Forwarded-Proto so a CDN in front never loops.
+  RewriteCond %{HTTP_HOST} ^www\.zentacircuits\.com$ [NC]
+  RewriteRule ^ https://zentacircuits.com%{REQUEST_URI} [L,R=301]
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteRule ^ https://zentacircuits.com%{REQUEST_URI} [L,R=301]
+
+  # Hide dot files (except .well-known for SSL validation).
+  RewriteRule (^|/)\.(?!well-known/) - [F]
+</IfModule>
+
+# Permanent redirects for changed URLs (with or without the trailing slash).
+RedirectMatch 301 ^/digital/and-gate/?$ https://zentacircuits.com/digital/and-gate-digital-electronics/
+RedirectMatch 301 ^/digital/or-gate/?$ https://zentacircuits.com/digital/or-gate-digital-electronics/
+RedirectMatch 301 ^/digital/nor-gate/?$ https://zentacircuits.com/digital/nor-gate-digital-electronics/
+RedirectMatch 301 ^/power-electronics/smps-working/?$ https://zentacircuits.com/power-electronics/switched-mode-power-supply/
+RedirectMatch 301 ^/power-electronics/dc-dc-converters/buck-converter/?$ https://zentacircuits.com/power-electronics/buck-converter/
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+  Header always set Strict-Transport-Security "max-age=31536000" env=HTTPS
+
+  # Scripts and styles: one day here; hashed files in /_astro/ get a year (see _astro/.htaccess).
+  # Pages revalidate so new articles show at once.
+  <FilesMatch "\.(js|css|woff2?)$">
+    Header set Cache-Control "public, max-age=86400"
+  </FilesMatch>
+  <FilesMatch "\.(webp|png|jpe?g|svg|ico|gif)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+  <FilesMatch "\.(html|xml|txt)$">
+    Header set Cache-Control "public, max-age=0, must-revalidate"
+  </FilesMatch>
+  <FilesMatch "\.php$">
+    Header set Cache-Control "no-store"
+    Header set X-Robots-Tag "noindex"
+  </FilesMatch>
+</IfModule>
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/plain text/xml application/javascript application/json application/xml image/svg+xml
+</IfModule>
