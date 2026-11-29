@@ -1,5 +1,6 @@
 # ZentaCircuits: Apache / LiteSpeed rules for Hostinger. Deployed from public/.htaccess on every build.
 
+DirectoryIndex index.html index.php
 Options -Indexes
 ErrorDocument 404 /404.html
 
