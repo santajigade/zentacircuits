@@ -1,0 +1,225 @@
+---
+title: 'NOT Gate: Truth Table, Symbol and CMOS Inverter'
+seoTitle: 'NOT Gate (Inverter): Truth Table, Symbol, CMOS Circuit, 7404 IC'
+description: 'How a NOT gate works: symbol, truth table, Boolean expression, the two transistor CMOS inverter, its transfer curve, the 7404 IC and a ring oscillator.'
+focusKeyword: 'not gate'
+category: digital
+subcategory: gates
+author: santaji-gadepatil
+pubDate: '2026-11-30T06:00:00+05:30'
+readMinutes: 12
+simulator: not-gate-simulator
+shortAnswer: 'A NOT gate, also called an inverter, has one input and one output, and the output is always the opposite of the input. A 0 in gives a 1 out, and a 1 in gives a 0 out. Its Boolean expression is Y = A′, and in CMOS it is built from just one PMOS and one NMOS transistor.'
+featured:
+  kicker: 'Digital Electronics'
+  line1: 'NOT Gate'
+  line2: 'Inverter, truth table and CMOS'
+  art: notgate
+image:
+  alt: 'NOT gate featured image with an inverter symbol and an input waveform with its inverted output'
+prerequisites:
+  - name: 'Logic gates'
+    href: '/digital/logic-gates/'
+  - name: 'NAND gate'
+    href: '/digital/nand-gate/'
+learn:
+  - The NOT gate symbol, truth table and Boolean expression
+  - How one PMOS and one NMOS transistor make a CMOS inverter
+  - How to read the inverter transfer curve and its noise margins
+  - The 7404 hex inverter and the 74HC14 Schmitt trigger version
+  - How a chain of inverters makes a ring oscillator
+interview:
+  - q: 'Why is the NOT gate called an inverter?'
+    a: 'Because its output is always the logical inverse of its input. A high input gives a low output and a low input gives a high output.'
+  - q: 'How many transistors does a CMOS inverter use?'
+    a: 'Two: a PMOS from VDD to the output and an NMOS from the output to ground, with their gates tied together as the input.'
+  - q: 'Why does a CMOS inverter draw almost no current when its input is steady?'
+    a: 'In either steady state one transistor is fully off, so there is no direct path from VDD to ground. Current flows only while the input passes through the middle region and while the load capacitance charges.'
+  - q: 'What is the switching threshold of an inverter?'
+    a: 'The input voltage at which the output equals the input, written VM. For a CMOS inverter with matched transistors it sits at VDD / 2.'
+  - q: 'Why must a ring oscillator have an odd number of inverters?'
+    a: 'With an odd number the loop inverts overall, so no stable state exists and the signal keeps chasing itself around the ring. An even number simply latches.'
+  - q: 'When would you choose a 74HC14 over a 74HC04?'
+    a: 'When the input is slow or noisy, such as an RC delay, a long cable or a switch. The Schmitt trigger input has hysteresis, so the output switches once and cleanly.'
+faq:
+  - q: 'What is the output of a NOT gate when the input is 1?'
+    a: '0. The output is always the opposite of the input.'
+  - q: 'Which IC is a NOT gate?'
+    a: 'The 7404 family, such as the 74HC04 and 74LS04, holds six inverters in one 14 pin package. The 74HC14 is the Schmitt trigger version and the CD4069UB is the 4000 series inverter.'
+  - q: 'Can a NOT gate have two inputs?'
+    a: 'No. A NOT gate has exactly one input. Gates with more inputs and an inverted output are NAND, NOR and XNOR.'
+  - q: 'How do you make a NOT gate from a NAND or NOR gate?'
+    a: 'Tie both inputs of a NAND or NOR gate together. With equal inputs, both gates simply invert.'
+references:
+  - text: 'Texas Instruments, SN74HC04 Hex Inverters datasheet'
+    url: 'https://www.ti.com/lit/ds/symlink/sn74hc04.pdf'
+  - text: 'Texas Instruments, SNx4HC14 Hex Inverters with Schmitt Trigger Inputs datasheet'
+    url: 'https://www.ti.com/lit/ds/symlink/sn74hc14.pdf'
+  - text: 'Nexperia, 74HC04; 74HCT04 Hex inverter datasheet'
+    url: 'https://assets.nexperia.com/documents/data-sheet/74HC_HCT04.pdf'
+  - text: 'All About Circuits, The NOT Gate, Lessons in Electric Circuits Volume IV'
+    url: 'https://www.allaboutcircuits.com/textbook/digital/chpt-3/not-gate/'
+  - text: 'Wikipedia, Inverter (logic gate)'
+    url: 'https://en.wikipedia.org/wiki/Inverter_(logic_gate)'
+prev:
+  name: 'NOR gate'
+  href: '/digital/nor-gate-digital-electronics/'
+next:
+  name: 'XNOR gate'
+  href: '/digital/xnor-gate-digital-electronics/'
+---
+
+import LogicSim from '../../../../components/sims/LogicSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is a NOT gate?
+
+A NOT gate is the simplest [logic gate](/digital/logic-gates/). It has one input and one output, and the output is always the opposite of the input. Put in a 0 and you get a 1; put in a 1 and you get a 0. Because it flips the signal, it is also called an inverter.
+
+Every other inverting gate contains this idea. A [NAND gate](/digital/nand-gate/) is an AND followed by a NOT, and a [NOR gate](/digital/nor-gate-digital-electronics/) is an OR followed by a NOT. Inside a chip, the NOT gate is also the basic building block that designers use to measure speed and power.
+
+## Symbol, expression and truth table
+
+<figure>
+  <img src="/images/figures/not-gate-symbol-truth-table.webp" alt="NOT gate symbol, a triangle with an inversion bubble, with its truth table and two inverters in series giving back the original input" width="1440" height="600" loading="lazy" />
+  <figcaption>Figure 1. NOT gate symbol and truth table. Two inverters in series cancel each other.</figcaption>
+</figure>
+
+The symbol is a triangle pointing in the direction of signal flow, with a small bubble on the output. The triangle alone is a buffer, which passes the signal unchanged. The bubble is what means "invert". The Boolean expression is written with a prime or an overbar:
+
+$$
+Y = A' = \overline{A}
+$$
+
+| A | Y = A′ |
+| --- | --- |
+| 0 | 1 |
+| 1 | 0 |
+
+Two inverters in series give back the original signal, since (A′)′ = A. This is not wasted effort. Designers often add a pair of inverters as a buffer to restore weak edges or to drive a heavy load.
+
+### NOT gate with one transistor
+
+You can build an inverter from a single NPN transistor. Connect a resistor from the supply to the collector, take the output from the collector, and drive the base through a resistor. A high input turns the transistor on and pulls the output down to about 0.2 V. A low input turns it off, and the pull up resistor lifts the output to the supply. The circuit works, but it wastes current whenever the output is low.
+
+## CMOS inverter circuit
+
+<figure>
+  <img src="/images/figures/cmos-not-gate-circuit.webp" alt="CMOS inverter transistor circuit with PMOS P1 from VDD to the output Y and NMOS N1 from Y to ground, gates tied together as input A" width="1120" height="720" loading="lazy" />
+  <figcaption>Figure 2. CMOS NOT gate. One PMOS pulls the output up, one NMOS pulls it down.</figcaption>
+</figure>
+
+Modern logic builds the NOT gate from two complementary transistors. The PMOS P1 connects the output to VDD and the NMOS N1 connects it to ground. Their gates are joined and form the input.
+
+- With A = 0, P1 is on and N1 is off, so Y is pulled to VDD.
+- With A = 1, P1 is off and N1 is on, so Y is pulled to 0 V.
+
+<Callout type="insight">
+In either steady state one transistor is fully off, so no current flows from VDD to ground. That is why a 74HC04 is specified with a quiescent supply current of only 20 µA maximum at 6 V. Power is used mainly while the gate switches and charges its load.
+</Callout>
+
+## Transfer curve and noise margins
+
+<figure>
+  <img src="/images/figures/not-gate-transfer-curve.webp" alt="CMOS inverter voltage transfer curve for VDD 5 V showing the switching threshold VM at 2.50 V and unity gain points VIL 2.05 V and VIH 2.95 V, plus a second curve with a stronger NMOS and VM at 2.02 V" width="1440" height="860" loading="lazy" />
+  <figcaption>Figure 3. Inverter transfer curve computed by the simulator engine with the square law MOSFET model.</figcaption>
+</figure>
+
+The transfer curve plots output voltage against a slowly swept input voltage. An ideal inverter would jump from VDD to 0 at a single point. A real one has a steep but finite transition region. Figure 3 was computed with textbook values: VDD = 5 V, thresholds of 0.7 V and −0.7 V, and equal transistor strength.
+
+Three points describe the curve. The switching threshold VM is where the output equals the input. VIL and VIH are where the slope is −1, the edges of the high gain region. Any input below VIL counts as a clean 0, and any input above VIH counts as a clean 1.
+
+| Quantity | Matched transistors | NMOS three times stronger |
+| --- | --- | --- |
+| Switching threshold VM | 2.50 V | 2.02 V |
+| VIL (unity gain) | 2.05 V | 1.45 V |
+| VIH (unity gain) | 2.95 V | 2.32 V |
+| Formula for VM | VDD / 2 | (VDD + Vtp + Vtn × r) / (1 + r), r = √(kn / kp) |
+
+A stronger NMOS pulls VM down, which is why chip designers make the PMOS wider to centre it. Datasheets give guaranteed limits instead. In the lab's 74HC model the input needs at least 3.5 V for a 1 and at most 1.5 V for a 0, while the output gives at least 4.4 V and at most 0.33 V. That leaves noise margins of 0.9 V high and 1.17 V low.
+
+## The 7404 hex inverter IC
+
+<figure>
+  <img src="/images/figures/7404-not-gate-ic-pinout.webp" alt="7404 hex inverter IC pinout: 1A pin 1, 1Y pin 2, 2A pin 3, 2Y pin 4, 3A pin 5, 3Y pin 6, GND pin 7, 4Y pin 8, 4A pin 9, 5Y pin 10, 5A pin 11, 6Y pin 12, 6A pin 13 and VCC pin 14" width="1120" height="720" loading="lazy" />
+  <figcaption>Figure 4. 7404 pinout. Six inverters share one 14 pin package.</figcaption>
+</figure>
+
+The 7404 holds six inverters. According to the [SN74HC04 datasheet](https://www.ti.com/lit/ds/symlink/sn74hc04.pdf), the 74HC04 runs from 2 V to 6 V and has a typical propagation delay of 9 ns at 4.5 V, with 19 ns as the maximum at 25 °C. The 74LS04 is the older TTL version, and the CD4069UB is the 4000 series part for supplies up to 18 V.
+
+### Schmitt trigger inverter, 74HC14
+
+A plain inverter is a poor judge of slow or noisy edges. Near VM the output can chatter as noise moves the input back and forth. The 74HC14 has the same pinout but adds hysteresis. The [SNx4HC14 datasheet](https://www.ti.com/lit/ds/symlink/sn74hc14.pdf) gives typical thresholds of 2.5 V rising and 1.6 V falling at 4.5 V, a hysteresis of 0.9 V. Use it to clean up switch contacts, RC delays and signals from long cables.
+
+## NOT gate simulator
+
+The lab opens on a NOT gate. Click input A and watch the output and the LED take the opposite state. Then switch between the 74HC and CD4000B families and compare the delay on the timing diagram: the output always lags the input by one gate delay.
+
+<LogicSim gate="NOT" />
+
+## Worked example
+
+<Callout type="example" title="Worked example">
+
+**Given:** five inverters from a 74HC04 connected in a ring at 4.5 V, each with a typical delay of 9 ns
+
+**Find:** the oscillation frequency of the ring oscillator
+
+**Solution:**
+
+1. A rising edge must travel around the ring twice to complete one full period, once as a rising edge and once as a falling edge
+2. Period T = 2 × N × tpd = 2 × 5 × 9 ns = 90 ns
+3. Frequency f = 1 / T = 1 / 90 ns = 11.1 MHz
+4. Check with three inverters: T = 2 × 3 × 9 ns = 54 ns, so f = 18.5 MHz
+
+**Answer:** about 11.1 MHz. Real circuits run slower because each output also drives wiring capacitance, and the frequency drifts with supply voltage and temperature.
+
+</Callout>
+
+The number of inverters must be odd. With an even number, the loop has no overall inversion and simply settles into one state, like a latch.
+
+## Quick check
+
+<QuickCheck q="Three NOT gates are connected in series. The input is 1. What is the final output?" options={['1', '0', 'It oscillates', 'Undefined']} answer={1} explain="Each gate inverts once. Three inversions of 1 give 0, 1, then 0." />
+
+## NOT gate compared with a buffer
+
+A buffer has the same triangle symbol without the bubble, and its output follows its input. It looks useless on paper, yet it earns its place in real circuits. A buffer gives a weak signal more drive current, isolates one part of a circuit from another, and sharpens a slow edge. The 74HC125 adds an enable pin so the output can go high impedance and share a bus.
+
+Inside CMOS chips, a buffer is usually two inverters in series, because a single CMOS stage always inverts. So the NOT gate is the natural, faster element, and the non inverting buffer is the one that costs extra transistors and an extra gate delay. That is why designers often prefer to rework logic around inverting gates rather than add buffers.
+
+## Applications of the NOT gate
+
+- **Active low signals.** Many chip select, reset and enable pins are active low. An inverter converts an active high signal to match.
+- **Clock generation.** Ring oscillators measure chip speed, and the unbuffered 74HCU04 forms the core of many crystal oscillators.
+- **Signal conditioning.** A 74HC14 squares up slow edges from sensors, switches and RC timers.
+- **Buffers and drivers.** Two inverters in series restore a weak edge and give more drive current.
+- **PLC and relay logic.** A normally closed contact is the ladder logic version of NOT, as this guide to [logic gates in PLC ladder logic](https://www.instrumentationblog.in/logic-gates-in-plc-ladder-logic/) shows.
+
+## Testing a NOT gate on the bench
+
+Power a 74HC04 from 5 V with a 100 nF capacitor between pins 14 and 7. Drive input 1A from a switch with a 10 kΩ pull down resistor, and connect an LED with a series resistor to output 1Y. Size the resistor with the [LED resistor calculator](https://zentacalculator.com/electronics/led-resistor/). The LED should light when the switch is open and go dark when it is closed.
+
+Ground the inputs of the five unused inverters. A floating CMOS input can drift near VM, where both transistors conduct, the supply current rises and the output may oscillate. With a scope, feed a square wave into 1A and measure the delay between the input and output edges at the 50% points.
+
+## Design steps
+
+<Steps items={[
+  { t: 'Confirm the function', d: 'You need the opposite of one signal, such as an active low enable.' },
+  { t: 'Check the input edges', d: 'Use a 74HC04 for clean logic edges and a 74HC14 for slow or noisy inputs.' },
+  { t: 'Choose the family', d: '74HC04 for 2 to 6 V, 74LVC04 for 3.3 V, CD4069UB for up to 18 V.' },
+  { t: 'Check the timing', d: 'Add one gate delay, about 9 ns typical for the 74HC04, to the path.' },
+  { t: 'Tie off unused inputs', d: 'Connect unused inverter inputs to ground or VCC.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Leaving unused inverter inputs floating.', fix: 'Tie them to ground or VCC so they cannot sit near the switching threshold.' },
+  { m: 'Driving a 74HC04 with a slow RC signal.', fix: 'Use the 74HC14 Schmitt trigger inverter, which switches cleanly once.' },
+  { m: 'Building a ring oscillator from an even number of inverters.', fix: 'Use an odd number; an even ring latches and never oscillates.' },
+  { m: 'Driving a relay coil straight from the output.', fix: 'Use the inverter to switch a transistor or MOSFET, and fit a flyback diode.' },
+]} />

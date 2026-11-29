@@ -1,0 +1,223 @@
+---
+title: "De Morgan's Law: Statements, Proof and Logic Gate Circuits"
+seoTitle: "De Morgan's Law: Theorems, Truth Table Proof and Bubble Pushing"
+description: "De Morgan's law explained: both theorems, a truth table proof, NAND and NOR gate equivalents, bubble pushing, and how to build any gate from NAND only."
+focusKeyword: "de morgan's law"
+category: digital
+subcategory: boolean-algebra
+author: santaji-gadepatil
+pubDate: '2026-11-30T06:00:00+05:30'
+readMinutes: 12
+simulator: de-morgans-law-simulator
+shortAnswer: "De Morgan's law gives two rules for inverting a group of variables: (A · B)′ = A′ + B′ and (A + B)′ = A′ · B′. In words, break the bar and change the sign. In circuits, it means a NAND gate equals an OR gate with inverted inputs, and a NOR gate equals an AND gate with inverted inputs."
+featured:
+  kicker: 'Digital Electronics'
+  line1: "De Morgan's Law"
+  line2: 'Break the bar, change the sign'
+  art: demorgan
+image:
+  alt: "De Morgan's law featured image with a NAND gate equal to an OR gate with inverted inputs, and timing waveforms"
+prerequisites:
+  - name: 'NAND gate'
+    href: '/digital/nand-gate/'
+  - name: 'NOR gate'
+    href: '/digital/nor-gate-digital-electronics/'
+learn:
+  - "The two De Morgan's theorems in Boolean and gate form"
+  - How to prove them with a truth table
+  - How to apply them to three or more variables
+  - Bubble pushing to convert AND-OR logic into NAND-NAND logic
+  - How to build OR and other gates from NAND gates alone
+interview:
+  - q: "State De Morgan's theorems."
+    a: 'First: the complement of a product equals the sum of the complements, (A · B)′ = A′ + B′. Second: the complement of a sum equals the product of the complements, (A + B)′ = A′ · B′.'
+  - q: "What does \"break the bar, change the sign\" mean?"
+    a: 'When a long overbar covers a group, split it over each variable and swap AND for OR or OR for AND. The overbar over A · B becomes A′ + B′.'
+  - q: "How does De Morgan's law make NAND a universal gate?"
+    a: 'It shows OR can be made from NAND: A + B = (A′ · B′)′, which is a NAND of the inverted inputs. Inverters come from NAND gates with tied inputs, so three NAND gates make an OR.'
+  - q: 'What is bubble pushing?'
+    a: 'A graphical way to apply De Morgan to a schematic. Moving a bubble through a gate changes AND to OR or OR to AND and moves the bubbles to the other side. Two bubbles on one wire cancel.'
+  - q: "Does De Morgan's law work for more than two variables?"
+    a: 'Yes. (A · B · C)′ = A′ + B′ + C′ and (A + B + C)′ = A′ · B′ · C′, for any number of variables.'
+  - q: 'What is a negative OR gate?'
+    a: 'An OR gate with bubbles on its inputs. By De Morgan it is identical to a NAND gate, and the symbol is used to show active low inputs.'
+faq:
+  - q: "Who discovered De Morgan's law?"
+    a: 'Augustus De Morgan (1806 to 1871), a British mathematician. He stated the laws in his 1847 book Formal Logic.'
+  - q: "What is De Morgan's law in simple words?"
+    a: 'NOT (A AND B) is the same as (NOT A) OR (NOT B), and NOT (A OR B) is the same as (NOT A) AND (NOT B).'
+  - q: "How do you prove De Morgan's law?"
+    a: 'Write a truth table for both sides of each law over all four combinations of A and B. The columns match on every row, so the expressions are equal.'
+  - q: "Where is De Morgan's law used?"
+    a: 'In simplifying logic expressions, converting circuits to NAND only or NOR only form, handling active low signals, writing PLC logic and rewriting conditions in software.'
+references:
+  - text: "All About Circuits, DeMorgan's Theorems, Lessons in Electric Circuits Volume IV"
+    url: 'https://www.allaboutcircuits.com/textbook/digital/chpt-7/demorgans-theorems/'
+  - text: "Wikipedia, De Morgan's laws"
+    url: 'https://en.wikipedia.org/wiki/De_Morgan%27s_laws'
+  - text: "University of Maryland, Baltimore County, CMPE 212 Lab 4: DeMorgan's Theorem"
+    url: 'https://courses.cs.umbc.edu/undergraduate/CMPE212/labs/lab4'
+  - text: 'Texas Instruments, SNx4HC00 Quadruple 2 Input NAND Gates datasheet'
+    url: 'https://www.ti.com/lit/ds/symlink/sn74hc00.pdf'
+prev:
+  name: 'XNOR gate'
+  href: '/digital/xnor-gate-digital-electronics/'
+---
+
+import LogicSim from '../../../../components/sims/LogicSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is De Morgan's law?
+
+De Morgan's law is a pair of rules in Boolean algebra that tell you how to invert an AND or an OR of several variables. Inverting an AND gives an OR of the inverted variables. Inverting an OR gives an AND of the inverted variables. The laws are named after Augustus De Morgan, the British mathematician who stated them in his 1847 book Formal Logic.
+
+For digital circuits, these two rules are the bridge between gate types. They explain why a [NAND gate](/digital/nand-gate/) can build any circuit, why a [NOR gate](/digital/nor-gate-digital-electronics/) behaves like an AND with inverted inputs, and how engineers convert a design to use only one type of chip.
+
+## The two theorems
+
+The first theorem says the complement of a product is the sum of the complements:
+
+$$
+\overline{A \cdot B} = \overline{A} + \overline{B}
+$$
+
+The second theorem says the complement of a sum is the product of the complements:
+
+$$
+\overline{A + B} = \overline{A} \cdot \overline{B}
+$$
+
+A handy memory aid is "break the bar, change the sign". Split the long overbar so that each variable gets its own bar, then swap the operator between them. A dot becomes a plus, and a plus becomes a dot.
+
+## Proof by truth table
+
+<figure>
+  <img src="/images/figures/de-morgans-law-truth-table-proof.webp" alt="Truth table proof of De Morgan's law for A and B: columns (A·B)′ and A′+B′ are 1, 1, 1, 0 and columns (A+B)′ and A′·B′ are 1, 0, 0, 0" width="1440" height="520" loading="lazy" />
+  <figcaption>Figure 1. Truth table proof. Each pair of columns agrees on all four rows, so each law holds.</figcaption>
+</figure>
+
+Two Boolean expressions are equal when they give the same output for every input. With two variables there are only four rows to check. In Figure 1, (A · B)′ and A′ + B′ are both 1, 1, 1, 0, and (A + B)′ and A′ · B′ are both 1, 0, 0, 0. Every value in the table was computed by the script that drew it, and the script stops if any pair disagrees.
+
+### More than two variables
+
+The same rules extend to any number of variables, because you can group them two at a time. For three variables:
+
+$$
+\overline{A \cdot B \cdot C} = \overline{A} + \overline{B} + \overline{C}, \qquad \overline{A + B + C} = \overline{A} \cdot \overline{B} \cdot \overline{C}
+$$
+
+When an expression has nested bars, work from the longest bar inward. Treat each bracket as one variable, apply the law, then repeat inside the bracket.
+
+### De Morgan's law and duality
+
+The two theorems are duals of each other. Swap every AND for OR, every OR for AND, every 0 for 1 and every 1 for 0, and one theorem turns into the other. This duality principle holds for every identity in Boolean algebra, so each rule you prove gives you a second one for free.
+
+The same idea appears outside electronics. In set theory, the complement of a union equals the intersection of the complements. In everyday language, "not (hot or humid)" means "not hot and not humid". The logic is identical, only the symbols change.
+
+## De Morgan's law with logic gates
+
+<figure>
+  <img src="/images/figures/de-morgans-law-gate-equivalents.webp" alt="De Morgan gate equivalents: a NAND gate equals an OR gate with bubbles on both inputs, and a NOR gate equals an AND gate with bubbles on both inputs" width="1440" height="660" loading="lazy" />
+  <figcaption>Figure 2. Each law as a pair of equal gate symbols. A bubble means inversion.</figcaption>
+</figure>
+
+In gate form, the first law says a NAND gate is identical to an OR gate with inverted inputs. This second symbol is called a negative OR. The second law says a NOR gate is identical to an AND gate with inverted inputs, called a negative AND.
+
+Both symbols describe the same chip, so why keep two? Because they show intent. If a circuit enables a motor when the guard input or the stop input is low, drawing a negative OR shows that meaning at a glance. The [All About Circuits page on DeMorgan's theorems](https://www.allaboutcircuits.com/textbook/digital/chpt-7/demorgans-theorems/) uses the same pairs of symbols.
+
+| Gate | Boolean form | De Morgan equivalent | Equivalent symbol |
+| --- | --- | --- | --- |
+| NAND | (A · B)′ | A′ + B′ | OR with inverted inputs |
+| NOR | (A + B)′ | A′ · B′ | AND with inverted inputs |
+| AND | A · B | (A′ + B′)′ | NOR with inverted inputs |
+| OR | A + B | (A′ · B′)′ | NAND with inverted inputs |
+
+## Bubble pushing
+
+<figure>
+  <img src="/images/figures/de-morgans-law-bubble-pushing.webp" alt="Bubble pushing: an AND-OR circuit Y equals A·B plus C·D redrawn as two NAND gates feeding a third NAND gate" width="1440" height="800" loading="lazy" />
+  <figcaption>Figure 3. An AND-OR circuit becomes NAND-NAND by adding pairs of bubbles and applying De Morgan.</figcaption>
+</figure>
+
+Bubble pushing applies De Morgan directly on a schematic. Two bubbles on one wire cancel, so you can add a pair anywhere without changing the logic. In Figure 3, put a bubble at each AND output and at each OR input. The ANDs with output bubbles are NAND gates. The OR with input bubbles is a negative OR, which is a NAND. So any sum of products becomes a circuit made only of NAND gates.
+
+The mirror rule also holds: any product of sums, an OR-AND circuit, becomes a NOR-NOR circuit. That is how a designer moves between two level logic and a single chip type without redoing the algebra.
+
+<Callout type="insight">
+NAND-NAND logic is not only a classroom trick. CMOS NAND gates are smaller and faster than NOR gates, so standard cell libraries and gate arrays lean on NAND structures, and synthesis tools apply De Morgan's law routinely when they map logic onto those cells.
+</Callout>
+
+## Building OR from NAND gates
+
+<figure>
+  <img src="/images/figures/de-morgans-law-nand-or-timing.webp" alt="Timing diagram of an OR gate built from three NAND gates with 9 ns delay each: g1 is A inverted, g2 is B inverted, and Y follows A OR B two gate delays later" width="1440" height="660" loading="lazy" />
+  <figcaption>Figure 4. OR from three NAND gates, simulated with 9 ns per gate. Y settles two gate delays after an input edge.</figcaption>
+</figure>
+
+The second law, rearranged, gives A + B = (A′ · B′)′. Gate g1 is a NAND with both inputs on A, so it outputs A′. Gate g2 does the same for B. Gate g3 is a NAND of A′ and B′, which by De Morgan equals A + B.
+
+The cost is speed. The signal passes through two gates, so the worst case delay is 2 × 9 ns = 18 ns with the typical 4.5 V figure from the [SNx4HC00 datasheet](https://www.ti.com/lit/ds/symlink/sn74hc00.pdf), against 9 ns for a single real OR gate.
+
+## De Morgan's law simulator
+
+The lab opens in Build from NAND mode with OR selected. Toggle A and B and watch g1 and g2 show A′ and B′, and Y give A + B. Then choose NOR to see a fourth NAND invert the OR, and AND to see the two gate version. The Theory vs simulated table checks the truth table and the 2 × tpd delay, which is 16 ns with the lab's 8 ns model of a 74HC gate.
+
+<LogicSim mode="nand" target="OR" />
+
+## Worked example
+
+<Callout type="example" title="Worked example">
+
+**Given:** Y = ((A + B)′ · C)′
+
+**Find:** a simpler expression for Y, and check it against all input combinations
+
+**Solution:**
+
+1. The outer bar covers a product of two terms, (A + B)′ and C, so apply the first law: Y = ((A + B)′)′ + C′
+2. A double bar cancels: ((A + B)′)′ = A + B
+3. So Y = A + B + C′
+4. Check: Y = 0 needs A = 0, B = 0 and C = 1. The original gives ((0 + 0)′ · 1)′ = (1 · 1)′ = 0, which matches
+5. A script checked all 8 combinations of A, B and C: both forms agree on every row, and the only row with Y = 0 is A = 0, B = 0, C = 1
+
+**Answer:** Y = A + B + C′. Three gates in the original reduce to a 3 input OR with one inverter.
+
+</Callout>
+
+## Quick check
+
+<QuickCheck q="Which expression equals (A + B + C)′?" options={["A′ + B′ + C′", "A′ · B′ · C′", "A · B · C", "(A · B · C)′"]} answer={1} explain="Break the bar and change the sign: each variable is inverted and every plus becomes a dot." />
+
+## Applications of De Morgan's law
+
+- **Logic simplification.** Removing long bars is often the first step before a K map or algebraic reduction.
+- **Single chip designs.** A board with spare NAND gates can implement OR, AND and NOR functions without adding a new part.
+- **Active low signals.** Enable, reset and chip select lines that are active low read naturally with negative OR and negative AND symbols.
+- **PLC and relay logic.** Normally closed contacts in series implement NOR, as described in this guide to [logic gates in PLC ladder logic](https://www.instrumentationblog.in/logic-gates-in-plc-ladder-logic/).
+- **Software.** A condition such as !(a && b) can be rewritten as !a || !b, which often reads more clearly.
+
+## A practical lab exercise
+
+The [CMPE 212 lab at UMBC](https://courses.cs.umbc.edu/undergraduate/CMPE212/labs/lab4) asks students to take F = (A + B) · C, rewrite it with De Morgan's law, rebuild it from NOR and NOT gates, and then build a NAND only version on the bench. You can do the same with one 74HC00. Power it from 5 V with a 100 nF capacitor across pins 14 and 7, build the OR from three NAND gates, and drive an LED from the output. Compare it with a real 74HC32 OR gate, and you will see identical truth tables with roughly twice the delay on a scope.
+
+## Design steps
+
+<Steps items={[
+  { t: 'Write the expression', d: 'Get the logic as a sum of products or product of sums.' },
+  { t: 'Remove long bars', d: 'Break each bar and change the sign, working from the outside in.' },
+  { t: 'Pick the target gate', d: 'NAND for sum of products, NOR for product of sums.' },
+  { t: 'Push bubbles', d: 'Add bubble pairs so every gate becomes the target type; cancel double bubbles.' },
+  { t: 'Check by truth table', d: 'Compare the new circuit with the original for every input combination.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Inverting the variables but keeping the same operator.', fix: '(A · B)′ is A′ + B′, not A′ · B′; always change the sign.' },
+  { m: "Treating (A · B)′ as A′ · B′ because it 'looks' like NOT distributing.", fix: 'NOT never distributes without swapping AND and OR.' },
+  { m: 'Breaking a short bar as if it were a long one.', fix: 'A′ · B′ and (A · B)′ are different; only a bar over the whole group triggers the law.' },
+  { m: 'Forgetting the extra delay of NAND only builds.', fix: 'Count gate levels; an OR from NAND takes two delays, not one.' },
+]} />

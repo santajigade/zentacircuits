@@ -119,3 +119,28 @@ export function accuracy({ mode = 'gate', type = 'NAND', n = 2, tpd = 10e-9, ske
   }
   return { rows };
 }
+
+/**
+ * CMOS inverter DC transfer curve with the long channel square law model.
+ * kn, kp: transconductance parameters (A/V²), vtn > 0, vtp < 0, lambda: channel length modulation (1/V).
+ * Returns the curve, the switching threshold VM (Vout = Vin) and the unity gain points VIL and VIH.
+ */
+export function cmosInverter({ vdd = 5, vtn = 0.7, vtp = -0.7, kn = 1e-4, kp = 1e-4, lambda = 0, points = 501 } = {}) {
+  const idn = (vgs, vds) => { const ov = vgs - vtn; if (ov <= 0) return 0; return (vds < ov ? kn * (ov * vds - vds * vds / 2) : (kn / 2) * ov * ov) * (1 + lambda * vds); };
+  const idp = (vsg, vsd) => { const ov = vsg + vtp; if (ov <= 0) return 0; return (vsd < ov ? kp * (ov * vsd - vsd * vsd / 2) : (kp / 2) * ov * ov) * (1 + lambda * vsd); };
+  const vout = (vin) => {
+    let lo = 0, hi = vdd;
+    for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (idn(vin, m) - idp(vdd - vin, vdd - m) > 0) hi = m; else lo = m; }
+    return (lo + hi) / 2;
+  };
+  const vin = Float64Array.from({ length: points }, (_, i) => (i / (points - 1)) * vdd), out = vin.map(vout);
+  let lo = 0, hi = vdd;
+  for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (vout(m) > m) lo = m; else hi = m; }
+  const vm = (lo + hi) / 2;
+  // Unity gain points: slope dVout/dVin = −1 on each side of VM.
+  const slope = (x) => (vout(x + 1e-5) - vout(x - 1e-5)) / 2e-5;
+  const unity = (a, b, rising) => { for (let i = 0; i < 80; i++) { const m = (a + b) / 2; if ((slope(m) > -1) === rising) a = m; else b = m; } return (a + b) / 2; };
+  const vil = unity(Math.max(vtn, 0) + 1e-6, vm, true), vih = unity(vm, vdd + vtp - 1e-6, false);
+  const r = Math.sqrt(kn / kp), vmTheory = (vdd + vtp + vtn * r) / (1 + r);
+  return { vin, vout: out, vm, vmTheory, vil, vih, nml: vil, nmh: vdd - vih };
+}

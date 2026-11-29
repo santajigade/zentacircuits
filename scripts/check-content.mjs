@@ -54,7 +54,7 @@ for (const f of files) {
   if (desc.length < 110 || desc.length > 160) errors.push(`${rel}: description is ${desc.length} characters (110 to 160)`);
   const kw = ((fm.match(/^focusKeyword:\s*['"]?(.*?)['"]?$/m) || [])[1] || '').toLowerCase();
   const title = ((fm.match(/^title:\s*['"]?(.*?)['"]?$/m) || [])[1] || '').toLowerCase();
-  if (kw && !(title.includes(kw) && desc.toLowerCase().includes(kw) && slug.includes(kw.replace(/\s+/g, '-')))) errors.push(`${rel}: focus keyword must be in title, description and slug`);
+  if (kw && !(title.includes(kw) && desc.toLowerCase().includes(kw) && slug.includes(kw.replace(/'/g, '').replace(/\s+/g, '-')))) errors.push(`${rel}: focus keyword must be in title, description and slug`);
   console.log(`${rel}: ${n} words`);
 }
 if (errors.length) { console.error('\nContent check failed:\n' + errors.join('\n')); process.exit(1); }

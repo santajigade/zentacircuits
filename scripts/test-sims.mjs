@@ -58,6 +58,16 @@ for (const g of Object.keys(logic.NAND_NETS)) for (const r of logic.accuracy({ m
   console.log(`${r.pass ? 'PASS' : 'FAIL'}  ${g} from NAND  ${r.name}: theory ${r.theory}, sim ${r.sim}`);
   if (!r.pass) fail++;
 }
+// CMOS inverter transfer curve: switching threshold and unity gain points against the square law formulas.
+for (const c of [{ vdd: 5, vtn: 0.7, vtp: -0.7, kn: 1e-4, kp: 1e-4 }, { vdd: 3.3, vtn: 0.5, vtp: -0.5, kn: 1e-4, kp: 1e-4 }, { vdd: 5, vtn: 0.7, vtp: -0.9, kn: 3e-4, kp: 1e-4 }]) {
+  const r = logic.cmosInverter(c), checks = [['VM', r.vmTheory, r.vm]];
+  if (c.kn === c.kp && c.vtn === -c.vtp) checks.push(['VIL', (3 * c.vdd + 2 * c.vtn) / 8, r.vil], ['VIH', (5 * c.vdd - 2 * c.vtn) / 8, r.vih]);
+  for (const [nm, th, sim] of checks) {
+    const err = (Math.abs(sim - th) / th) * 100, ok = err < 0.01;
+    console.log(`${ok ? 'PASS' : 'FAIL'}  CMOS inverter ${c.vdd} V, kn/kp ${c.kn / c.kp}  ${nm}: theory ${th.toFixed(4)} V, sim ${sim.toFixed(4)} V`);
+    if (!ok) fail++;
+  }
+}
 for (const topo of ['half', 'ct', 'bridge']) {
   const p = { ...R0, topo, C: 0 }, s = rect.steadyState(p), e = rect.exactNoCap(p);
   const err = (Math.abs(s.vdc - e.vdc) / e.vdc) * 100, ok = err < 0.1;

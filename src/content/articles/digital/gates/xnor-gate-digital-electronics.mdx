@@ -1,0 +1,224 @@
+---
+title: 'XNOR Gate: Truth Table, Symbol and Equality Detector'
+seoTitle: 'XNOR Gate: Truth Table, Symbol, Expression, ICs and Comparator'
+description: 'How an XNOR gate works: symbol, truth table, Boolean expression, building it from other gates, the 74HC7266 and CD4077B ICs, and a 2 bit equality comparator.'
+focusKeyword: 'xnor gate'
+category: digital
+subcategory: gates
+author: santaji-gadepatil
+pubDate: '2026-11-30T06:00:00+05:30'
+readMinutes: 12
+simulator: xnor-gate-simulator
+shortAnswer: 'An XNOR gate (exclusive NOR) outputs 1 when its two inputs are equal and 0 when they differ. It is an XOR gate followed by a NOT, written Y = (A ⊕ B)′ = A·B + A′·B′. Because it detects equality, it is the building block of digital comparators.'
+featured:
+  kicker: 'Digital Electronics'
+  line1: 'XNOR Gate'
+  line2: 'Truth table and equality detector'
+  art: xnorgate
+image:
+  alt: 'XNOR gate featured image with an XNOR symbol and input and output timing waveforms'
+prerequisites:
+  - name: 'XOR gate'
+    href: '/digital/xor-gate/'
+  - name: 'Logic gates'
+    href: '/digital/logic-gates/'
+learn:
+  - The XNOR gate symbol, truth table and Boolean expressions
+  - Why XNOR is called the equality or equivalence gate
+  - How to build XNOR from XOR, NAND or NOR gates
+  - The 74HC7266 and CD4077B ICs and their pinouts
+  - How XNOR gates make an equality comparator
+interview:
+  - q: 'What is the Boolean expression of an XNOR gate?'
+    a: 'Y = (A ⊕ B)′, which expands to A·B + A′·B′. The output is 1 when both inputs are 1 or both are 0.'
+  - q: 'Why is XNOR called the equivalence gate?'
+    a: 'Because its output is 1 exactly when the two inputs are equal. It answers the question "is A the same as B?".'
+  - q: 'How many NAND gates are needed to make an XNOR gate?'
+    a: 'Five with plain 2 input NAND gates: four to make XOR and one more to invert it. A NOR only version needs four.'
+  - q: 'What does a 3 input XNOR gate output?'
+    a: 'In the common definition it is the inverse of a 3 input XOR, so it outputs 1 when an even number of inputs are 1. It is an even parity detector, not an "all inputs equal" detector.'
+  - q: 'How do you compare two 4 bit numbers for equality?'
+    a: 'Feed each pair of bits into an XNOR gate and AND the four outputs. The result is 1 only when every pair of bits matches.'
+  - q: 'What is special about the 74LS266?'
+    a: 'It has open collector outputs, so each output needs a pull up resistor. Several outputs can be wired together to form a wired AND.'
+faq:
+  - q: 'What is the output of an XNOR gate when both inputs are 1?'
+    a: '1. The inputs are equal, so the output is high. This is the key difference from a NOR gate, which gives 0 here.'
+  - q: 'Which IC is an XNOR gate?'
+    a: 'The 74HC7266 (CD74HC7266) has four 2 input XNOR gates. The CD4077B is the 4000 series quad XNOR, and the 74LS266 is an open collector version.'
+  - q: 'Is XNOR the same as XOR with an inverter?'
+    a: 'Yes. An XNOR gate gives exactly the opposite output of an XOR gate for every input combination.'
+  - q: 'What is the symbol for XNOR in Boolean algebra?'
+    a: 'It is written (A ⊕ B)′ or with an overbar over A ⊕ B. Some books use a circled dot, A ⊙ B.'
+references:
+  - text: 'Texas Instruments, CDx4HC7266 Quadruple 2 Input XNOR Gates datasheet'
+    url: 'https://www.ti.com/lit/ds/symlink/cd74hc7266.pdf'
+  - text: 'Texas Instruments, CD4070B, CD4077B CMOS Quad Exclusive OR and Exclusive NOR Gate datasheet'
+    url: 'https://www.ti.com/lit/ds/symlink/cd4077b.pdf'
+  - text: 'Texas Instruments, SNx4HC86 Quadruple 2 Input XOR Gates datasheet'
+    url: 'https://www.ti.com/lit/ds/symlink/sn74hc86.pdf'
+  - text: 'Wikipedia, XNOR gate'
+    url: 'https://en.wikipedia.org/wiki/XNOR_gate'
+prev:
+  name: 'NOT gate'
+  href: '/digital/not-gate-digital-electronics/'
+next:
+  name: "De Morgan's law"
+  href: '/digital/de-morgans-law/'
+---
+
+import LogicSim from '../../../../components/sims/LogicSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is an XNOR gate?
+
+An XNOR gate, short for exclusive NOR, is a [logic gate](/digital/logic-gates/) whose output is 1 when its inputs are equal. If both inputs are 0 or both are 1, the output is 1. If they differ, the output is 0. It gives exactly the opposite result of an [XOR gate](/digital/xor-gate/).
+
+Because it answers the question "are these two bits the same?", XNOR is also called the equality or equivalence gate. That makes it the heart of every digital comparator, from a password check in hardware to the address decoder that tells a chip it is being selected.
+
+## Symbol, expression and truth table
+
+<figure>
+  <img src="/images/figures/xnor-gate-symbol-truth-table.webp" alt="XNOR gate symbol, an XOR shape with an inversion bubble, with the expression Y equals A XOR B inverted and 2 input and 3 input truth tables" width="1440" height="660" loading="lazy" />
+  <figcaption>Figure 1. XNOR gate symbol and truth tables. The 2 input gate gives 1 when A equals B.</figcaption>
+</figure>
+
+The symbol is the XOR shape, with its extra curved line at the input, plus a bubble on the output. The expression can be written in two equal forms:
+
+$$
+Y = \overline{A \oplus B} = A \cdot B + \overline{A} \cdot \overline{B}
+$$
+
+The second form reads naturally: the output is 1 when A and B are both 1, or when A and B are both 0.
+
+| A | B | A ⊕ B | Y = (A ⊕ B)′ |
+| --- | --- | --- | --- |
+| 0 | 0 | 0 | 1 |
+| 0 | 1 | 1 | 0 |
+| 1 | 0 | 1 | 0 |
+| 1 | 1 | 0 | 1 |
+
+### Proving the two forms are equal
+
+Start from the XOR expression A·B′ + A′·B and invert it. Applying [De Morgan's law](/digital/de-morgans-law/) twice gives (A′ + B)·(A + B′). Multiply out the brackets: A′·A + A′·B′ + B·A + B·B′. The terms A′·A and B·B′ are always 0, which leaves A·B + A′·B′. So the inverted XOR and the "both equal" form are the same function, and either can be used to design the circuit.
+
+### XNOR with three or more inputs
+
+A multi input XNOR is defined as the inverse of a multi input XOR. So a 3 input XNOR outputs 1 when an even number of inputs are 1, as the right hand table in Figure 1 shows. It is an even parity detector. Note that inputs 1, 1, 1 give 0, even though all three are equal. If you need an "all equal" detector, AND together the 2 input XNOR outputs instead.
+
+## XNOR as an equality comparator
+
+<figure>
+  <img src="/images/figures/xnor-gate-equality-comparator.webp" alt="2 bit equality comparator: XNOR gates compare A1 with B1 and A0 with B0, and an AND gate combines their outputs E1 and E0 into E" width="1280" height="640" loading="lazy" />
+  <figcaption>Figure 2. A 2 bit equality comparator. Each XNOR checks one bit pair; the AND gate requires all pairs to match.</figcaption>
+</figure>
+
+To test whether two binary numbers are equal, compare them bit by bit. Each pair of bits goes into an XNOR gate, and the outputs go into an AND gate. The final output E is 1 only when every pair matches. For 8 bits you need eight XNOR gates and an 8 input AND. The 74HC688 packs exactly this into one chip as an 8 bit identity comparator.
+
+## Building an XNOR gate from other gates
+
+| Building blocks | How | Gates |
+| --- | --- | --- |
+| XOR and NOT | Invert the XOR output | 2 |
+| AND, OR and NOT | A·B + A′·B′ | 5 |
+| NAND only | XOR from four NAND gates, then a NAND inverter | 5 |
+| NOR only | Four NOR gates, the mirror of the NAND XOR | 4 |
+
+The NOR version is the neatest: four NOR gates in the same arrangement that makes XOR from four NAND gates give XNOR directly. In practice, buy the dedicated chip. It is faster, has one gate delay and saves board space.
+
+## XNOR gate ICs
+
+<figure>
+  <img src="/images/figures/xnor-gate-ic-pinout.webp" alt="74HC7266 quad 2 input XNOR IC pinout: 1A pin 1, 1B pin 2, 1Y pin 3, 2Y pin 4, 2A pin 5, 2B pin 6, GND pin 7, 3A pin 8, 3B pin 9, 3Y pin 10, 4Y pin 11, 4A pin 12, 4B pin 13, VCC pin 14" width="1120" height="720" loading="lazy" />
+  <figcaption>Figure 3. 74HC7266 pinout. Outputs are shown in red.</figcaption>
+</figure>
+
+The [CD74HC7266 datasheet](https://www.ti.com/lit/ds/symlink/cd74hc7266.pdf) describes four 2 input XNOR gates with a typical propagation delay of 9 ns at 5 V and a 15 pF load. The CD4077B is the 4000 series quad XNOR. It runs on higher supplies but is much slower: its [datasheet](https://www.ti.com/lit/ds/symlink/cd4077b.pdf) gives 140 ns typical at 5 V. The 74LS266 is an older TTL part with open collector outputs.
+
+<Callout type="warning">
+The 74HC7266 pinout is not the same as the 7486 XOR chip. On the 7486 the second gate is 2A, 2B, 2Y on pins 4, 5 and 6; on the 7266 pin 4 is the output 2Y. Also, the 74LS266 outputs are open collector, so each one needs a pull up resistor or it will never go high.
+</Callout>
+
+## XNOR timing
+
+<figure>
+  <img src="/images/figures/xnor-gate-timing-diagram.webp" alt="Timing diagram of a 2 input XNOR gate with tpd of 9 ns: inputs A and B count through 00, 01, 10, 11 and output Y is high when A and B are equal" width="1440" height="476" loading="lazy" />
+  <figcaption>Figure 4. XNOR timing from the simulator engine. Y is high during 00 and 11 and changes 9 ns after each input edge.</figcaption>
+</figure>
+
+Figure 4 shows A and B counting through all four states with a 9 ns gate delay. Y is high for 00 and 11 and low for 01 and 10. Each change on Y comes one gate delay after the input edge that caused it.
+
+## XNOR gate simulator
+
+The lab opens on a 2 input XNOR gate. Click A and B and confirm the LED lights only when they are equal. Then switch to 3 inputs and notice that 1, 1, 1 gives 0. In Build from NAND, select XNOR to see the five gate version and its longer delay.
+
+<LogicSim gate="XNOR" />
+
+## Worked example
+
+<Callout type="example" title="Worked example">
+
+**Given:** a 2 bit equality comparator as in Figure 2, built from two XNOR gates and one AND gate
+
+**Find:** the output for A = 10 and B = 10, then for A = 10 and B = 11, and the number of input combinations that give E = 1
+
+**Solution:**
+
+1. A = 10, B = 10: E1 = XNOR(1, 1) = 1 and E0 = XNOR(0, 0) = 1, so E = 1 · 1 = 1
+2. A = 10, B = 11: E1 = XNOR(1, 1) = 1 but E0 = XNOR(0, 1) = 0, so E = 1 · 0 = 0
+3. There are 2⁴ = 16 combinations of A1, A0, B1 and B0
+4. E = 1 only when B equals A, one match for each of the 4 values of A, so 4 combinations
+
+**Answer:** E = 1, then E = 0, and 4 of the 16 combinations give E = 1. The signal passes through two gate levels, so the worst case delay is one XNOR delay plus one AND delay.
+
+</Callout>
+
+## Quick check
+
+<QuickCheck q="A 2 input XNOR gate has inputs A = 1 and B = 1. What is the output?" options={['0', '1', 'Same as a NOR gate', 'Undefined']} answer={1} explain="The inputs are equal, so an XNOR gate outputs 1. A NOR gate would give 0 here." />
+
+## Applications of the XNOR gate
+
+- **Equality comparators.** Address decoders, magnitude comparators and pattern matchers all start with XNOR gates.
+- **Parity checking.** A chain of XNOR or XOR gates generates and checks parity bits on memory and serial links.
+- **Error detection.** Comparing a received bit with an expected bit shows a match as 1.
+- **Arithmetic.** Inverting an adder's XOR output with XNOR helps build subtractors and sign checks.
+- **Safety monitoring.** Two redundant sensor channels can be compared with an XNOR so that any disagreement trips a fault.
+
+## XNOR compared with XOR and NOR
+
+XNOR is easy to confuse with its neighbours. XOR gives 1 when the inputs differ, XNOR when they agree. NOR gives 1 only when all inputs are 0, so it agrees with XNOR in the 00 row but not in the 11 row. A quick test is to set both inputs to 1: XNOR gives 1, while XOR and NOR both give 0.
+
+In industrial safety systems the idea of comparing two channels is common. A dual channel emergency stop wires two contacts to a safety relay, which checks that both channels agree. If one channel welds or breaks, the channels disagree and the relay refuses to restart, which is the equality check of an XNOR in hardware form.
+
+## XNOR in software and PLC logic
+
+Programmers use XNOR every day without the name. In most languages the equality test a == b on two Boolean values is an XNOR. On whole bytes, a bitwise XOR followed by a bitwise NOT gives a mask with a 1 wherever the bits match, which is how hardware and software compare register values against a pattern.
+
+In a PLC ladder diagram, XNOR takes two parallel branches on one rung, built from the same contact patterns as the basic [logic gates in PLC ladder logic](https://www.instrumentationblog.in/logic-gates-in-plc-ladder-logic/). The first branch has normally open contacts for A and B in series, and the second has normally closed contacts for A and B in series. The coil energises when both inputs are on or both are off. This exact rung appears in valve position checks, where an "open" limit switch and a "close" command must agree.
+
+## Testing an XNOR gate IC
+
+Power the 74HC7266 from 5 V with a 100 nF capacitor between pins 14 and 7. Drive 1A and 1B from switches with 10 kΩ pull down resistors and watch output 1Y on pin 3 with an LED and a series resistor sized with the [LED resistor calculator](https://zentacalculator.com/electronics/led-resistor/). The LED should light for both switches open and for both closed, and go out when they differ. Tie the inputs of the three unused gates to ground.
+
+## Design steps
+
+<Steps items={[
+  { t: 'Confirm the function', d: 'You need a 1 when two signals agree, such as a bit by bit comparison.' },
+  { t: 'Choose the part', d: '74HC7266 for 2 to 6 V logic, CD4077B for supplies up to 18 V.' },
+  { t: 'Check the pinout', d: 'The 7266 pinout differs from the 7486 XOR; route the board to match.' },
+  { t: 'Combine bits', d: 'AND the XNOR outputs to compare multi bit numbers.' },
+  { t: 'Tie off unused inputs', d: 'Ground the inputs of unused XNOR gates.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Using a 3 input XNOR to test if three bits are all equal.', fix: 'A 3 input XNOR is an even parity detector; AND together 2 input XNOR outputs instead.' },
+  { m: 'Swapping a 7486 for a 74HC7266 on the same footprint.', fix: 'The pinouts differ; check pin 4, which is an output on the 7266.' },
+  { m: 'Forgetting the pull up on a 74LS266.', fix: 'Its open collector outputs need a pull up resistor to reach a high level.' },
+  { m: 'Confusing XNOR with NOR.', fix: 'Both give 1 for 00, but only XNOR gives 1 for 11.' },
+]} />
