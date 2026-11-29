@@ -1,7 +1,7 @@
 date,focus_keyword,url,category,subcategory,simulator,lab,notes,status
-2026-11-30,and gate,/digital/and-gate/,digital,gates,Logic lab,Ready,,planned
-2026-11-30,or gate,/digital/or-gate/,digital,gates,Logic lab,Ready,,planned
-2026-11-30,nor gate,/digital/nor-gate/,digital,gates,Logic lab,Ready,"Universal gate, pairs with NAND",planned
+2026-11-30,and gate,/digital/and-gate/,digital,gates,Logic lab,Ready,,written
+2026-11-30,or gate,/digital/or-gate/,digital,gates,Logic lab,Ready,,written
+2026-11-30,nor gate,/digital/nor-gate/,digital,gates,Logic lab,Ready,"Universal gate, pairs with NAND",written
 2026-12-01,not gate,/digital/not-gate/,digital,gates,Logic lab,Ready,Include CMOS inverter,planned
 2026-12-01,xnor gate,/digital/xnor-gate/,digital,gates,Logic lab,Ready,,planned
 2026-12-01,de morgan's law,/digital/de-morgans-law/,digital,boolean-algebra,Logic lab,Ready,Use NAND build mode,planned

@@ -8,7 +8,7 @@ import ShareBar from '../components/ShareBar.astro';
 import Toc from '../components/Toc.astro';
 import AuthorBox from '../components/AuthorBox.astro';
 import SideRelated from '../components/SideRelated.astro';
-import { articleUrl, featuredSrc, type Article } from '../lib/content';
+import { articleUrl, featuredSrc, liveArticles, type Article } from '../lib/content';
 import { catBySlug, subName } from '../data/categories';
 import { AUTHORS, SITE } from '../data/site';
 
@@ -21,6 +21,10 @@ const url = articleUrl(a);
 const img = featuredSrc(a);
 const toc = headings.filter((h) => h.depth === 2);
 const more = all.filter((x) => x.id !== a.id && x.data.subcategory === d.subcategory && x.data.category === d.category).slice(0, 4);
+// Prev/next only link to pages that are live, so scheduled articles never create broken links.
+const liveUrls = new Set((await liveArticles()).map(articleUrl));
+const prev = d.prev && liveUrls.has(d.prev.href) ? d.prev : undefined;
+const next = d.next && liveUrls.has(d.next.href) ? d.next : undefined;
 const fmt = (x: Date) => x.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 const abs = (p: string) => new URL(p, SITE.url).href;
 const schema = [
@@ -80,10 +84,10 @@ const schema = [
       </div>
       <AuthorBox au={author} />
       <Newsletter />
-      {(d.prev || d.next) && (
+      {(prev || next) && (
         <div class="pn">
-          {d.prev ? <a class="card" href={d.prev.href}><span class="muted">← Previous</span><b>{d.prev.name}</b></a> : <span></span>}
-          {d.next && <a class="card r" href={d.next.href}><span class="muted">Next →</span><b>{d.next.name}</b></a>}
+          {prev ? <a class="card" href={prev.href}><span class="muted">← Previous</span><b>{prev.name}</b></a> : <span></span>}
+          {next && <a class="card r" href={next.href}><span class="muted">Next →</span><b>{next.name}</b></a>}
         </div>
       )}
       {more.length > 0 && (<><h2 class="more-h">More in {subName(d.category, d.subcategory)}</h2><ul class="more">{more.map((m) => <li><a href={articleUrl(m)}>{m.data.title}</a></li>)}</ul></>)}

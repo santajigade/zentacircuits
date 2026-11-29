@@ -1,0 +1,219 @@
+---
+title: 'NOR Gate: Truth Table, Symbol and Universal Gate'
+seoTitle: 'NOR Gate: Truth Table, Symbol, CMOS Circuit and Universal Gate'
+description: 'How a NOR gate works: symbol, truth table, Boolean expression, CMOS circuit, the 7402 IC pinout, building every other gate from NOR, and the NOR SR latch.'
+focusKeyword: 'nor gate'
+category: digital
+subcategory: gates
+author: santaji-gadepatil
+pubDate: '2026-11-30T06:00:00+05:30'
+readMinutes: 12
+simulator: nor-gate-simulator
+shortAnswer: 'A NOR gate outputs 1 only when all of its inputs are 0. If any input is 1, the output is 0. It is an OR gate followed by a NOT, written Y = (A + B)′. Like NAND, NOR is a universal gate: every digital circuit can be built from NOR gates alone.'
+featured:
+  kicker: 'Digital Electronics'
+  line1: 'NOR Gate'
+  line2: 'Truth table and universal gate'
+  art: norgate
+image:
+  alt: 'NOR gate featured image with a NOR symbol and input and output timing waveforms'
+prerequisites:
+  - name: 'OR gate'
+    href: '/digital/or-gate/'
+  - name: 'NAND gate'
+    href: '/digital/nand-gate/'
+learn:
+  - The NOR gate symbol, truth table and Boolean expression
+  - How four CMOS transistors make a NOR gate
+  - The 7402 pinout, which differs from other 74 series gates
+  - How to build NOT, OR, AND and NAND from NOR gates alone
+  - How two NOR gates make an SR latch
+interview:
+  - q: 'Why is NOR called a universal gate?'
+    a: 'Because NOT, OR and AND can all be built from NOR gates alone, and those three can express any Boolean function.'
+  - q: 'How many NOR gates are needed to make an AND gate?'
+    a: 'Three. Invert A and B with two NOR gates whose inputs are tied together, then NOR the results: (A′ + B′)′ = A · B.'
+  - q: 'How many transistors are in a CMOS 2 input NOR gate?'
+    a: 'Four: two PMOS transistors in series from VDD to the output and two NMOS transistors in parallel from the output to ground.'
+  - q: 'Why is NAND preferred over NOR inside CMOS chips?'
+    a: 'NOR puts the slower PMOS transistors in series, so they must be made much wider to switch as fast as the parallel NMOS. NAND puts the faster NMOS in series instead, giving smaller, faster gates.'
+  - q: 'What is special about the 7402 pinout?'
+    a: 'Its outputs come before its inputs on each gate, so pin 1 is 1Y and pins 2 and 3 are 1A and 1B. Most other quad 2 input gates, such as the 7400 and 7408, put the inputs first.'
+  - q: 'What does a NOR SR latch do when both S and R are 1?'
+    a: 'Both outputs go to 0, which breaks the rule that Q and Q′ are opposite. This input is called invalid or forbidden for a NOR latch.'
+faq:
+  - q: 'What is the output of a NOR gate when both inputs are 0?'
+    a: '1. That is the only input combination that gives a 1.'
+  - q: 'Which IC is a NOR gate?'
+    a: 'The 7402 family, such as the 74HC02 and 74LS02, has four 2 input NOR gates. The CD4001B is the 4000 series equivalent and the 7427 has three 3 input NOR gates.'
+  - q: 'How do you make a NOT gate from a NOR gate?'
+    a: 'Tie both inputs together, or connect one input to logic 0. The output is then the inverse of the input.'
+  - q: 'What is the difference between NOR and XNOR?'
+    a: 'NOR gives 1 only when all inputs are 0. XNOR gives 1 when the inputs are equal, so it is also 1 when both inputs are 1.'
+references:
+  - text: 'Texas Instruments, SN74HC02 Quadruple 2 Input Positive NOR Gates datasheet'
+    url: 'https://www.ti.com/lit/ds/symlink/sn74hc02.pdf'
+  - text: 'All About Circuits, Multiple Input Gates, Lessons in Electric Circuits Volume IV'
+    url: 'https://www.allaboutcircuits.com/textbook/digital/chpt-3/multiple-input-gates/'
+  - text: 'Wikipedia, NOR gate'
+    url: 'https://en.wikipedia.org/wiki/NOR_gate'
+prev:
+  name: 'OR gate'
+  href: '/digital/or-gate/'
+---
+
+import LogicSim from '../../../../components/sims/LogicSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is a NOR gate?
+
+A NOR gate is a [logic gate](/digital/logic-gates/) whose output is 1 only when all of its inputs are 0. If any input is 1, the output is 0. The name means NOT OR: it gives exactly the opposite of an [OR gate](/digital/or-gate/).
+
+NOR shares a special status with the [NAND gate](/digital/nand-gate/): it is a universal gate. Any digital circuit, from a simple alarm to a complete computer, can be built from NOR gates alone. The Apollo Guidance Computer that flew to the Moon was built almost entirely from one type of chip containing two 3 input NOR gates.
+
+## Symbol, expression and truth table
+
+<figure>
+  <img src="/images/figures/nor-gate-symbol-truth-table.webp" alt="NOR gate symbol with an inversion bubble on the output, Boolean expression Y equals A plus B inverted, with 2 input and 3 input truth tables" width="1440" height="660" loading="lazy" />
+  <figcaption>Figure 1. NOR gate symbol: an OR shape with an inversion bubble. Only the all zeros row gives 1.</figcaption>
+</figure>
+
+The NOR symbol is the OR shape with a small bubble on the output, which means the result is inverted. Its Boolean expression is:
+
+$$
+Y = \overline{A + B} = (A + B)'
+$$
+
+By De Morgan's theorem, (A + B)′ = A′ · B′. So a NOR gate is the same as an AND gate with both inputs inverted: the output is 1 when A is 0 and B is 0.
+
+| A | B | A + B | Y = (A + B)′ |
+| --- | --- | --- | --- |
+| 0 | 0 | 0 | 1 |
+| 0 | 1 | 1 | 0 |
+| 1 | 0 | 1 | 0 |
+| 1 | 1 | 1 | 0 |
+
+## NOR gate with switches
+
+<figure>
+  <img src="/images/figures/nor-gate-switch-circuit.webp" alt="NOR gate switch equivalent: battery, two push to break switches A and B in series with a lamp that goes off when either switch is pressed" width="1240" height="600" loading="lazy" />
+  <figcaption>Figure 2. Two push to break switches in series behave as a NOR gate. Pressing A or B breaks the circuit.</figcaption>
+</figure>
+
+Industrial stop circuits work the same way. Each emergency stop button has a normally closed contact, and all of them are wired in series. The machine may run only while no button is pressed, which is a NOR of the stop requests. A broken wire opens the chain as well, so the circuit fails safe.
+
+## CMOS NOR gate circuit
+
+<figure>
+  <img src="/images/figures/cmos-nor-gate-circuit.webp" alt="CMOS NOR gate transistor circuit with PMOS transistors P1 and P2 in series from VDD and NMOS transistors N1 and N2 in parallel to ground" width="1120" height="900" loading="lazy" />
+  <figcaption>Figure 3. CMOS 2 input NOR gate. The PMOS pair is in series, the NMOS pair in parallel.</figcaption>
+</figure>
+
+A CMOS NOR gate needs four transistors, the mirror image of the CMOS NAND:
+
+- If either input is 1, its NMOS transistor turns on and pulls Y to ground, while the series PMOS path is broken. Y = 0.
+- Only when both inputs are 0 do both PMOS transistors turn on, connecting Y to VDD, while both NMOS are off. Y = 1.
+
+<Callout type="insight">
+PMOS transistors conduct about two to three times worse than NMOS of the same size. Putting them in series, as NOR does, makes the rising edge slow unless the PMOS are made several times wider. That is why chip designers favour NAND, even though NOR is just as universal.
+</Callout>
+
+## The 7402 NOR gate IC
+
+<figure>
+  <img src="/images/figures/nor-gate-ic-pinout.webp" alt="7402 quad 2 input NOR gate IC pinout with outputs first: 1Y pin 1, 1A pin 2, 1B pin 3, 2Y pin 4, GND pin 7, 3A pin 8, 3B pin 9, 3Y pin 10, 4Y pin 13 and VCC pin 14" width="1120" height="720" loading="lazy" />
+  <figcaption>Figure 4. 7402 pinout. Unlike the 7400 and 7408, each gate's output comes before its inputs.</figcaption>
+</figure>
+
+The 7402 contains four 2 input NOR gates. Watch the pinout carefully: as the [SN74HC02 datasheet](https://www.ti.com/lit/ds/symlink/sn74hc02.pdf) shows, pin 1 is the output 1Y and pins 2 and 3 are its inputs, the reverse of most quad gates. Swapping a 7400 for a 7402 on the same board does not work. The 74HC02 has a typical propagation delay of 9 ns at 4.5 V. The CD4001B is the 4000 series quad NOR for supplies up to 18 V, and the 7427 holds three 3 input NOR gates.
+
+## NOR as a universal gate
+
+| Gate | How to build it with NOR | NOR gates |
+| --- | --- | --- |
+| NOT | Tie both inputs together | 1 |
+| OR | NOR followed by a NOR inverter | 2 |
+| AND | Invert each input, then NOR (De Morgan) | 3 |
+| NAND | AND from NOR, then a NOR inverter | 4 |
+| XNOR | Four NOR gates in the mirror of the NAND XOR | 4 |
+| XOR | XNOR from NOR, then a NOR inverter | 5 |
+
+Every NOR construction is the mirror of the NAND one: swap AND and OR, and the gate counts for AND and OR swap too.
+
+## NOR gate simulator
+
+The lab opens on a 2 input NOR gate. Click A and B and confirm that the LED lights only when both are 0. Switch to 3 and 4 inputs, and compare the 74HC and CD4000B delays on the timing diagram. In Build from NAND, select NOR to see how four NAND gates make it, a reminder that each universal gate can build the other.
+
+<LogicSim gate="NOR" />
+
+## NOR SR latch
+
+Connect two NOR gates so that each output feeds one input of the other, and you get the simplest memory element, the SR latch. Its inputs are S (set) and R (reset), both active high:
+
+- S = 1, R = 0 sets Q to 1.
+- S = 0, R = 1 resets Q to 0.
+- S = 0, R = 0 holds the last state: the latch remembers.
+- S = 1, R = 1 forces both outputs to 0 and is not allowed.
+
+The NAND version of the latch is the same idea with active low inputs. Both are the foundation of every flip flop and register.
+
+## Worked example
+
+<Callout type="example" title="Worked example">
+
+**Given:** only 74HC02 NOR gates are available, and you need Y = A · B
+
+**Find:** the circuit and check it for every input
+
+**Solution:**
+
+1. Gate 1 with both inputs on A gives A′
+2. Gate 2 with both inputs on B gives B′
+3. Gate 3: NOR(A′, B′) = (A′ + B′)′ = A · B by De Morgan
+4. Check: A = 1, B = 1 gives A′ = 0, B′ = 0, so gate 3 outputs 1; any 0 input makes one of A′ or B′ equal 1, so gate 3 outputs 0
+
+**Answer:** three NOR gates make an AND gate, with a worst case delay of two gate delays, about 18 ns typical for the 74HC02.
+
+</Callout>
+
+## Quick check
+
+<QuickCheck q="A 3 input NOR gate has inputs 0, 0, 0. What is the output?" options={['0', '1', 'Undefined', 'Same as inputs']} answer={1} explain="A NOR gate outputs 1 only when every input is 0, and that is the case here." />
+
+## NOR gate compared with NAND
+
+NAND and NOR are mirror images. NAND gives 0 only when all inputs are 1; NOR gives 1 only when all inputs are 0. Both are universal, both invert, and each has an SR latch built from two cross coupled gates. In CMOS, NAND has series NMOS and parallel PMOS, while NOR has series PMOS and parallel NMOS, which is what makes NAND the faster and smaller of the two.
+
+The choice between them in a design is usually practical. If the inputs and the result are naturally active high, such as several fault signals where any one must stop a machine, NOR fits. If they are active low, as with many chip select and reset lines, NAND fits. Mixing both in one design is common, and De Morgan's theorem lets you move between them on paper.
+
+## Where you meet NOR today
+
+Beyond discrete logic, the NOR idea survives in names and in structure. NOR flash memory takes its name from the way its cells connect in parallel to the bit line, like the parallel transistors in a NOR gate. That parallel layout allows any single byte to be read directly, so NOR flash holds boot code and firmware that a processor runs in place. NAND flash, with cells in series strings, packs more bits into less area and is used for bulk storage such as SSDs and memory cards.
+
+In control engineering, NOR logic appears whenever a system must be idle unless something happens. A pump may be allowed to start only when no high level, no low pressure and no motor fault is present, which is a NOR of the three fault signals.
+
+## Testing a NOR gate IC
+
+Power the 7402 from 5 V with a 100 nF capacitor across pins 14 and 7, keeping its unusual pinout in mind. Drive the inputs from switches with 10 kΩ pull down resistors and watch the output with an LED and resistor. Only both inputs low should give a high output. Tie the inputs of unused gates to ground; a floating CMOS input can drift into the undefined region and make the gate oscillate.
+
+## Design steps
+
+<Steps items={[
+  { t: 'Confirm the function', d: 'Output 1 only when every input is 0.' },
+  { t: 'Choose the part', d: '74HC02 for 2 to 6 V, 74LVC02 for 3.3 V, CD4001B up to 18 V.' },
+  { t: 'Check the pinout', d: 'The 7402 puts each output first; route the board to match.' },
+  { t: 'Use NOR for logic only when it helps', d: 'For general logic, NAND parts are usually faster.' },
+  { t: 'Tie off unused inputs', d: 'Ground unused inputs of a NOR gate.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Wiring a 7402 with the 7400 pinout.', fix: 'Pin 1 of a 7402 is an output; check the datasheet.' },
+  { m: 'Driving a NOR latch with S = R = 1.', fix: 'Avoid that input; both outputs go to 0 and the next state is unpredictable.' },
+  { m: 'Confusing NOR with XNOR.', fix: 'NOR is 0 when both inputs are 1; XNOR is 1 in that case.' },
+  { m: 'Tying unused NOR inputs high.', fix: 'A 1 on any input forces the output low; tie unused inputs to ground.' },
+]} />

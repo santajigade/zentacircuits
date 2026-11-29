@@ -1,0 +1,214 @@
+---
+title: 'OR Gate: Truth Table, Symbol, Circuit and Uses'
+seoTitle: 'OR Gate: Truth Table, Symbol, Boolean Expression and 7432 IC'
+description: 'How an OR gate works: symbol, truth table, Boolean expression, switch and diode circuits, the 7432 IC, OR from NAND gates, and real uses in alarms and control.'
+focusKeyword: 'or gate'
+category: digital
+subcategory: gates
+author: santaji-gadepatil
+pubDate: '2026-11-30T06:00:00+05:30'
+readMinutes: 12
+simulator: or-gate-simulator
+shortAnswer: 'An OR gate is a logic gate whose output is 1 when at least one of its inputs is 1. The output is 0 only when every input is 0. Its Boolean expression is Y = A + B, it behaves like switches connected in parallel, and the 7432 IC contains four 2 input OR gates.'
+featured:
+  kicker: 'Digital Electronics'
+  line1: 'OR Gate'
+  line2: 'Truth table, symbol and circuit'
+  art: orgate
+image:
+  alt: 'OR gate featured image with an OR symbol and input and output timing waveforms'
+prerequisites:
+  - name: 'Logic gates'
+    href: '/digital/logic-gates/'
+  - name: 'AND gate'
+    href: '/digital/and-gate/'
+learn:
+  - The OR gate symbol, truth table and Boolean expression
+  - How parallel switches and diodes make OR logic
+  - How the 7432 IC is wired and how fast it responds
+  - How to build OR from three NAND gates using De Morgan's theorem
+  - Where OR gates are used in alarms, interrupts and control panels
+interview:
+  - q: 'When is the output of a 2 input OR gate 0?'
+    a: 'Only when both inputs are 0. Any 1 at an input makes the output 1.'
+  - q: 'What is the difference between OR and XOR?'
+    a: 'They differ only when both inputs are 1. OR gives 1 in that case, XOR gives 0.'
+  - q: 'How do you build an OR gate from NAND gates?'
+    a: 'Invert each input with a NAND gate whose inputs are tied together, then feed both inverted signals into a third NAND gate. By De Morgan, (A′ · B′)′ = A + B. Three NAND gates in total.'
+  - q: 'How many transistors does a CMOS OR gate use?'
+    a: 'Six: a 4 transistor NOR gate followed by a 2 transistor inverter.'
+  - q: 'What is a diode OR circuit?'
+    a: 'Two or more diodes whose cathodes join at one output with a pull down resistor. The highest input, minus one diode drop, appears at the output. It is used to combine signals and to power a circuit from whichever of two supplies is higher.'
+  - q: 'How is an OR function drawn in a PLC ladder diagram?'
+    a: 'As contacts in parallel on one rung. The coil energises if any one of the parallel contacts is closed.'
+faq:
+  - q: 'What is the symbol of an OR gate?'
+    a: 'A shield or arrow shape with a curved input side and a pointed output. It looks like an XOR symbol without the extra curved line.'
+  - q: 'Which IC is an OR gate?'
+    a: 'The 7432 family, such as the 74HC32 and 74LS32, has four 2 input OR gates. The CD4071B is the 4000 series quad 2 input OR, and the CD4075B has three 3 input OR gates.'
+  - q: 'Why is it called inclusive OR?'
+    a: 'Because it includes the case where both inputs are 1. Exclusive OR, XOR, excludes that case.'
+  - q: 'Is an OR gate a universal gate?'
+    a: 'No. OR alone cannot make NOT. Only NAND and NOR are universal.'
+references:
+  - text: 'Texas Instruments, SN74HC32 Quadruple 2 Input Positive OR Gates datasheet'
+    url: 'https://www.ti.com/lit/ds/symlink/sn74hc32.pdf'
+  - text: 'All About Circuits, Multiple Input Gates, Lessons in Electric Circuits Volume IV'
+    url: 'https://www.allaboutcircuits.com/textbook/digital/chpt-3/multiple-input-gates/'
+  - text: 'Wikipedia, OR gate'
+    url: 'https://en.wikipedia.org/wiki/OR_gate'
+prev:
+  name: 'AND gate'
+  href: '/digital/and-gate/'
+next:
+  name: 'NOR gate'
+  href: '/digital/nor-gate/'
+---
+
+import LogicSim from '../../../../components/sims/LogicSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is an OR gate?
+
+An OR gate is a [logic gate](/digital/logic-gates/) that gives an output of 1 when at least one of its inputs is 1. Its output is 0 only when every input is 0. In words: the output is true if input A **or** input B, or both, is true.
+
+OR logic is everywhere a single trigger should be enough. A fire alarm sounds if any smoke detector fires. A machine stops if any emergency stop is pressed. A processor services an interrupt if any device requests one. Together with the [AND gate](/digital/and-gate/) and the NOT gate, OR completes the three basic operations of Boolean algebra.
+
+## Symbol, expression and truth table
+
+<figure>
+  <img src="/images/figures/or-gate-symbol-truth-table.webp" alt="OR gate symbol with inputs A and B and output Y, Boolean expression Y equals A plus B, with 2 input and 3 input truth tables" width="1440" height="660" loading="lazy" />
+  <figcaption>Figure 1. OR gate symbol with its 2 input and 3 input truth tables. Only the first row of each table gives 0.</figcaption>
+</figure>
+
+The OR symbol has a curved input side and a pointed output. Its Boolean expression uses a plus sign:
+
+$$
+Y = A + B
+$$
+
+The plus does not mean ordinary addition. In Boolean algebra 1 + 1 = 1, because the output can only be 1 or 0. Read the plus as "or".
+
+| A | B | Y = A + B |
+| --- | --- | --- |
+| 0 | 0 | 0 |
+| 0 | 1 | 1 |
+| 1 | 0 | 1 |
+| 1 | 1 | 1 |
+
+The OR gate is called inclusive because the last row, both inputs 1, still gives 1. The [XOR gate](/digital/xor-gate/) excludes that row and is the only change between the two.
+
+## OR gate with switches
+
+<figure>
+  <img src="/images/figures/or-gate-switch-circuit.webp" alt="OR gate switch equivalent: battery, switches A and B in parallel and a lamp Y that lights when either switch is closed" width="1240" height="600" loading="lazy" />
+  <figcaption>Figure 2. Two switches in parallel behave as an OR gate. Closing either one completes the circuit.</figcaption>
+</figure>
+
+Parallel contacts are the OR function of electrical control. A stairway light controlled from two push buttons, or a conveyor that starts from either of two stations, uses contacts in parallel. In a PLC ladder diagram, contacts drawn in parallel branches of one rung form an OR, as this explanation of [logic gates in PLC ladder logic](https://www.instrumentationblog.in/logic-gates-in-plc-ladder-logic/) shows.
+
+## How an OR gate is built electronically
+
+**Diode OR.** Two diodes with their cathodes joined and a resistor to ground make the simplest OR gate. When either input is high, its diode conducts and pulls the output high, one diode drop below the input. The same circuit, built with power diodes or Schottky diodes, lets a device run from whichever of two supplies is present, a technique called diode ORing.
+
+**CMOS.** CMOS logic builds inverting gates most easily, so a CMOS OR gate is a 4 transistor NOR gate followed by a 2 transistor inverter, six transistors in total.
+
+**From NAND gates.** By De Morgan's theorem, A + B = (A′ · B′)′. Invert each input with a NAND gate, then NAND the results. That takes three NAND gates, the minimum for OR.
+
+<Callout type="insight">
+OR and AND are mirror images. Take the AND truth table, change every 0 to 1 and every 1 to 0, and you get the OR truth table. This duality is De Morgan's theorem, and it is why one universal gate can build both.
+</Callout>
+
+## The 7432 OR gate IC
+
+<figure>
+  <img src="/images/figures/or-gate-ic-pinout.webp" alt="7432 quad 2 input OR gate IC pinout with gate 1 on pins 1 to 3, gate 2 on pins 4 to 6, GND on pin 7, gate 3 on pins 8 to 10, gate 4 on pins 11 to 13 and VCC on pin 14" width="1120" height="720" loading="lazy" />
+  <figcaption>Figure 3. Pinout of the 7432 quad 2 input OR gate.</figcaption>
+</figure>
+
+The 7432 holds four 2 input OR gates with ground on pin 7 and VCC on pin 14, the same layout as the 7400 and 7408. The [SN74HC32 datasheet](https://www.ti.com/lit/ds/symlink/sn74hc32.pdf) gives a typical propagation delay of 10 ns at 4.5 V, with a maximum of 20 ns at room temperature. For wider supplies, the CD4071B offers four 2 input OR gates and the CD4075B three 3 input OR gates, both rated up to 18 V.
+
+## Timing of an OR gate
+
+<figure>
+  <img src="/images/figures/or-gate-timing-diagram.webp" alt="Timing diagram from the simulator: inputs A and B count through all combinations and output Y is high whenever either input is high, about 10 ns after the inputs" width="1440" height="476" loading="lazy" />
+  <figcaption>Figure 4. Simulated 74HC32. Y is low only while both A and B are low.</figcaption>
+</figure>
+
+When A falls at the same moment B rises, an ideal OR gate holds its output high. A real circuit may show a brief low glitch if the two edges arrive a few nanoseconds apart. Use the input skew slider in the simulator to see the effect, and remember it whenever an OR output drives a clock or a counter input.
+
+## OR gate simulator
+
+The lab opens on a 2 input OR gate. Click the inputs or a truth table row: the LED stays lit for every row except all zeros. Change to 3 or 4 inputs to confirm the same rule, compare logic families on the timing diagram, and open Build from NAND with OR selected to see the three gate De Morgan version.
+
+<LogicSim gate="OR" />
+
+## Uses of the OR gate
+
+- **Alarm and trip circuits.** Any one sensor or fault can raise the alarm or trip the machine.
+- **Interrupt and request lines.** Several sources share one interrupt input of a microcontroller.
+- **Bit setting.** Bitwise OR forces chosen bits to 1 without touching the others.
+- **Power ORing.** Diodes or ideal diode controllers select whichever supply is present.
+- **Combining enables.** A function runs from a manual switch or an automatic signal.
+
+## Worked example
+
+<Callout type="example" title="Worked example">
+
+**Given:** a control register holds 10100000, and bits 0 and 2 must be turned on without changing the others
+
+**Find:** the mask and the new register value
+
+**Solution:**
+
+1. Mask with 1s only in the positions to set: 00000101
+2. OR each bit position: a 1 in the mask forces that bit to 1, a 0 leaves it unchanged
+3. 10100000 OR 00000101 = 10100101
+
+**Answer:** the register becomes 10100101. Bitwise OR sets bits, bitwise AND clears them, and together they control individual bits in firmware.
+
+</Callout>
+
+## Quick check
+
+<QuickCheck q="A 3 input OR gate has inputs 0, 0, 1. What is the output?" options={['0', '1', 'Undefined', '2']} answer={1} explain="Any 1 at an OR gate's input makes the output 1. There is no 2 in Boolean logic: 1 + 1 = 1." />
+
+## OR rules in Boolean algebra
+
+OR has its own short list of rules that make simplification quick. Anything ORed with 0 passes unchanged, A + 0 = A, because a 0 input has no effect. Anything ORed with 1 is 1, A + 1 = 1, because one high input is enough. A signal ORed with itself is itself, A + A = A, and a signal ORed with its own inverse is always 1, A + A′ = 1, because one of the two is always high.
+
+Like AND, OR is commutative and associative, so inputs can be swapped and grouped freely. The absorption rule is especially handy: A + A · B = A. If A is already 1, the AND term adds nothing; if A is 0, the AND term is 0 too. Spotting absorption often removes whole gates from a design.
+
+## OR, AND and XOR compared
+
+The three two input gates differ in only a few rows. AND gives 1 in one row, when both inputs are 1. OR gives 1 in three rows, whenever any input is 1. XOR gives 1 in two rows, when the inputs differ. A simple way to remember it: AND asks "are all inputs on?", OR asks "is any input on?" and XOR asks "are the inputs different?". In firmware the same three operations appear as bitwise operators: AND clears bits, OR sets bits and XOR toggles bits.
+
+## OR gate in safety circuits
+
+In industrial plants, OR logic decides when to stop rather than when to run. A conveyor trips if the left pull cord, the right pull cord or the overload relay operates. Because a broken wire in such a circuit should also cause a stop, safety circuits are usually wired fail safe: each device holds a contact closed in normal running, and the circuit trips when any contact opens. Logically that is an OR of the fault conditions, built physically as an AND of healthy signals, a direct use of De Morgan's theorem.
+
+## Testing an OR gate IC
+
+Power the chip from 5 V with a 100 nF capacitor across pins 14 and 7. Connect each input through a switch with a 10 kΩ pull down resistor and watch the output with an LED and resistor or a multimeter. Only the both low combination should give a low output. Test all four gates, and tie unused inputs to ground.
+
+## Design steps
+
+<Steps items={[
+  { t: 'List the triggers', d: 'Write every condition that alone should make the output true.' },
+  { t: 'Size the gate', d: 'Use a gate with enough inputs, or cascade 2 input gates.' },
+  { t: 'Choose the family', d: '74HC32 for 2 to 6 V, 74LVC32 for 3.3 V, CD4071B up to 18 V.' },
+  { t: 'Think fail safe', d: 'For safety trips, wire healthy signals so that a broken wire also trips.' },
+  { t: 'Tie off unused inputs', d: 'Ground unused OR inputs so they cannot float high.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Reading A + B as arithmetic addition.', fix: 'In Boolean logic 1 + 1 = 1; the plus means OR.' },
+  { m: 'Using OR where only one input may be true.', fix: 'Use XOR when both inputs true must give 0.' },
+  { m: 'Tying unused OR inputs high.', fix: 'A 1 on any input forces the output high; tie unused inputs to ground.' },
+  { m: 'Building a safety trip that ignores broken wires.', fix: 'Use normally closed contacts so an open circuit trips the system.' },
+]} />

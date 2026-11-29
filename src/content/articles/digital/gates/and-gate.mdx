@@ -1,0 +1,208 @@
+---
+title: 'AND Gate: Truth Table, Symbol, Circuit and Uses'
+seoTitle: 'AND Gate: Truth Table, Symbol, Boolean Expression and 7408 IC'
+description: 'How an AND gate works: symbol, truth table, Boolean expression, switch and transistor circuits, the 7408 IC, timing, and real uses in interlocks and masking.'
+focusKeyword: 'and gate'
+category: digital
+subcategory: gates
+author: santaji-gadepatil
+pubDate: '2026-11-30T06:00:00+05:30'
+readMinutes: 12
+simulator: and-gate-simulator
+shortAnswer: 'An AND gate is a logic gate whose output is 1 only when all of its inputs are 1. If any input is 0, the output is 0. Its Boolean expression is Y = A · B, it behaves like switches connected in series, and the 7408 IC contains four 2 input AND gates.'
+featured:
+  kicker: 'Digital Electronics'
+  line1: 'AND Gate'
+  line2: 'Truth table, symbol and circuit'
+  art: andgate
+image:
+  alt: 'AND gate featured image with an AND symbol and input and output timing waveforms'
+prerequisites:
+  - name: 'Logic gates'
+    href: '/digital/logic-gates/'
+learn:
+  - The AND gate symbol, truth table and Boolean expression
+  - How series switches, diodes and transistors make AND logic
+  - How the 7408 IC is wired and how fast it responds
+  - Why AND gates are used for enables, masks and safety interlocks
+  - How to build AND from NAND gates
+interview:
+  - q: 'What is the output of an AND gate if one input is 0?'
+    a: '0. Any single 0 at an input forces the output of an AND gate to 0, whatever the other inputs are.'
+  - q: 'Write the Boolean expression of a 3 input AND gate.'
+    a: 'Y = A · B · C. The output is 1 only for the input combination 1, 1, 1.'
+  - q: 'How do you make an AND gate from NAND gates?'
+    a: 'Feed A and B into one NAND gate, then pass its output through a second NAND gate with both inputs tied together, which acts as an inverter. Two NAND gates in total.'
+  - q: 'How many transistors does a CMOS AND gate use?'
+    a: 'Six. CMOS naturally makes inverting gates, so an AND gate is a 4 transistor NAND followed by a 2 transistor inverter.'
+  - q: 'What is the AND gate used for in a microcontroller program?'
+    a: 'Bitwise AND masks bits. ANDing a register with 00001111 keeps the lower four bits and clears the upper four, a common way to read or isolate status flags.'
+  - q: 'What does the AND gate correspond to in a relay or PLC ladder diagram?'
+    a: 'Contacts in series. The output coil energises only when every contact in the rung is closed.'
+faq:
+  - q: 'What is the symbol of an AND gate?'
+    a: 'A D shaped body with a flat input side and a round output side. Inputs enter on the flat side and the output leaves from the curved side.'
+  - q: 'Which IC is an AND gate?'
+    a: 'The 7408 family, such as the 74HC08 and 74LS08, has four 2 input AND gates. The 7411 has three 3 input AND gates and the CD4081B is the 4000 series quad 2 input AND.'
+  - q: 'Is an AND gate a universal gate?'
+    a: 'No. AND alone cannot make NOT, so it cannot build every function. Only NAND and NOR are universal.'
+  - q: 'Can an AND gate have more than two inputs?'
+    a: 'Yes. Multi input AND gates exist, and two input gates can be cascaded: (A · B) · C gives a 3 input AND.'
+references:
+  - text: 'Texas Instruments, SN74HC08 Quadruple 2 Input Positive AND Gates datasheet'
+    url: 'https://www.ti.com/lit/ds/symlink/sn74hc08.pdf'
+  - text: 'All About Circuits, Multiple Input Gates, Lessons in Electric Circuits Volume IV'
+    url: 'https://www.allaboutcircuits.com/textbook/digital/chpt-3/multiple-input-gates/'
+  - text: 'Wikipedia, AND gate'
+    url: 'https://en.wikipedia.org/wiki/AND_gate'
+prev:
+  name: 'XOR gate'
+  href: '/digital/xor-gate/'
+next:
+  name: 'OR gate'
+  href: '/digital/or-gate/'
+---
+
+import LogicSim from '../../../../components/sims/LogicSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is an AND gate?
+
+An AND gate is a [logic gate](/digital/logic-gates/) that gives an output of 1 only when every one of its inputs is 1. If even one input is 0, the output is 0. The name says it all: the output is true when input A **and** input B are true.
+
+It is the most intuitive gate to learn, because it matches everyday decisions. A machine starts only if the guard is closed and the start button is pressed. A car alarm sounds only if it is armed and a door opens. In digital systems AND gates enable and disable signals, combine conditions and mask bits, and they sit inside every adder and decoder.
+
+## Symbol, expression and truth table
+
+<figure>
+  <img src="/images/figures/and-gate-symbol-truth-table.webp" alt="AND gate symbol with inputs A and B and output Y, Boolean expression Y equals A dot B, with 2 input and 3 input truth tables" width="1440" height="660" loading="lazy" />
+  <figcaption>Figure 1. AND gate symbol with its 2 input and 3 input truth tables. Only the last row of each table gives 1.</figcaption>
+</figure>
+
+The AND symbol is a D shape: inputs enter the flat side and the output leaves the round side. Its Boolean expression uses a dot, like multiplication:
+
+$$
+Y = A \cdot B
+$$
+
+The multiplication idea is a useful memory aid. With only 0 and 1 allowed, a product is 1 only when every factor is 1, which is exactly the AND rule.
+
+| A | B | Y = A · B |
+| --- | --- | --- |
+| 0 | 0 | 0 |
+| 0 | 1 | 0 |
+| 1 | 0 | 0 |
+| 1 | 1 | 1 |
+
+A gate with n inputs has 2ⁿ rows in its truth table, and only one of them gives 1. A 3 input AND gate has 8 rows, a 4 input gate 16.
+
+## AND gate with switches
+
+<figure>
+  <img src="/images/figures/and-gate-switch-circuit.webp" alt="AND gate switch equivalent: battery, switches A and B in series and a lamp Y that lights only when both switches are closed" width="1240" height="600" loading="lazy" />
+  <figcaption>Figure 2. Two switches in series behave as an AND gate. Current reaches the lamp only when both are closed.</figcaption>
+</figure>
+
+Before transistors, AND logic was built with switches and relay contacts in series, and it still is in electrical control panels. In a PLC ladder diagram, contacts drawn in series on one rung are an AND function, as this guide to [logic gates in PLC ladder logic](https://www.instrumentationblog.in/logic-gates-in-plc-ladder-logic/) shows. Safety circuits use the same idea: a press runs only if the guard switch and both two hand buttons are closed together.
+
+## How an AND gate is built electronically
+
+**Diode resistor logic.** The simplest electronic AND gate uses two diodes and a pull up resistor. If any input is held low, its diode conducts and pulls the output low. Only when both inputs are high do both diodes turn off, letting the resistor pull the output high. It works, but the output level drops with load and it cannot drive many inputs.
+
+**CMOS.** Inside a modern chip, CMOS logic naturally produces inverting gates. A CMOS AND gate is therefore a [NAND gate](/digital/nand-gate/) of four transistors followed by an inverter of two transistors, six in all. The extra inverter is why an AND gate is slightly slower than a NAND gate in the same family.
+
+<Callout type="insight">
+Chip designers often skip the AND gate entirely. Two levels of NAND gates do the same AND then OR work with fewer transistors and less delay, so most logic inside processors is NAND based.
+</Callout>
+
+## The 7408 AND gate IC
+
+<figure>
+  <img src="/images/figures/and-gate-ic-pinout.webp" alt="7408 quad 2 input AND gate IC pinout with gate 1 on pins 1 to 3, gate 2 on pins 4 to 6, GND on pin 7, gate 3 on pins 8 to 10, gate 4 on pins 11 to 13 and VCC on pin 14" width="1120" height="720" loading="lazy" />
+  <figcaption>Figure 3. Pinout of the 7408 quad 2 input AND gate, the same layout as the 7400 NAND.</figcaption>
+</figure>
+
+The 7408 holds four independent 2 input AND gates in a 14 pin package, with ground on pin 7 and VCC on pin 14. According to the [SN74HC08 datasheet](https://www.ti.com/lit/ds/symlink/sn74hc08.pdf), the CMOS version runs from 2 V to 6 V with a typical propagation delay of 10 ns at 4.5 V and a maximum of 20 ns at room temperature. Related parts include the 7411 (three 3 input AND gates), the 7421 (two 4 input AND gates) and the CD4081B for supplies up to 18 V.
+
+## Timing of an AND gate
+
+<figure>
+  <img src="/images/figures/and-gate-timing-diagram.webp" alt="Timing diagram from the simulator: inputs A and B count through all combinations and output Y goes high only while both are high, about 10 ns after the inputs" width="1440" height="476" loading="lazy" />
+  <figcaption>Figure 4. Simulated 74HC08. Y follows A · B one propagation delay later.</figcaption>
+</figure>
+
+The output follows the inputs after a short propagation delay. In practice the AND gate's timing matters most when it gates a clock. If the enable input changes while the clock is high, the output can produce a shortened pulse, called a runt pulse, which can upset the circuit that receives it. That is why clock gating in real designs uses a latch on the enable or a dedicated clock gating cell.
+
+## AND gate simulator
+
+The lab opens on a 2 input AND gate. Click A and B, or any truth table row, and watch the LED light only on 1 and 1. Switch to 3 or 4 inputs and confirm that only the all ones row lights it. Change the logic family to compare the delay of 74LVC, 74HC and CD4000B parts on the timing diagram, and open Build from NAND, choose AND, to see the two gate NAND version.
+
+<LogicSim gate="AND" />
+
+## Uses of the AND gate
+
+- **Enable and disable.** One input carries a signal, the other acts as an enable. With the enable at 1 the signal passes; at 0 the output stays low.
+- **Bit masking.** Bitwise AND keeps chosen bits and clears the rest, used everywhere in firmware to read status flags.
+- **Safety interlocks.** All conditions must be true before a motor, heater or press can run.
+- **Address decoding.** An AND of address lines selects one memory chip or register.
+- **Arithmetic.** The carry output of a half adder is A · B.
+- **Coincidence detection.** The output marks the moments when two signals are high at the same time.
+
+## Worked example
+
+<Callout type="example" title="Worked example">
+
+**Given:** an 8 bit status register reads 10110110, and the lower four bits hold the error code
+
+**Find:** the error code using a bitwise AND mask
+
+**Solution:**
+
+1. Choose the mask 00001111, which keeps bits 0 to 3 and clears bits 4 to 7
+2. AND each bit position: 1·0, 0·0, 1·0, 1·0, 0·1, 1·1, 1·1, 0·1
+3. Result: 00000110
+4. In decimal, 0110 is 6
+
+**Answer:** the error code is 6. Each bit of the mask works like the enable input of one AND gate: a 1 lets that bit through, a 0 blocks it.
+
+</Callout>
+
+## Quick check
+
+<QuickCheck q="A 4 input AND gate has inputs 1, 1, 0, 1. What is the output?" options={['1', '0', 'Undefined', 'Depends on the logic family']} answer={1} explain="A single 0 at any input forces an AND gate's output to 0." />
+
+## AND rules in Boolean algebra
+
+A few simple rules let you simplify any expression that contains AND. Anything ANDed with 0 is 0, because a single 0 blocks the gate: A · 0 = 0. Anything ANDed with 1 passes unchanged: A · 1 = A. A signal ANDed with itself is just itself, A · A = A, and a signal ANDed with its own inverse is always 0, A · A′ = 0, because one of the two is always low.
+
+The order and grouping of inputs do not matter, so A · B = B · A and (A · B) · C = A · (B · C). That is why a 3 input AND gate can be built from two 2 input gates in any arrangement. AND also distributes over OR, A · (B + C) = A · B + A · C, which is the rule used to expand and factor logic expressions before they are reduced with a Karnaugh map.
+
+## Driving a load from an AND gate
+
+A logic output can light an indicator LED directly if the current is small. A 74HC08 output can source or sink a few milliamps, enough for a modern LED with a series resistor; size it with the [LED resistor calculator](https://zentacalculator.com/electronics/led-resistor/). For relays, motors or lamps, use the AND gate output to drive a transistor or MOSFET, and fit a flyback diode across any coil. Never connect an inductive load straight to a logic output.
+
+## Testing an AND gate IC
+
+Power the chip from 5 V with a 100 nF decoupling capacitor across pins 14 and 7. Tie each input to ground or VCC through a switch with a 10 kΩ pull down resistor, and watch the output with an LED and resistor or a multimeter. Step through all four input combinations: only both high should give a high output. Check all four gates in the package, and tie the inputs of any unused gate to ground so they cannot float.
+
+## Design steps
+
+<Steps items={[
+  { t: 'Write the condition', d: 'List every input that must be true for the output to be true.' },
+  { t: 'Choose the gate size', d: 'Use a gate with enough inputs, or cascade 2 input gates.' },
+  { t: 'Pick the family', d: '74HC08 for 2 to 6 V, 74LVC08 for 3.3 V, CD4081B for up to 18 V.' },
+  { t: 'Check the load', d: 'Use a transistor stage for anything beyond a small LED.' },
+  { t: 'Tie off unused inputs', d: 'Connect them to ground or VCC so they never float.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Using an AND gate to switch a clock without care.', fix: 'Change the enable only while the clock is low, or use a clock gating cell.' },
+  { m: 'Leaving unused inputs of a CMOS AND gate floating.', fix: 'Tie unused inputs to ground or VCC.' },
+  { m: 'Confusing AND with OR in a word problem.', fix: 'AND needs every condition true; OR needs at least one.' },
+  { m: 'Driving a relay coil straight from the gate output.', fix: 'Add a transistor driver and a flyback diode.' },
+]} />

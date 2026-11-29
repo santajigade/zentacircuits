@@ -19,7 +19,7 @@ Rules for every article. The build (`npm run build`) enforces many of them and m
    - Own sites, 2 or 3 per article where relevant: zentacalculator.com, zentaengineering.com, instrumentationblog.in, kleevme.ae, kleevusa.com. For zentacalculator.com use only URLs in `docs/zentacalculator-urls.txt`; confirm other own-site pages exist with a fetch or search.
    - High-authority sources, 2 to 4 per article: semiconductor makers' datasheets and application notes (TI, Analog Devices, NXP, Nexperia, onsemi, ST, Infineon, Microchip, Vishay and similar), standards bodies (IEEE, IEC, NIST, BIS), university and government sites (.edu, .gov, .ac.in, NPTEL), OpenStax, Wikipedia, All About Circuits. Link the exact page that supports the sentence, and fetch it first to confirm it exists. The allowed host list is in `scripts/check-content.mjs`; add a host there only if it is a genuine primary or authoritative source.
    Never link to direct competitors' tutorial pages, forums, or low-quality blogs.
-6. Internal links: 2 or 3 natural links to related ZentaCircuits articles. Set `prev` and `next` so articles in a cluster form a chain, and update the neighbouring article's `prev`/`next` to point back.
+6. Internal links: 2 or 3 natural links to related ZentaCircuits articles. In body text, link only to articles that are already live or publish at the same time; never from a live article's body to a future one (the link check would fail). `prev`/`next` may point at future articles: the page shows them only once the target is live. Set `prev` and `next` so articles in a cluster form a chain, and update the neighbouring article's `prev`/`next` to point back.
 7. Never change the slug of a published article.
 
 ## Slug and file

@@ -136,3 +136,66 @@ console.log('ok', t2.glitches);
   const tx = timing({ mode: 'gate', type: 'XOR', n: 2, tpd: 8e-9, hold: 32e-9 });
   timingSvg(tx, '2 input XOR (74HC86, tpd about 8 ns): Y is 1 when A and B differ', 'xor-gate-timing-diagram.svg', [...tx.ins, tx.out], ['A', 'B', 'Y']);
 }
+// Single gate figures for AND, OR, NOR (symbol + truth tables, switch equivalent, timing, IC pinout)
+{
+  const gateFigs = (type, slug, ic, pins, icName, tpdNs) => {
+    const G = GATES[type];
+    // Symbol and truth tables
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 330" width="1440" height="660"><rect width="720" height="330" fill="#fff"/>`;
+    const gx = 80, gy = 110, ox = gx + 70 + (G.bubble ? 10 : 0), inEnd = G.sym === 'or' ? gx + 6 : gx;
+    s += `<path d="M${gx - 40} ${gy - 16}H${inEnd}M${gx - 40} ${gy + 16}H${inEnd}M${ox} ${gy}H${ox + 36}" stroke="${K}" stroke-width="2.5"/>` + sym(G.sym, !!G.bubble, gx, gy, 64);
+    s += T(gx - 50, gy - 11, 'A', K, 15, 'end') + T(gx - 50, gy + 21, 'B', K, 15, 'end') + T(ox + 44, gy + 5, 'Y', '#BE123C', 15, 'start');
+    s += T(gx + 40, gy + 72, `Y = ${G.expr(['A', 'B'])}`, '#334155', 15, 'middle', M);
+    const rule = { AND: ['Output is 1 only when', 'all inputs are 1'], OR: ['Output is 1 when', 'any input is 1'], NOR: ['Output is 1 only when', 'all inputs are 0'] }[type];
+    s += T(gx + 40, gy + 102, rule[0], '#475569', 12) + T(gx + 40, gy + 120, rule[1], '#475569', 12);
+    const table = (x0, y0, n) => {
+      const tt = truthTable(type, n), cols = [...['A', 'B', 'C'].slice(0, n), 'Y']; let o = '';
+      cols.forEach((c, i) => (o += T(x0 + 20 + i * 40, y0, c, '#475569', 13, 'middle', M)));
+      o += `<path d="M${x0} ${y0 + 7}H${x0 + cols.length * 40}" stroke="#CBD5E1"/>`;
+      tt.forEach((r, j) => [...r.x, r.y].forEach((v, i) => (o += T(x0 + 20 + i * 40, y0 + 26 + j * 20, v, i === cols.length - 1 && v ? '#BE123C' : K, 13, 'middle', M))));
+      return o;
+    };
+    s += T(360, 40, '2 input', '#BE123C', 14, 'middle') + table(300, 64, 2) + T(560, 40, '3 input', '#BE123C', 14, 'middle') + table(480, 64, 3);
+    writeFileSync(out + `${slug}-symbol-truth-table.svg`, s + '</svg>');
+    // Switch equivalent circuit with battery and lamp
+    let w = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 300" width="1240" height="600"><rect width="620" height="300" fill="#fff"/>`;
+    const L = (d) => `<path d="${d}" fill="none" stroke="${K}" stroke-width="2.5"/>`;
+    const sw = (x, y, nc, lab) => `<circle cx="${x}" cy="${y}" r="4" fill="${K}"/><circle cx="${x + 50}" cy="${y}" r="4" fill="${K}"/>` + (nc ? L(`M${x} ${y}H${x + 50}`) + L(`M${x + 25} ${y - 26}V${y - 4}`) + L(`M${x + 15} ${y - 26}H${x + 35}`) : L(`M${x} ${y}L${x + 44} ${y - 20}`)) + T(x + 25, y + 24, lab, K, 14, 'middle');
+    const lamp = (x, y) => `<circle cx="${x}" cy="${y}" r="22" fill="#FEF3C7" stroke="${K}" stroke-width="2.5"/>` + L(`M${x - 15} ${y - 15}L${x + 15} ${y + 15}M${x + 15} ${y - 15}L${x - 15} ${y + 15}`) + T(x + 34, y + 5, 'Lamp Y', '#BE123C', 14, 'start');
+    w += L('M60 110V60H140M60 190V240H460V172M460 128V60') + `<path d="M44 110H76M52 124H68M44 138H76M52 152H68" stroke="${K}" stroke-width="2.5"/>` + L('M60 152V190') + T(30, 135, 'V', K, 14, 'end');
+    if (type === 'AND') w += sw(140, 60, false, 'A') + L('M190 60H260') + sw(260, 60, false, 'B') + L('M310 60H460');
+    if (type === 'OR') w += L('M140 60H180M180 60V30H220M180 60V100H220') + sw(220, 30, false, 'A') + sw(220, 100, false, 'B') + L('M270 30H320V100H270M320 60H460');
+    if (type === 'NOR') w += sw(140, 60, true, 'A') + L('M190 60H260') + sw(260, 60, true, 'B') + L('M310 60H460');
+    w += lamp(460, 150);
+    const note = { AND: 'Switches in series: the lamp lights only when A AND B are both closed.', OR: 'Switches in parallel: the lamp lights when A OR B (or both) is closed.', NOR: 'Push to break switches in series: pressing A OR B turns the lamp off.' }[type];
+    w += T(310, 285, note, '#475569', 12, 'middle');
+    writeFileSync(out + `${slug}-switch-circuit.svg`, w + '</svg>');
+    // Timing diagram from the engine
+    const tx = timing({ mode: 'gate', type, n: 2, tpd: tpdNs * 1e-9, hold: tpdNs * 4e-9 });
+    timingSvg(tx, `2 input ${type} (${icName}, tpd about ${tpdNs} ns): output changes one delay after the inputs`, `${slug}-timing-diagram.svg`, [...tx.ins, tx.out], ['A', 'B', 'Y']);
+    // IC pinout
+    let p = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 360" width="1120" height="720"><rect width="560" height="360" fill="#fff"/>`;
+    p += `<rect x="150" y="40" width="260" height="280" rx="10" fill="#1E293B"/><path d="M265 40a15 15 0 0 0 30 0" fill="#fff"/>` + T(280, 190, ic, '#fff', 22) + T(280, 214, `quad 2 input ${type}`, '#CBD5E1', 12);
+    pins.slice(0, 7).forEach((n, i) => { const y = 70 + i * 38; p += `<rect x="128" y="${y - 7}" width="22" height="14" fill="#94A3B8"/>` + T(120, y + 5, n, n === 'GND' ? '#2563EB' : /Y$/.test(n) ? '#BE123C' : K, 14, 'end') + T(168, y + 5, i + 1, '#94A3B8', 12, 'middle', M); });
+    pins.slice(7).forEach((n, i) => { const y = 70 + (6 - i) * 38; p += `<rect x="410" y="${y - 7}" width="22" height="14" fill="#94A3B8"/>` + T(440, y + 5, n, n === 'VCC' ? '#BE123C' : /Y$/.test(n) ? '#BE123C' : K, 14, 'start') + T(392, y + 5, i + 8, '#94A3B8', 12, 'middle', M); });
+    p += T(280, 345, `Pinout shared by the HC, HCT, LS and LVC versions. Outputs (Y) in red.`, '#475569', 12);
+    writeFileSync(out + `${slug}-ic-pinout.svg`, p + '</svg>');
+  };
+  const std = ['1A', '1B', '1Y', '2A', '2B', '2Y', 'GND', '3Y', '3A', '3B', '4Y', '4A', '4B', 'VCC'];
+  gateFigs('AND', 'and-gate', '7408', std, '74HC08', 10);
+  gateFigs('OR', 'or-gate', '7432', std, '74HC32', 10);
+  gateFigs('NOR', 'nor-gate', '7402', ['1Y', '1A', '1B', '2Y', '2A', '2B', 'GND', '3A', '3B', '3Y', '4A', '4B', '4Y', 'VCC'], '74HC02', 9);
+  // CMOS NOR: PMOS in series to VDD, NMOS in parallel to ground
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 450" width="1120" height="900"><rect width="560" height="450" fill="#fff"/>`;
+  const L = (d, w = 2.5) => `<path d="${d}" fill="none" stroke="${K}" stroke-width="${w}"/>`;
+  const fet = (x, y, pch, lab, g = -1) => L(`M${x} ${y - 28}V${y - 14}H${x + g * 20}V${y + 14}H${x}V${y + 28}`) + L(`M${x + g * 26} ${y - 16}V${y + 16}`, 3)
+    + (pch ? `<circle cx="${x + g * 33}" cy="${y}" r="6" fill="#fff" stroke="${K}" stroke-width="2.5"/>` + L(`M${x + g * 39} ${y}H${x + g * 70}`) : L(`M${x + g * 26} ${y}H${x + g * 70}`))
+    + T(x - g * 12, y + 5, lab, '#475569', 13, g < 0 ? 'start' : 'end');
+  s += L('M200 40H320') + T(260, 30, 'VDD', '#BE123C', 14, 'middle') + L('M260 40V62') + fet(260, 90, true, 'P1', -1) + L('M260 118V152') + fet(260, 180, true, 'P2', 1) + L('M260 208V250');
+  s += `<circle cx="260" cy="250" r="4" fill="${K}"/>` + L('M260 250H440') + T(452, 255, 'Y', '#BE123C', 16, 'start');
+  s += L('M190 250H330M190 250V292M330 250V292') + fet(190, 320, false, 'N1', -1) + fet(330, 320, false, 'N2', 1) + L('M190 348V372H330V348M260 372V392M226 392H294M238 402H282M250 412H270');
+  s += L('M60 90H190M100 90V320H120') + `<circle cx="100" cy="90" r="3.5" fill="${K}"/>` + T(50, 95, 'A', K, 16, 'end');
+  s += L('M330 180H480M480 180V320H400M480 180H510') + `<circle cx="480" cy="180" r="3.5" fill="${K}"/>` + T(520, 185, 'B', K, 16, 'start');
+  s += T(280, 438, 'PMOS in series pull Y high only when A and B are both 0. Either NMOS pulls Y low.', '#475569', 11);
+  writeFileSync(out + 'cmos-nor-gate-circuit.svg', s + '</svg>');
+}

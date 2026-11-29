@@ -72,6 +72,21 @@ const ART = {
 <path d="M720 380H817V340H915V380H1012V340H1110" fill="none" stroke="#A78BFA" stroke-width="4"/>
 <path d="M720 450H768V410H817V450H866V410H915V450H963V410H1012V450H1060V410H1110" fill="none" stroke="#A78BFA" stroke-width="4"/>
 <path d="M720 520H768V480H866V520H963V480H1060V520H1110" fill="none" stroke="#FBBF24" stroke-width="5"/>`,
+  andgate: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><path d="M745 170H810M745 230H810M915 200H990"/><path d="M810 150H865A50 50 0 0 1 865 250H810Z"/></g>
+<g stroke="#1E293B" stroke-width="2"><path d="M720 330V550M817 330V550M915 330V550M1012 330V550M1110 330V550"/></g>
+<path d="M720 380H817V340H915V380H1012V340H1110" fill="none" stroke="#A78BFA" stroke-width="4"/>
+<path d="M720 450H768V410H817V450H866V410H915V450H963V410H1012V450H1060V410H1110" fill="none" stroke="#A78BFA" stroke-width="4"/>
+<path d="M720 520H866V480H915V520H1060V480H1110" fill="none" stroke="#FBBF24" stroke-width="5"/>`,
+  orgate: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><path d="M745 170H822M745 230H822M930 200H990"/><path d="M810 150Q880 150 930 200Q880 250 810 250Q838 200 810 150Z"/></g>
+<g stroke="#1E293B" stroke-width="2"><path d="M720 330V550M817 330V550M915 330V550M1012 330V550M1110 330V550"/></g>
+<path d="M720 380H817V340H915V380H1012V340H1110" fill="none" stroke="#A78BFA" stroke-width="4"/>
+<path d="M720 450H768V410H817V450H866V410H915V450H963V410H1012V450H1060V410H1110" fill="none" stroke="#A78BFA" stroke-width="4"/>
+<path d="M720 520H768V480H915V520H963V480H1110" fill="none" stroke="#FBBF24" stroke-width="5"/>`,
+  norgate: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><path d="M745 170H822M745 230H822M948 200H1000"/><path d="M810 150Q880 150 930 200Q880 250 810 250Q838 200 810 150Z"/><circle cx="939" cy="200" r="9"/></g>
+<g stroke="#1E293B" stroke-width="2"><path d="M720 330V550M817 330V550M915 330V550M1012 330V550M1110 330V550"/></g>
+<path d="M720 380H817V340H915V380H1012V340H1110" fill="none" stroke="#A78BFA" stroke-width="4"/>
+<path d="M720 450H768V410H817V450H866V410H915V450H963V410H1012V450H1060V410H1110" fill="none" stroke="#A78BFA" stroke-width="4"/>
+<path d="M720 480H768V520H915V480H963V520H1110" fill="none" stroke="#FBBF24" stroke-width="5"/>`,
   generic: `<g stroke="#1E293B" stroke-width="2"><path d="M720 200H1110M720 300H1110M720 400H1110M720 500H1110M817 150V540M915 150V540M1012 150V540"/></g>
 <path d="M720 340C760 200 800 200 840 340S920 480 960 340S1040 200 1080 340L1110 380" fill="none" stroke="#22D3EE" stroke-width="5"/>
 <path d="M720 470H790V420H880V470H960V420H1040V470H1110" fill="none" stroke="#FBBF24" stroke-width="4"/>`,
