@@ -25,6 +25,8 @@ Rules for every article. The build (`npm run build`) enforces many of them and m
 ## Slug and file
 
 - The slug is the exact focus keyword from `docs/content-plan.csv`, lowercase, words joined by hyphens, apostrophes removed (de morgan's law → `de-morgans-law`). Max 40 characters and 4 words. No filler words or years.
+- Logic gate articles use the pattern `<gate>-gate-digital-electronics` (for example `/digital/and-gate-digital-electronics/`), as chosen by the owner. Other topics use the plain keyword unless the plan says otherwise. The plan's `url` column is always the final word.
+- If a published URL ever changes, add a `Redirect 301` line to `public/.htaccess`.
 - URL is `/<category>/<slug>/`. The file goes in `src/content/articles/<category>/<subcategory>/<slug>.mdx`.
 - The slug must not equal a category or subcategory slug (see `src/data/categories.ts`).
 

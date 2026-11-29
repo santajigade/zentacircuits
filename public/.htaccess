@@ -1,0 +1,5 @@
+# Permanent redirects for changed URLs. Keep this file minimal: HTTPS is handled by Hostinger.
+ErrorDocument 404 /404.html
+Redirect 301 /digital/and-gate/ https://zentacircuits.com/digital/and-gate-digital-electronics/
+Redirect 301 /digital/or-gate/ https://zentacircuits.com/digital/or-gate-digital-electronics/
+Redirect 301 /digital/nor-gate/ https://zentacircuits.com/digital/nor-gate-digital-electronics/
