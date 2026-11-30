@@ -42,18 +42,48 @@ function outputs(p, t, vC, i) {
   return { vs, vC, vR: p.R * i, vL: vs - p.R * i - vC, i };
 }
 
-/** Integrate from state s over [t0, t0 + T] with n steps. Square edges must fall on step boundaries. */
+// State space form x' = A x + B u with x = [vC, i]. The RC circuit uses only vC and the RL circuit only i.
+function stateSpace(p) {
+  if (isRC(p)) { const a = 1 / (p.R * p.C); return { A: [[-a, 0], [0, 0]], B: [a, 0] }; }
+  if (isRL(p)) return { A: [[0, 0], [0, -p.R / p.L]], B: [0, 1 / p.L] };
+  return { A: [[0, 1 / p.C], [-1 / p.L, -p.R / p.L]], B: [0, 1 / p.L] };
+}
+
+/** Matrix exponential by scaling and squaring with a Taylor series. Stable for any stiffness. */
+function expm(M) {
+  const n = M.length, norm = Math.max(...M.map((r) => r.reduce((a, x) => a + Math.abs(x), 0)));
+  const sq = Math.max(0, Math.ceil(Math.log2(norm || 1)) + 1), sc = 2 ** -sq;
+  const mul = (X, Y) => X.map((r, i) => Y[0].map((_, j) => r.reduce((a, _x, k) => a + X[i][k] * Y[k][j], 0)));
+  const As = M.map((r) => r.map((x) => x * sc));
+  let E = As.map((r, i) => r.map((_, j) => (i === j ? 1 : 0))), term = E;
+  for (let k = 1; k <= 20; k++) { term = mul(term, As).map((r) => r.map((x) => x / k)); E = E.map((r, i) => r.map((x, j) => x + term[i][j])); }
+  for (let k = 0; k < sq; k++) E = mul(E, E);
+  return E;
+}
+
+/** Exact one step propagator for input u(τ) = u0 + u1 τ over a step h: x+ = F x + G0 u0 + G1 u1. */
+function propagator(p, h) {
+  const { A, B } = stateSpace(p);
+  const M = [[A[0][0], A[0][1], B[0], 0], [A[1][0], A[1][1], B[1], 0], [0, 0, 0, 1], [0, 0, 0, 0]].map((r) => r.map((x) => x * h));
+  const E = expm(M);
+  return { F: [[E[0][0], E[0][1]], [E[1][0], E[1][1]]], G0: [E[0][2], E[1][2]], G1: [E[0][3] / h, E[1][3] / h] };
+}
+
+/**
+ * Integrate from state s over [t0, t0 + T] with n steps. Square edges must fall on step boundaries.
+ * Uses the exact discrete time solution of the linear circuit (matrix exponential), so it stays accurate and
+ * stable for any R, L and C: step and square inputs are exact, a sine is followed with a straight line per step.
+ */
 function integrate(p, s, t0, T, n, rec) {
-  let [vC, i] = s; const h = T / n;
+  let [vC, i] = s; const h = T / n, { F, G0, G1 } = propagator(p, h), sine = p.src === 'sine';
   if (rec) { const o = outputs(p, t0, vC, i); for (const k in o) rec[k].push(o[k]); rec.t.push(t0); }
   for (let k = 0; k < n; k++) {
-    // Evaluate the square wave in the middle of each step so the edge is never sampled on its discontinuity.
-    const t = t0 + k * h, tm = t + h / 2;
-    const f = (tt, a, b) => deriv(p, tt, a, b);
-    const k1 = f(t + h * 1e-9, vC, i), k2 = f(tm, vC + (h / 2) * k1[0], i + (h / 2) * k1[1]);
-    const k3 = f(tm, vC + (h / 2) * k2[0], i + (h / 2) * k2[1]), k4 = f(t + h * (1 - 1e-9), vC + h * k3[0], i + h * k3[1]);
-    vC += (h / 6) * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]);
-    i += (h / 6) * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
+    const t = t0 + k * h;
+    // Square and step: the source is constant inside a step, read in the middle so an edge is never sampled on its jump.
+    const u0 = sine ? vsrc(p, t) : vsrc(p, t + h / 2), u1 = sine ? (vsrc(p, t + h) - u0) / h : 0;
+    const a = F[0][0] * vC + F[0][1] * i + G0[0] * u0 + G1[0] * u1 * h;
+    const b = F[1][0] * vC + F[1][1] * i + G0[1] * u0 + G1[1] * u1 * h;
+    vC = a; i = b;
     if (rec) { const o = outputs(p, t + h, vC, i); if (isRC(p)) o.i = o.vR / p.R; for (const kk in o) rec[kk].push(o[kk]); rec.t.push(t + h); }
   }
   return [vC, i];

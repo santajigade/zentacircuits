@@ -121,7 +121,11 @@ export function accuracy(p0) {
     rows.push(row('V dc (approx.)', vdc, s.vdc, 'V', ok ? 2 : 100, ok ? '' : 'large ripple'));
     rows.push(row('Ripple p-p (approx.)', dv, s.ripple, 'V', ok ? 15 : 100, ok ? '' : 'large ripple'));
   }
-  rows.push(row('Peak inverse voltage', p.topo === 'bridge' ? Vm : p.topo === 'ct' || p.C > 0 ? 2 * Vm : Vm, s.piv, 'V', 5));
+  // Half wave with a capacitor: the reverse diode sees Vm plus what is left on C half a cycle after the peak,
+  // Vm × e^(−1 / (2fRC)) (decay from the peak). It tends to 2Vm only when the ripple is small.
+  const ReqP = p.zen ? s.vdc / Math.max(1e-12, s.idAvg) : p.R;
+  const pivTh = p.topo === 'bridge' ? Vm : p.topo === 'ct' ? 2 * Vm : p.C > 0 ? Vm * (1 + Math.exp(-1 / (2 * p.f * ReqP * p.C))) : Vm;
+  rows.push(row(p.topo === 'half' && p.C > 0 ? 'Peak inverse voltage, Vm(1 + e^(−1/2fRC))' : 'Peak inverse voltage', pivTh, s.piv, 'V', 5));
   if (p.zen && s.regulated) {
     const vin = s.vdc, vz = (vin / p.rser + p.vz / p.rz) / (1 / p.rser + 1 / p.rz + 1 / p.R);
     rows.push(row('Zener output', vz, s.vz, 'V', 0.2));

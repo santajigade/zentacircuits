@@ -76,15 +76,10 @@ const parts = [
 </section>
 
 <script>
+  import { fmtSI } from '../../sim/format.js';
   import { steadyState, startup, accuracy, theory } from '../../sim/buck.js';
 
-  const fmt = (v: number, unit = '') => {
-    if (!isFinite(v)) return 'n/a';
-    const a = Math.abs(v);
-    const pre = a === 0 ? ['', 1] : a >= 1e6 ? ['M', 1e-6] : a >= 1e3 ? ['k', 1e-3] : a >= 1 ? ['', 1] : a >= 1e-3 ? ['m', 1e3] : a >= 1e-6 ? ['µ', 1e6] : ['n', 1e9];
-    const x = v * (pre[1] as number);
-    return `${Math.abs(x) >= 100 ? x.toFixed(1) : Math.abs(x) >= 10 ? x.toFixed(2) : x.toFixed(3)} ${pre[0]}${unit}`.trim();
-  };
+  const fmt = (v: number, unit = '') => fmtSI(v, unit, 0);
 
   document.querySelectorAll<HTMLElement>('[data-buck-sim]').forEach((root) => {
     const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;

@@ -84,6 +84,17 @@ MDX imports use `'../../../../components/...'`.
 - Where the plan says Extend or New, build it in that run before writing. A lab must be deep: several parameters, a multi-channel scope or plot with draggable cursors, readouts, a "Theory vs simulated" table that checks the simulation against textbook formulas, CSV export, copy link (URL hash), full screen, works on mobile. Copy the style block and patterns from an existing lab.
 - Engines are plain JS in `src/sim/` shared with Node. Add accuracy cases to `scripts/test-sims.mjs` for every new mode; they must pass with tight tolerances.
 
+### Simulator correctness gate (mandatory, no exceptions)
+
+A simulator ships only when all of these pass. If one cannot be made to pass, do not publish the article that day.
+
+1. **Physics against theory.** `scripts/test-sims.mjs` has cases for every mode at typical values, at small and large values, and a corner sweep over the extremes of every slider (like the RLC lab sweep) that proves every output stays finite and physically bounded. Theory formulas must be the right ones for the case shown (for example the half wave PIV with ripple is Vm(1 + e^(−1/2fRC)), not 2Vm).
+2. **Stable numerics.** Linear circuits use an exact or unconditionally stable method (matrix exponential, implicit or analytic), never a plain explicit step that can blow up at extreme R, L or C. Nonlinear circuits use step control or substeps proven by the corner sweep.
+3. **Every control does something visible.** Each slider, checkbox and option button must change the plot, a readout or a table on at least one tab. A control that only applies in some modes is disabled with a tooltip in the others, or switches to the tab where it acts. Plots keep fixed axes (or stepped 1, 2, 5 scales) so a change moves the curve, not just the axis labels.
+4. **Numbers read correctly.** Use the shared formatter `fmtSI` from `src/sim/format.js` for every number. No NaN, undefined, Infinity or "1000.0 m" style values anywhere, and no words in labels that read like software errors.
+5. **Browser test.** Run `npm run test:ui` (or `PREVIEW=1 npx astro build` then `node scripts/test-sim-ui.mjs`). It loads every simulator page on desktop and phone, moves every control to its extremes, and fails on page errors, blank plots, controls with no effect, bad numbers, failing theory rows and sideways scrolling on a phone. It must report all pages passed.
+6. **Look at it.** Screenshot each new or changed simulator on desktop and at 390 px width and look at every screenshot: labels not clipped or overlapping, legends readable, nothing cut off.
+
 ## Figures
 
 - Save as SVG in `public/images/figures/<slug>-<what>.svg`. The build converts them to WebP. Reference the `.webp` path with `width` and `height` equal to twice the SVG viewBox size, plus descriptive `alt` and a `figcaption` starting `Figure N.`
@@ -93,6 +104,6 @@ MDX imports use `'../../../../components/...'`.
 ## Before pushing
 
 1. `npm run build` passes (content check, simulator tests, featured images, link check).
-2. Preview with `npx astro preview` and take Playwright screenshots of each new simulator and figure; there must be no page errors.
+2. Run `npm run test:ui`; every simulator page must pass. Then preview with `npx astro preview`, take Playwright screenshots of each new simulator and figure and look at them; there must be no page errors.
 3. Update `docs/content-plan.csv` status to `published` for the rows done.
 4. Commit with a clear message and push to `main`. The push deploys the site; confirm the GitHub Actions run succeeded.

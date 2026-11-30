@@ -16,6 +16,8 @@ const rcases = [
   { name: 'Centre tap, resistive load', p: { ...R0, topo: 'ct', C: 0 } },
   { name: 'Bridge, resistive load', p: { ...R0, topo: 'bridge', C: 0 } },
   { name: 'Half wave, 4700 µF, 1 kΩ', p: { ...R0, topo: 'half', C: 4700e-6, R: 1000 } },
+  { name: 'Half wave, 470 µF, 100 Ω (PIV with ripple)', p: { ...R0, topo: 'half', C: 470e-6, R: 100 } },
+  { name: 'Half wave, 47 µF, 100 Ω (heavy ripple)', p: { ...R0, topo: 'half', C: 47e-6, R: 100 } },
   { name: 'Centre tap, 2200 µF, 200 Ω', p: { ...R0, topo: 'ct', C: 2200e-6, R: 200 } },
   { name: 'Bridge, 1000 µF, 100 Ω', p: { ...R0, topo: 'bridge', C: 1000e-6, R: 100 } },
   { name: 'Bridge with 9.1 V Zener regulator', p: { ...R0, C: 470e-6, zen: true, rser: 100, R: 220 } },
@@ -45,12 +47,28 @@ const lcases = [
   { name: 'RL high pass, sine, V L', p: { ...L0, circ: 'rl', R: 100, L: 10e-3, src: 'sine', fsrc: 500, out: 'vL' } },
   { name: 'RLC band pass, sine at f0, V R', p: { ...L0, R: 20, src: 'sine', fsrc: 1591.549, out: 'vR' } },
   { name: 'RLC band pass Q = 1, sine 5 kHz, V R', p: { ...L0, R: 100, src: 'sine', fsrc: 5000, out: 'vR' } },
+  { name: 'Stiff: RLC R = 1 MΩ, sine at 1.59 kHz, V R', p: { ...L0, R: 1e6, src: 'sine', fsrc: 1591.549, out: 'vR' } },
+  { name: 'Stiff: RC τ = 1 ns, sine 10 Hz', p: { ...L0, circ: 'rc', R: 1, C: 1e-9, src: 'sine', fsrc: 10, out: 'vR' } },
+  { name: 'Stiff: RL τ = 1 ps, sine 100 kHz', p: { ...L0, circ: 'rl', R: 1e6, L: 1e-6, src: 'sine', fsrc: 100000, out: 'vL' } },
 ];
 for (const c of lcases) {
   for (const r of rlc.accuracy(c.p).rows) {
     console.log(`${r.pass ? 'PASS' : 'FAIL'}  ${c.name}  ${r.name}: theory ${r.theory.toPrecision(6)} ${r.unit}, sim ${r.sim.toPrecision(6)} ${r.unit}, error ${r.err.toFixed(4)}% (limit ${r.tol}%)`);
     if (!r.pass) fail++;
   }
+}
+// Every corner of the RLC lab's sliders, every circuit and source: the time response must stay finite and bounded.
+{
+  const Rs = [1, 1e6], Ls = [1e-6, 1], Cs = [1e-9, 1e-3], fs = [10, 100000];
+  let n = 0, bad = 0;
+  for (const circ of ['rc', 'rl', 'rlc']) for (const src of ['step', 'square', 'sine']) for (const R of Rs) for (const L of Ls) for (const C of Cs) for (const fsrc of fs) for (const rest of [false, true]) {
+    const p = { ...L0, circ, src, R, L, C, fsrc, rest }, rec = rlc.timeResponse(p).rec; n++;
+    // A passive RLC circuit can at most double a step (overshoot below 100%) and Q times a sine at resonance.
+    const lim = 2.01 * p.V * Math.max(1, rlc.params(p).Q || 1) + 1e-9;
+    const ok = ['vs', 'vC', 'vR', 'vL', 'i'].every((k) => rec[k].every((v) => Number.isFinite(v) && (k === 'i' || Math.abs(v) <= lim)));
+    if (!ok) { bad++; console.log(`FAIL  RLC corner ${circ} ${src} R=${R} L=${L} C=${C} f=${fsrc} rest=${rest}: non finite or out of range value`); }
+  }
+  console.log(`${bad ? 'FAIL' : 'PASS'}  RLC lab corner sweep: ${n} combinations, ${bad} bad`); fail += bad;
 }
 import * as logic from '../src/sim/logic.js';
 for (const g of Object.keys(logic.GATES)) for (const n of logic.GATES[g].n) for (const fam of ['74HC', 'CD4000B']) {
@@ -89,3 +107,13 @@ for (const c of cases) {
 }
 if (fail) { console.error(`\nSimulator tests failed: ${fail}`); process.exit(1); }
 console.log('\nSimulator tests: all passed.');
+
+// Shared number formatter used by every simulator readout.
+{
+  const { fmtSI } = await import('../src/sim/format.js');
+  const cases = [[0.99999e-3, 'A', '1.000 mA'], [999.96, 'Hz', '1.000 kHz'], [1591.549, 'Hz', '1.592 kHz'], [0.0471, 'F', '47.10 mF'], [-12.3456, 'V', '-12.35 V'], [2.2e-9, 'F', '2.200 nF'], [0, 'V', '0.000 V'], [NaN, 'V', 'n/a'], [4.7e-13, 'F', '0.470 pF']];
+  let bad = 0;
+  for (const [v, u, want] of cases) { const got = fmtSI(v, u); if (got !== want) { bad++; console.log(`FAIL  fmtSI(${v}, ${u}) = "${got}", expected "${want}"`); } }
+  console.log(`${bad ? 'FAIL' : 'PASS'}  number formatter: ${cases.length} cases`);
+  if (bad) { console.error('Simulator tests failed.'); process.exit(1); }
+}

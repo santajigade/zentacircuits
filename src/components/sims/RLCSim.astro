@@ -69,16 +69,10 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
 </section>
 
 <script>
+  import { fmtSI } from '../../sim/format.js';
   import { timeResponse, sweep, accuracy, params, H, mag, phase } from '../../sim/rlc.js';
 
-  const fmt = (v: number, unit = '') => {
-    if (!isFinite(v)) return 'n/a';
-    if (Math.abs(v) < 1e-12) v = 0;
-    const a = Math.abs(v);
-    const pre = a === 0 ? ['', 1] : a >= 1e6 ? ['M', 1e-6] : a >= 1e3 ? ['k', 1e-3] : a >= 1 ? ['', 1] : a >= 1e-3 ? ['m', 1e3] : a >= 1e-6 ? ['µ', 1e6] : ['n', 1e9];
-    const x = v * (pre[1] as number);
-    return `${Math.abs(x) >= 100 ? x.toFixed(1) : Math.abs(x) >= 10 ? x.toFixed(2) : x.toFixed(3)} ${pre[0]}${unit}`.trim();
-  };
+  const fmt = (v: number, unit = '') => fmtSI(v, unit, 1e-12);
   const COL: Record<string, string> = { vs: '#A78BFA', vC: '#F472B6', vR: '#34D399', vL: '#FBBF24', i: '#22D3EE' };
 
   document.querySelectorAll<HTMLElement>('[data-rlc-sim]').forEach((root) => {
@@ -226,6 +220,8 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
       $$<HTMLElement>('[data-needc]').forEach((e) => (e.style.display = p.circ === 'rl' ? 'none' : ''));
       if (p.circ === 'rc' && st.out === 'vL') { st.out = 'vC'; return run(); }
       if (p.circ === 'rl' && st.out === 'vC') { st.out = 'vR'; return run(); }
+      const restBox = root.querySelector<HTMLInputElement>('input[data-k="rest"]')!; restBox.disabled = st.src === 'step'; restBox.closest('label')!.style.opacity = st.src === 'step' ? '0.45' : '';
+      restBox.closest('label')!.title = st.src === 'step' ? 'A step always starts from rest. Choose Square or Sine to use this.' : '';
       $('[data-mode]').textContent = c.type;
       if (tab === 'time') rec = timeResponse(p).rec;
       else {

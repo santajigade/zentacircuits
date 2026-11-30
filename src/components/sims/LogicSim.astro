@@ -57,16 +57,10 @@ const name = mode === 'nand' ? 'NAND gate lab' : 'Logic gate lab';
 </section>
 
 <script>
+  import { fmtSI } from '../../sim/format.js';
   import { GATES, NAMES, FAMILIES, NAND_NETS, MIN_NANDS, margins, evalGate, evalNet, truthTable, timing, depth, accuracy } from '../../sim/logic.js';
 
-  const fmt = (v: number, unit = '') => {
-    if (!isFinite(v)) return 'n/a';
-    if (Math.abs(v) < 1e-15) v = 0;
-    const a = Math.abs(v);
-    const pre = a === 0 ? ['', 1] : a >= 1e6 ? ['M', 1e-6] : a >= 1e3 ? ['k', 1e-3] : a >= 1 ? ['', 1] : a >= 1e-3 ? ['m', 1e3] : a >= 1e-6 ? ['µ', 1e6] : ['n', 1e9];
-    const x = v * (pre[1] as number);
-    return `${Math.abs(x) >= 100 ? x.toFixed(1) : Math.abs(x) >= 10 ? x.toFixed(2) : x.toFixed(3)} ${pre[0]}${unit}`.trim();
-  };
+  const fmt = (v: number, unit = '') => fmtSI(v, unit, 1e-15);
   const HI = '#FB7185', LO = '#475569', W = '#E2E8F0';
 
   // Gate symbol path centred on (x, y), body width 70, height h, output at x + 70 (+10 with bubble).
@@ -168,7 +162,7 @@ const name = mode === 'nand' ? 'NAND gate lab' : 'Logic gate lab';
       let s = `<rect x="40" y="${Y(f.vcc)}" width="90" height="${H}" fill="#111c2e" stroke="#334155"/><rect x="200" y="${Y(f.vcc)}" width="90" height="${H}" fill="#111c2e" stroke="#334155"/>`;
       s += `<rect x="40" y="${Y(f.vcc)}" width="90" height="${Y(f.voh) - Y(f.vcc)}" fill="#4c0519"/><rect x="40" y="${Y(f.vol)}" width="90" height="${Y(0) - Y(f.vol)}" fill="#1e3a5f"/>`;
       s += `<rect x="200" y="${Y(f.vcc)}" width="90" height="${Y(f.vih) - Y(f.vcc)}" fill="#4c0519"/><rect x="200" y="${Y(f.vil)}" width="90" height="${Y(0) - Y(f.vil)}" fill="#1e3a5f"/>`;
-      s += `<rect x="200" y="${Y(f.vih)}" width="90" height="${Y(f.vil) - Y(f.vih)}" fill="#3f2d0a"/>${label(245, (Y(f.vih) + Y(f.vil)) / 2 + 4, 'undefined', '#FBBF24', 'middle', 10)}`;
+      s += `<rect x="200" y="${Y(f.vih)}" width="90" height="${Y(f.vil) - Y(f.vih)}" fill="#3f2d0a"/>${label(245, (Y(f.vih) + Y(f.vil)) / 2 + 4, 'indeterminate', '#FBBF24', 'middle', 10)}`;
       s += `<path d="M130 ${Y(f.voh)}H200M130 ${Y(f.vol)}H200" stroke="#64748B" stroke-dasharray="3 3"/>`;
       s += label(85, 12, 'Output', '#94A3B8', 'middle', 11) + label(245, 12, 'Input', '#94A3B8', 'middle', 11);
       s += label(36, Y(f.voh) + 4, `VOH ${f.voh}`, '#FDA4AF', 'end', 10) + label(36, Y(f.vol) + 4, `VOL ${f.vol}`, '#93C5FD', 'end', 10);
