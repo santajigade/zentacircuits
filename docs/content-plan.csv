@@ -8,36 +8,36 @@ date,focus_keyword,url,category,subcategory,simulator,lab,notes,status
 2026-11-30,low pass filter,/analog/low-pass-filter/,analog,filters,RC / RL / RLC lab,Ready,"RC and RL versions, Bode plot",published
 2026-11-30,high pass filter,/analog/high-pass-filter/,analog,filters,RC / RL / RLC lab,Ready,,published
 2026-11-30,band pass filter,/analog/band-pass-filter/,analog,filters,RC / RL / RLC lab,Ready,"Series RLC, output across R",published
-2026-12-02,ohms law,/basics/ohms-law/,basics,laws,DC circuit lab,New,Biggest keyword. Build the DC circuit lab in this run,planned
-2026-12-02,voltage divider,/basics/voltage-divider/,basics,network-analysis,DC circuit lab,New,"High KD, needs best-in-class depth",planned
-2026-12-02,series and parallel circuits,/basics/series-and-parallel-circuits/,basics,network-analysis,DC circuit lab,New,,planned
-2026-12-03,thevenin's theorem,/basics/thevenins-theorem/,basics,theorems,DC circuit lab,Extend,,planned
-2026-12-03,superposition theorem,/basics/superposition-theorem/,basics,theorems,DC circuit lab,Extend,,planned
-2026-12-03,kirchhoff's law,/basics/kirchhoffs-law/,basics,laws,DC circuit lab,Extend,Cover KCL and KVL,planned
-2026-12-04,bridge rectifier,/analog/bridge-rectifier/,analog,diode-circuits,Rectifier lab,Ready,Trim the bridge part of the full wave article and cross-link both ways,planned
-2026-12-04,voltage multiplier,/analog/voltage-multiplier/,analog,diode-circuits,Rectifier lab,Extend,Add voltage doubler mode to the rectifier engine,planned
-2026-12-04,schottky diode,/components/schottky-diode/,components,diodes,Rectifier lab,Ready,Compare 0.3 V vs 0.7 V diode losses,planned
-2026-12-05,diode,/components/diode/,components,diodes,Diode I-V lab,New,Pillar page linking all diode articles. Build the diode I-V lab in this run,planned
-2026-12-05,light emitting diode,/components/light-emitting-diode/,components,diodes,Diode I-V lab,New,Link the LED resistor calculator,planned
-2026-12-05,photodiode,/components/photodiode/,components,diodes,Diode I-V lab,New,Industrial sensing angle,planned
-2026-12-06,op amp,/analog/op-amp/,analog,op-amp-circuits,Op amp lab,New,Pillar page. Build the op amp lab in this run,planned
-2026-12-06,inverting amplifier,/analog/inverting-amplifier/,analog,op-amp-circuits,Op amp lab,New,,planned
-2026-12-06,non inverting amplifier,/analog/non-inverting-amplifier/,analog,op-amp-circuits,Op amp lab,New,,planned
-2026-12-07,voltage follower,/analog/voltage-follower/,analog,op-amp-circuits,Op amp lab,Ready,,planned
-2026-12-07,summing amplifier,/analog/summing-amplifier/,analog,op-amp-circuits,Op amp lab,Ready,,planned
-2026-12-07,differential amplifier,/analog/differential-amplifier/,analog,op-amp-circuits,Op amp lab,Ready,"Link instrumentation, 4 to 20 mA",planned
-2026-12-08,schmitt trigger,/analog/schmitt-trigger/,analog,op-amp-circuits,Op amp lab,Extend,Add hysteresis mode,planned
-2026-12-08,comparator circuit,/analog/comparator-circuit/,analog,op-amp-circuits,Op amp lab,Extend,,planned
-2026-12-08,op amp integrator,/analog/op-amp-integrator/,analog,op-amp-circuits,Op amp lab,Extend,,planned
-2026-12-09,buck boost converter,/power-electronics/buck-boost-converter/,power-electronics,dc-dc-converters,DC-DC lab,Extend,Add buck-boost topology to src/sim/buck.js with tests,planned
-2026-12-09,flyback converter,/power-electronics/flyback-converter/,power-electronics,smps,DC-DC lab,Extend,Buck-boost plus turns ratio,planned
-2026-12-09,pulse width modulation,/power-electronics/pulse-width-modulation/,power-electronics,dc-dc-converters,DC-DC lab,Ready,"Full form in URL, PWM in title. Link PWM duty cycle calculator",planned
-2026-12-10,flip flop,/digital/flip-flop/,digital,sequential,Sequential logic lab,New,Pillar page. Build the sequential logic lab in this run,planned
-2026-12-10,sr flip flop,/digital/sr-flip-flop/,digital,sequential,Sequential logic lab,New,Cover SR latch too,planned
-2026-12-10,d flip flop,/digital/d-flip-flop/,digital,sequential,Sequential logic lab,New,,planned
-2026-12-11,jk flip flop,/digital/jk-flip-flop/,digital,sequential,Sequential logic lab,Ready,,planned
-2026-12-11,shift register,/digital/shift-register/,digital,counters-registers,Sequential logic lab,Ready,,planned
-2026-12-11,binary counter,/digital/binary-counter/,digital,counters-registers,Sequential logic lab,Ready,,planned
-2026-12-12,half adder,/digital/half-adder/,digital,combinational,Logic lab,Extend,Add adder mode to the logic lab,planned
-2026-12-12,full adder,/digital/full-adder/,digital,combinational,Logic lab,Extend,,planned
-2026-12-12,multiplexer,/digital/multiplexer/,digital,combinational,Logic lab,Extend,,planned
+2026-12-01,ohms law,/basics/ohms-law/,basics,laws,DC circuit lab,New,Biggest keyword. Build the DC circuit lab in this run,planned
+2026-12-01,voltage divider,/basics/voltage-divider/,basics,network-analysis,DC circuit lab,New,"High KD, needs best-in-class depth",planned
+2026-12-01,series and parallel circuits,/basics/series-and-parallel-circuits/,basics,network-analysis,DC circuit lab,New,,planned
+2026-12-02,thevenin's theorem,/basics/thevenins-theorem/,basics,theorems,DC circuit lab,Extend,,planned
+2026-12-02,superposition theorem,/basics/superposition-theorem/,basics,theorems,DC circuit lab,Extend,,planned
+2026-12-02,kirchhoff's law,/basics/kirchhoffs-law/,basics,laws,DC circuit lab,Extend,Cover KCL and KVL,planned
+2026-12-03,bridge rectifier,/analog/bridge-rectifier/,analog,diode-circuits,Rectifier lab,Ready,Trim the bridge part of the full wave article and cross-link both ways,planned
+2026-12-03,voltage multiplier,/analog/voltage-multiplier/,analog,diode-circuits,Rectifier lab,Extend,Add voltage doubler mode to the rectifier engine,planned
+2026-12-03,schottky diode,/components/schottky-diode/,components,diodes,Rectifier lab,Ready,Compare 0.3 V vs 0.7 V diode losses,planned
+2026-12-04,diode,/components/diode/,components,diodes,Diode I-V lab,New,Pillar page linking all diode articles. Build the diode I-V lab in this run,planned
+2026-12-04,light emitting diode,/components/light-emitting-diode/,components,diodes,Diode I-V lab,New,Link the LED resistor calculator,planned
+2026-12-04,photodiode,/components/photodiode/,components,diodes,Diode I-V lab,New,Industrial sensing angle,planned
+2026-12-05,op amp,/analog/op-amp/,analog,op-amp-circuits,Op amp lab,New,Pillar page. Build the op amp lab in this run,planned
+2026-12-05,inverting amplifier,/analog/inverting-amplifier/,analog,op-amp-circuits,Op amp lab,New,,planned
+2026-12-05,non inverting amplifier,/analog/non-inverting-amplifier/,analog,op-amp-circuits,Op amp lab,New,,planned
+2026-12-06,voltage follower,/analog/voltage-follower/,analog,op-amp-circuits,Op amp lab,Ready,,planned
+2026-12-06,summing amplifier,/analog/summing-amplifier/,analog,op-amp-circuits,Op amp lab,Ready,,planned
+2026-12-06,differential amplifier,/analog/differential-amplifier/,analog,op-amp-circuits,Op amp lab,Ready,"Link instrumentation, 4 to 20 mA",planned
+2026-12-07,schmitt trigger,/analog/schmitt-trigger/,analog,op-amp-circuits,Op amp lab,Extend,Add hysteresis mode,planned
+2026-12-07,comparator circuit,/analog/comparator-circuit/,analog,op-amp-circuits,Op amp lab,Extend,,planned
+2026-12-07,op amp integrator,/analog/op-amp-integrator/,analog,op-amp-circuits,Op amp lab,Extend,,planned
+2026-12-08,buck boost converter,/power-electronics/buck-boost-converter/,power-electronics,dc-dc-converters,DC-DC lab,Extend,Add buck-boost topology to src/sim/buck.js with tests,planned
+2026-12-08,flyback converter,/power-electronics/flyback-converter/,power-electronics,smps,DC-DC lab,Extend,Buck-boost plus turns ratio,planned
+2026-12-08,pulse width modulation,/power-electronics/pulse-width-modulation/,power-electronics,dc-dc-converters,DC-DC lab,Ready,"Full form in URL, PWM in title. Link PWM duty cycle calculator",planned
+2026-12-09,flip flop,/digital/flip-flop/,digital,sequential,Sequential logic lab,New,Pillar page. Build the sequential logic lab in this run,planned
+2026-12-09,sr flip flop,/digital/sr-flip-flop/,digital,sequential,Sequential logic lab,New,Cover SR latch too,planned
+2026-12-09,d flip flop,/digital/d-flip-flop/,digital,sequential,Sequential logic lab,New,,planned
+2026-12-10,jk flip flop,/digital/jk-flip-flop/,digital,sequential,Sequential logic lab,Ready,,planned
+2026-12-10,shift register,/digital/shift-register/,digital,counters-registers,Sequential logic lab,Ready,,planned
+2026-12-10,binary counter,/digital/binary-counter/,digital,counters-registers,Sequential logic lab,Ready,,planned
+2026-12-11,half adder,/digital/half-adder/,digital,combinational,Logic lab,Extend,Add adder mode to the logic lab,planned
+2026-12-11,full adder,/digital/full-adder/,digital,combinational,Logic lab,Extend,,planned
+2026-12-11,multiplexer,/digital/multiplexer/,digital,combinational,Logic lab,Extend,,planned
