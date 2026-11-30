@@ -49,7 +49,7 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
         <label style="--c:#FBBF24" data-rlc><input type="checkbox" data-ch="vL" /> V L</label>
         <label style="--c:#22D3EE"><input type="checkbox" data-ch="i" checked /> Current</label>
       </div>
-      <div class="chs" data-fchs hidden><span style="color:#F472B6">Gain</span><span style="color:#22D3EE">Phase</span><span style="color:#94A3B8">Dashed: −3 dB and fc or f0</span></div>
+      <div class="chs" data-fchs hidden><span style="color:#F472B6">Gain</span><span style="color:#22D3EE">Phase</span><span style="color:#94A3B8">Dashed: −3 dB and fc or f0</span><span style="color:#C4B5FD">Dotted: source frequency</span></div>
       <canvas class="scope" aria-label="Oscilloscope and Bode plot view of the RC or RLC circuit" role="img"></canvas>
       <p class="hint" data-hint></p>
       <div class="reads" data-reads></div>
@@ -91,7 +91,7 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
     const st = { ...def };
     let tab: 'time' | 'freq' = root.dataset.tab0 === 'freq' ? 'freq' : 'time';
     let cur = tab === 'time' ? [0.2, 0.45] : [0.5, 0.5];
-    let rec: any = null, bode: any = null;
+    let rec: any = null, bode: any = null, win: number[] | null = null, winCirc = '';
 
     const valOf = (el: HTMLInputElement) => (el.type === 'checkbox' ? el.checked : el.dataset.scale === 'list' ? JSON.parse(el.dataset.list!)[+el.value] : +el.value);
     const P = () => { const p: any = { ...st }; inputs.forEach((el) => (p[el.dataset.k!] = valOf(el))); return p; };
@@ -126,7 +126,9 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
         let mn = 0, mx = 0;
         b.keys.forEach((k) => { for (const v of rec[k]) { if (v < mn) mn = v; if (v > mx) mx = v; } });
         if (mx - mn < 1e-12) { mx += 1e-3; mn -= 1e-3; }
-        const pad = (mx - mn) * 0.08, lo = mn - pad, hi = mx + pad, Y = (v: number) => y0 + 6 + (1 - (v - lo) / (hi - lo)) * (bh - 12);
+        const nice = (v: number) => { if (v <= 0) return 0; const e = 10 ** Math.floor(Math.log10(v)), m = v / e; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * e; };
+        const top2 = nice(Math.max(Math.abs(mx), Math.abs(mn)) * 1.02); if (mx > 0) mx = top2; if (mn < -1e-12) mn = -top2;
+        const pad = (mx - mn) * 0.04, lo = mn - pad, hi = mx + pad, Y = (v: number) => y0 + 6 + (1 - (v - lo) / (hi - lo)) * (bh - 12);
         grid(left, y0, pw, bh);
         ctx.strokeStyle = '#334155'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(left, Y(0)); ctx.lineTo(left + pw, Y(0)); ctx.stroke(); ctx.setLineDash([]);
         const stepI = Math.max(1, Math.floor(n / (pw * 2)));
@@ -171,6 +173,10 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
       ctx.fillStyle = '#64748B'; ctx.textAlign = 'center';
       const dstep = pw / (lf1 - lf0) < 70 ? 2 : 1;
       for (let d = Math.ceil(lf0); d <= Math.floor(lf1); d += dstep) ctx.fillText(fmt(10 ** d, 'Hz'), X(10 ** d), H - 6);
+      if (p.fsrc >= bode.f[0] && p.fsrc <= bode.f[n - 1]) {
+        const xs = X(p.fsrc); ctx.strokeStyle = '#A78BFA'; ctx.lineWidth = 1.5; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(xs, top); ctx.lineTo(xs, H - bottom); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = '#C4B5FD'; ctx.textAlign = 'left'; ctx.fillText('source f', xs + 4, H - bottom - 6); ctx.textAlign = 'center';
+      }
       ctx.strokeStyle = '#FB923C'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
       const x = left + cur[0] * pw; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, H - bottom); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = '#FDBA74'; ctx.fillText('C1', x + 10, top + 12);
@@ -196,6 +202,8 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
       }
       if (tab === 'freq' && bode) {
         const f = bode.f[0] * (bode.f[bode.f.length - 1] / bode.f[0]) ** cur[0], z = H(p, f);
+        const zs = H(p, p.fsrc), unitOut = p.out === 'i' ? 'A' : 'V';
+        items.push(['Output at source f', `${fmt(p.V * mag(zs), unitOut)} peak`, '#C4B5FD']);
         items.push(['Frequency at C1', fmt(f, 'Hz')], ['Gain at C1', `${(20 * Math.log10(mag(z)) - (p.out === 'i' ? 20 * Math.log10(1 / p.R) : 0)).toFixed(2)} dB`, '#F472B6'], ['Phase at C1', `${phase(z).toFixed(1)}°`, '#22D3EE']);
       }
       if (p.circ !== 'rlc') items.push(['Time constant τ', fmt(c.tau, 's'), '#FBBF24'], ['Cutoff fc', fmt(c.fc, 'Hz'), '#FBBF24']);
@@ -212,7 +220,12 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
       if (p.circ === 'rc' && st.out === 'vL') { st.out = 'vC'; return run(); }
       if (p.circ === 'rl' && st.out === 'vC') { st.out = 'vR'; return run(); }
       $('[data-mode]').textContent = c.type;
-      if (tab === 'time') rec = timeResponse(p).rec; else bode = sweep(p);
+      if (tab === 'time') rec = timeResponse(p).rec;
+      else {
+        const fk = p.circ !== 'rlc' ? c.fc : c.f0;
+        if (!win || winCirc !== p.circ || fk < win[0] * 10 || fk > win[1] / 10) { const d = Math.round(Math.log10(fk)); win = [10 ** (d - 3), 10 ** (d + 3)]; winCirc = p.circ; }
+        bode = sweep(p, 600, win);
+      }
       const acc = accuracy(p);
       $('[data-acc]').innerHTML = acc.rows.map((r: any) => `<tr><td>${r.name}</td><td>${r.unit === '°' ? r.theory.toFixed(2) + '°' : r.unit === '%' ? r.theory.toFixed(2) + ' %' : fmt(r.theory, r.unit)}</td><td>${r.unit === '°' ? r.sim.toFixed(2) + '°' : r.unit === '%' ? r.sim.toFixed(2) + ' %' : fmt(r.sim, r.unit)}</td><td>${r.err.toFixed(3)}%</td><td class="${r.pass ? 'sim-ok' : 'sim-bad'}">${r.pass ? '✓ Pass' : '✗ Fail'}</td></tr>`).join('');
       const w = 2 * Math.PI * p.fsrc, xl = p.circ === 'rc' ? 0 : w * p.L, xc = p.circ === 'rl' ? 0 : 1 / (w * p.C), z = Math.hypot(p.R, xl - xc);
@@ -227,7 +240,7 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
       $('[data-tchs]').hidden = tab !== 'time'; $('[data-fchs]').hidden = tab !== 'freq';
       $('[data-hint]').textContent = tab === 'time'
         ? (p.src === 'step' ? 'Response to a step from 0 to V at t = 0. Drag C1 and C2 to measure.' : p.rest ? 'Source switched on at t = 0 with the circuit at rest.' : 'Two periods of the steady state response.')
-        : 'Bode plot over six decades. Drag the cursor to read gain and phase. Pick the output with the buttons on the left.';
+        : 'Bode plot: R, L and C move the curve; the dotted line is the source frequency. Drag the cursor to read gain and phase. Amplitude only scales the output, so watch it in the readouts or the Time response tab.';
       draw();
       const q = new URLSearchParams({ ...st, ...Object.fromEntries(inputs.map((el) => [el.dataset.k!, el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value])) });
       history.replaceState(null, '', `#rlc=${encodeURIComponent(q.toString())}`);

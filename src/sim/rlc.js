@@ -98,10 +98,12 @@ export const mag = (z) => Math.hypot(z[0], z[1]);
 export const phase = (z) => (Math.atan2(z[1], z[0]) * 180) / Math.PI;
 
 /** Bode data over 6 decades centred on fc or f0. */
-export function sweep(p, n = 600) {
+export function sweep(p, n = 600, win = null) {
+  // win = [fLo, fHi] keeps the axis fixed so the curve visibly moves when R, L or C change.
   const c = params(p), fc = firstOrder(p) ? c.fc : c.f0, f = [], db = [], ph = [];
+  const lo = win ? win[0] : fc / 1e3, hi = win ? win[1] : fc * 1e3;
   for (let k = 0; k < n; k++) {
-    const x = fc * 10 ** (-3 + (6 * k) / (n - 1)), z = H(p, x);
+    const x = lo * (hi / lo) ** (k / (n - 1)), z = H(p, x);
     f.push(x); db.push(20 * Math.log10(Math.max(mag(z), 1e-12)) - (p.out === 'i' ? 20 * Math.log10(1 / p.R) : 0)); ph.push(phase(z));
   }
   return { f, db, ph, unitDb: p.out === 'i' ? 'dB re 1/R' : 'dB' };
@@ -167,7 +169,7 @@ export function accuracy(p) {
   rows.push(row('Quality factor Q', c.Q, m.Q, '', 0.1));
   if (p.out === 'vR') {
     // Band pass output: unity gain at f0 and the same −3 dB bandwidth as the current.
-    rows.push(row('Band pass gain V R / V at f0', 1, mag(H(p, m.f0, 'vR')), '', 0.01));
+    rows.push(row('Band pass gain at f0 (0 dB = unity)', 0, 20 * Math.log10(mag(H(p, m.f0, 'vR'))), 'dB', 0.01));
     const g = (f) => mag(H(p, f, 'vR')) - Math.SQRT1_2;
     const f1 = bisectLog((f) => (g(f) > 0 ? 1 : -1), m.f0 / 1e6, m.f0), f2 = bisectLog((f) => (g(f) > 0 ? -1 : 1), m.f0, m.f0 * 1e6);
     rows.push(row('Centre frequency √(f1 × f2)', c.f0, Math.sqrt(f1 * f2), 'Hz', 0.01));
