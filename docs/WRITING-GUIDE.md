@@ -38,7 +38,7 @@ Copy the shape of a recent article, for example `src/content/articles/analog/dio
 - `seoTitle`: a slightly fuller variant for the browser tab.
 - `description`: 110 to 160 characters, contains the focus keyword, says what the reader gets.
 - `focusKeyword`: exactly as in the plan (it must appear in title, description and slug).
-- `pubDate`: `'YYYY-MM-DDT06:00:00+05:30'` for the plan date. The site builds at 06:00 IST and future-dated articles stay hidden until then.
+- `pubDate`: `'YYYY-MM-DDT00:00:00+05:30'` for the plan date, which is the day the article is written. Articles are written at 10:00 IST and go live as soon as they are pushed to main (the push triggers the deploy). A future-dated article stays hidden until its date.
 - `readMinutes`: words / 110, rounded (usually 11 to 13).
 - `simulator`: the anchor id of the simulator heading, for example `and-gate-simulator` for `## AND gate simulator`.
 - `shortAnswer`: 2 or 3 sentences that answer the search directly (featured snippet target).
@@ -94,5 +94,5 @@ MDX imports use `'../../../../components/...'`.
 
 1. `npm run build` passes (content check, simulator tests, featured images, link check).
 2. Preview with `npx astro preview` and take Playwright screenshots of each new simulator and figure; there must be no page errors.
-3. Update `docs/content-plan.csv` status to `written` for the rows done.
-4. Commit with a clear message and push to `main`.
+3. Update `docs/content-plan.csv` status to `published` for the rows done.
+4. Commit with a clear message and push to `main`. The push deploys the site; confirm the GitHub Actions run succeeded.
