@@ -26,7 +26,7 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
     <div class="panel">
       <p class="grp">Circuit</p>
       <div class="seg"><button type="button" class="tb" data-circ="rc">Series RC</button><button type="button" class="tb" data-circ="rl">Series RL</button><button type="button" class="tb" data-circ="rlc">Series RLC</button></div>
-      <p class="grp">Source</p>
+      <p class="grp">Source <span class="srcnote" data-srcnote hidden>(time response only; Bode uses a sine sweep)</span></p>
       <div class="seg"><button type="button" class="tb" data-src="step">Step</button><button type="button" class="tb" data-src="square">Square</button><button type="button" class="tb" data-src="sine">Sine</button></div>
       <p class="grp">Output for Bode plot</p>
       <div class="seg"><button type="button" class="tb" data-out="vC" data-needc>V C</button><button type="button" class="tb" data-out="vR">V R</button><button type="button" class="tb" data-out="vL" data-rlc>V L</button><button type="button" class="tb" data-out="i">Current</button></div>
@@ -172,7 +172,14 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
       });
       ctx.fillStyle = '#64748B'; ctx.textAlign = 'center';
       const dstep = pw / (lf1 - lf0) < 70 ? 2 : 1;
-      for (let d = Math.ceil(lf0); d <= Math.floor(lf1); d += dstep) ctx.fillText(fmt(10 ** d, 'Hz'), X(10 ** d), H - 6);
+      let lastR = -1e9;
+      for (let d = Math.ceil(lf0); d <= Math.floor(lf1); d += dstep) {
+        const t = fmt(10 ** d, 'Hz'), tw = ctx.measureText(t).width, xd = X(10 ** d);
+        const l = Math.min(xd - tw / 2, W - 2 - tw);
+        if (l < lastR + 8) continue;
+        ctx.textAlign = 'left'; ctx.fillText(t, l, H - 6); lastR = l + tw;
+      }
+      ctx.textAlign = 'center';
       if (p.fsrc >= bode.f[0] && p.fsrc <= bode.f[n - 1]) {
         const xs = X(p.fsrc); ctx.strokeStyle = '#A78BFA'; ctx.lineWidth = 1.5; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(xs, top); ctx.lineTo(xs, H - bottom); ctx.stroke(); ctx.setLineDash([]);
         ctx.fillStyle = '#C4B5FD'; ctx.textAlign = 'left'; ctx.fillText('source f', xs + 4, H - bottom - 6); ctx.textAlign = 'center';
@@ -237,7 +244,7 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
       else if (p.circ === 'rl') rows.push(['Final current V / R', fmt(p.V / p.R, 'A')], ['Energy in L at final current', fmt(0.5 * p.L * (p.V / p.R) ** 2, 'J')]);
       else rows.push(['Energy in C when charged', fmt(0.5 * p.C * p.V * p.V, 'J')]);
       $('[data-loss]').innerHTML = rows.map(([a, b]) => `<span>${a}</span><b>${b}</b>`).join('');
-      $('[data-tchs]').hidden = tab !== 'time'; $('[data-fchs]').hidden = tab !== 'freq';
+      $('[data-tchs]').hidden = tab !== 'time'; $('[data-fchs]').hidden = tab !== 'freq'; $('[data-srcnote]').hidden = tab !== 'freq';
       $('[data-hint]').textContent = tab === 'time'
         ? (p.src === 'step' ? 'Response to a step from 0 to V at t = 0. Drag C1 and C2 to measure.' : p.rest ? 'Source switched on at t = 0 with the circuit at rest.' : 'Two periods of the steady state response.')
         : 'Bode plot: R, L and C move the curve; the dotted line is the source frequency. Drag the cursor to read gain and phase. Amplitude only scales the output, so watch it in the readouts or the Time response tab.';
@@ -250,7 +257,7 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
     const schedule = () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(run); };
     inputs.forEach((el) => el.addEventListener('input', schedule));
     const rlChannels = () => { if (st.circ === 'rl') ['vR', 'vL'].forEach((k) => { const el = root.querySelector<HTMLInputElement>(`[data-ch="${k}"]`); if (el) el.checked = true; }); };
-    (['circ', 'src', 'out'] as const).forEach((k) => $$<HTMLButtonElement>(`button[data-${k}]`).forEach((b) => b.addEventListener('click', () => { st[k] = b.getAttribute(`data-${k}`)!; if (k === 'circ') rlChannels(); schedule(); })));
+    (['circ', 'src', 'out'] as const).forEach((k) => $$<HTMLButtonElement>(`button[data-${k}]`).forEach((b) => b.addEventListener('click', () => { st[k] = b.getAttribute(`data-${k}`)!; if (k === 'circ') rlChannels(); if (k === 'src' && tab === 'freq') { root.querySelector<HTMLButtonElement>('[data-tab="time"]')!.click(); return; } schedule(); })));
     rlChannels();
     if (root.dataset.out) { const el = root.querySelector<HTMLInputElement>(`[data-ch="${root.dataset.out}"]`); if (el) el.checked = true; }
     $$<HTMLInputElement>('[data-ch]').forEach((el) => el.addEventListener('change', draw));
@@ -301,6 +308,7 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
   .ctl { display: flex; flex-direction: column; gap: 2px; }
   .row { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
   output { font-family: var(--mono); color: #fff; }
+  .srcnote { text-transform: none; letter-spacing: 0; color: #94A3B8; font-size: 11px; }
   input[type='range'] { width: 100%; accent-color: var(--red); height: 24px; }
   .chk { display: flex; gap: 8px; align-items: center; font-size: 14px; }
   .seg { display: flex; gap: 4px; flex-wrap: wrap; }

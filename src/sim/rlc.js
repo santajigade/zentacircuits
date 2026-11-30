@@ -169,7 +169,7 @@ export function accuracy(p) {
   rows.push(row('Quality factor Q', c.Q, m.Q, '', 0.1));
   if (p.out === 'vR') {
     // Band pass output: unity gain at f0 and the same −3 dB bandwidth as the current.
-    rows.push(row('Band pass gain at f0 (0 dB = unity)', 0, 20 * Math.log10(mag(H(p, m.f0, 'vR'))), 'dB', 0.01));
+    rows.push(row('Gain V R at f0', 0, 20 * Math.log10(mag(H(p, m.f0, 'vR'))), 'dB', 0.01));
     const g = (f) => mag(H(p, f, 'vR')) - Math.SQRT1_2;
     const f1 = bisectLog((f) => (g(f) > 0 ? 1 : -1), m.f0 / 1e6, m.f0), f2 = bisectLog((f) => (g(f) > 0 ? -1 : 1), m.f0, m.f0 * 1e6);
     rows.push(row('Centre frequency √(f1 × f2)', c.f0, Math.sqrt(f1 * f2), 'Hz', 0.01));
