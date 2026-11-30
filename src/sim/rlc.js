@@ -155,13 +155,23 @@ export function accuracy(p) {
   if (firstOrder(p)) {
     rows.push(row('Time constant τ (63.2%)', c.tau, m.t63, 's', 0.1));
     rows.push(row('Cutoff frequency fc', c.fc, m.fc, 'Hz', 0.01));
-    rows.push(row('Phase at fc', -45, m.phaseFc, '°', 0.01));
+    // High pass output (V R of an RC, V L of an RL) leads by +45° at fc; low pass lags by 45°.
+    const hp = (isRC(p) && p.out === 'vR') || (isRL(p) && p.out === 'vL');
+    rows.push(row(hp ? 'Phase at fc (high pass output)' : 'Phase at fc', hp ? 45 : -45, hp ? phase(H(p, c.fc, p.out)) : m.phaseFc, '°', 0.01));
+    if (hp) rows.push(row('High pass gain at fc', 20 * Math.log10(Math.SQRT1_2), 20 * Math.log10(mag(H(p, m.fc, p.out))), 'dB', 0.01));
     sineRow();
     return { rows, c, m };
   }
   rows.push(row('Resonant frequency f0', c.f0, m.f0, 'Hz', 0.01));
   rows.push(row('Bandwidth', c.bw, m.bw, 'Hz', 0.1));
   rows.push(row('Quality factor Q', c.Q, m.Q, '', 0.1));
+  if (p.out === 'vR') {
+    // Band pass output: unity gain at f0 and the same −3 dB bandwidth as the current.
+    rows.push(row('Band pass gain V R / V at f0', 1, mag(H(p, m.f0, 'vR')), '', 0.01));
+    const g = (f) => mag(H(p, f, 'vR')) - Math.SQRT1_2;
+    const f1 = bisectLog((f) => (g(f) > 0 ? 1 : -1), m.f0 / 1e6, m.f0), f2 = bisectLog((f) => (g(f) > 0 ? -1 : 1), m.f0, m.f0 * 1e6);
+    rows.push(row('Centre frequency √(f1 × f2)', c.f0, Math.sqrt(f1 * f2), 'Hz', 0.01));
+  }
   if (c.fd && m.fd) rows.push(row('Ringing frequency fd', c.fd, m.fd, 'Hz', 0.5));
   if (c.fd && m.os !== undefined && c.zeta < 0.9) rows.push(row('Overshoot', 100 * Math.exp((-Math.PI * c.zeta) / Math.sqrt(1 - c.zeta ** 2)), m.os, '%', 1));
   sineRow();

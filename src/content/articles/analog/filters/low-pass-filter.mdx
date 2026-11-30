@@ -1,0 +1,234 @@
+---
+title: 'Low Pass Filter: RC and RL Circuits, Cutoff and Bode Plot'
+seoTitle: 'Low Pass Filter: RC and RL Circuit, Cutoff Formula, Bode Plot'
+description: 'How a low pass filter works: RC and RL circuits, the cutoff frequency formula, the Bode plot, 20 dB per decade roll off, phase shift and a worked design.'
+focusKeyword: 'low pass filter'
+category: analog
+subcategory: filters
+author: santaji-gadepatil
+pubDate: '2026-12-01T06:00:00+05:30'
+readMinutes: 14
+simulator: low-pass-filter-simulator
+shortAnswer: 'A low pass filter lets low frequency signals through and weakens high frequencies. The simplest one is a resistor in series with a capacitor, with the output taken across the capacitor. Its cutoff frequency is fc = 1 / (2πRC): there the output is 70.7% of the input (−3 dB) and lags by 45°, and above it the gain falls by 20 dB per decade.'
+featured:
+  kicker: 'Analog Electronics'
+  line1: 'Low Pass Filter'
+  line2: 'RC and RL circuits, cutoff and Bode plot'
+  art: lowpass
+image:
+  alt: 'Low pass filter featured image with an RC circuit and a gain curve that is flat and then rolls off above the cutoff frequency'
+prerequisites:
+  - name: 'RC circuit'
+    href: '/basics/rc-circuit/'
+  - name: 'RL circuit'
+    href: '/basics/rl-circuit/'
+learn:
+  - What a low pass filter does and where its cutoff frequency comes from
+  - How to build it with R and C or with L and R
+  - How to read its Bode plot, gain in dB and phase shift
+  - Why a first order filter rolls off at 20 dB per decade and a second order one at 40
+  - How to design and test a filter for a real signal
+interview:
+  - q: 'What is the cutoff frequency of an RC low pass filter?'
+    a: 'fc = 1 / (2πRC). At fc the capacitive reactance equals R, the output is 1/√2 or 70.7% of the input, which is −3 dB, and the output lags the input by 45°.'
+  - q: 'Why is the cutoff point called the half power point?'
+    a: 'At fc the output voltage is 0.707 of the input. Power goes with voltage squared, and 0.707² = 0.5, so the output power is half the power at low frequency.'
+  - q: 'What is the roll off of a first order low pass filter?'
+    a: 'Well above fc the gain falls by 20 dB for every tenfold rise in frequency, which is the same as 6 dB per octave. A second order filter falls at 40 dB per decade.'
+  - q: 'How does an RL low pass filter differ from an RC one?'
+    a: 'The inductor goes in series and the output is taken across the resistor. The cutoff is fc = R / (2πL). It behaves the same, but inductors are larger and less ideal, so RC is used at low frequency and LC or RL in power and RF circuits.'
+  - q: 'What happens to a square wave passed through a low pass filter?'
+    a: 'The sharp edges are high frequency content, so they are slowed down. Each edge becomes an exponential with time constant RC. If RC is much longer than the period, the output becomes a small triangle wave around the average, which is why an RC filter turns PWM into DC.'
+  - q: 'Why does loading change the cutoff of a passive filter?'
+    a: 'A load resistance appears in parallel with the capacitor. It forms a divider with R, lowers the passband gain and moves fc up. The usual fix is a load at least ten times R, or an op amp buffer.'
+faq:
+  - q: 'What does a low pass filter do?'
+    a: 'It passes signals below its cutoff frequency almost unchanged and attenuates signals above it. It is used to remove noise, smooth PWM and stop high frequencies reaching an ADC.'
+  - q: 'How do I calculate the cutoff frequency of a low pass filter?'
+    a: 'For an RC filter use fc = 1 / (2πRC). With R = 1 kΩ and C = 100 nF, fc = 1 / (2π × 1,000 × 100 × 10⁻⁹) ≈ 1.59 kHz. For an RL filter use fc = R / (2πL).'
+  - q: 'Is a capacitor a low pass filter?'
+    a: 'Not by itself. A capacitor needs a series resistance to form a filter. With R in series and the output taken across C, the pair is a low pass filter. The same parts with the output across R give a high pass filter.'
+  - q: 'What is the difference between a low pass and high pass filter?'
+    a: 'A low pass filter passes frequencies below fc and blocks those above. A high pass filter does the opposite. With the same R and C both have the same cutoff frequency.'
+references:
+  - text: 'All About Circuits, What Is a Low Pass Filter? A Tutorial on the Basics of Passive RC Filters'
+    url: 'https://www.allaboutcircuits.com/technical-articles/low-pass-filter-tutorial-basics-passive-rc-filter/'
+  - text: 'J. M. Cimbala, Filters, ME 345 lecture notes, Penn State University'
+    url: 'https://www.me.psu.edu/cimbala/me345web_Fall_2014/Lectures/Filters.pdf'
+  - text: 'OpenStax, University Physics Volume 2, Section 10.5 RC Circuits'
+    url: 'https://openstax.org/books/university-physics-volume-2/pages/10-5-rc-circuits'
+  - text: 'Horowitz and Hill, The Art of Electronics, 3rd edition, Cambridge University Press, Chapter 1'
+    url: 'https://artofelectronics.net/'
+prev:
+  name: 'RLC circuit'
+  href: '/basics/rlc-circuit/'
+next:
+  name: 'High pass filter'
+  href: '/analog/high-pass-filter/'
+---
+
+import RLCSim from '../../../../components/sims/RLCSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is a low pass filter?
+
+A low pass filter is a circuit that lets low frequencies through and weakens high frequencies. Below a chosen point, called the cutoff frequency fc, the output follows the input. Above it, the output gets smaller and smaller as frequency rises.
+
+You meet this filter everywhere. It removes hiss from a sensor signal, turns a PWM output into a steady voltage, and stops fast noise from reaching an ADC. The simplest version needs only two parts: a resistor and a capacitor, the same pair you studied in the [RC circuit](/basics/rc-circuit/) article.
+
+<figure>
+  <img src="/images/figures/low-pass-filter-rc-rl-circuits.webp" alt="RC low pass filter with R in series and output across C, and RL low pass filter with L in series and output across R" width="1520" height="524" loading="lazy" />
+  <figcaption>Figure 1. The two first order low pass filters. In the RC version the output is taken across the capacitor; in the RL version the inductor is in series and the output is taken across the resistor.</figcaption>
+</figure>
+
+## How an RC low pass filter works
+
+The capacitor's reactance depends on frequency:
+
+$$
+X_C = \frac{1}{2\pi f C}
+$$
+
+At low frequency XC is very large, much larger than R. The input divides between R and C, and almost all of it appears across the capacitor, so the output is nearly equal to the input. At high frequency XC becomes small and the capacitor acts like a short to ground. Most of the voltage now drops across R and very little reaches the output.
+
+The output is a voltage divider made of R and a reactance. Because the two voltages are 90° apart, you add them as phasors, not as plain numbers. The gain and phase are:
+
+$$
+\frac{V_{out}}{V_{in}} = \frac{1}{\sqrt{1 + (f/f_c)^2}} \qquad \phi = -\tan^{-1}(f/f_c)
+$$
+
+### The cutoff frequency formula
+
+The cutoff frequency is where XC equals R. Setting the two equal and solving for f gives:
+
+$$
+f_c = \frac{1}{2\pi RC}
+$$
+
+At fc the output is 1/√2 of the input, which is 0.707 or −3.01 dB, and it lags the input by exactly 45°. Since power goes with voltage squared, the output power is half the low frequency value. That is why fc is also called the −3 dB point or the half power point. For R = 1 kΩ and C = 100 nF, fc = 1.59 kHz. The [RC filter calculator](https://zentacalculator.com/electronics/rc-filter/) gives fc or the missing part value in one step.
+
+### RL low pass filter
+
+You can build the same response with an inductor. Put L in series and take the output across R. An inductor's reactance XL = 2πfL rises with frequency, so it blocks high frequencies instead of shorting them. The cutoff is:
+
+$$
+f_c = \frac{R}{2\pi L}
+$$
+
+With R = 100 Ω and L = 10 mH, fc is again 1.59 kHz. RL filters are less common in signal circuits because inductors are bulky, have winding resistance and pick up magnetic fields. They do appear in power electronics, where an inductor already carries the load current, and in the [RL circuit](/basics/rl-circuit/) you can see the same time constant at work.
+
+## Frequency response and the Bode plot
+
+A Bode plot shows gain in decibels and phase against frequency on a log scale. It turns the filter's curve into two nearly straight lines: a flat line below fc and a falling line above it.
+
+<figure>
+  <img src="/images/figures/low-pass-filter-bode-plot.webp" alt="Bode plot of an RC low pass filter from the simulator: gain flat at 0 dB, minus 3 dB at 1.59 kHz, minus 20 dB at 15.9 kHz, and phase falling from 0 to minus 90 degrees through minus 45 at the cutoff" width="1440" height="904" loading="lazy" />
+  <figcaption>Figure 2. Bode plot of the RC low pass filter with R = 1 kΩ and C = 100 nF, computed by the simulator. The gain is −3 dB at 1.59 kHz and −20 dB one decade higher. The phase passes −45° at fc and approaches −90°.</figcaption>
+</figure>
+
+The table gives exact values for the same filter. Notice that the gain at ten times fc is −20 dB, a factor of 0.1, and at a hundred times fc it is −40 dB, a factor of 0.01. Each decade costs 20 dB. The [decibel calculator](https://zentacalculator.com/physics/decibel/) converts between ratios and dB if you prefer to think in plain numbers.
+
+| f / fc | Frequency | Vout / Vin | Gain | Phase |
+| --- | --- | --- | --- | --- |
+| 0.1 | 159 Hz | 0.995 | −0.04 dB | −5.7° |
+| 0.5 | 796 Hz | 0.894 | −0.97 dB | −26.6° |
+| 1 | 1.59 kHz | 0.707 | −3.01 dB | −45.0° |
+| 2 | 3.18 kHz | 0.447 | −6.99 dB | −63.4° |
+| 10 | 15.9 kHz | 0.0995 | −20.04 dB | −84.3° |
+| 100 | 159 kHz | 0.0100 | −40.00 dB | −89.4° |
+
+<Callout type="insight">
+The cutoff is not a brick wall. At fc the filter already removes 29% of the amplitude, and at twice fc the output is still 45% of the input. If you need to pass a signal cleanly and block noise close to it, a first order filter is too gentle. Use a higher order filter or put fc further from the signal.
+</Callout>
+
+## Low pass filter in the time domain
+
+A filter's frequency response and its time response are the same thing seen from two sides. In time, an RC low pass filter has a time constant τ = RC, and fc = 1 / (2πτ). With τ = 100 µs, a sudden step at the input takes about 5τ, or 0.5 ms, to settle at the output.
+
+Feed it a square wave and the sharp edges, which contain the high frequency harmonics, come out as exponential curves. A slow square wave keeps its shape with rounded corners. A fast one never settles and turns into a small triangle around the average value. This is exactly how an RC filter turns a PWM signal into an analog voltage.
+
+<figure>
+  <img src="/images/figures/low-pass-filter-square-wave.webp" alt="Simulated 1 kHz square wave from 0 to 10 V and the output of an RC low pass filter with 100 microsecond time constant, showing exponential rising and falling edges" width="1440" height="728" loading="lazy" />
+  <figcaption>Figure 3. A 1 kHz square wave through the same filter (τ = 100 µs). Each half period lasts 5τ, so the output just settles before the next edge.</figcaption>
+</figure>
+
+## First order vs second order low pass filter
+
+An RC or RL filter has one energy storing part, so it is first order and rolls off at 20 dB per decade. Add a second reactive part and you get a second order filter that falls at 40 dB per decade. A series RLC circuit with the output across the capacitor is the classic passive example. With L = 10 mH, C = 1 µF and R = 141 Ω, its quality factor is 0.707, the Butterworth value, which gives the flattest passband with no peak.
+
+<figure>
+  <img src="/images/figures/low-pass-filter-first-vs-second-order.webp" alt="Gain of a first order RC low pass and a second order RLC low pass with the same 1.59 kHz cutoff, the second falling twice as steeply" width="1440" height="768" loading="lazy" />
+  <figcaption>Figure 4. Both filters are −3 dB at 1.59 kHz. At ten times fc the RC filter is at −20 dB while the second order RLC filter is at −40 dB, and at a hundred times fc they reach −40 dB and −80 dB.</figcaption>
+</figure>
+
+Higher orders come from cascading stages. Passive RC stages load each other, so engineers usually build them as active filters with op amps, such as the Sallen Key circuit. For the resonance and Q factor behind the second order curve, see the [RLC circuit](/basics/rlc-circuit/) article, and the [LC filter calculator](https://zentacalculator.com/electronics/lc-filter/) sizes an LC version.
+
+## Low pass filter simulator
+
+The lab opens on the Frequency response tab with R = 1 kΩ and C = 100 nF. Drag the cursor to fc and confirm −3 dB and −45°, then change C and watch fc move. Switch to Series RL to see the inductor version, or to Series RLC with V C selected for a second order filter, and use the Time response tab with a Square source to see the edges rounded.
+
+<RLCSim circ="rc" R={1000} C={1e-7} out="vC" tab="freq" src="square" fsrc={1000} />
+
+## Worked example
+
+<Callout type="example" title="Worked example">
+
+**Given:** an RC low pass filter with R = 10 kΩ and C = 100 nF, driven by a 1 V sine wave
+
+**Find:** the cutoff frequency, and the output at 50 Hz, 1 kHz and 10 kHz
+
+**Solution:**
+
+1. fc = 1 / (2π × 10,000 × 100 × 10⁻⁹) = 1 / (6.283 × 10⁻³) ≈ 159 Hz. The time constant is τ = RC = 1 ms.
+2. At 50 Hz, f / fc = 0.314. Gain = 1 / √(1 + 0.314²) = 0.954, so the output is 0.954 V (−0.41 dB), lagging by 17.4°.
+3. At 1 kHz, f / fc = 6.28. Gain = 1 / √(1 + 6.28²) = 0.157, so the output is 0.157 V (−16.07 dB), lagging by 81.0°.
+4. At 10 kHz, f / fc = 62.8. Gain = 0.0159, so the output is 15.9 mV (−35.96 dB), lagging by 89.1°.
+
+**Answer:** fc ≈ 159 Hz. A 50 Hz signal passes almost unchanged at 0.954 V, while 1 kHz is cut to 0.157 V and 10 kHz to 15.9 mV.
+
+</Callout>
+
+## Quick check
+
+<QuickCheck q="An RC low pass filter uses R = 4.7 kΩ and C = 10 nF. What is its cutoff frequency?" options={['339 Hz', '3.39 kHz', '33.9 kHz', '21.3 kHz']} answer={1} explain="fc = 1 / (2π × 4,700 × 10 × 10⁻⁹) = 1 / (2.953 × 10⁻⁴) ≈ 3.39 kHz." />
+
+## Where low pass filters are used
+
+- **Anti aliasing.** An RC filter in front of an ADC removes frequencies above half the sampling rate, so they cannot fold back as false readings.
+- **PWM to analog.** A microcontroller's PWM pin plus an RC filter gives a cheap DAC.
+- **Sensor noise.** A thermocouple or strain gauge signal changes slowly, so a filter with fc of a few hertz removes most interference.
+- **Power supplies.** The smoothing capacitor after a rectifier, and the LC output filter of a buck converter, are low pass filters. See the [smoothing capacitor](/analog/smoothing-capacitor/) article.
+- **Audio.** Crossovers send low frequencies to the woofer, and tone controls cut treble.
+- **Switch debouncing.** An RC filter smooths contact bounce before a logic input.
+
+## Low pass filters in industrial measurement
+
+In a plant, slow process signals share cable trays with motors and drives. A pressure or temperature signal that changes over seconds can carry 50 Hz hum and fast spikes. Many analog input cards therefore have a first order RC filter on every channel, often with fc between a few hertz and a few hundred hertz. You can read the value in the input module's datasheet, usually as a cutoff or a step response time.
+
+As an example, R = 3.3 kΩ and C = 10 µF give fc = 4.82 Hz. A 50 Hz hum passes at only 9.6% of its amplitude, a cut of 20.4 dB. The price is a slower reading: the time constant is 33 ms, so a sudden change takes about 0.17 s to settle. Good wiring helps too, as explained in this guide to [electromagnetic interference](https://instrumentationblog.in/what-is-electromagnetic-interference-emi/).
+
+On the bench, check a filter with a function generator and an oscilloscope. Sweep a sine wave and find the frequency where the output drops to 70.7% of the input. Then confirm the phase there is close to 45°. Keep the generator's 50 Ω output and the scope probe in mind, because both form part of the circuit.
+
+## Design steps
+
+<Steps items={[
+  { t: 'Set the cutoff', d: 'Place fc above the highest signal frequency you must keep and well below the noise you want to remove.' },
+  { t: 'Choose C', d: 'Pick a practical value, for example 10 nF to 1 µF film or C0G for signal filters.' },
+  { t: 'Calculate R', d: 'R = 1 / (2π × fc × C), then round to a standard value. For fc = 1 kHz and C = 100 nF, R = 1.59 kΩ, so use 1.6 kΩ (fc = 995 Hz).' },
+  { t: 'Check source and load', d: 'Source resistance adds to R. The load should be at least ten times R, or add a buffer.' },
+  { t: 'Check the attenuation', d: 'Use 20 dB per decade per order to see if the noise is cut enough. If not, go to second order.' },
+  { t: 'Verify', d: 'Run the values in the simulator, then measure fc and phase on the bench.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Expecting the cutoff to be a sharp wall.', fix: 'A first order filter only falls 20 dB per decade. The signal at 2 × fc is still 45% of the input.' },
+  { m: 'Placing fc right at the highest signal frequency.', fix: 'At fc the signal is already down 3 dB and shifted 45°. Put fc a few times above the signal if amplitude matters.' },
+  { m: 'Ignoring the load.', fix: 'A low resistance load in parallel with C lowers the gain and shifts fc. Make the load ten times R or buffer the output.' },
+  { m: 'Swapping R and C.', fix: 'With the output across R you have a high pass filter. For low pass the capacitor goes from output to ground.' },
+  { m: 'Using fc = 1 / (RC).', fix: 'That is the angular cutoff ωc in rad/s. Divide by 2π to get fc in hertz.' },
+]} />

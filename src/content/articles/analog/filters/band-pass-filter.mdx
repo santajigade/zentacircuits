@@ -1,0 +1,215 @@
+---
+title: 'Band Pass Filter: RLC and RC Circuits, Bandwidth and Q'
+seoTitle: 'Band Pass Filter: Centre Frequency, Bandwidth, Q Factor, RLC'
+description: 'How a band pass filter works: series RLC and cascaded RC circuits, centre frequency, bandwidth, Q factor, cutoff frequencies f1 and f2, and a worked design.'
+focusKeyword: 'band pass filter'
+category: analog
+subcategory: filters
+author: santaji-gadepatil
+pubDate: '2026-12-01T06:00:00+05:30'
+readMinutes: 12
+simulator: band-pass-filter-simulator
+shortAnswer: 'A band pass filter passes a range of frequencies and blocks those below and above it. A series RLC circuit with the output across R is the classic passive version: it has unity gain at the centre frequency f0 = 1 / (2π√(LC)), a bandwidth BW = R / (2πL) between its two −3 dB points, and a quality factor Q = f0 / BW that sets how narrow the band is.'
+featured:
+  kicker: 'Analog Electronics'
+  line1: 'Band Pass Filter'
+  line2: 'Centre frequency, bandwidth and Q'
+  art: bandpass
+image:
+  alt: 'Band pass filter featured image with a series RLC circuit and two resonance curves of different sharpness'
+prerequisites:
+  - name: 'RLC circuit'
+    href: '/basics/rlc-circuit/'
+  - name: 'High pass filter'
+    href: '/analog/high-pass-filter/'
+learn:
+  - What a band pass filter does and how it differs from low pass and high pass
+  - How the series RLC band pass filter works at resonance
+  - How to calculate centre frequency, bandwidth, Q and the two cutoff frequencies
+  - How to build a wide band filter from a high pass and a low pass in cascade
+  - How to design, simulate and test a band pass filter
+interview:
+  - q: 'What is the centre frequency of a band pass filter?'
+    a: 'The frequency of peak gain. For a series RLC filter it is the resonant frequency f0 = 1 / (2π√(LC)). It is also the geometric mean of the two cutoff frequencies, f0 = √(f1 × f2).'
+  - q: 'How is bandwidth defined for a band pass filter?'
+    a: 'It is the difference between the upper and lower −3 dB frequencies, BW = f2 − f1. For a series RLC filter with the output across R, BW = R / (2πL).'
+  - q: 'What is the Q factor of a band pass filter?'
+    a: 'Q = f0 / BW. A high Q means a narrow, selective band; a low Q means a wide one. For a series RLC circuit Q = (1 / R) × √(L / C).'
+  - q: 'Why is the gain of a series RLC band pass filter exactly 1 at f0?'
+    a: 'At resonance the inductive and capacitive reactances are equal and opposite, so they cancel. The only impedance left is R, so the full input voltage appears across R.'
+  - q: 'What is the difference between a wide band and a narrow band filter?'
+    a: 'A wide band filter has a Q well below 1, usually made by cascading a high pass and a low pass filter with cutoffs far apart. A narrow band filter has a high Q, usually made with a resonant LC circuit or an active filter.'
+  - q: 'What phase shift does a band pass filter give?'
+    a: 'For a second order band pass filter the phase is 0° at f0, +45° at the lower cutoff f1 and −45° at the upper cutoff f2. Far below f0 it approaches +90°, and far above it approaches −90°.'
+faq:
+  - q: 'What does a band pass filter do?'
+    a: 'It lets through a band of frequencies around a centre frequency and attenuates frequencies below and above that band. Radio tuners, audio equalisers and vibration analysers all use them.'
+  - q: 'How do I calculate the bandwidth of a band pass filter?'
+    a: 'Find the two −3 dB frequencies f1 and f2 and subtract: BW = f2 − f1. For a series RLC filter you can use BW = R / (2πL) directly.'
+  - q: 'Can I make a band pass filter from a low pass and a high pass filter?'
+    a: 'Yes. Put a high pass filter with cutoff fL in series with a low pass filter with cutoff fH, where fL is below fH. The band between them passes. Make the second stage impedance about ten times higher so it does not load the first.'
+  - q: 'What is the difference between a band pass and band stop filter?'
+    a: 'A band pass filter passes a band and blocks the rest. A band stop or notch filter does the opposite: it blocks one band, such as 50 Hz hum, and passes everything else.'
+references:
+  - text: 'All About Circuits, Band-pass Filters, Lessons in Electric Circuits Volume II, Chapter 8'
+    url: 'https://www.allaboutcircuits.com/textbook/alternating-current/chpt-8/band-pass-filters/'
+  - text: 'All About Circuits, Simple Series Resonance, Lessons in Electric Circuits Volume II, Chapter 6'
+    url: 'https://www.allaboutcircuits.com/textbook/alternating-current/chpt-6/simple-series-resonance/'
+  - text: 'OpenStax, University Physics Volume 2, Section 15.5 Resonance in an AC Circuit'
+    url: 'https://openstax.org/books/university-physics-volume-2/pages/15-5-resonance-in-an-ac-circuit'
+  - text: 'Sedra, Smith, Carusone and Gaudet, Microelectronic Circuits, 8th edition, Oxford University Press, Chapter 14 Filters'
+    url: 'https://global.oup.com/ushe/product/microelectronic-circuits-9780190853464'
+prev:
+  name: 'High pass filter'
+  href: '/analog/high-pass-filter/'
+---
+
+import RLCSim from '../../../../components/sims/RLCSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is a band pass filter?
+
+A band pass filter passes a range of frequencies and blocks the frequencies on both sides of it. It has a centre frequency where the gain is highest, a lower cutoff f1 and an upper cutoff f2. Everything between f1 and f2 is the passband.
+
+Think of it as a [high pass filter](/analog/high-pass-filter/) and a [low pass filter](/analog/low-pass-filter/) working together. The high pass part removes what is too slow, and the low pass part removes what is too fast. A radio tuner picking one station, an equaliser band in a music player and a tone detector in a telephone exchange all rely on this idea.
+
+There are two common ways to build one with passive parts: a series RLC circuit with the output across the resistor, and a cascade of an RC high pass and an RC low pass.
+
+<figure>
+  <img src="/images/figures/band-pass-filter-circuits.webp" alt="Series RLC band pass filter with output across R, and cascaded RC band pass filter made of a C1 R1 high pass stage followed by an R2 C2 low pass stage" width="1740" height="524" loading="lazy" />
+  <figcaption>Figure 1. Two passive band pass filters. Left: a series RLC circuit with the output across R, for narrow bands. Right: an RC high pass stage followed by an RC low pass stage, for wide bands.</figcaption>
+</figure>
+
+## Series RLC band pass filter
+
+Put an inductor, a capacitor and a resistor in series and take the output across R. The same current flows through all three, and the output voltage is that current times R. So the output follows the current, and the current is largest at resonance.
+
+At low frequency the capacitor's reactance is huge and blocks the current. At high frequency the inductor's reactance is huge and blocks it. In between, at the resonant frequency, the two reactances are equal and opposite and cancel. The circuit impedance drops to R alone, the full input appears across R, and the gain is exactly 1, or 0 dB. The [RLC circuit](/basics/rlc-circuit/) article covers this resonance in detail.
+
+### Centre frequency, bandwidth and Q
+
+The key formulas for the series RLC band pass filter are:
+
+$$
+f_0 = \frac{1}{2\pi\sqrt{LC}} \qquad BW = \frac{R}{2\pi L} \qquad Q = \frac{f_0}{BW} = \frac{1}{R}\sqrt{\frac{L}{C}}
+$$
+
+The bandwidth is the distance between the two half power points, where the output is 0.707 of the input. Those cutoff frequencies are:
+
+$$
+f_{1,2} = f_0\left(\sqrt{1 + \frac{1}{4Q^2}} \mp \frac{1}{2Q}\right) \qquad f_0 = \sqrt{f_1 f_2}
+$$
+
+Notice that f0 sits at the geometric mean of f1 and f2, not halfway between them. On a log frequency axis the curve is symmetric about f0. The [resonant frequency calculator](https://zentacalculator.com/electronics/resonant-frequency/) gives f0 for any L and C.
+
+### How R sets the sharpness
+
+With L and C fixed, f0 stays put and R alone decides the bandwidth. A small R gives a high Q and a sharp, narrow peak. A large R gives a low Q and a broad hump.
+
+<figure>
+  <img src="/images/figures/band-pass-filter-q-factor-curves.webp" alt="Simulated gain of a series RLC band pass filter with L 10 mH and C 1 microfarad for R of 10, 22 and 100 ohms, all peaking at 0 dB at 1.59 kHz with different widths" width="1440" height="768" loading="lazy" />
+  <figcaption>Figure 2. Same L and C, three resistors. All three curves peak at 0 dB at f0 = 1.59 kHz, but the bandwidth grows from 159 Hz to 1.59 kHz as R rises from 10 Ω to 100 Ω.</figcaption>
+</figure>
+
+| R | Q | Bandwidth | f1 | f2 | Gain at 2 × f0 |
+| --- | --- | --- | --- | --- | --- |
+| 10 Ω | 10.0 | 159 Hz | 1.514 kHz | 1.673 kHz | −23.54 dB |
+| 22 Ω | 4.55 | 350 Hz | 1.426 kHz | 1.776 kHz | −16.77 dB |
+| 100 Ω | 1.00 | 1.59 kHz | 984 Hz | 2.575 kHz | −5.12 dB |
+
+All values are for L = 10 mH and C = 1 µF, computed by the simulator engine. Far from f0 every curve falls at 20 dB per decade on each side, because each side is effectively first order.
+
+<figure>
+  <img src="/images/figures/band-pass-filter-bandwidth.webp" alt="Linear gain and phase of the band pass filter with R 22 ohms, showing the 0.707 points at f1 1.43 kHz and f2 1.78 kHz, a phase of plus 45 degrees at f1, 0 at f0 and minus 45 at f2" width="1440" height="904" loading="lazy" />
+  <figcaption>Figure 3. Bandwidth and phase with R = 22 Ω. The gain falls to 0.707 at f1 = 1.43 kHz and f2 = 1.78 kHz, a bandwidth of 350 Hz. The phase is +45° at f1, 0° at f0 and −45° at f2.</figcaption>
+</figure>
+
+<Callout type="warning">
+At resonance the voltages across L and C are Q times the input voltage. With Q = 10 and a 10 V input, each reactive part sees about 100 V, even though the output is only 10 V. Check the capacitor's voltage rating and the inductor's saturation current before you build a high Q filter.
+</Callout>
+
+## Cascaded RC band pass filter
+
+When the band you want is wide, an LC circuit is not needed. Connect an RC high pass filter with cutoff fL to an RC low pass filter with cutoff fH. Each cutoff follows the familiar formula 1 / (2πRC), and the centre frequency is the geometric mean:
+
+$$
+f_L = \frac{1}{2\pi R_1 C_1} \qquad f_H = \frac{1}{2\pi R_2 C_2} \qquad f_0 = \sqrt{f_L f_H}
+$$
+
+For example, take fL = 100 Hz with R1 = 10 kΩ, so C1 = 159 nF, and fH = 10 kHz with R2 = 100 kΩ, so C2 = 159 pF. The centre is √(100 × 10,000) = 1 kHz. Because R2 is ten times R1, the second stage barely loads the first. A full calculation of the loaded circuit gives a peak of −0.10 dB at 1 kHz and −3 dB points at 98.0 Hz and 10.21 kHz, very close to the ideal values.
+
+This filter has a Q of about 0.1, so it is a wide band filter. Two RC stages can never give a Q above 0.5, so for narrow bands you need an inductor or an active filter. If the two stages share similar impedances, loading pulls the peak gain well below 1, which the [All About Circuits band pass page](https://www.allaboutcircuits.com/textbook/alternating-current/chpt-8/band-pass-filters/) shows with a worked circuit.
+
+## Band pass filter simulator
+
+The lab opens with L = 10 mH, C = 1 µF and R = 22 Ω on the Frequency response tab, with V R selected so the Bode plot shows the band pass curve. Drag the cursor to find the 0 dB peak and the two −3 dB points, then check them against the theory table, which also compares √(f1 × f2) with f0. Change R and watch only the width change; change L or C and watch the centre move. On the Time response tab, a sine at f0 passes in full, while other frequencies come out smaller and shifted.
+
+<RLCSim circ="rlc" R={22} L={0.01} C={1e-6} out="vR" tab="freq" src="sine" fsrc={1591.549} />
+
+<figure>
+  <img src="/images/figures/band-pass-filter-sine-response.webp" alt="Simulated steady state output of the band pass filter for a 10 V sine at 1.59 kHz, which passes in full and in phase, and at 3.18 kHz, where only 1.45 V gets through" width="1440" height="844" loading="lazy" />
+  <figcaption>Figure 4. Time response with R = 22 Ω. A 10 V sine at f0 passes with full amplitude and no phase shift. At twice f0 the output is only 1.45 V peak and lags the input.</figcaption>
+</figure>
+
+## Worked example
+
+<Callout type="example" title="Worked example">
+
+**Given:** a series RLC band pass filter with L = 10 mH, C = 100 nF and R = 50 Ω, output across R
+
+**Find:** f0, Q, bandwidth, f1, f2 and the gain at 6 kHz
+
+**Solution:**
+
+1. f0 = 1 / (2π × √(10 × 10⁻³ × 100 × 10⁻⁹)) = 1 / (2π × 3.162 × 10⁻⁵) ≈ 5.03 kHz.
+2. At f0, XL = 2π × 5,033 × 0.01 ≈ 316 Ω. Q = XL / R = 316 / 50 = 6.32.
+3. BW = R / (2πL) = 50 / (2π × 0.01) ≈ 796 Hz. Check: f0 / Q = 5,033 / 6.32 ≈ 796 Hz.
+4. f1 = 5,033 × (√(1 + 1 / (4 × 6.32²)) − 1 / (2 × 6.32)) ≈ 4.65 kHz, and f2 ≈ 5.45 kHz. Their difference is 796 Hz.
+5. At 6 kHz, XL − XC = 377.0 − 265.3 = 111.7 Ω. Gain = 50 / √(50² + 111.7²) = 0.408, which is −7.78 dB.
+
+**Answer:** f0 ≈ 5.03 kHz, Q = 6.32, BW ≈ 796 Hz with f1 ≈ 4.65 kHz and f2 ≈ 5.45 kHz. A signal at 6 kHz, just outside the band, is cut to 40.8% of its input.
+
+</Callout>
+
+## Quick check
+
+<QuickCheck q="A series RLC band pass filter has L = 1 mH, C = 10 nF and R = 10 Ω. What is its bandwidth?" options={['159 Hz', '1.59 kHz', '15.9 kHz', '50.3 kHz']} answer={1} explain="BW = R / (2πL) = 10 / (2π × 0.001) ≈ 1.59 kHz. The centre frequency is 50.3 kHz, so Q = 50.3 / 1.59 ≈ 31.6." />
+
+## Where band pass filters are used
+
+- **Radio receivers.** A tuned LC circuit picks one station's carrier and rejects its neighbours.
+- **Audio.** Graphic equalisers split sound into bands, and a speaker's mid range driver is fed through a band pass crossover.
+- **Tone detection.** DTMF decoders and alarm systems look for energy at specific tones.
+- **Vibration analysis.** Bearing faults show up in a known frequency band, so condition monitoring systems filter that band before measuring its level.
+- **Industrial communication.** HART field instruments send a 1,200 Hz and 2,200 Hz FSK signal on top of a 4 to 20 mA loop, and the modem filters that band out of the slow analog current.
+- **Sensor front ends.** Ultrasonic and eddy current sensors work at one carrier frequency, so a band pass filter removes everything else.
+
+## Testing a band pass filter on the bench
+
+Drive the filter with a sine from a function generator and watch input and output together on a two channel scope. Sweep the frequency until the output is largest and the two waves are in phase; that is f0. Then move down and up until the output falls to 70.7% of its peak and the phase reads +45° and −45°. Those are f1 and f2.
+
+A real inductor has winding resistance, often several ohms, and it adds to R. The generator's 50 Ω output also sits in series. Both lower the Q and widen the band, so a measured bandwidth slightly larger than the calculation is normal. Measure the inductor's DC resistance with a multimeter and include it in your design.
+
+## Design steps
+
+<Steps items={[
+  { t: 'Define the band', d: 'Write down f1 and f2, or the centre frequency and the bandwidth you need.' },
+  { t: 'Pick the topology', d: 'If f2 / f1 is large (Q below 0.5), use a cascaded RC high pass and low pass. For a narrow band, use a series RLC or an active filter.' },
+  { t: 'Set the centre', d: 'For RLC, choose a practical L and calculate C = 1 / ((2πf0)² × L).' },
+  { t: 'Set the bandwidth', d: 'R = 2π × L × BW. Remember that the inductor resistance and the source resistance are part of R.' },
+  { t: 'Check part stresses', d: 'At f0 the voltage across L and C is Q times the input. Choose ratings to suit.' },
+  { t: 'Verify', d: 'Simulate the Bode plot, then sweep the real circuit and measure f0, f1 and f2.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Placing f0 halfway between f1 and f2.', fix: 'The centre is the geometric mean, f0 = √(f1 × f2). It is closer to f1.' },
+  { m: 'Ignoring inductor resistance.', fix: 'The winding resistance adds to R and widens the band. Measure it and subtract it from your chosen R.' },
+  { m: 'Cascading two RC stages with similar impedances.', fix: 'The second stage loads the first and the peak gain drops. Scale the second stage impedance up by about ten.' },
+  { m: 'Expecting a narrow band from two RC stages.', fix: 'Passive RC cascades cannot exceed Q = 0.5. Use an LC circuit or an active filter for selective bands.' },
+  { m: 'Forgetting the voltage across C at resonance.', fix: 'It is Q times the input. A 50 V capacitor can fail in a high Q filter fed from 10 V.' },
+]} />

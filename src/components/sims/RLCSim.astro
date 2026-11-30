@@ -1,26 +1,26 @@
 ---
 // Live series RC and RLC lab: time response and Bode plot. Runs in the browser (src/sim/rlc.js), no server.
-const { circ = 'rlc', R = 100, L = 10e-3, C = 1e-6, src = 'step' } = Astro.props as { circ?: 'rc' | 'rl' | 'rlc'; R?: number; L?: number; C?: number; src?: 'step' | 'square' | 'sine' };
+const { circ = 'rlc', R = 100, L = 10e-3, C = 1e-6, src = 'step', out, tab = 'time', fsrc = 1000 } = Astro.props as { circ?: 'rc' | 'rl' | 'rlc'; R?: number; L?: number; C?: number; src?: 'step' | 'square' | 'sine'; out?: 'vC' | 'vR' | 'vL' | 'i'; tab?: 'time' | 'freq'; fsrc?: number };
 const Rs = [1.0, 2.2, 4.7, 10.0, 22.0, 47.0, 50, 100.0, 200, 220.0, 470.0, 500, 1000.0, 2200.0, 4700.0, 10000.0, 22000.0, 47000.0, 100000.0, 220000.0, 470000.0, 1000000.0], Ls = [1e-06, 2.2e-06, 4.7e-06, 1e-05, 2.2e-05, 4.7e-05, 0.0001, 0.00022, 0.00047, 0.001, 0.0022, 0.0047, 0.01, 0.022, 0.047, 0.1, 0.22, 0.47, 1.0], Cs = [1e-09, 2.2e-09, 4.7e-09, 1e-08, 2.2e-08, 4.7e-08, 1e-07, 2.2e-07, 4.7e-07, 1e-06, 2.2e-06, 4.7e-06, 1e-05, 2.2e-05, 4.7e-05, 0.0001, 0.00022, 0.00047, 0.001];
 const fsrcs = [10, 20, 50, 100, 200, 500, 1000, 1591.549, 2000, 5000, 10000, 20000, 50000, 100000];
 const near = (list: number[], v: number) => list.reduce((b, x, i) => (Math.abs(Math.log(x / v)) < Math.abs(Math.log(list[b] / v)) ? i : b), 0);
 const sl = [
   { k: 'V', label: 'Source amplitude V', min: 1, max: 20, step: 0.5, val: 10, unit: 'V' },
-  { k: 'fsrc', label: 'Source frequency', list: fsrcs, val: 1000, unit: 'Hz' },
+  { k: 'fsrc', label: 'Source frequency', list: fsrcs, val: fsrc, unit: 'Hz' },
   { k: 'R', label: 'Resistance R', list: Rs, val: R, unit: 'Ω' },
   { k: 'L', label: 'Inductance L', list: Ls, val: L, unit: 'H', rlc: true },
   { k: 'C', label: 'Capacitance C', list: Cs, val: C, unit: 'F', needc: true },
 ];
 const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab' : 'RLC circuit lab';
 ---
-<section class="sim" data-rlc-sim data-circ={circ} data-src={src} data-pagefind-ignore aria-label={`${name} simulator`}>
+<section class="sim" data-rlc-sim data-circ={circ} data-src={src} data-out={out} data-tab0={tab} data-pagefind-ignore aria-label={`${name} simulator`}>
   <div class="top">
     <div><p class="kick">Simulator</p><p class="ttl">{name}</p></div>
     <div class="topr"><span class="badge" data-mode>First order</span><button type="button" class="tb" data-fs>Full screen</button></div>
   </div>
   <div class="tabs" role="tablist">
-    <button type="button" role="tab" class="tb on" data-tab="time" aria-selected="true">Time response</button>
-    <button type="button" role="tab" class="tb" data-tab="freq" aria-selected="false">Frequency response</button>
+    <button type="button" role="tab" class={`tb${tab === 'time' ? ' on' : ''}`} data-tab="time" aria-selected={tab === 'time' ? 'true' : 'false'}>Time response</button>
+    <button type="button" role="tab" class={`tb${tab === 'freq' ? ' on' : ''}`} data-tab="freq" aria-selected={tab === 'freq' ? 'true' : 'false'}>Frequency response</button>
   </div>
   <div class="body">
     <div class="panel">
@@ -87,10 +87,10 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
     const inputs = $$<HTMLInputElement>('input[data-k]');
     const canvas = $<HTMLCanvasElement>('canvas');
     const ctx = canvas.getContext('2d')!;
-    const def = { circ: root.dataset.circ!, src: root.dataset.src!, out: root.dataset.circ === 'rl' ? 'vR' : 'vC' };
+    const def = { circ: root.dataset.circ!, src: root.dataset.src!, out: root.dataset.out || (root.dataset.circ === 'rl' ? 'vR' : 'vC') };
     const st = { ...def };
-    let tab: 'time' | 'freq' = 'time';
-    let cur = [0.2, 0.45];
+    let tab: 'time' | 'freq' = root.dataset.tab0 === 'freq' ? 'freq' : 'time';
+    let cur = tab === 'time' ? [0.2, 0.45] : [0.5, 0.5];
     let rec: any = null, bode: any = null;
 
     const valOf = (el: HTMLInputElement) => (el.type === 'checkbox' ? el.checked : el.dataset.scale === 'list' ? JSON.parse(el.dataset.list!)[+el.value] : +el.value);
@@ -169,7 +169,8 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
         tk.forEach((v) => ctx.fillText(`${v}${unit === 'dB' ? ' dB' : '°'}`, 4, Y(v) + 4));
       });
       ctx.fillStyle = '#64748B'; ctx.textAlign = 'center';
-      for (let d = Math.ceil(lf0); d <= Math.floor(lf1); d++) ctx.fillText(fmt(10 ** d, 'Hz'), X(10 ** d), H - 6);
+      const dstep = pw / (lf1 - lf0) < 70 ? 2 : 1;
+      for (let d = Math.ceil(lf0); d <= Math.floor(lf1); d += dstep) ctx.fillText(fmt(10 ** d, 'Hz'), X(10 ** d), H - 6);
       ctx.strokeStyle = '#FB923C'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
       const x = left + cur[0] * pw; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, H - bottom); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = '#FDBA74'; ctx.fillText('C1', x + 10, top + 12);
@@ -238,6 +239,7 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
     const rlChannels = () => { if (st.circ === 'rl') ['vR', 'vL'].forEach((k) => { const el = root.querySelector<HTMLInputElement>(`[data-ch="${k}"]`); if (el) el.checked = true; }); };
     (['circ', 'src', 'out'] as const).forEach((k) => $$<HTMLButtonElement>(`button[data-${k}]`).forEach((b) => b.addEventListener('click', () => { st[k] = b.getAttribute(`data-${k}`)!; if (k === 'circ') rlChannels(); schedule(); })));
     rlChannels();
+    if (root.dataset.out) { const el = root.querySelector<HTMLInputElement>(`[data-ch="${root.dataset.out}"]`); if (el) el.checked = true; }
     $$<HTMLInputElement>('[data-ch]').forEach((el) => el.addEventListener('change', draw));
     $$<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => {
       tab = b.dataset.tab as any;

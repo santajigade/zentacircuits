@@ -40,6 +40,11 @@ const lcases = [
   { name: 'RLC overdamped', p: { ...L0, R: 500 } },
   { name: 'RLC at resonance, sine, current', p: { ...L0, R: 10, src: 'sine', fsrc: 1591.549, out: 'i' } },
   { name: 'RLC, sine, inductor voltage', p: { ...L0, R: 50, src: 'sine', fsrc: 2000, out: 'vL' } },
+  { name: 'RC high pass, sine at fc, V R', p: { ...L0, circ: 'rc', R: 1000, C: 100e-9, src: 'sine', fsrc: 1591.549, out: 'vR' } },
+  { name: 'RC low pass, sine 5 kHz, V C', p: { ...L0, circ: 'rc', R: 1000, C: 100e-9, src: 'sine', fsrc: 5000, out: 'vC' } },
+  { name: 'RL high pass, sine, V L', p: { ...L0, circ: 'rl', R: 100, L: 10e-3, src: 'sine', fsrc: 500, out: 'vL' } },
+  { name: 'RLC band pass, sine at f0, V R', p: { ...L0, R: 20, src: 'sine', fsrc: 1591.549, out: 'vR' } },
+  { name: 'RLC band pass Q = 1, sine 5 kHz, V R', p: { ...L0, R: 100, src: 'sine', fsrc: 5000, out: 'vR' } },
 ];
 for (const c of lcases) {
   for (const r of rlc.accuracy(c.p).rows) {

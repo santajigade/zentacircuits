@@ -1,0 +1,220 @@
+---
+title: 'High Pass Filter: RC and RL Circuits, Cutoff and Phase'
+seoTitle: 'High Pass Filter: RC and RL Circuit, Cutoff Formula, Bode Plot'
+description: 'How a high pass filter works: RC and RL circuits, cutoff frequency formula, Bode plot, +45° phase lead, square wave response and AC coupling design.'
+focusKeyword: 'high pass filter'
+category: analog
+subcategory: filters
+author: santaji-gadepatil
+pubDate: '2026-12-01T06:00:00+05:30'
+readMinutes: 12
+simulator: high-pass-filter-simulator
+shortAnswer: 'A high pass filter passes signals above its cutoff frequency and blocks DC and low frequencies. The simplest one is a capacitor in series with a resistor, with the output taken across the resistor. Its cutoff is fc = 1 / (2πRC): there the output is 70.7% of the input (−3 dB) and leads by 45°, and below it the gain falls by 20 dB per decade.'
+featured:
+  kicker: 'Analog Electronics'
+  line1: 'High Pass Filter'
+  line2: 'RC and RL circuits, cutoff and phase'
+  art: highpass
+image:
+  alt: 'High pass filter featured image with a series capacitor and shunt resistor and a gain curve that rises and then flattens above the cutoff'
+prerequisites:
+  - name: 'Low pass filter'
+    href: '/analog/low-pass-filter/'
+  - name: 'RC circuit'
+    href: '/basics/rc-circuit/'
+learn:
+  - What a high pass filter does and why it blocks DC
+  - How to build it with C and R or with R and L
+  - How to calculate the cutoff frequency, gain and phase lead
+  - Why a square wave turns into spikes at the output
+  - How to size a coupling capacitor for audio and sensor signals
+interview:
+  - q: 'What is the cutoff frequency of an RC high pass filter?'
+    a: 'fc = 1 / (2πRC), the same formula as the RC low pass filter. At fc the output is 70.7% of the input, −3 dB, and leads the input by 45°.'
+  - q: 'Why does a high pass filter block DC?'
+    a: 'At 0 Hz a capacitor has infinite reactance, so no steady current flows through it and no DC voltage appears across the resistor. Only changes in the input pass through.'
+  - q: 'Why does the output of a high pass filter lead the input?'
+    a: 'The current in a capacitive circuit leads the voltage. The output is the resistor voltage, which is in phase with that current, so it leads the input by up to 90° at low frequency, 45° at fc and almost 0° far above fc.'
+  - q: 'What is an RC differentiator?'
+    a: 'A high pass filter whose time constant is much shorter than the input period. The output is roughly proportional to the rate of change of the input, so a square wave becomes a train of positive and negative spikes.'
+  - q: 'How do you choose a coupling capacitor?'
+    a: 'The coupling capacitor and the input resistance of the next stage form a high pass filter. Choose C so that fc is well below the lowest signal frequency, often ten times lower, using C = 1 / (2π × fc × R).'
+faq:
+  - q: 'What does a high pass filter do?'
+    a: 'It passes frequencies above its cutoff and attenuates lower ones, including DC. It is used for AC coupling, removing drift, rumble and hum, and feeding tweeters.'
+  - q: 'How do I calculate the cutoff frequency of a high pass filter?'
+    a: 'For an RC filter use fc = 1 / (2πRC). With C = 100 nF and R = 10 kΩ, fc ≈ 159 Hz. For an RL filter use fc = R / (2πL).'
+  - q: 'Is a high pass filter the same as a low pass filter with parts swapped?'
+    a: 'Yes for first order RC filters. Swap R and C, or simply take the output across R instead of C. The cutoff frequency stays the same, but the slope and phase are mirrored.'
+  - q: 'What is the phase shift of a high pass filter at cutoff?'
+    a: 'A first order high pass filter leads by +45° at its cutoff frequency, approaching +90° at very low frequency and 0° at high frequency.'
+references:
+  - text: 'All About Circuits, Understanding the First Order High Pass Filter Transfer Function'
+    url: 'https://www.allaboutcircuits.com/technical-articles/understanding-the-first-order-high-pass-filter-transfer-function/'
+  - text: 'Wikipedia, High-pass filter'
+    url: 'https://en.wikipedia.org/wiki/High-pass_filter'
+  - text: 'J. M. Cimbala, Filters, ME 345 lecture notes, Penn State University'
+    url: 'https://www.me.psu.edu/cimbala/me345web_Fall_2014/Lectures/Filters.pdf'
+  - text: 'Horowitz and Hill, The Art of Electronics, 3rd edition, Cambridge University Press, Chapter 1'
+    url: 'https://artofelectronics.net/'
+prev:
+  name: 'Low pass filter'
+  href: '/analog/low-pass-filter/'
+next:
+  name: 'Band pass filter'
+  href: '/analog/band-pass-filter/'
+---
+
+import RLCSim from '../../../../components/sims/RLCSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is a high pass filter?
+
+A high pass filter is a circuit that passes high frequencies and blocks low ones. Above its cutoff frequency fc the output follows the input. Below fc the output shrinks, and at DC it is zero.
+
+It is the mirror image of the [low pass filter](/analog/low-pass-filter/). You use it whenever you want the changes in a signal but not its steady level: coupling one amplifier stage to the next, removing slow drift from a sensor, or keeping bass away from a small tweeter.
+
+<figure>
+  <img src="/images/figures/high-pass-filter-rc-rl-circuits.webp" alt="RC high pass filter with a series capacitor and output across R, and RL high pass filter with series R and output across L" width="1520" height="524" loading="lazy" />
+  <figcaption>Figure 1. The two first order high pass filters. In the RC version the capacitor is in series and the output is taken across the resistor; in the RL version the output is taken across the inductor.</figcaption>
+</figure>
+
+## How an RC high pass filter works
+
+The parts are the same as in an RC low pass filter, but the output is taken across the resistor. The capacitor's reactance XC = 1 / (2πfC) now sits in the signal path.
+
+At low frequency XC is huge, so the capacitor blocks the signal and almost nothing appears across R. At DC no steady current flows at all, which is why a series capacitor is called a DC blocking capacitor. At high frequency XC becomes small, the capacitor acts like a wire, and nearly all of the input appears across R.
+
+As a phasor divider, the gain and phase are:
+
+$$
+\frac{V_{out}}{V_{in}} = \frac{f/f_c}{\sqrt{1 + (f/f_c)^2}} \qquad \phi = +\tan^{-1}(f_c/f)
+$$
+
+### Cutoff frequency formula
+
+The cutoff is again the frequency where XC equals R:
+
+$$
+f_c = \frac{1}{2\pi RC}
+$$
+
+At fc the output is 0.707 of the input, −3.01 dB, and it leads the input by +45°. For C = 100 nF and R = 1 kΩ, fc = 1.59 kHz. To size the parts quickly, the [RC filter calculator](https://zentacalculator.com/electronics/rc-filter/) works for both high pass and low pass, and the [reactance calculator](https://zentacalculator.com/electronics/reactance/) shows XC at any frequency.
+
+### RL high pass filter
+
+Swap the capacitor for an inductor and move it to the output side: R in series, output across L. The inductor's reactance XL = 2πfL is small at low frequency, so it shorts the output to ground. At high frequency it is large and the full input appears across it. The cutoff is:
+
+$$
+f_c = \frac{R}{2\pi L}
+$$
+
+With R = 100 Ω and L = 10 mH, fc = 1.59 kHz. The [RL time constant calculator](https://zentacalculator.com/electronics/rl-time-constant/) gives τ = L / R, and fc = 1 / (2πτ). In practice the RC form is preferred for signals; the RL form appears in passive speaker crossovers and some RF circuits.
+
+## Bode plot and phase lead
+
+On a Bode plot the high pass filter is a rising line below fc that bends into a flat line above it. The slope below fc is +20 dB per decade: every time the frequency drops by ten, the output falls by a factor of ten.
+
+<figure>
+  <img src="/images/figures/high-pass-filter-bode-plot.webp" alt="Bode plot of an RC high pass filter from the simulator: gain rising at 20 dB per decade to minus 3 dB at 1.59 kHz then flat at 0 dB, phase falling from plus 90 degrees through plus 45 at cutoff to 0" width="1440" height="904" loading="lazy" />
+  <figcaption>Figure 2. Bode plot of the RC high pass filter with C = 100 nF and R = 1 kΩ, computed by the simulator. The gain is −3 dB at 1.59 kHz and −20 dB one decade lower; the phase lead is +45° at fc.</figcaption>
+</figure>
+
+| f / fc | Frequency | Vout / Vin | Gain | Phase |
+| --- | --- | --- | --- | --- |
+| 0.01 | 15.9 Hz | 0.0100 | −40.00 dB | +89.4° |
+| 0.1 | 159 Hz | 0.0995 | −20.04 dB | +84.3° |
+| 0.5 | 796 Hz | 0.447 | −6.99 dB | +63.4° |
+| 1 | 1.59 kHz | 0.707 | −3.01 dB | +45.0° |
+| 2 | 3.18 kHz | 0.894 | −0.97 dB | +26.6° |
+| 10 | 15.9 kHz | 0.995 | −0.04 dB | +5.7° |
+
+The phase is positive: the output reaches its peak before the input does. That is because the current in a capacitor leads the voltage, and the output is the resistor voltage, which follows the current.
+
+<figure>
+  <img src="/images/figures/high-pass-filter-vs-low-pass.webp" alt="Gain of the low pass output across C and the high pass output across R of the same RC circuit, crossing at minus 3 dB at 1.59 kHz" width="1440" height="728" loading="lazy" />
+  <figcaption>Figure 3. One RC circuit, two filters. The voltage across C is a low pass response and the voltage across R is a high pass response. They cross at −3 dB at the shared cutoff of 1.59 kHz.</figcaption>
+</figure>
+
+## Square wave response: the RC differentiator
+
+A high pass filter passes changes and blocks steady levels, so a square wave shows its character clearly. When τ = RC is much shorter than the half period, each edge produces a spike that decays to zero with time constant τ. The output is roughly proportional to the slope of the input, which is why this circuit is called a differentiator.
+
+<figure>
+  <img src="/images/figures/high-pass-filter-square-wave.webp" alt="Simulated 200 Hz square wave from 0 to 10 V and the RC high pass output, showing a plus 10 V spike on each rising edge and a minus 10 V spike on each falling edge" width="1440" height="768" loading="lazy" />
+  <figcaption>Figure 4. A 0 to 10 V square wave at 200 Hz through the high pass filter with τ = 100 µs. The output jumps by the full 10 V on each edge and decays to zero within about 0.5 ms.</figcaption>
+</figure>
+
+<Callout type="warning">
+Look at the negative spikes in Figure 4. The input never goes below 0 V, yet the output swings to −10 V. A capacitor voltage cannot change instantly, so the whole input step is passed to the resistor. If a high pass filter feeds a logic input or an ADC, those negative spikes can exceed the absolute maximum rating. Add a clamp diode or bias the resistor to a mid supply voltage.
+</Callout>
+
+When τ is much longer than the period, the square wave passes with only a slight tilt on its flat tops. This tilt, called sag, is how you spot a coupling capacitor that is too small in an audio amplifier.
+
+## High pass filter simulator
+
+The lab opens on the Frequency response tab with V R selected, so you see the high pass curve. Move the cursor to fc and confirm −3 dB and +45° in the readouts and in the theory table. Then open the Time response tab: the source is a square wave, so you can see the spikes, and changing the frequency shows the move from differentiator to sag. Try Series RL with V L, or Series RLC with V L for a second order high pass at 40 dB per decade.
+
+<RLCSim circ="rc" R={1000} C={1e-7} out="vR" tab="freq" src="square" fsrc={200} />
+
+## Worked example
+
+<Callout type="example" title="Worked example">
+
+**Given:** a 4.7 µF coupling capacitor feeds an amplifier with a 10 kΩ input resistance
+
+**Find:** the cutoff frequency and the gain at 1 Hz and 20 Hz
+
+**Solution:**
+
+1. The capacitor and the input resistance form a high pass filter. fc = 1 / (2π × 10,000 × 4.7 × 10⁻⁶) = 1 / 0.2953 ≈ 3.39 Hz.
+2. At 1 Hz, f / fc = 0.295. Gain = 0.295 / √(1 + 0.295²) = 0.283, which is −10.96 dB, with a phase lead of 73.5°.
+3. At 20 Hz, f / fc = 5.91. Gain = 5.91 / √(1 + 5.91²) = 0.986, which is −0.12 dB, with a phase lead of 9.6°.
+
+**Answer:** fc ≈ 3.39 Hz. Slow drift at 1 Hz is cut to 28% of its size, while the lowest audio frequency, 20 Hz, passes at 98.6% with only 0.12 dB of loss.
+
+</Callout>
+
+## Quick check
+
+<QuickCheck q="A 100 nF capacitor is in series with a 10 kΩ resistor, and the output is taken across the resistor. What is the cutoff frequency?" options={['15.9 Hz', '159 Hz', '1.59 kHz', '1 kHz']} answer={1} explain="fc = 1 / (2π × 10,000 × 100 × 10⁻⁹) = 1 / (6.283 × 10⁻³) ≈ 159 Hz. It is a high pass filter, but the formula is the same as for the low pass version." />
+
+## Where high pass filters are used
+
+- **AC coupling between stages.** A series capacitor passes the signal and blocks the DC bias of the previous stage.
+- **Audio.** Rumble filters, tweeter crossovers and the input capacitor of almost every amplifier.
+- **Removing drift.** Biomedical front ends such as ECG amplifiers use a high pass with a cutoff below 1 Hz to remove slow baseline wander.
+- **Oscilloscope AC coupling.** The AC setting places a capacitor in series with the input, so you can zoom in on a small ripple riding on a large DC level.
+- **Edge detection.** An RC differentiator turns a slow edge into a short pulse to trigger a timer or a reset.
+
+## High pass filters on the bench and in the plant
+
+Vibration monitoring is a good industrial example. A piezoelectric accelerometer has no response at DC, and the signal conditioner usually adds a high pass filter to remove thermal drift and cable effects. The cutoff is chosen below the lowest machine frequency of interest. For a slow fan running at 10 Hz, a filter at a few hertz would distort the reading, so the datasheet's lower frequency limit matters.
+
+Scope probes are another case. A 1 MΩ scope input with a series capacitor of 318 nF has a cutoff of 0.5 Hz. If you use AC coupling to look at a slow signal, the waveform droops and its average shifts. When a signal looks tilted or its DC level wanders on AC coupling, switch to DC coupling before you blame the circuit.
+
+To measure a high pass filter, drive it with a sine wave, sweep down from a high frequency and note where the output falls to 70.7% of the input. The phase there should read close to +45°, with the output ahead of the input.
+
+## Design steps
+
+<Steps items={[
+  { t: 'Find the lowest frequency to keep', d: 'For audio that is 20 Hz; for a sensor it is the slowest real change you need.' },
+  { t: 'Set fc well below it', d: 'Place fc about ten times lower if amplitude and phase must stay accurate.' },
+  { t: 'Know R', d: 'In a coupling circuit R is usually the input resistance of the next stage, so you cannot choose it freely.' },
+  { t: 'Calculate C', d: 'C = 1 / (2π × fc × R), then round up to the next standard value.' },
+  { t: 'Check the voltage swing', d: 'The output swings both above and below zero. Make sure the next stage can take it, or bias it.' },
+  { t: 'Verify', d: 'Check the Bode plot and square wave in the simulator, then on the bench.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Forgetting that the next stage sets R.', fix: 'The input resistance of the amplifier or ADC is the R of the filter. Use it to calculate C.' },
+  { m: 'Choosing fc equal to the lowest signal frequency.', fix: 'At fc the signal is already −3 dB with 45° of phase error. Put fc about ten times lower.' },
+  { m: 'Using a polarised electrolytic with no DC bias.', fix: 'If the DC level on both sides can swap, use a film or bipolar capacitor.' },
+  { m: 'Expecting the output to stay positive.', fix: 'A high pass output is centred on the reference. A 0 to 10 V square wave gives ±10 V spikes.' },
+  { m: 'Reading a sagging square wave as a faulty source.', fix: 'Sag means the coupling time constant is too short for the signal. Increase C or R.' },
+]} />
