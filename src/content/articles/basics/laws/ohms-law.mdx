@@ -1,0 +1,230 @@
+---
+title: "Ohm's Law: Formula, Triangle, Power and Examples"
+seoTitle: "Ohm's Law: V = IR Formula, Triangle, Power and Examples"
+description: "Ohm's law explained: the V = IR formula, the triangle, power P = VI, resistor wattage, worked examples and a live circuit simulator you can run in the browser."
+focusKeyword: "ohm's law"
+category: basics
+subcategory: laws
+author: santaji-gadepatil
+pubDate: '2026-12-01T00:00:00+05:30'
+readMinutes: 12
+simulator: ohms-law-simulator
+shortAnswer: "Ohm's law says the current through a resistor is proportional to the voltage across it: V = I × R. Double the voltage and the current doubles; double the resistance and the current halves. Rearranged, I = V / R and R = V / I. Combined with P = V × I it also gives the power a resistor turns into heat, P = I²R = V² / R."
+featured:
+  kicker: 'Basics'
+  line1: 'Ohm’s Law'
+  line2: 'V = IR, power and worked examples'
+  art: ohm
+image:
+  alt: "Ohm's law featured image with a battery, ammeter and resistor and three straight current against voltage lines"
+prerequisites:
+  - name: 'Basics of voltage and current'
+    href: '/basics/'
+learn:
+  - What Ohm's law states and how to use V = I × R in all three forms
+  - How to read the Ohm's law triangle without mixing up units
+  - How to work out the power a resistor dissipates and pick its wattage
+  - Which parts obey Ohm's law and which do not
+  - How to check Ohm's law on the bench with a multimeter
+interview:
+  - q: "State Ohm's law."
+    a: 'At constant temperature, the current through a conductor is directly proportional to the voltage across it. The constant of proportionality is the resistance: V = I × R.'
+  - q: "Is Ohm's law a universal law?"
+    a: 'No. It is an empirical rule that holds for metals and resistors at a steady temperature. Diodes, LEDs, transistors, gas discharge lamps and electrolytes are non-ohmic, and even a resistor drifts once it heats up.'
+  - q: 'What is the slope of an I-V graph for a resistor?'
+    a: 'On a graph of current against voltage the slope is 1 / R, the conductance in siemens. A steeper line means a smaller resistance.'
+  - q: 'A 1 kΩ resistor carries 12 mA. What power does it dissipate?'
+    a: 'P = I²R = (0.012)² × 1000 = 0.144 W, so a 1/4 W part runs at about 58% of its rating.'
+  - q: "Does Ohm's law apply to AC circuits?"
+    a: 'For pure resistance it applies to instantaneous and RMS values directly. With capacitors and inductors you replace R with the impedance Z, so V = I × Z with phase taken into account.'
+faq:
+  - q: "What is the formula of Ohm's law?"
+    a: 'V = I × R, where V is the voltage in volts, I the current in amperes and R the resistance in ohms. The other two forms are I = V / R and R = V / I.'
+  - q: "Why is it sometimes written as ohms law?"
+    a: "It is the same law. The correct name is Ohm's law, after Georg Simon Ohm, but many people search for it as ohms law without the apostrophe."
+  - q: "What is the Ohm's law triangle?"
+    a: 'A memory aid with V on top and I and R side by side underneath. Cover the quantity you want and the other two show the formula: V = I × R, I = V / R or R = V / I.'
+  - q: "Who discovered Ohm's law?"
+    a: 'The German physicist Georg Simon Ohm, who published it in 1827 in his book Die galvanische Kette, mathematisch bearbeitet.'
+references:
+  - text: "OpenStax, University Physics Volume 2, Section 9.4 Ohm's Law"
+    url: 'https://openstax.org/books/university-physics-volume-2/pages/9-4-ohms-law'
+  - text: "All About Circuits, Lessons in Electric Circuits Volume I, Chapter 2: Ohm's Law"
+    url: 'https://www.allaboutcircuits.com/textbook/direct-current/chpt-2/voltage-current-resistance-relate/'
+  - text: "Wikipedia, Ohm's law"
+    url: 'https://en.wikipedia.org/wiki/Ohm%27s_law'
+  - text: 'Vishay, D/CRCW thick film chip resistors datasheet (power rating at 70 °C)'
+    url: 'https://www.vishay.com/docs/20008/dcrcw.pdf'
+  - text: "Britannica, Ohm's law"
+    url: 'https://www.britannica.com/science/Ohms-law'
+next:
+  name: 'Series and parallel circuits'
+  href: '/basics/series-and-parallel-circuits/'
+---
+
+import DCSim from '../../../../components/sims/DCSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is Ohm's law?
+
+Ohm's law is the rule that links the three basic quantities of a circuit: voltage, current and resistance. It says the current through a resistor is directly proportional to the voltage across it. Push twice the voltage across the same resistor and twice the current flows.
+
+Almost every calculation in electronics starts here. You use it to size an LED resistor, to find the current in a sensor loop, to check a fuse, and to read a multimeter sensibly. It also sits underneath every larger tool, from the [voltage divider](/basics/voltage-divider/) to the time constant of an [RC circuit](/basics/rc-circuit/). You will also see it searched as "ohms law"; it is the same thing.
+
+<figure>
+  <img src="/images/figures/ohms-law-circuit.webp" alt="Ohm's law circuit: a 12 V source drives 12 mA through a 1 kΩ resistor, with an ammeter in series and a voltmeter across the resistor" width="1120" height="560" loading="lazy" />
+  <figcaption>Figure 1. The basic Ohm's law circuit. A 12 V source across 1 kΩ gives 12 mA. The ammeter goes in series with the resistor; the voltmeter goes across it.</figcaption>
+</figure>
+
+## The Ohm's law formula
+
+The law is written as one equation with three letters:
+
+$$
+V = I \times R
+$$
+
+- **V** is the voltage across the resistor, in volts (V).
+- **I** is the current through it, in amperes (A).
+- **R** is its resistance, in ohms (Ω).
+
+Older textbooks, including the [All About Circuits lesson on Ohm's law](https://www.allaboutcircuits.com/textbook/direct-current/chpt-2/voltage-current-resistance-relate/), write E for voltage, so you will also see E = I × R. Georg Simon Ohm published the relationship in 1827, after measuring current through wires of different lengths.
+
+One rule keeps you out of trouble: all three numbers must belong to the same part. Use the voltage across the resistor, not the supply voltage, when other parts share the circuit.
+
+### Three forms of the same equation
+
+Rearranging gives the two other forms you use every day:
+
+| You know | You want | Formula | Example |
+| --- | --- | --- | --- |
+| I and R | Voltage | V = I × R | 12 mA × 1 kΩ = 12 V |
+| V and R | Current | I = V / R | 12 V / 1 kΩ = 12 mA |
+| V and I | Resistance | R = V / I | 12 V / 12 mA = 1 kΩ |
+
+Prefixes make this quick. Volts divided by kilohms give milliamps, and milliamps times kilohms give volts. Most beginner mistakes come from dropping a factor of 1,000 here.
+
+## The Ohm's law triangle
+
+The triangle is a memory aid. Put V on top and I and R underneath. Cover the quantity you want with a finger, and what is left shows the formula: V on top of R means divide, I next to R means multiply.
+
+<figure>
+  <img src="/images/figures/ohms-law-triangle.webp" alt="Ohm's law triangle with V on top and I and R at the bottom, with the three formulas V = I × R, I = V ÷ R and R = V ÷ I" width="1120" height="560" loading="lazy" />
+  <figcaption>Figure 2. The Ohm's law triangle. Cover the quantity you need: V = I × R, I = V ÷ R, R = V ÷ I.</figcaption>
+</figure>
+
+## The I-V graph: what "proportional" looks like
+
+Plot current against voltage for a resistor and you get a straight line through zero. The slope of that line is 1 / R, called the conductance and measured in siemens. A small resistor gives a steep line; a large one gives a shallow line.
+
+<figure>
+  <img src="/images/figures/ohms-law-iv-graph.webp" alt="Graph of current against voltage from 0 to 12 V for 470 Ω, 1 kΩ and 2.2 kΩ resistors, three straight lines through the origin with different slopes" width="1440" height="780" loading="lazy" />
+  <figcaption>Figure 3. Current against voltage for three resistors, computed by the DC circuit lab. At 12 V the 470 Ω resistor carries 25.53 mA, 1 kΩ carries 12 mA and 2.2 kΩ carries 5.455 mA.</figcaption>
+</figure>
+
+A part whose graph is a straight line is called ohmic. The [OpenStax section on Ohm's law](https://openstax.org/books/university-physics-volume-2/pages/9-4-ohms-law) uses this to separate ohmic materials from non-ohmic devices.
+
+## Power: P = V × I and the resistor rating
+
+Current through a resistance turns electrical energy into heat. The power is P = V × I. Substituting Ohm's law gives two more forms, so you can use whichever two values you know:
+
+$$
+P = V \times I = I^2 R = \frac{V^2}{R}
+$$
+
+This is where Ohm's law meets real parts. Every resistor has a power rating. A typical through-hole resistor is rated 1/4 W, and small chip resistors are smaller: the [Vishay D/CRCW datasheet](https://www.vishay.com/docs/20008/dcrcw.pdf) rates the 0603 size at 0.10 W and the 1206 size at 0.25 W, at 70 °C. Above that temperature the allowed power falls.
+
+<Callout type="warning">
+Do not run a resistor near its full rating. A part at 100% of its rating gets hot enough to discolour a board and drift in value. A common design rule is to stay below about 50% to 60% of the rating, which is why the simulator turns a resistor amber above 50% and red above 100%.
+</Callout>
+
+## Where Ohm's law does not apply
+
+Ohm's law is an observation about materials, not a law of nature like conservation of charge. It holds well for metals and resistors at a steady temperature. It fails, or needs care, in a few cases:
+
+- **Diodes and LEDs.** Current stays near zero until the forward voltage, then rises steeply. A [Zener diode](/components/zener-diode/) is built to exploit exactly this.
+- **Hot parts.** A filament lamp's resistance rises several times as it heats, so its I-V graph curves.
+- **Transistors, gas lamps and electrolytes.** Their resistance depends on the operating point.
+- **AC with capacitors or inductors.** You replace R with impedance Z and track the phase.
+
+<figure>
+  <img src="/images/figures/ohms-law-ohmic-vs-non-ohmic.webp" alt="Graph comparing a 22 Ω resistor, a straight line, with a silicon diode model whose current stays near zero then rises steeply near 0.64 V" width="1440" height="780" loading="lazy" />
+  <figcaption>Figure 4. A 22 Ω resistor gives a straight line. A silicon diode (Shockley model, Is = 10 nA, n = 1.8) gives a curve that reaches 10 mA at about 0.64 V. Only the resistor is ohmic.</figcaption>
+</figure>
+
+Even for a non-ohmic part, V / I at one point still gives a resistance. It just changes as you move along the curve.
+
+## Ohm's law simulator
+
+Start on the Circuit tab and move the voltage slider: the ammeter and voltmeter readings change together, and the "Theory vs simulated" table checks I = V / R and the power formulas. Then drop R to 47 Ω and watch the resistor turn red as it passes its power rating. Finally press Voltage V under "Graph against" to see the straight I-V line, or Resistance R to see current fall as R rises.
+
+<DCSim mode="ohm" V={12} R1={1000} />
+
+## Worked example
+
+<Callout type="example" title="Worked example">
+
+**Given:** a 12 V supply drives a red LED that drops 2.0 V at the wanted current of 15 mA
+
+**Find:** the series resistor, the actual current and the resistor power
+
+**Solution:**
+
+1. The resistor sees the supply minus the LED drop: 12 − 2.0 = 10 V.
+2. R = V / I = 10 / 0.015 = 666.7 Ω. The nearest E12 value above it is 680 Ω.
+3. Actual current: I = 10 / 680 = 14.71 mA.
+4. Power: P = V² / R = 10² / 680 = 147.1 mW.
+5. A 1/4 W resistor runs at 59% of its rating. That works, but a 1/2 W part runs cooler.
+
+**Answer:** use a 680 Ω resistor. It passes 14.71 mA and dissipates 147.1 mW, so a 1/2 W part is the comfortable choice.
+
+</Callout>
+
+The [LED resistor calculator](https://zentacalculator.com/electronics/led-resistor/) does the same steps, and the [Ohm's law calculator](https://zentacalculator.com/physics/ohms-law/) solves any of the three forms.
+
+## Quick check
+
+<QuickCheck q="A 47 Ω resistor is connected across 12 V. What power does it dissipate?" options={['0.255 W', '0.564 W', '3.06 W', '12.0 W']} answer={2} explain="I = 12 / 47 = 0.2553 A, and P = V × I = 12 × 0.2553 = 3.06 W. A 1/4 W resistor would burn out; you would need a 5 W part." />
+
+## Ohm's law in real work
+
+- **LED and indicator resistors.** Every LED needs a series resistor sized by Ohm's law, as in the example above.
+- **4 to 20 mA loops.** In process plants, a transmitter sends a current between 4 and 20 mA. A 250 Ω resistor at the controller input turns that into 1 to 5 V, because 0.004 × 250 = 1 V and 0.020 × 250 = 5 V. It dissipates only 0.1 W at full scale.
+- **Current sensing.** A shunt resistor of a few milliohms turns motor or battery current into a small voltage, so I = V / R.
+- **Fault finding.** Knowing the expected current tells you whether a measured voltage drop is normal.
+
+For more solved problems, [Ohm's law and Kirchhoff's laws with worked examples](https://zentaengineering.com/electrical-engineering/ohms-law-kirchhoffs-laws/) on ZentaEngineering continues into larger circuits.
+
+## Checking Ohm's law on the bench
+
+You need a DC supply, a resistor and two multimeters, or one meter used twice.
+
+1. Measure the resistor first with the circuit unpowered. Never measure resistance in a live circuit.
+2. Connect the ammeter in series, so all the current passes through it. On the current range a meter is nearly a short circuit, so never put it across a supply.
+3. Connect the voltmeter across the resistor, in parallel.
+4. Step the supply voltage up and record V and I each time. V / I should match the resistance you measured.
+
+If the ratio drifts upward as the voltage rises, the resistor is heating. That is Ohm's law telling you the part is too small for the power.
+
+## Design steps
+
+<Steps items={[
+  { t: 'Find the voltage across the part', d: 'Subtract any other drops, such as an LED forward voltage, from the supply.' },
+  { t: 'Choose the current', d: 'Take it from the datasheet of the load you are driving.' },
+  { t: 'Calculate R = V / I', d: 'Round to the next standard E12 value above, so the current falls slightly.' },
+  { t: 'Recalculate I and P', d: 'Use the standard value; P = V² / R gives the heat in the resistor.' },
+  { t: 'Pick the wattage', d: 'Keep P below about half of the resistor rating, and check it in the simulator.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Using the supply voltage instead of the voltage across the resistor.', fix: 'Subtract other drops first; V, I and R must refer to the same part.' },
+  { m: 'Mixing units, such as volts divided by kilohms read as amps.', fix: 'Volts / kΩ gives mA. Write the prefix at every step.' },
+  { m: 'Forgetting the power rating.', fix: 'Always finish with P = V² / R and compare it with the resistor wattage.' },
+  { m: 'Measuring resistance in a powered circuit.', fix: 'Switch off and isolate the part, or the meter reads nonsense or gets damaged.' },
+  { m: "Applying Ohm's law to an LED as if it were a resistor.", fix: 'Treat the LED as a fixed voltage drop and apply Ohm’s law to the series resistor.' },
+]} />

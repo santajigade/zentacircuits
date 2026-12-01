@@ -1,0 +1,223 @@
+---
+title: 'Voltage Divider: Formula, Loading Effect and Design'
+seoTitle: 'Voltage Divider: Formula, Loading, Resistor Choice, Examples'
+description: 'How a voltage divider works: the Vout = Vin × R2 / (R1 + R2) formula, why a load pulls Vout down, how to choose resistor values, and a live simulator.'
+focusKeyword: 'voltage divider'
+category: basics
+subcategory: network-analysis
+author: santaji-gadepatil
+pubDate: '2026-12-01T00:00:00+05:30'
+readMinutes: 12
+simulator: voltage-divider-simulator
+shortAnswer: 'A voltage divider is two resistors in series across a voltage. The output, taken from the middle, is Vout = Vin × R2 / (R1 + R2), a fixed fraction of the input. It only holds when the load draws little current: any load in parallel with R2 pulls Vout down, so the load should be much larger than R1 ‖ R2.'
+featured:
+  kicker: 'Basics'
+  line1: 'Voltage Divider'
+  line2: 'Formula, loading and resistor choice'
+  art: divider
+image:
+  alt: 'Voltage divider featured image with two stacked resistors, an output tap and a curve of output voltage against load'
+prerequisites:
+  - name: "Ohm's law"
+    href: '/basics/ohms-law/'
+  - name: 'Series and parallel circuits'
+    href: '/basics/series-and-parallel-circuits/'
+learn:
+  - How the voltage divider formula comes straight from Ohm's law
+  - How to choose R1 and R2 for a wanted output voltage
+  - Why a load or a meter pulls the output down, and by how much
+  - What the Thevenin resistance R1 ‖ R2 tells you about a divider
+  - Where dividers are used and where they must not be used
+interview:
+  - q: 'Write the voltage divider formula.'
+    a: 'Vout = Vin × R2 / (R1 + R2), where R2 is the resistor across which the output is taken. It assumes no current is drawn from the output.'
+  - q: 'Why can a voltage divider not be used as a power supply?'
+    a: 'Its output resistance is R1 ‖ R2, so the output falls as the load current rises. It also wastes power continuously. A regulator holds its output almost constant as the load changes.'
+  - q: 'What is the output resistance of a voltage divider?'
+    a: 'R1 in parallel with R2. It is the Thevenin resistance seen by the load, and the load should be at least ten times larger for a drop under about 10%.'
+  - q: 'How does a 10 MΩ multimeter affect a 1 MΩ / 1 MΩ divider on 12 V?'
+    a: 'The meter sits in parallel with R2, so the bottom becomes 909.1 kΩ and the meter reads 5.714 V instead of 6 V, an error of almost 5%.'
+  - q: 'What is a potentiometer in terms of a divider?'
+    a: 'A resistor track with a sliding wiper. The wiper splits the track into R1 and R2, so it is an adjustable voltage divider.'
+faq:
+  - q: 'How do I calculate R1 for a voltage divider?'
+    a: 'Pick R2, then R1 = R2 × (Vin / Vout − 1). For 12 V to 3.3 V with R2 = 10 kΩ, R1 = 26.4 kΩ; the nearest E12 value is 27 kΩ.'
+  - q: 'Does a voltage divider reduce current?'
+    a: 'It sets its own current, Vin / (R1 + R2). It does not regulate the current of a load connected to its output.'
+  - q: 'Can I use a voltage divider for 5 V to 3.3 V logic?'
+    a: 'Yes, for slow one way signals into a high impedance input. 1.8 kΩ and 3.3 kΩ give 3.24 V. For fast or two way buses use a level shifter IC.'
+  - q: 'Why is my voltage divider output lower than calculated?'
+    a: 'Something is loading it: the load itself, an ADC input, or the meter. Use lower resistor values, a larger load, or a buffer amplifier.'
+references:
+  - text: 'All About Circuits, Lessons in Electric Circuits Volume I, Chapter 6: Voltage Divider Circuits'
+    url: 'https://www.allaboutcircuits.com/textbook/direct-current/chpt-6/voltage-divider-circuits/'
+  - text: 'Wikipedia, Voltage divider'
+    url: 'https://en.wikipedia.org/wiki/Voltage_divider'
+  - text: 'Texas Instruments, TPS746 LDO datasheet, section 8.1.1 Adjustable Device Feedback Resistors'
+    url: 'https://www.ti.com/document-viewer/lit/html/SBVS337A/adjustable-device-feedback-resistors-x2530'
+  - text: 'Analog Devices, Analysis of ADC System Distortion Caused by Source Resistance'
+    url: 'https://www.analog.com/en/resources/technical-articles/analysis-of-adc-system-distortion-caused-by-source-resistance.html'
+prev:
+  name: 'Series and parallel circuits'
+  href: '/basics/series-and-parallel-circuits/'
+next:
+  name: 'RC circuit'
+  href: '/basics/rc-circuit/'
+---
+
+import DCSim from '../../../../components/sims/DCSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is a voltage divider?
+
+A voltage divider is two resistors in series across a voltage source, with the output taken from the point between them. It gives a smaller voltage that is a fixed fraction of the input. It is the simplest way to scale a voltage down.
+
+You meet it everywhere: in the volume knob of an amplifier, the battery monitor of a microcontroller, the feedback network of a voltage regulator and the bias of a transistor. It is a direct use of [Ohm's law](/basics/ohms-law/) on two resistors in series, so if [series and parallel circuits](/basics/series-and-parallel-circuits/) are new to you, start there.
+
+<figure>
+  <img src="/images/figures/voltage-divider-circuit.webp" alt="Voltage divider circuit: 12 V across R1 = 5.6 kΩ and R2 = 3.9 kΩ in series, output 4.926 V taken across R2, optional load RL dashed" width="1120" height="600" loading="lazy" />
+  <figcaption>Figure 1. A voltage divider. 12 V across 5.6 kΩ and 3.9 kΩ gives 1.263 mA and an output of 4.926 V across R2. The dashed load RL is optional.</figcaption>
+</figure>
+
+## The voltage divider formula
+
+With nothing connected to the output, the same current flows through R1 and R2:
+
+$$
+I = \frac{V_{in}}{R_1 + R_2}
+$$
+
+The output is the voltage across R2, which by Ohm's law is I × R2:
+
+$$
+V_{out} = V_{in} \times \frac{R_2}{R_1 + R_2}
+$$
+
+The output is the input scaled by a ratio that is always less than one. It depends only on the ratio of the resistors, not their size: 5.6 kΩ with 3.9 kΩ gives the same 4.926 V as 56 kΩ with 39 kΩ. The size matters for two other things, current and loading, covered below.
+
+### Solving for a resistor
+
+Usually you know Vin and the Vout you want. Pick one resistor and solve for the other:
+
+$$
+R_1 = R_2 \times \left(\frac{V_{in}}{V_{out}} - 1\right)
+$$
+
+The [voltage divider calculator](https://zentacalculator.com/electronics/voltage-divider/) does this in one step and rounds to standard values.
+
+| Case | Formula | Notes |
+| --- | --- | --- |
+| Output, no load | Vout = Vin × R2 / (R1 + R2) | Ratio only |
+| Divider current | I = Vin / (R1 + R2) | Wasted continuously |
+| Output with load RL | Vout = Vin × (R2 ‖ RL) / (R1 + R2 ‖ RL) | Always lower |
+| Output resistance | Rth = R1 × R2 / (R1 + R2) | What the load sees |
+| Choose R1 | R1 = R2 × (Vin / Vout − 1) | Round to E12 |
+
+## The loading effect
+
+Anything connected to the output sits in parallel with R2. That lowers the bottom resistance, so Vout falls. This is the single most important thing about a voltage divider, and the one most often forgotten.
+
+The cleanest way to see it is the Thevenin view. Seen from the output, the divider behaves like a source of Vout (no load) in series with a resistance R1 ‖ R2. A load RL then forms a second divider with that resistance. For the 5.6 kΩ and 3.9 kΩ pair, R1 ‖ R2 = 2.299 kΩ, so a 10 kΩ load pulls the output from 4.926 V to 4.005 V, a drop of almost 19%.
+
+<figure>
+  <img src="/images/figures/voltage-divider-loading-effect.webp" alt="Graph of divider output voltage against load resistance from 10 Ω to 1 MΩ for a 5.6 kΩ / 3.9 kΩ divider and a 56 kΩ / 39 kΩ divider, both approaching 4.926 V for large loads" width="1440" height="780" loading="lazy" />
+  <figcaption>Figure 2. Output against load for two dividers with the same ratio, computed by the DC circuit lab. The 56 kΩ / 39 kΩ divider (Rth = 22.99 kΩ) sags at ten times larger loads than the 5.6 kΩ / 3.9 kΩ divider (Rth = 2.299 kΩ).</figcaption>
+</figure>
+
+<Callout type="insight">
+Rule of thumb: for an output within about 1% of the unloaded value, make the load at least 100 times R1 ‖ R2. Within 10% needs about 10 times. The Thevenin resistance is the number to compare, not R1 or R2 alone.
+</Callout>
+
+### Your multimeter loads the divider too
+
+A digital multimeter on DC volts has an input resistance of about 10 MΩ. On low value dividers that is invisible. On high value dividers it is not. A 1 MΩ / 1 MΩ divider on 12 V should give 6 V, but with the meter across R2 it reads 5.714 V. Tick "10 MΩ voltmeter on Vout" in the simulator below to see this.
+
+## Choosing resistor values
+
+The ratio fixes Vout. The size is a trade-off between two costs:
+
+- **Small resistors** draw more current all the time. A 1 kΩ / 1 kΩ divider on 12 V wastes 72 mW, too much for a battery product.
+- **Large resistors** have a high output resistance, so loads, meters, leakage and noise move the output.
+
+A practical range for signal dividers is a few kilohms to about 100 kΩ. Regulator feedback dividers follow the datasheet: the [TI TPS746 datasheet](https://www.ti.com/document-viewer/lit/html/SBVS337A/adjustable-device-feedback-resistors-x2530) recommends a divider current of at least 100 times the feedback pin current, so the pin's own current cannot shift the output.
+
+When a divider feeds an ADC, the ADC's sampling capacitor needs charge from it on each conversion. [Analog Devices shows](https://www.analog.com/en/resources/technical-articles/analysis-of-adc-system-distortion-caused-by-source-resistance.html) that high source resistance adds distortion and gain error. The fix is lower resistor values, a capacitor at the ADC pin for slow signals, or an op-amp buffer.
+
+### Resistor tolerance and accuracy
+
+The ratio is only as good as the two resistors. In the worst case one resistor sits at the top of its tolerance and the other at the bottom. For the 27 kΩ over 10 kΩ divider of the worked example below, two 1% parts can move the output from 3.196 V to 3.291 V, about ±1.5% around the nominal 3.243 V. Two 5% parts widen that to 3.012 V to 3.486 V, and 3.486 V is above the 3.3 V limit of the ADC.
+
+So a measurement divider needs 1% or better resistors, and its nominal output needs margin below the limit of whatever it feeds. Temperature drift adds to this: both resistors should be the same type, so they drift together and the ratio holds. Where the reading must be exact, calibrate it in firmware against a known voltage.
+
+## The potentiometer: an adjustable divider
+
+A potentiometer is a resistor track with a sliding contact, the wiper. The wiper splits the track into a top part and a bottom part, which are R1 and R2. Turn the knob and the ratio changes, so Vout sweeps from zero to Vin.
+
+<figure>
+  <img src="/images/figures/voltage-divider-potentiometer.webp" alt="10 kΩ potentiometer across 5 V with the wiper at 30% of the track, splitting it into 7 kΩ and 3 kΩ and giving 1.5 V at the wiper" width="1120" height="560" loading="lazy" />
+  <figcaption>Figure 3. A 10 kΩ potentiometer as a divider. With the wiper 30% up the track, 3 kΩ is below it and the output is 5 V × 3 kΩ / 10 kΩ = 1.5 V.</figcaption>
+</figure>
+
+## Voltage divider simulator
+
+The lab opens with a 10 kΩ load connected. Untick "Connect load RL" and watch Vout jump to 4.926 V, then tick it again and slide RL down to see the loading error grow in the readouts. Press Load RL under "Graph against" for the full curve of Vout against load, and try the 10 MΩ voltmeter with R1 and R2 both at 1 MΩ.
+
+<DCSim mode="divider" V={12} R1={5600} R2={3900} RL={10000} load={true} />
+
+## Worked example
+
+<Callout type="example" title="Worked example">
+
+**Given:** a 12 V battery to be read by a 3.3 V microcontroller ADC, with R2 = 10 kΩ
+
+**Find:** R1, the actual output at 12 V, the divider current and the output resistance
+
+**Solution:**
+
+1. R1 = R2 × (Vin / Vout − 1) = 10 kΩ × (12 / 3.3 − 1) = 26.36 kΩ.
+2. Round up to the E12 value 27 kΩ, so the output stays below 3.3 V.
+3. Vout = 12 × 10 / (27 + 10) = 3.243 V.
+4. Current: I = 12 / 37 kΩ = 324.3 µA.
+5. Output resistance: 27 kΩ ‖ 10 kΩ = 7.297 kΩ. A 100 kΩ load would pull Vout down to 3.023 V; a 10 MΩ meter reads 3.241 V.
+
+**Answer:** use 27 kΩ over 10 kΩ. The ADC sees 3.243 V at 12 V, the divider draws 324.3 µA, and the input it feeds should be far above 7.3 kΩ or be buffered.
+
+</Callout>
+
+## Quick check
+
+<QuickCheck q="A 9 V supply feeds R1 = 10 kΩ in series with R2 = 4.7 kΩ. What is Vout across R2 with no load?" options={['1.94 V', '2.88 V', '4.23 V', '6.12 V']} answer={1} explain="Vout = 9 × 4.7 / (10 + 4.7) = 9 × 0.3197 = 2.878 V." />
+
+## Where voltage dividers are used
+
+- **Sensor readout.** A thermistor or LDR forms one half of a divider, so its resistance change becomes a voltage for an ADC.
+- **Battery and supply monitoring.** A divider scales a high voltage into the ADC range, as in the worked example.
+- **Regulator feedback.** Adjustable regulators set their output with a divider to a reference pin.
+- **Logic level translation.** 1.8 kΩ over 3.3 kΩ turns a 5 V signal into 3.24 V for a 3.3 V input.
+- **Biasing.** A divider sets the base voltage of a transistor amplifier.
+- **Bridge circuits.** A Wheatstone bridge is two dividers side by side, compared at their outputs.
+
+A divider is also the first step of [Thevenin's theorem](https://zentaengineering.com/electrical-engineering/thevenins-theorem/), which replaces any network with one source and one resistor. Never use a divider to power a load that draws changing current, such as a motor or a microcontroller; use a regulator.
+
+## Design steps
+
+<Steps items={[
+  { t: 'Set the ratio', d: 'Vout / Vin fixes R2 / (R1 + R2). Allow margin so tolerances never push Vout too high.' },
+  { t: 'Check the load', d: 'Find the smallest load resistance the output will see, including ADC or meter inputs.' },
+  { t: 'Size the resistors', d: 'Keep R1 ‖ R2 at least 10 to 100 times below the load, but the current low enough for your power budget.' },
+  { t: 'Pick standard values', d: 'Round to E12 or E24 and recalculate Vout. Use 1% resistors where accuracy matters.' },
+  { t: 'Verify loaded', d: 'Run the values in the simulator with the load connected, then measure on the bench.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Calculating Vout and ignoring the load.', fix: 'Put the load in parallel with R2, or compare it with R1 ‖ R2.' },
+  { m: 'Using a divider as a power supply.', fix: 'Use a linear regulator or a buck converter for anything that draws real current.' },
+  { m: 'Swapping R1 and R2 in the formula.', fix: 'R2 is the resistor the output is taken across, usually the one to ground.' },
+  { m: 'Choosing megohm resistors to save current, then reading them with a meter.', fix: 'Remember the 10 MΩ meter input; use lower values or a buffer.' },
+  { m: 'Forgetting resistor tolerance.', fix: 'Two 5% parts can shift the ratio by several percent; use 1% parts for measurement dividers.' },
+]} />

@@ -1,0 +1,365 @@
+---
+// Live DC circuit lab: Ohm's law, voltage divider, series, parallel and mixed resistor circuits.
+// Runs in the browser (src/sim/dc.js, modified nodal analysis), no server.
+import { E12 } from '../../sim/dc.js';
+type Mode = 'ohm' | 'divider' | 'series';
+const { mode = 'ohm', topo = 'series', V = 12, R1 = 1000, R2 = 2200, R3 = 3300, RL = 10000, load = false, tab = 'circuit' } = Astro.props as { mode?: Mode; topo?: 'series' | 'parallel' | 'mixed'; V?: number; R1?: number; R2?: number; R3?: number; RL?: number; load?: boolean; tab?: 'circuit' | 'graph' };
+const near = (list: number[], v: number) => list.reduce((b, x, i) => (Math.abs(Math.log(x / v)) < Math.abs(Math.log(list[b] / v)) ? i : b), 0);
+const sl = [
+  { k: 'V', label: 'Source voltage V', min: 1, max: 30, step: 0.5, val: V, unit: 'V', show: 'ohm divider series' },
+  { k: 'R1', label: 'Resistor R1', val: R1, show: 'ohm divider series' },
+  { k: 'R2', label: 'Resistor R2', val: R2, show: 'divider series' },
+  { k: 'R3', label: 'Resistor R3', val: R3, show: 'series' },
+  { k: 'RL', label: 'Load resistor RL', val: RL, show: 'divider' },
+];
+const sweeps = [['V', 'Voltage V', 'ohm'], ['R1', 'Resistance R', 'ohm'], ['R2', 'R2', 'divider'], ['RL', 'Load RL', 'divider'], ['R1', 'R1', 'series'], ['R2', 'R2', 'series'], ['R3', 'R3', 'series']];
+const name = mode === 'ohm' ? "Ohm's law lab" : mode === 'divider' ? 'Voltage divider lab' : 'Series and parallel lab';
+---
+<section class="sim" data-dc-sim data-mode0={mode} data-topo0={topo} data-load0={load ? '1' : '0'} data-tab0={tab} data-pagefind-ignore aria-label={`${name} simulator`}>
+  <div class="top">
+    <div><p class="kick">Simulator</p><p class="ttl">DC circuit lab</p></div>
+    <div class="topr"><span class="badge" data-badge>Within rating</span><button type="button" class="tb" data-fs>Full screen</button></div>
+  </div>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" class={`tb${tab === 'circuit' ? ' on' : ''}`} data-tab="circuit" aria-selected={tab === 'circuit' ? 'true' : 'false'}>Circuit</button>
+    <button type="button" role="tab" class={`tb${tab === 'graph' ? ' on' : ''}`} data-tab="graph" aria-selected={tab === 'graph' ? 'true' : 'false'}>Graph</button>
+  </div>
+  <div class="body">
+    <div class="panel">
+      <p class="grp">Circuit</p>
+      <div class="seg"><button type="button" class="tb" data-m="ohm">Ohm's law</button><button type="button" class="tb" data-m="divider">Divider</button><button type="button" class="tb" data-m="series">Series / parallel</button></div>
+      <div class="seg" data-show="series"><button type="button" class="tb" data-topo="series">Series</button><button type="button" class="tb" data-topo="parallel">Parallel</button><button type="button" class="tb" data-topo="mixed">R1 + R2 ‖ R3</button></div>
+      {sl.map((s) => (
+        <label class="ctl" data-show={s.show}>
+          <span class="row"><span data-lab={s.k}>{s.label}</span><output data-out-v={s.k}></output></span>
+          {s.k === 'V'
+            ? <input type="range" data-k="V" data-scale="lin" data-unit="V" data-def={s.val} min={s.min} max={s.max} step={s.step} value={s.val} />
+            : <input type="range" data-k={s.k} data-scale="list" data-unit="Ω" data-def={near(E12, s.val)} min="0" max={E12.length - 1} step="1" value={near(E12, s.val)} />}
+        </label>
+      ))}
+      <label class="chk" data-show="divider"><input type="checkbox" data-k="load" data-def={load ? '1' : '0'} checked={load} /> Connect load RL</label>
+      <label class="chk" data-show="divider"><input type="checkbox" data-k="meter" data-def="0" /> 10 MΩ voltmeter on Vout</label>
+      <p class="grp">Resistor power rating</p>
+      <div class="seg"><button type="button" class="tb" data-rating="0.125">1/8 W</button><button type="button" class="tb" data-rating="0.25">1/4 W</button><button type="button" class="tb" data-rating="0.5">1/2 W</button><button type="button" class="tb" data-rating="1">1 W</button></div>
+      <p class="grp">Graph against <span class="srcnote">(opens the Graph tab)</span></p>
+      <div class="seg">{sweeps.map(([k, lab, m]) => <button type="button" class="tb" data-sw={k} data-show={m}>{lab}</button>)}</div>
+      <div class="btns"><button type="button" class="tb" data-reset>Reset</button><button type="button" class="tb" data-share>Copy link</button><button type="button" class="tb" data-csv>Export CSV</button></div>
+    </div>
+    <div class="scopewrap">
+      <div class="chs" data-legend></div>
+      <canvas class="scope" aria-label="Schematic with live voltages and currents, or a graph of the circuit against one value" role="img"></canvas>
+      <p class="hint" data-hint></p>
+      <div class="reads" data-reads></div>
+    </div>
+  </div>
+  <div class="lower">
+    <div class="card2">
+      <p class="grp">Theory vs simulated</p>
+      <div class="tblw"><table><thead><tr><th>Quantity</th><th>Theory</th><th>Simulated</th><th>Error</th><th>Test</th></tr></thead><tbody data-acc></tbody></table></div>
+    </div>
+    <div class="card2">
+      <p class="grp">Every part</p>
+      <div class="tblw"><table><thead><tr><th>Part</th><th>Voltage</th><th>Current</th><th>Power</th><th>Rating</th></tr></thead><tbody data-parts></tbody></table></div>
+    </div>
+  </div>
+  <p class="note">Model: ideal resistors and an ideal DC voltage source. The circuit is solved by modified nodal analysis (an exact linear solve with pivoting), and the theory column uses the textbook formulas separately, so the table checks one against the other. Resistor values follow the E12 series from 10 Ω to 1 MΩ.</p>
+</section>
+
+<script>
+  import { fmtSI } from '../../sim/format.js';
+  import { accuracy, solve, sweep, point, E12, SWEEP_RANGE } from '../../sim/dc.js';
+
+  const fmt = (v: number, unit = '') => fmtSI(v, unit, 1e-15);
+  const COL: Record<string, string> = { I: '#22D3EE', P1: '#FBBF24', P2: '#F472B6', P3: '#34D399', vout: '#F472B6', v1: '#A78BFA', v2: '#F472B6', v3: '#34D399', iL: '#34D399', i1: '#A78BFA', i2: '#F472B6', i3: '#34D399' };
+  const NAME: Record<string, string> = { I: 'Source current', P1: 'Power in R', vout: 'Vout', v1: 'V across R1', v2: 'V across R2', v3: 'V across R3', iL: 'Load current', i1: 'I in R1', i2: 'I in R2', i3: 'I in R3' };
+  const DEF_SW: Record<string, string> = { ohm: 'V', divider: 'RL', series: 'R2' };
+
+  document.querySelectorAll<HTMLElement>('[data-dc-sim]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const $$ = <T extends Element>(s: string) => [...root.querySelectorAll<T>(s)];
+    const inputs = $$<HTMLInputElement>('input[data-k]');
+    const canvas = $<HTMLCanvasElement>('canvas');
+    const ctx = canvas.getContext('2d')!;
+    const def = { mode: root.dataset.mode0!, topo: root.dataset.topo0!, rating: '0.25', sw: DEF_SW[root.dataset.mode0!] };
+    const st = { ...def };
+    let tab: 'circuit' | 'graph' = root.dataset.tab0 === 'graph' ? 'graph' : 'circuit';
+    let cur = 0.5, sw: any = null;
+
+    const valOf = (el: HTMLInputElement) => (el.type === 'checkbox' ? el.checked : el.dataset.scale === 'list' ? E12[+el.value] : +el.value);
+    const P = () => { const p: any = { mode: st.mode, topo: st.topo, rating: +st.rating }; inputs.forEach((el) => (p[el.dataset.k!] = valOf(el))); return p; };
+    // The load sweep always has the load connected: it shows what any load would do to Vout.
+    const G = () => { const p = P(); return p.mode === 'divider' && st.sw === 'RL' ? { ...p, load: true } : p; };
+    const fromHash = () => {
+      const m = location.hash.match(/dc=([^&]+)/);
+      if (!m) return;
+      const q = new URLSearchParams(decodeURIComponent(m[1]));
+      (['mode', 'topo', 'rating', 'sw'] as const).forEach((k) => { if (q.get(k)) st[k] = q.get(k)!; });
+      if (q.get('tab') === 'graph' || q.get('tab') === 'circuit') tab = q.get('tab') as any;
+      inputs.forEach((el) => { const v = q.get(el.dataset.k!); if (v == null) return; if (el.type === 'checkbox') el.checked = v === '1'; else el.value = v; });
+    };
+    const nice = (v: number) => { if (v <= 0) return 1e-12; const e = 10 ** Math.floor(Math.log10(v)), m = v / e; return (m <= 1.0001 ? 1 : m <= 2.0001 ? 2 : m <= 5.0001 ? 5 : 10) * e; };
+    const bands = (p: any) => {
+      if (p.mode === 'ohm') return [{ unit: 'A', keys: ['I'] }, { unit: 'W', keys: ['P1'] }];
+      if (p.mode === 'divider') return [{ unit: 'V', keys: ['vout', 'v1'] }, { unit: 'A', keys: ['I', ...(p.load ? ['iL'] : [])] }];
+      if (p.topo === 'series') return [{ unit: 'V', keys: ['v1', 'v2', 'v3'] }, { unit: 'A', keys: ['I'] }];
+      if (p.topo === 'parallel') return [{ unit: 'A', keys: ['I', 'i1', 'i2', 'i3'] }, { unit: 'W', keys: ['P1', 'P2', 'P3'] }];
+      return [{ unit: 'V', keys: ['v1', 'v2'] }, { unit: 'A', keys: ['I', 'i2', 'i3'] }];
+    };
+    const label = (k: string, p: any) => (p.mode === 'divider' && k === 'v1' ? 'V across R1' : p.mode === 'series' && p.topo === 'mixed' && k === 'v2' ? 'V across R2 ‖ R3' : p.mode === 'series' && k[0] === 'P' ? `Power in R${k[1]}` : NAME[k]);
+
+    // ----- Schematic -----
+    const BG = '#0E1828', WIRE = '#CBD5E1';
+    function heat(use: number) { if (use > 1) return '#B91C1C'; if (use > 0.5) return '#B45309'; return '#1E293B'; }
+    function resistor(x: number, y: number, vert: boolean, use: number) {
+      const w = vert ? 16 : 44, h = vert ? 44 : 16;
+      ctx.fillStyle = heat(use); ctx.strokeStyle = '#F8FAFC'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.rect(x - w / 2, y - h / 2, w, h); ctx.fill(); ctx.stroke();
+    }
+    function battery(x: number, y: number) {
+      ctx.fillStyle = BG; ctx.fillRect(x - 20, y - 10, 40, 20);
+      ctx.strokeStyle = '#F8FAFC'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x - 16, y - 6); ctx.lineTo(x + 16, y - 6); ctx.stroke();
+      ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x - 8, y + 6); ctx.lineTo(x + 8, y + 6); ctx.stroke();
+      ctx.fillStyle = '#FDA4AF'; ctx.font = '12px "IBM Plex Mono", monospace'; ctx.textAlign = 'left'; ctx.fillText('+', x + 12, y - 12);
+    }
+    function wire(pts: number[][]) { ctx.strokeStyle = WIRE; ctx.lineWidth = 2; ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); }
+    function dot(x: number, y: number) { ctx.fillStyle = WIRE; ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 7); ctx.fill(); }
+    // Text block with a background so wires never cross the numbers. align: l, r or c; lines are centred on y.
+    function text(lines: [string, string][], x: number, y: number, align: 'l' | 'r' | 'c', vpos: 'mid' | 'below' | 'above' = 'mid') {
+      ctx.font = '12px "IBM Plex Mono", monospace';
+      const lh = 15, w = Math.max(...lines.map(([t]) => ctx.measureText(t).width)), h = lines.length * lh;
+      const y0 = vpos === 'mid' ? y - h / 2 : vpos === 'below' ? y : y - h;
+      const x0 = align === 'l' ? x : align === 'r' ? x - w : x - w / 2;
+      ctx.fillStyle = 'rgba(14,24,40,0.85)'; ctx.fillRect(x0 - 3, y0 - 1, w + 6, h + 2);
+      ctx.textAlign = 'left';
+      lines.forEach(([t, c], i) => { ctx.fillStyle = c; ctx.fillText(t, x0, y0 + 11 + i * lh); });
+    }
+    function arrow(x: number, y: number, dir: 1 | -1) { ctx.fillStyle = '#22D3EE'; ctx.beginPath(); ctx.moveTo(x + 6 * dir, y); ctx.lineTo(x - 5 * dir, y - 5); ctx.lineTo(x - 5 * dir, y + 5); ctx.closePath(); ctx.fill(); }
+
+    function drawCircuit(W: number, H: number) {
+      const p = P(), s = solve(p), e = s.el, compact = W < 440;
+      const xL = Math.max(44, W * 0.1), yT = H * 0.17, yB = H * 0.78, ym = (yT + yB) / 2;
+      const use = (k: string) => Math.abs(e[k].p) / p.rating;
+      const lines = (k: string, nm: string) => {
+        const L: [string, string][] = [[nm, '#FFFFFF'], [fmt(e[k].R, 'Ω'), '#CBD5E1']];
+        if (!compact) L.push([fmt(e[k].v, 'V'), '#F472B6'], [fmt(e[k].i, 'A'), '#22D3EE'], [fmt(e[k].p, 'W'), use(k) > 1 ? '#F87171' : '#FBBF24']);
+        return L;
+      };
+      const src = () => { battery(xL, ym); text([[`V = ${fmt(p.V, 'V')}`, '#A78BFA'], [`I = ${fmt(s.I, 'A')}`, '#22D3EE']], 6, yB + 12, 'l', 'below'); arrow(xL + 28, yT, 1); };
+      if (p.mode === 'ohm') {
+        // Ammeter in series on the top wire, voltmeter across R: what you would wire on the bench.
+        const xR = W * 0.62, xV = W * 0.86, xA = (xL + xR) / 2 + 6;
+        wire([[xL, ym], [xL, yT], [xV, yT], [xV, yB], [xL, yB], [xL, ym]]); wire([[xR, yT], [xR, yB]]); dot(xR, yT); dot(xR, yB); src();
+        resistor(xR, ym, true, use('R1'));
+        text(lines('R1', 'R'), xR - 18, ym, 'r');
+        const meter = (x: number, y: number, ch: string) => { ctx.fillStyle = '#1E293B'; ctx.strokeStyle = '#F8FAFC'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 14, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#FFFFFF'; ctx.font = '13px "IBM Plex Mono", monospace'; ctx.textAlign = 'center'; ctx.fillText(ch, x, y + 5); };
+        meter(xA, yT, 'A'); text([[fmt(s.I, 'A'), '#22D3EE']], xA, yT - 20, 'c', 'above');
+        meter(xV, ym, 'V'); text([[fmt(e.R1.v, 'V'), '#F472B6']], Math.min(xV, W - 4 - 40), ym + 20, 'c', 'below');
+      } else if (p.mode === 'divider') {
+        const xA = W * 0.46, xO = W * 0.72, xM = W * 0.9, yo = ym, y1 = (yT + yo) / 2, y2 = (yo + yB) / 2;
+        const xEnd = p.meter ? xM : xO;
+        wire([[xL, ym], [xL, yT], [xA, yT], [xA, yB], [xL, yB], [xL, ym]]);
+        wire([[xA, yo], [xEnd, yo]]); dot(xA, yo);
+        if (p.load || p.meter) wire([[xA, yB], [xEnd, yB]]);
+        if (p.load) { wire([[xO, yo], [xO, yB]]); dot(xO, yB); }
+        if (p.meter) { wire([[xM, yo], [xM, yB]]); ctx.fillStyle = '#1E293B'; ctx.strokeStyle = '#F8FAFC'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(xM, y2, 13, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#FFFFFF'; ctx.font = '13px "IBM Plex Mono", monospace'; ctx.textAlign = 'center'; ctx.fillText('V', xM, y2 + 5); }
+        if (p.load && p.meter) dot(xO, yo);
+        src();
+        resistor(xA, y1, true, use('R1')); resistor(xA, y2, true, use('R2'));
+        text(lines('R1', 'R1'), xA - 18, y1, 'r'); text(lines('R2', 'R2'), xA - 18, y2, 'r');
+        if (p.load) { resistor(xO, y2, true, use('RL')); text(compact ? [['RL', '#FFFFFF'], [fmt(p.RL, 'Ω'), '#CBD5E1']] : [['RL', '#FFFFFF'], [fmt(p.RL, 'Ω'), '#CBD5E1'], [fmt(e.RL.i, 'A'), '#22D3EE']], xO - 14, y2 + 14, 'r', 'below'); }
+        if (!p.load && !p.meter) { ctx.fillStyle = '#F8FAFC'; ctx.beginPath(); ctx.arc(xO, yo, 4.5, 0, 7); ctx.fill(); }
+        text([[`Vout ${fmt(s.vout, 'V')}`, '#F472B6']], Math.min(xO + 6, W - 8 - (compact ? 100 : 120)), yo - 8, 'l', 'above');
+      } else if (p.topo === 'series') {
+        const xR = W * 0.86, xc = (xL + xR) / 2 + 10;
+        wire([[xL, ym], [xL, yT], [xR, yT], [xR, yB], [xL, yB], [xL, ym]]); src();
+        resistor(xc, yT, false, use('R1')); resistor(xR, ym, true, use('R2')); resistor(xc, yB, false, use('R3'));
+        text(lines('R1', 'R1'), xc, yT + 14, 'c', 'below'); text(lines('R2', 'R2'), xR - 18, ym, 'r'); text(lines('R3', 'R3'), xc, yB - 14, 'c', 'above');
+      } else if (p.topo === 'parallel') {
+        const xs = [W * 0.4, W * 0.64, W * 0.88];
+        wire([[xL, ym], [xL, yT], [xs[2], yT], [xs[2], yB], [xL, yB], [xL, ym]]);
+        xs.slice(0, 2).forEach((x) => { wire([[x, yT], [x, yB]]); dot(x, yT); dot(x, yB); });
+        src();
+        xs.forEach((x, k) => { resistor(x, ym, true, use('R' + (k + 1))); text(lines('R' + (k + 1), 'R' + (k + 1)), x - 16, ym, 'r'); });
+      } else {
+        const x1 = W * 0.34, x2 = W * 0.58, x3 = W * 0.88;
+        wire([[xL, ym], [xL, yT], [x3, yT], [x3, yB], [xL, yB], [xL, ym]]); wire([[x2, yT], [x2, yB]]); dot(x2, yT); dot(x2, yB);
+        src();
+        resistor(x1, yT, false, use('R1')); resistor(x2, ym, true, use('R2')); resistor(x3, ym, true, use('R3'));
+        text(lines('R1', 'R1'), x1, yT + 14, 'c', 'below'); text(lines('R2', 'R2'), x2 - 16, ym + 30, 'r'); text(lines('R3', 'R3'), x3 - 16, ym - 30, 'r');
+      }
+    }
+
+    // ----- Graph -----
+    const left = 70, right = 12, top = 10, bottom = 24;
+    function drawGraph(W: number, H: number) {
+      const p = G(), key = st.sw, bs = bands(p), pw = W - left - right, n = sw.xs.length;
+      const [lo, hi] = SWEEP_RANGE[key as keyof typeof SWEEP_RANGE];
+      const X = (x: number) => left + (sw.log ? Math.log(x / lo) / Math.log(hi / lo) : (x - lo) / (hi - lo)) * pw;
+      const gap = 18, bh = (H - top - bottom - gap * (bs.length - 1)) / bs.length;
+      bs.forEach((b, bi) => {
+        const y0 = top + bi * (bh + gap);
+        if (bi) { ctx.strokeStyle = '#334155'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, y0 - gap / 2); ctx.lineTo(W, y0 - gap / 2); ctx.stroke(); }
+        let mx = 0; b.keys.forEach((k) => sw.data[k]?.forEach((v: number) => { if (Math.abs(v) > mx) mx = Math.abs(v); }));
+        mx = nice(mx * 1.0001);
+        // Resistor sweeps of Ohm's law and parallel circuits span five decades of current, so they use a log scale.
+        const logy = sw.log && (p.mode === 'ohm' || p.topo === 'parallel'), mn = mx / 1e6, ng = logy ? 6 : 4;
+        const frac = (v: number) => (logy ? Math.log10(Math.max(v, mn) / mn) / 6 : v / mx);
+        const Y = (v: number) => y0 + 8 + (1 - Math.max(0, Math.min(1, frac(v)))) * (bh - 16);
+        ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1; ctx.beginPath();
+        for (let g = 0; g <= ng; g++) { const y = y0 + 8 + (1 - g / ng) * (bh - 16); ctx.moveTo(left, y); ctx.lineTo(left + pw, y); }
+        ctx.stroke();
+        b.keys.forEach((k) => { const d = sw.data[k]; if (!d) return; ctx.strokeStyle = COL[k]; ctx.lineWidth = 2.2; ctx.beginPath(); for (let i = 0; i < n; i++) { const x = X(sw.xs[i]), y = Y(d[i]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); });
+        ctx.fillStyle = '#94A3B8'; ctx.font = '11px "IBM Plex Mono", monospace'; ctx.textAlign = 'left';
+        if (logy) [mx, mx / 1e3, mn].forEach((v) => ctx.fillText(fmt(v, b.unit), 4, Y(v) + 4));
+        else { ctx.fillText(fmt(mx, b.unit), 4, Y(mx) + 4); ctx.fillText(fmt(mx / 2, b.unit), 4, Y(mx / 2) + 4); ctx.fillText('0', 4, Y(0) + 4); }
+        // Power bands: the chosen resistor rating, so you can see where the part would overheat.
+        if (b.unit === 'W' && p.rating <= mx) { const yr = Y(p.rating); ctx.strokeStyle = '#F87171'; ctx.setLineDash([6, 4]); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(left, yr); ctx.lineTo(left + pw, yr); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = '#FCA5A5'; ctx.textAlign = 'right'; ctx.fillText(`rating ${fmt(p.rating, 'W')}`, left + pw - 4, yr - 4); ctx.textAlign = 'left'; }
+      });
+      // x axis ticks: decades for resistance, 5 V steps for voltage; labels never overlap.
+      ctx.fillStyle = '#64748B'; ctx.font = '11px "IBM Plex Mono", monospace';
+      const ticks = sw.log ? [10, 100, 1e3, 1e4, 1e5, 1e6] : [0, 5, 10, 15, 20, 25, 30];
+      let lastR = -1e9;
+      ctx.strokeStyle = '#1E293B'; ctx.beginPath(); ticks.forEach((t) => { ctx.moveTo(X(t), top); ctx.lineTo(X(t), H - bottom); }); ctx.stroke();
+      ticks.forEach((t) => { const s = fmt(t, sw.log ? 'Ω' : 'V').replace(/\.0+ /, ' ').replace(/(\.\d*?)0+ /, '$1 '); const tw = ctx.measureText(s).width; const l = Math.max(left - 4, Math.min(X(t) - tw / 2, W - 2 - tw)); if (l < lastR + 8) return; ctx.textAlign = 'left'; ctx.fillText(s, l, H - 7); lastR = l + tw; });
+      // Present value of the swept quantity, and the cursor.
+      const now = p[key];
+      const xn = X(now); ctx.strokeStyle = '#E2E8F0'; ctx.setLineDash([2, 3]); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(xn, top); ctx.lineTo(xn, H - bottom); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#E2E8F0'; ctx.textAlign = xn > left + pw - 40 ? 'right' : 'left'; ctx.fillText('now', xn + (xn > left + pw - 40 ? -4 : 4), H - bottom - 6);
+      const xc = left + cur * pw; ctx.strokeStyle = '#FB923C'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(xc, top); ctx.lineTo(xc, H - bottom); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#FDBA74'; ctx.textAlign = xc > left + pw - 30 ? 'right' : 'left'; ctx.fillText('C1', xc + (xc > left + pw - 30 ? -6 : 6), top + 12);
+    }
+
+    const curX = () => { const [lo, hi] = SWEEP_RANGE[st.sw as keyof typeof SWEEP_RANGE]; return sw.log ? lo * (hi / lo) ** cur : lo + (hi - lo) * cur; };
+
+    function draw() {
+      const dpr = Math.min(2, devicePixelRatio || 1), W = canvas.clientWidth, H = canvas.clientHeight;
+      canvas.width = W * dpr; canvas.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
+      if (tab === 'circuit') drawCircuit(W, H); else if (sw) drawGraph(W, H);
+      reads();
+    }
+
+    function reads() {
+      const p = P(), s = solve(p), e = s.el, items: [string, string, string?][] = [];
+      if (tab === 'graph' && sw) {
+        const pg = G(), x = curX(), q: any = point({ ...pg, [st.sw]: x });
+        items.push([`C1: ${st.sw === 'V' ? 'V' : st.sw === 'R1' && p.mode === 'ohm' ? 'R' : st.sw}`, fmt(x, st.sw === 'V' ? 'V' : 'Ω'), '#FDBA74']);
+        bands(pg).forEach((b) => b.keys.forEach((k) => q[k] !== undefined && items.push([`${label(k, p)} at C1`, fmt(q[k], b.unit), COL[k]])));
+        $('[data-legend]').innerHTML = bands(pg).flatMap((b) => b.keys.map((k) => `<span style="color:${COL[k]}">${label(k, p)}</span>`)).join('') + '<span style="color:#E2E8F0">Dotted: present value</span>';
+      } else $('[data-legend]').innerHTML = '<span style="color:#A78BFA">Source V</span><span style="color:#F472B6">Voltage</span><span style="color:#22D3EE">Current</span><span style="color:#FBBF24">Power</span><span style="color:#FCA5A5">Hot resistor: over 50% or 100% of rating</span>';
+      if (p.mode === 'ohm') items.push(['Current I = V / R', fmt(s.I, 'A'), '#22D3EE'], ['Power P = V × I', fmt(e.R1.p, 'W'), '#FBBF24'], ['Conductance 1 / R', fmt(1 / p.R1, 'S')]);
+      else if (p.mode === 'divider') {
+        const v0 = s.voc, drop = ((v0 - s.vout) / v0) * 100;
+        items.push(['Vout', fmt(s.vout, 'V'), '#F472B6'], ['Vout with no load', fmt(v0, 'V')], ['Ratio Vout / V', (s.vout / p.V).toFixed(4)], ['Loading error', `${drop.toFixed(2)} %`, drop > 1 ? '#FBBF24' : undefined], ['Thevenin R1 ‖ R2', fmt(s.rth, 'Ω')]);
+        if (p.meter) items.push(['Meter reads', fmt(s.vout, 'V'), '#F472B6']);
+      } else items.push(['Equivalent Req', fmt(s.Req, 'Ω'), '#FBBF24'], ['Source current', fmt(s.I, 'A'), '#22D3EE'], ['Total power', fmt(s.Psrc, 'W')]);
+      const worst = Math.max(...s.names.map((k) => Math.abs(e[k].p) / p.rating));
+      items.push(['Worst rating use', `${(worst * 100).toFixed(1)} % of ${fmt(p.rating, 'W')}`, worst > 1 ? '#F87171' : worst > 0.5 ? '#FBBF24' : '#34D399']);
+      $('[data-reads]').innerHTML = items.map(([a, b, col]) => `<div><span>${a}</span><b style="color:${col ?? '#fff'}">${b}</b></div>`).join('');
+    }
+
+    function run() {
+      const p = P();
+      inputs.forEach((el) => { const o = root.querySelector(`[data-out-v="${el.dataset.k}"]`); if (o) o.textContent = fmt(p[el.dataset.k!], el.dataset.unit); });
+      $$<HTMLElement>('[data-show]').forEach((el) => (el.style.display = el.dataset.show!.split(' ').includes(p.mode) ? '' : 'none'));
+      $('[data-lab="R1"]').textContent = p.mode === 'ohm' ? 'Resistance R' : 'Resistor R1';
+      $$<HTMLButtonElement>('button[data-m]').forEach((b) => b.classList.toggle('on', b.dataset.m === st.mode));
+      $$<HTMLButtonElement>('button[data-topo]').forEach((b) => b.classList.toggle('on', b.dataset.topo === st.topo));
+      $$<HTMLButtonElement>('button[data-rating]').forEach((b) => b.classList.toggle('on', b.dataset.rating === st.rating));
+      $$<HTMLButtonElement>('button[data-sw]').forEach((b) => b.classList.toggle('on', b.dataset.sw === st.sw && b.dataset.show === p.mode && tab === 'graph'));
+      const rl = root.querySelector<HTMLInputElement>('input[data-k="RL"]')!; rl.disabled = !p.load;
+      rl.closest('label')!.style.opacity = p.load ? '' : '0.45'; rl.closest('label')!.title = p.load ? '' : 'Tick "Connect load RL" to use this.';
+      const acc = accuracy(p), s = acc.s;
+      const worst = Math.max(...s.names.map((k) => Math.abs(s.el[k].p) / p.rating));
+      const badge = $('[data-badge]'); badge.textContent = worst > 1 ? 'Over power rating' : 'Within rating'; badge.classList.toggle('warn', worst > 1);
+      $('[data-acc]').innerHTML = acc.rows.map((r: any) => `<tr><td>${r.name}</td><td>${fmt(r.theory, r.unit)}</td><td>${fmt(r.sim, r.unit)}</td><td>${r.err < 1e-6 ? '< 0.000001%' : r.err.toFixed(6) + '%'}</td><td class="${r.pass ? 'sim-ok' : 'sim-bad'}">${r.pass ? '✓ Pass' : '✗ Fail'}</td></tr>`).join('');
+      const parts = [...s.names, ...(s.el.RM ? ['RM'] : [])];
+      $('[data-parts]').innerHTML = [`<tr><td>Source</td><td>${fmt(p.V, 'V')}</td><td>${fmt(s.I, 'A')}</td><td>${fmt(s.Psrc, 'W')}</td><td>delivers</td></tr>`, ...parts.map((k) => { const x = s.el[k], u = (Math.abs(x.p) / p.rating) * 100; return `<tr><td>${k === 'RM' ? 'Meter 10 MΩ' : p.mode === 'ohm' ? 'R' : k} ${k === 'RM' ? '' : fmt(x.R, 'Ω')}</td><td>${fmt(x.v, 'V')}</td><td>${fmt(x.i, 'A')}</td><td>${fmt(x.p, 'W')}</td><td class="${k === 'RM' ? '' : u > 100 ? 'sim-bad' : u > 50 ? 'sim-warn' : 'sim-ok'}">${k === 'RM' ? '' : u.toFixed(1) + ' %'}</td></tr>`; })].join('');
+      if (tab === 'graph') sw = sweep(G(), st.sw, 241);
+      $('[data-hint]').textContent = tab === 'circuit'
+        ? 'Live schematic: every resistor shows its value, and on wide screens its voltage, current and power. A resistor turns amber above half its power rating and red above it.'
+        : `Graph of the circuit as ${st.sw === 'V' ? 'the source voltage' : st.sw === 'R1' && p.mode === 'ohm' ? 'R' : st.sw} sweeps over its full range, with every other value held${sw?.log && (p.mode === 'ohm' || p.topo === 'parallel') ? ' (log scale on both axes)' : ''}${p.mode === 'divider' && st.sw === 'RL' ? ' (load connected for this graph)' : ''}. Drag C1 to read any point; the dotted line is the present setting.`;
+      draw();
+      const q = new URLSearchParams({ ...st, tab, ...Object.fromEntries(inputs.map((el) => [el.dataset.k!, el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value])) });
+      history.replaceState(null, '', `#dc=${encodeURIComponent(q.toString())}`);
+    }
+
+    let pending = 0;
+    const schedule = () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(run); };
+    const setTab = (t: 'circuit' | 'graph') => { tab = t; $$<HTMLButtonElement>('[data-tab]').forEach((x) => { x.classList.toggle('on', x.dataset.tab === t); x.setAttribute('aria-selected', String(x.dataset.tab === t)); }); };
+    inputs.forEach((el) => el.addEventListener('input', schedule));
+    $$<HTMLButtonElement>('button[data-m]').forEach((b) => b.addEventListener('click', () => { st.mode = b.dataset.m!; st.sw = DEF_SW[st.mode]; schedule(); }));
+    $$<HTMLButtonElement>('button[data-topo]').forEach((b) => b.addEventListener('click', () => { st.topo = b.dataset.topo!; schedule(); }));
+    $$<HTMLButtonElement>('button[data-rating]').forEach((b) => b.addEventListener('click', () => { st.rating = b.dataset.rating!; schedule(); }));
+    $$<HTMLButtonElement>('button[data-sw]').forEach((b) => b.addEventListener('click', () => { st.sw = b.dataset.sw!; setTab('graph'); cur = 0.5; schedule(); }));
+    $$<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { setTab(b.dataset.tab as any); cur = 0.5; schedule(); }));
+    $('[data-reset]').addEventListener('click', () => { Object.assign(st, def); inputs.forEach((el) => { if (el.type === 'checkbox') el.checked = el.dataset.def === '1'; else el.value = el.dataset.def!; }); schedule(); });
+    $('[data-share]').addEventListener('click', async (e) => { const b = e.currentTarget as HTMLButtonElement; try { await navigator.clipboard.writeText(location.href); b.textContent = 'Link copied'; } catch { b.textContent = 'Copy failed'; } setTimeout(() => (b.textContent = 'Copy link'), 2000); });
+    $('[data-csv]').addEventListener('click', () => {
+      const p = P(); let rows: string[];
+      if (tab === 'graph' && sw) { const ks = Object.keys(sw.data); rows = [[st.sw, ...ks].join(','), ...sw.xs.map((x: number, i: number) => [x, ...ks.map((k) => sw.data[k][i])].map((v: number) => v.toPrecision(6)).join(','))]; }
+      else { const s = solve(p); rows = ['part,resistance_ohm,voltage_V,current_A,power_W', ...Object.entries(s.el).map(([k, x]: any) => [k, x.R ?? '', x.v.toPrecision(6), x.i.toPrecision(6), x.p.toPrecision(6)].join(','))]; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })); a.download = `dc-${st.mode}-${tab}.csv`; a.click();
+    });
+    $('[data-fs]').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.()));
+    root.addEventListener('fullscreenchange', () => setTimeout(draw, 50));
+
+    let drag = false;
+    const posOf = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left - left) / (r.width - left - right))); };
+    canvas.addEventListener('pointerdown', (e) => { if (tab !== 'graph') return; drag = true; cur = posOf(e); canvas.setPointerCapture(e.pointerId); draw(); });
+    canvas.addEventListener('pointermove', (e) => { if (!drag) return; cur = posOf(e); draw(); });
+    canvas.addEventListener('pointerup', () => (drag = false));
+
+    new ResizeObserver(() => draw()).observe(canvas);
+    fromHash(); setTab(tab);
+    const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); run(); } }, { rootMargin: '200px' });
+    io.observe(root);
+  });
+</script>
+
+<style>
+  .sim { background: var(--bench); color: #e2e8f0; border-radius: 20px; padding: 22px; margin: 24px 0 16px; font-size: 15px; line-height: 1.5; }
+  .sim:fullscreen { overflow-y: auto; border-radius: 0; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kick { margin: 0; font-family: var(--mono); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: #fda4af; }
+  .ttl { margin: 2px 0 0; font-size: 22px; font-weight: 600; color: #fff; }
+  .topr { display: flex; gap: 8px; align-items: center; }
+  .badge { background: #064e3b; color: #6ee7b7; padding: 6px 10px; border-radius: 999px; font-family: var(--mono); font-size: 12px; }
+  .badge.warn { background: #7f1d1d; color: #fecaca; }
+  .tb { min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334155; background: var(--bench-2); color: #e2e8f0; font: 500 13px var(--sans); cursor: pointer; }
+  .tb.on { background: var(--red); border-color: var(--red); color: #fff; }
+  .tb:disabled { opacity: 0.45; cursor: not-allowed; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .body { display: flex; flex-wrap: wrap; gap: 16px; }
+  .panel { flex: 1 1 240px; background: var(--bench-2); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .grp { margin: 4px 0 0; font-family: var(--mono); font-size: 12px; color: #94a3b8; text-transform: uppercase; }
+  .ctl { display: flex; flex-direction: column; gap: 2px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+  output { font-family: var(--mono); color: #fff; }
+  .srcnote { text-transform: none; letter-spacing: 0; color: #94A3B8; font-size: 11px; }
+  input[type='range'] { width: 100%; accent-color: var(--red); height: 24px; }
+  .chk { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+  .chk input { width: 18px; height: 18px; accent-color: var(--red); }
+  .seg { display: flex; gap: 4px; flex-wrap: wrap; }
+  .seg .tb { flex: 1 1 auto; }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .scopewrap { flex: 3 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .chs { display: flex; gap: 6px 14px; flex-wrap: wrap; font-family: var(--mono); font-size: 12px; min-height: 18px; }
+  .scope { width: 100%; height: 440px; border-radius: 12px; touch-action: none; cursor: ew-resize; display: block; }
+  .hint { margin: 0; font-size: 12px; color: #64748b; }
+  .reads { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; font-family: var(--mono); font-size: 13px; }
+  .reads :global(div) { background: var(--bench-2); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; }
+  .reads :global(span) { color: #94a3b8; font-size: 12px; }
+  .lower { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
+  .card2 { flex: 1 1 100%; min-width: 0; background: var(--bench-2); border-radius: 12px; padding: 14px 16px; }
+  .tblw { overflow-x: auto; }
+  .sim :global(table) { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 13px; margin-top: 8px; }
+  .sim :global(th) { text-align: left; color: #94a3b8; font-weight: 400; padding: 6px 8px; background: none; }
+  .sim :global(td) { padding: 6px 8px; border-top: 1px solid var(--bench-line); color: #e2e8f0; white-space: nowrap; }
+  .sim :global(.sim-ok) { color: #34d399; }
+  .sim :global(.sim-bad) { color: #f87171; }
+  .sim :global(.sim-warn) { color: #fbbf24; }
+  .note { margin: 12px 0 0; font-size: 12px; color: #64748b; }
+  @media (max-width: 700px) { .scopewrap { order: -1; } .scope { height: 380px; } .sim { padding: 14px; margin-left: -8px; margin-right: -8px; } }
+</style>

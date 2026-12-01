@@ -1,0 +1,240 @@
+---
+title: 'Series and Parallel Circuits: Resistance, Current, Voltage'
+seoTitle: 'Series and Parallel Circuits: Formulas, Rules and Examples'
+description: 'Series and parallel circuits explained: equivalent resistance, how current and voltage split, combination circuits solved step by step, and a live simulator.'
+focusKeyword: 'series and parallel circuits'
+category: basics
+subcategory: network-analysis
+author: santaji-gadepatil
+pubDate: '2026-12-01T00:00:00+05:30'
+readMinutes: 12
+simulator: series-and-parallel-circuits-simulator
+shortAnswer: 'In a series circuit the parts share one path, so the same current flows through each, the voltages add up to the supply, and resistances add: Req = R1 + R2 + R3. In a parallel circuit every part has the same voltage, the branch currents add up to the total, and 1/Req = 1/R1 + 1/R2 + 1/R3, so Req is smaller than the smallest resistor.'
+featured:
+  kicker: 'Basics'
+  line1: 'Series and Parallel'
+  line2: 'Resistance, current and voltage rules'
+  art: seriesparallel
+image:
+  alt: 'Series and parallel circuits featured image with three resistors in a row and three resistors side by side between two rails'
+prerequisites:
+  - name: "Ohm's law"
+    href: '/basics/ohms-law/'
+learn:
+  - The current, voltage and resistance rules for series circuits
+  - The same rules for parallel circuits, and why Req is always smaller
+  - The voltage divider and current divider shortcuts
+  - How to reduce a combination circuit step by step
+  - How resistors share power, and why houses are wired in parallel
+interview:
+  - q: 'What stays the same in a series circuit and in a parallel circuit?'
+    a: 'In series the current is the same through every part. In parallel the voltage is the same across every branch.'
+  - q: 'Why is the equivalent resistance of a parallel circuit less than the smallest resistor?'
+    a: 'Each branch adds another path for current, so the total current for a given voltage rises. More current at the same voltage means less resistance. In conductance terms, conductances add.'
+  - q: 'What is the product over sum rule?'
+    a: 'For exactly two resistors in parallel, Req = R1 × R2 / (R1 + R2). For example 2.2 kΩ ‖ 3.3 kΩ = (2.2 × 3.3) / (2.2 + 3.3) kΩ = 1.32 kΩ.'
+  - q: 'What happens when one bulb fails in a series string?'
+    a: 'The only path opens, so the current stops and every bulb goes out. In a parallel circuit the other branches keep working.'
+  - q: 'Two equal resistors R are connected in series and then in parallel. What are the two results?'
+    a: '2R in series and R/2 in parallel, a ratio of four to one.'
+  - q: 'How do you find the current in one branch of a parallel pair without the voltage?'
+    a: 'Use the current divider: I2 = I × R1 / (R1 + R2). The branch with the smaller resistance carries the larger share.'
+faq:
+  - q: 'What is the difference between series and parallel circuits?'
+    a: 'A series circuit has one path, so all parts carry the same current and share the voltage. A parallel circuit has several paths across the same two points, so all parts see the same voltage and share the current.'
+  - q: 'Why are houses wired in parallel?'
+    a: 'So every appliance gets the full mains voltage and can be switched on or off without affecting the others.'
+  - q: 'Is current the same in a parallel circuit?'
+    a: 'No. The voltage is the same; the current in each branch is V / R for that branch, so smaller resistors carry more.'
+  - q: 'How do I solve a series parallel combination circuit?'
+    a: 'Find groups that are purely in series or purely in parallel, replace each with its equivalent, and repeat until one resistor is left. Then work back out to find each current and voltage.'
+references:
+  - text: 'OpenStax, University Physics Volume 2, Section 10.2 Resistors in Series and Parallel'
+    url: 'https://openstax.org/books/university-physics-volume-2/pages/10-2-resistors-in-series-and-parallel'
+  - text: "All About Circuits, Series Circuits and the Application of Ohm's Law"
+    url: 'https://www.allaboutcircuits.com/textbook/direct-current/chpt-5/simple-series-circuits/'
+  - text: "All About Circuits, Parallel Circuits and the Application of Ohm's Law"
+    url: 'https://www.allaboutcircuits.com/textbook/direct-current/chpt-5/simple-parallel-circuits/'
+  - text: 'Wikipedia, Series and parallel circuits'
+    url: 'https://en.wikipedia.org/wiki/Series_and_parallel_circuits'
+  - text: "Texas Instruments, SBVA093, Comprehensive Analysis and Universal Equations for Parallel LDO's Using Ballast Resistors"
+    url: 'https://www.ti.com/lit/pdf/SBVA093'
+prev:
+  name: "Ohm's law"
+  href: '/basics/ohms-law/'
+next:
+  name: 'Voltage divider'
+  href: '/basics/voltage-divider/'
+---
+
+import DCSim from '../../../../components/sims/DCSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What are series and parallel circuits?
+
+Series and parallel circuits are the two basic ways to connect components. In a series circuit the parts sit one after another on a single path. In a parallel circuit they sit side by side, each connected across the same two points.
+
+Almost every real circuit is a mix of the two. Once you know the two sets of rules, and can apply [Ohm's law](/basics/ohms-law/) to each part, you can solve any resistor network by reducing it piece by piece. The same rules lead straight to the [voltage divider](/basics/voltage-divider/), the current divider and, later, the network theorems.
+
+## Series circuits
+
+In a series circuit there is only one path, so every charge that leaves the source passes through every part. That gives three rules:
+
+- **Current is the same** everywhere in the loop.
+- **Voltages add up.** The drops across the parts sum to the supply voltage (Kirchhoff's voltage law).
+- **Resistances add:**
+
+$$
+R_{eq} = R_1 + R_2 + R_3 + \dots
+$$
+
+The total is always larger than the largest single resistor. Each resistor's share of the voltage is in proportion to its resistance, which is exactly the voltage divider rule: Vn = V × Rn / Req.
+
+<figure>
+  <img src="/images/figures/series-circuit-voltage-drops.webp" alt="Series circuit of 1 kΩ, 2.2 kΩ and 3.3 kΩ across 12 V, with the same 1.846 mA current and drops of 1.846 V, 4.062 V and 6.092 V that add to 12 V" width="1120" height="600" loading="lazy" />
+  <figcaption>Figure 1. A series circuit computed by the DC circuit lab. Req = 6.5 kΩ, so 1.846 mA flows through every resistor. The drops of 1.846 V, 4.062 V and 6.092 V add up to 12 V.</figcaption>
+</figure>
+
+## Parallel circuits
+
+In a parallel circuit each resistor connects across the same two nodes, so each sees the full source voltage. The rules flip:
+
+- **Voltage is the same** across every branch.
+- **Currents add up.** The branch currents sum to the total (Kirchhoff's current law).
+- **Reciprocals of resistance add:**
+
+$$
+\frac{1}{R_{eq}} = \frac{1}{R_1} + \frac{1}{R_2} + \frac{1}{R_3} + \dots
+$$
+
+The total is always smaller than the smallest branch, because every extra branch is another path for current. For exactly two resistors, the product over sum form is quicker: Req = R1 × R2 / (R1 + R2). Two equal resistors give half of one, and n equal resistors give R / n.
+
+<figure>
+  <img src="/images/figures/parallel-circuit-branch-currents.webp" alt="Parallel circuit of 1 kΩ, 2.2 kΩ and 3.3 kΩ across 12 V with branch currents 12 mA, 5.455 mA and 3.636 mA adding to 21.09 mA, Req 569 Ω" width="1120" height="600" loading="lazy" />
+  <figcaption>Figure 2. The same three resistors in parallel. Each sees 12 V, so the branch currents are 12 mA, 5.455 mA and 3.636 mA. They add to 21.09 mA, and Req = 569 Ω.</figcaption>
+</figure>
+
+### The current divider
+
+When you know the total current into a parallel pair but not the voltage, the current divider gives each branch directly:
+
+$$
+I_2 = I \times \frac{R_1}{R_1 + R_2}
+$$
+
+Note the opposite resistor on top: the smaller resistance takes the larger share. The [current divider calculator](https://zentacalculator.com/electronics/current-divider/) handles more branches.
+
+## Series vs parallel at a glance
+
+| Property | Series | Parallel |
+| --- | --- | --- |
+| Current | Same in every part | Splits; branches add to the total |
+| Voltage | Splits; drops add to the supply | Same across every branch |
+| Equivalent resistance | R1 + R2 + R3 | 1 / (1/R1 + 1/R2 + 1/R3) |
+| Compared with parts | Larger than the largest | Smaller than the smallest |
+| Shortcut | Voltage divider | Current divider |
+| One part opens | Everything stops | Other branches keep working |
+| Typical use | Current limiting, dividers, strings | Mains wiring, sharing current |
+
+<figure>
+  <img src="/images/figures/series-vs-parallel-resistance.webp" alt="Graph of equivalent resistance of 1 kΩ combined with R2 from 10 Ω to 1 MΩ: series always above both values, parallel always below both, crossing 2 kΩ and 500 Ω at R2 = 1 kΩ" width="1440" height="780" loading="lazy" />
+  <figcaption>Figure 3. 1 kΩ combined with R2, computed by the DC circuit lab. Series is always above both resistors and is set by the larger one; parallel is always below both and is set by the smaller one.</figcaption>
+</figure>
+
+<Callout type="insight">
+A quick sense check: in series the big resistor dominates, in parallel the small one does. 1 kΩ in series with 1 MΩ is just over 1 MΩ; 1 kΩ in parallel with 1 MΩ is just under 1 kΩ.
+</Callout>
+
+## Power in series and parallel circuits
+
+Each resistor turns its share of the power into heat, P = V × I for that part. The shares follow the same pattern as the voltage and current. In series, the same current flows everywhere, so P = I²R and the largest resistor gets hottest. In the series circuit of Figure 1, R1 dissipates 3.408 mW, R2 7.498 mW and R3 11.25 mW.
+
+In parallel, the voltage is the same, so P = V² / R and the smallest resistor gets hottest. In Figure 2, the 1 kΩ branch takes 144 mW, which is 57.6% of a 1/4 W rating, while the 3.3 kΩ branch takes only 43.64 mW. In both cases the parts add up to the total the source delivers, P = V × I. Check every resistor against its wattage, not just the total.
+
+### Tolerance when you combine resistors
+
+If two resistors with the same tolerance are combined, the worst case tolerance of the result is the same percentage. In practice the errors are random and partly cancel, so resistor makers such as Vishay suggest combining them by root sum of squares. Two equal 5% resistors in series then give about 3.5%.
+
+## Combination (series parallel) circuits
+
+Most circuits mix the two. To solve one, reduce it in stages:
+
+1. Find a group that is purely in parallel or purely in series.
+2. Replace it with its equivalent resistance.
+3. Repeat until one resistor is left, then find the total current with Ohm's law.
+4. Work back outwards, using the voltage and current divider rules, to find each part.
+
+<figure>
+  <img src="/images/figures/series-parallel-reduction.webp" alt="Three step reduction: R1 = 1 kΩ in series with 2.2 kΩ parallel 3.3 kΩ; the pair equals 1.32 kΩ; total 2.32 kΩ and 5.172 mA from 12 V" width="1280" height="460" loading="lazy" />
+  <figcaption>Figure 4. Reducing R1 + R2 ‖ R3. The parallel pair becomes 1.32 kΩ, the total is 2.32 kΩ, and 12 V drives 5.172 mA. Working back gives 6.828 V across the pair, 3.103 mA in R2 and 2.069 mA in R3.</figcaption>
+</figure>
+
+## Series and parallel circuits simulator
+
+The lab opens on the series circuit. Check the KVL row in the theory table, then press Parallel and watch the source current jump while every resistor gets the full 12 V. Press R1 + R2 ‖ R3 for the combination circuit of Figure 4. Under "Graph against", sweep R2 to see how one resistor shifts every voltage and current; resistors that pass half their power rating turn amber.
+
+<DCSim mode="series" topo="series" V={12} R1={1000} R2={2200} R3={3300} />
+
+## Worked example
+
+<Callout type="example" title="Worked example">
+
+**Given:** 12 V across R1 = 1 kΩ in series with R2 = 2.2 kΩ and R3 = 3.3 kΩ in parallel
+
+**Find:** Req, the source current, the voltage across each part, each branch current and the power in each resistor
+
+**Solution:**
+
+1. R2 ‖ R3 = 2.2 × 3.3 / (2.2 + 3.3) kΩ = 1.32 kΩ.
+2. Req = 1 kΩ + 1.32 kΩ = 2.32 kΩ.
+3. I = 12 / 2,320 = 5.172 mA.
+4. V across R1 = 5.172 mA × 1 kΩ = 5.172 V, so the pair has 12 − 5.172 = 6.828 V.
+5. I2 = 6.828 / 2,200 = 3.103 mA and I3 = 6.828 / 3,300 = 2.069 mA. They add to 5.172 mA.
+6. Power: R1 26.75 mW, R2 21.19 mW, R3 14.13 mW, total 62.07 mW, which equals 12 V × 5.172 mA.
+
+**Answer:** Req = 2.32 kΩ and the source supplies 5.172 mA. R1 drops 5.172 V, the pair 6.828 V, and the branches carry 3.103 mA and 2.069 mA.
+
+</Callout>
+
+The [resistors in series and parallel calculator](https://zentacalculator.com/physics/resistors-series-parallel/) gives Req for longer lists.
+
+## Quick check
+
+<QuickCheck q="Four 10 kΩ resistors are connected in parallel. What is the equivalent resistance?" options={['2.5 kΩ', '5 kΩ', '10 kΩ', '40 kΩ']} answer={0} explain="n equal resistors in parallel give R / n = 10 kΩ / 4 = 2.5 kΩ. In series they would give 40 kΩ." />
+
+## Where series and parallel matter in practice
+
+- **Making odd values.** Two standard resistors in series or parallel give a value that is not in the E12 range.
+- **Sharing power.** Two 1 kΩ, 1/4 W resistors in parallel make 500 Ω that can handle about 1/2 W, because each carries half the current.
+- **Ballast resistors.** When regulators or LEDs are paralleled, a small series resistor in each branch forces them to share current. [TI's analysis of paralleled LDOs](https://www.ti.com/lit/pdf/SBVA093) shows a 4 mΩ ballast limiting the mismatch to about 1 A out of 13.2 A.
+- **Mains wiring.** Sockets and lights are in parallel so each gets full voltage; fuses and switches are in series with what they protect.
+- **Strings of cells.** Cells in series add voltage; cells in parallel add capacity.
+
+For more solved networks, see [Ohm's law and Kirchhoff's laws with worked examples](https://zentaengineering.com/electrical-engineering/ohms-law-kirchhoffs-laws/) on ZentaEngineering.
+
+## Measuring on the bench
+
+To check a series circuit, measure the voltage across each resistor and confirm they add to the supply. To check a parallel circuit, break each branch in turn and put the ammeter in series; the branch currents should add to the total. To measure the resistance of a network, switch off and lift one end of the part: a resistor measured in circuit is in parallel with everything else, so the meter reads low.
+
+## Design steps
+
+<Steps items={[
+  { t: 'Sketch the paths', d: 'Mark which parts carry the same current (series) and which share two nodes (parallel).' },
+  { t: 'Reduce inward', d: 'Replace each pure series or parallel group with its equivalent until one resistor remains.' },
+  { t: 'Find the total current', d: 'I = V / Req from the source.' },
+  { t: 'Work back outward', d: 'Use the voltage divider for series parts and the current divider for parallel branches.' },
+  { t: 'Check', d: 'Drops round each loop add to the supply, branch currents add to the total, and powers add to V × I.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Adding parallel resistances directly.', fix: 'Add the reciprocals, then invert. The answer must be smaller than the smallest branch.' },
+  { m: 'Forgetting to invert 1/Req at the end.', fix: 'Write 1/Req on the left so the last step is obvious.' },
+  { m: 'Calling two resistors in series just because they are drawn in a line.', fix: 'They are in series only if no other path leaves the node between them.' },
+  { m: 'Using the current divider with the wrong resistor on top.', fix: 'I2 = I × R1 / (R1 + R2): the opposite resistor goes on top.' },
+  { m: 'Measuring a resistor while it is still in a parallel network.', fix: 'Lift one lead so the other paths do not lower the reading.' },
+]} />

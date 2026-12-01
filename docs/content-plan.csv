@@ -2,15 +2,15 @@ date,focus_keyword,url,category,subcategory,simulator,lab,notes,status
 2026-11-29,and gate,/digital/and-gate-digital-electronics/,digital,gates,Logic lab,Ready,,published
 2026-11-29,or gate,/digital/or-gate-digital-electronics/,digital,gates,Logic lab,Ready,,published
 2026-11-29,nor gate,/digital/nor-gate-digital-electronics/,digital,gates,Logic lab,Ready,"Universal gate, pairs with NAND",published
-2026-11-30,not gate,/digital/not-gate-digital-electronics/,digital,gates,Logic lab,Ready,Include CMOS inverter,written
-2026-11-30,xnor gate,/digital/xnor-gate-digital-electronics/,digital,gates,Logic lab,Ready,,written
-2026-11-30,de morgan's law,/digital/de-morgans-law/,digital,boolean-algebra,Logic lab,Ready,Use NAND build mode,written
+2026-11-30,not gate,/digital/not-gate-digital-electronics/,digital,gates,Logic lab,Ready,Include CMOS inverter,published
+2026-11-30,xnor gate,/digital/xnor-gate-digital-electronics/,digital,gates,Logic lab,Ready,,published
+2026-11-30,de morgan's law,/digital/de-morgans-law/,digital,boolean-algebra,Logic lab,Ready,Use NAND build mode,published
 2026-11-30,low pass filter,/analog/low-pass-filter/,analog,filters,RC / RL / RLC lab,Ready,"RC and RL versions, Bode plot",published
 2026-11-30,high pass filter,/analog/high-pass-filter/,analog,filters,RC / RL / RLC lab,Ready,,published
 2026-11-30,band pass filter,/analog/band-pass-filter/,analog,filters,RC / RL / RLC lab,Ready,"Series RLC, output across R",published
-2026-12-01,ohms law,/basics/ohms-law/,basics,laws,DC circuit lab,New,Biggest keyword. Build the DC circuit lab in this run,planned
-2026-12-01,voltage divider,/basics/voltage-divider/,basics,network-analysis,DC circuit lab,New,"High KD, needs best-in-class depth",planned
-2026-12-01,series and parallel circuits,/basics/series-and-parallel-circuits/,basics,network-analysis,DC circuit lab,New,,planned
+2026-12-01,ohms law,/basics/ohms-law/,basics,laws,DC circuit lab,New,Biggest keyword. Build the DC circuit lab in this run,published
+2026-12-01,voltage divider,/basics/voltage-divider/,basics,network-analysis,DC circuit lab,New,"High KD, needs best-in-class depth",published
+2026-12-01,series and parallel circuits,/basics/series-and-parallel-circuits/,basics,network-analysis,DC circuit lab,New,,published
 2026-12-02,thevenin's theorem,/basics/thevenins-theorem/,basics,theorems,DC circuit lab,Extend,,planned
 2026-12-02,superposition theorem,/basics/superposition-theorem/,basics,theorems,DC circuit lab,Extend,,planned
 2026-12-02,kirchhoff's law,/basics/kirchhoffs-law/,basics,laws,DC circuit lab,Extend,Cover KCL and KVL,planned
