@@ -1,0 +1,235 @@
+---
+title: "Kirchhoff's Law: KCL, KVL, Sign Rules and Solved Examples"
+seoTitle: "Kirchhoff's Law: KCL and KVL Explained with Solved Examples"
+description: "Kirchhoff's law in plain terms: KCL for currents at a node, KVL for voltages around a loop, the sign rules, solved examples and a live simulator."
+focusKeyword: "kirchhoff's law"
+category: basics
+subcategory: laws
+author: santaji-gadepatil
+pubDate: '2026-12-02T00:00:00+05:30'
+readMinutes: 12
+simulator: kirchhoffs-law-simulator
+shortAnswer: "Kirchhoff's law is two rules. The current law (KCL) says the currents entering any node add up to the currents leaving it. The voltage law (KVL) says the voltages around any closed loop add up to zero, so the source voltage equals the sum of the drops."
+featured:
+  kicker: 'Basics'
+  line1: "Kirchhoff's Law"
+  line2: 'KCL, KVL and the sign rules'
+  art: kirchhoff
+image:
+  alt: "Kirchhoff's law featured image with a two source circuit, loop arrows and three branch current lines"
+prerequisites:
+  - name: "Ohm's law"
+    href: '/basics/ohms-law/'
+  - name: 'Series and parallel circuits'
+    href: '/basics/series-and-parallel-circuits/'
+learn:
+  - What Kirchhoff's current law and voltage law say, and why they are true
+  - How to write KCL at a node and KVL around a loop with consistent signs
+  - What a negative answer for a current means
+  - How to solve a two source circuit step by step with nodal analysis
+  - How KVL sets the voltage budget of a 4 to 20 mA instrument loop
+interview:
+  - q: "State Kirchhoff's current law."
+    a: 'The algebraic sum of the currents at any node is zero. Put another way, the total current flowing into a node equals the total current flowing out. It follows from conservation of charge.'
+  - q: "State Kirchhoff's voltage law."
+    a: 'The algebraic sum of the voltages around any closed loop is zero. The rises from sources equal the drops across the other elements. It follows from conservation of energy.'
+  - q: 'You solve a circuit and get I2 = −1.07 mA. Is the answer wrong?'
+    a: 'No. The minus sign only says the current flows opposite to the direction you assumed. Keep the sign through the rest of the working and the other results stay correct.'
+  - q: "Where does Kirchhoff's law fail?"
+    a: 'It assumes lumped circuits, where the parts are small compared with the wavelength of the signals. At very high frequencies, or with changing magnetic flux through a loop, the simple loop sum needs correction.'
+  - q: 'How many independent KVL equations does a circuit have?'
+    a: 'Branches minus nodes plus one. A circuit with 3 branches and 2 nodes has 2 independent loops, so the outer loop adds nothing new.'
+  - q: 'How is KCL used in nodal analysis?'
+    a: 'Pick a reference node, label the unknown node voltages, write each branch current with Ohm’s law, and apply KCL at every unknown node. That gives one equation per unknown.'
+faq:
+  - q: "What is Kirchhoff's first law?"
+    a: 'The first law is the current law (KCL): current into a node equals current out of it. The second law is the voltage law (KVL): voltages around a loop sum to zero.'
+  - q: "Does Kirchhoff's law work for AC circuits?"
+    a: 'Yes, at every instant, and with phasors for steady AC. You add currents and voltages as complex numbers, not as RMS magnitudes.'
+  - q: 'Which direction should I assume for a current?'
+    a: 'Any direction you like. If you guessed wrong, the answer comes out negative. What matters is using the same assumed direction in every equation.'
+  - q: "What is the difference between Kirchhoff's law and Ohm's law?"
+    a: "Ohm's law relates the voltage and current of one resistor. Kirchhoff's laws tie the branches together at nodes and around loops. You need both to solve a network."
+references:
+  - text: 'All About Circuits, Lessons in Electric Circuits Volume I, Chapter 6: Kirchhoff’s Voltage Law (KVL)'
+    url: 'https://www.allaboutcircuits.com/textbook/direct-current/chpt-6/kirchhoffs-voltage-law-kvl/'
+  - text: 'OpenStax, University Physics Volume 2, Section 10.3: Kirchhoff’s Rules'
+    url: 'https://openstax.org/books/university-physics-volume-2/pages/10-3-kirchhoffs-rules'
+  - text: "IEEE Technology Navigator, Kirchhoff's Law"
+    url: 'https://technav.ieee.org/topic/kirchhoffs-law/'
+prev:
+  name: 'Voltage divider'
+  href: '/basics/voltage-divider/'
+next:
+  name: 'Superposition theorem'
+  href: '/basics/superposition-theorem/'
+---
+
+import DCSim from '../../../../components/sims/DCSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is Kirchhoff's law?
+
+Kirchhoff's law is a pair of rules for any electric circuit. The current law (KCL) says that current is never created or lost at a junction. The voltage law (KVL) says that if you walk around any closed loop, you come back to the voltage you started from.
+
+Gustav Kirchhoff wrote them down in 1845. They sound obvious, and they are, but together with [Ohm's law](/basics/ohms-law/) they solve every DC resistor network you will meet. Series and parallel rules, the [voltage divider](/basics/voltage-divider/) and all the network theorems are shortcuts built on top of these two laws.
+
+## Kirchhoff's current law (KCL)
+
+A node is any point where two or more wires join. KCL says the total current flowing into a node equals the total current flowing out of it. Written as one equation, the algebraic sum of the currents at a node is zero:
+
+$$
+\sum I_{in} = \sum I_{out} \quad \text{or} \quad \sum I = 0
+$$
+
+The reason is conservation of charge. Electrons cannot pile up at a junction in a steady circuit, so whatever arrives must leave. Think of a water pipe tee: litres per second in equals litres per second out.
+
+<figure>
+  <img src="/images/figures/kirchhoffs-law-kcl-node.webp" alt="Node A with 2.639 mA flowing in from the left, 1.073 mA flowing out to the right and 1.566 mA flowing down through R3" width="1120" height="520" loading="lazy" />
+  <figcaption>Figure 1. KCL at node A of the circuit in Figure 2. 2.639 mA flows in; 1.073 mA and 1.566 mA flow out, and they add to the same 2.639 mA.</figcaption>
+</figure>
+
+### Signs for KCL
+
+Pick a convention and stick to it. A common one is currents entering the node are positive, currents leaving are negative. Another is to write every branch current as flowing into the node, as in the simulator below. Then KCL reads I1 + I2 = I3, and any current that really flows out simply comes out negative.
+
+## Kirchhoff's voltage law (KVL)
+
+A loop is any closed path through the circuit. KVL says the sum of the voltage rises and drops around a loop is zero. The voltage the sources push up equals the voltage the other parts drop:
+
+$$
+\sum V_{loop} = 0 \quad \Rightarrow \quad V_{source} = V_{R1} + V_{R2} + \dots
+$$
+
+This one comes from conservation of energy. A charge that goes around a loop and returns to its starting point has the same potential it began with. Picture walking around a hilly park and ending at the gate you entered: the climbs and descents cancel.
+
+### Signs for KVL
+
+Choose a direction to walk around the loop, say clockwise. Going from the minus to the plus terminal of a source is a rise (+V). Going through a resistor in the same direction as its assumed current is a drop (−IR). Going against the assumed current is a rise (+IR). Apply these four cases the same way in every loop.
+
+<figure>
+  <img src="/images/figures/kirchhoffs-law-two-loop-circuit.webp" alt="Two source circuit: V1 = 10 V through R1 = 1 kΩ to node A, V2 = 5 V through R2 = 2.2 kΩ to node A, R3 = 4.7 kΩ from A to ground, with loop 1 and loop 2 marked and every voltage and current labelled" width="1280" height="640" loading="lazy" />
+  <figcaption>Figure 2. A two source circuit solved by the DC circuit lab. Node A sits at 7.361 V. Loop 1: 2.639 V + 7.361 V = 10 V. Loop 2: 7.361 V − 2.361 V = 5 V.</figcaption>
+</figure>
+
+## Solving a circuit with Kirchhoff's laws
+
+Figure 2 is the classic circuit that series and parallel rules cannot solve. There are two sources, and R3 is shared between them. Here is how KCL and KVL handle it.
+
+The fastest method is nodal analysis, which is KCL plus Ohm's law. Ground the bottom wire, so the only unknown is the voltage VA at the top of R3. Write each current flowing into A:
+
+$$
+I_1 = \frac{V_1 - V_A}{R_1}, \quad I_2 = \frac{V_2 - V_A}{R_2}, \quad I_3 = \frac{V_A}{R_3}
+$$
+
+KCL at A says I1 + I2 = I3. Put the three expressions in and solve for VA:
+
+$$
+V_A = \frac{V_1/R_1 + V_2/R_2}{1/R_1 + 1/R_2 + 1/R_3}
+$$
+
+With 10 V, 5 V, 1 kΩ, 2.2 kΩ and 4.7 kΩ, VA = 7.361 V. Then I1 = 2.639 mA, I2 = −1.073 mA and I3 = 1.566 mA.
+
+### What the negative I2 means
+
+I2 came out negative. Nothing went wrong. We assumed I2 flows from V2 into node A, but node A sits at 7.361 V, above the 5 V of V2. So the current actually flows the other way, from A back into V2. Source V2 is absorbing 5.365 mW, as a battery on charge would.
+
+This is where the sign rules pay off. You never need to guess the real direction. Assume one, solve, and read the sign.
+
+<figure>
+  <img src="/images/figures/kirchhoffs-law-branch-currents.webp" alt="Graph of I1, I2 and I3 against V2 from −30 V to +30 V, with I2 crossing zero at V2 = 8.246 V" width="1440" height="780" loading="lazy" />
+  <figcaption>Figure 3. The three branch currents as V2 sweeps from −30 V to +30 V, computed by the lab. I2 crosses zero at V2 = 8.246 V. Below that, V2 absorbs power; above it, V2 delivers power. KCL holds at every point.</figcaption>
+</figure>
+
+### Checking with KVL
+
+KVL gives an independent check of the answer. Around loop 1, the drop across R1 is 2.639 V and across R3 is 7.361 V. They add to exactly 10 V, the value of V1. Around loop 2, 7.361 V across R3 minus 2.361 V across R2 gives 5 V, the value of V2. If either loop sum misses, there is an arithmetic slip somewhere.
+
+Power balances too. V1 delivers 26.39 mW, V2 absorbs 5.365 mW, and the three resistors dissipate 21.03 mW in total. Energy in equals energy out.
+
+| Law | Statement | Equation | Based on |
+| --- | --- | --- | --- |
+| KCL | Current in = current out at a node | ΣI = 0 | Conservation of charge |
+| KVL | Voltages around a loop sum to zero | ΣV = 0 | Conservation of energy |
+| Nodal analysis | KCL at each unknown node | one equation per node | KCL + Ohm's law |
+| Mesh analysis | KVL around each window of the circuit | one equation per mesh | KVL + Ohm's law |
+| Independent loops | Loops that give new equations | branches − nodes + 1 | Graph theory |
+
+<Callout type="insight">
+Nodal analysis usually needs fewer equations. Figure 2 has two meshes but only one unknown node, so KCL gives the answer in one equation where KVL needs two. Count the unknown nodes and meshes before you start, and pick the smaller set.
+</Callout>
+
+## Kirchhoff's law simulator
+
+The lab opens on the circuit of Figure 2. Drag V2 down below 8.246 V and watch the arrow on R2 turn round as I2 goes negative. Every row of the table checks KCL, both KVL loops and the power balance against the formulas. Press Source V2 under "Graph against" for the curves of Figure 3.
+
+<DCSim mode="network" V={10} V2={5} R1={1000} R2={2200} R3={4700} />
+
+## Worked example
+
+<Callout type="example" title="Worked example">
+
+**Given:** V1 = 12 V through R1 = 1 kΩ and V2 = 9 V through R2 = 1.5 kΩ, both feeding node A, with R3 = 2.2 kΩ from A to ground (the circuit of Figure 2 with new values)
+
+**Find:** the node voltage VA, the three branch currents, and a KVL and power check
+
+**Solution:**
+
+1. Write KCL at A with currents into the node: (12 − VA) / 1 kΩ + (9 − VA) / 1.5 kΩ = VA / 2.2 kΩ.
+2. Collect terms: 12 mA + 6 mA = VA × (1/1 kΩ + 1/1.5 kΩ + 1/2.2 kΩ) = VA × 2.121 mS.
+3. VA = 18 mA / 2.121 mS = 8.486 V.
+4. I1 = (12 − 8.486) / 1 kΩ = 3.514 mA. I2 = (9 − 8.486) / 1.5 kΩ = 342.9 µA. I3 = 8.486 / 2.2 kΩ = 3.857 mA.
+5. KCL check: 3.514 mA + 0.343 mA = 3.857 mA. KVL check on loop 1: 3.514 V + 8.486 V = 12 V.
+6. Power: V1 delivers 42.17 mW and V2 delivers 3.086 mW, a total of 45.26 mW, the same as the 12.35 mW + 176.3 µW + 32.73 mW in the resistors.
+
+**Answer:** VA = 8.486 V, I1 = 3.514 mA, I2 = 342.9 µA and I3 = 3.857 mA. Both sources deliver power here, because VA is below both of them.
+
+</Callout>
+
+## Quick check
+
+<QuickCheck q="Currents of 5 mA and 3 mA flow into a node. A third branch carries 6 mA out of it. What does the fourth branch carry?" options={['2 mA into the node', '2 mA out of the node', '8 mA out of the node', '14 mA out of the node']} answer={1} explain="KCL: 5 + 3 = 6 + I4, so I4 = 2 mA, and it must flow out to balance the 8 mA coming in." />
+
+## Where Kirchhoff's laws are used
+
+- **Every circuit simulator.** SPICE and the lab on this page build their equations from KCL at every node. That is what modified nodal analysis means.
+- **Network theorems.** The [superposition theorem](/basics/superposition-theorem/) and [Thevenin's theorem](/basics/thevenins-theorem/) are proved with Kirchhoff's laws and save you writing them out each time.
+- **Fault finding.** On the bench, measure the voltage drops around a loop. If they do not add up to the supply, there is a bad joint or a hidden resistance somewhere in that loop.
+- **Current measurement.** KCL lets you find a branch current you cannot reach from the ones you can.
+- **Power distribution.** Bus bars and PCB ground planes are designed so the current returning to each node is known.
+
+### A field example: the 4 to 20 mA loop
+
+In process plants, a pressure or flow transmitter sends its reading as a current between 4 mA and 20 mA. The loop is a single series circuit, so KVL decides whether it works. The 24 V supply must cover the drop across the PLC input resistor, the cable and the transmitter itself.
+
+<figure>
+  <img src="/images/figures/kirchhoffs-law-4-20ma-loop.webp" alt="4 to 20 mA loop: 24 V supply, two 12 Ω cable resistances, a 250 Ω PLC input and a transmitter, with 20 mA flowing and the transmitter left with 18.52 V" width="1200" height="620" loading="lazy" />
+  <figcaption>Figure 4. KVL in a 4 to 20 mA loop at full scale. The 250 Ω input drops 5 V and each 12 Ω cable leg drops 240 mV, leaving 18.52 V for the transmitter.</figcaption>
+</figure>
+
+At 20 mA, a 250 Ω input drops 5 V and 24 Ω of cable drops 0.48 V. That leaves 18.52 V for the transmitter. If the transmitter needs at least 12 V to work, the loop can have at most (24 − 12) / 0.02 = 600 Ω in total. The [loop resistance calculator](https://zentacalculator.com/engineering/loop-resistance/) runs this check, and this guide on [24 V in PLC systems](https://instrumentationblog.in/24-volts-in-plc-systems/) explains why plants use that supply voltage. A loop that reads correctly at 4 mA but clips near 20 mA is almost always failing this KVL budget.
+
+For more theory and history, see the [Ohm's law and Kirchhoff's laws notes](https://zentaengineering.com/electrical-engineering/ohms-law-kirchhoffs-laws/) on ZentaEngineering. The [OpenStax treatment of Kirchhoff's rules](https://openstax.org/books/university-physics-volume-2/pages/10-3-kirchhoffs-rules) works a three equation example, and [All About Circuits](https://www.allaboutcircuits.com/textbook/direct-current/chpt-6/kirchhoffs-voltage-law-kvl/) shows KVL with measured meter readings.
+
+## Design steps
+
+<Steps items={[
+  { t: 'Label the circuit', d: 'Name every node and mark an assumed direction for every branch current. Choose a reference (ground) node.' },
+  { t: 'Choose the method', d: 'Count unknown nodes and meshes. Use KCL at nodes (nodal analysis) or KVL around meshes, whichever gives fewer equations.' },
+  { t: 'Write the equations', d: 'Use Ohm’s law for each branch current or voltage, and apply the sign rules the same way every time.' },
+  { t: 'Solve and read the signs', d: 'Solve the equations. A negative current flows against your assumed direction.' },
+  { t: 'Check', d: 'Test a loop you did not use with KVL, and check that source power equals resistor power.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Changing the assumed current direction halfway through.', fix: 'Mark the arrows on the drawing once and use them in every equation.' },
+  { m: 'Treating a negative answer as an error and dropping the sign.', fix: 'Keep the sign. It tells you the real direction.' },
+  { m: 'Mixing up rises and drops when walking a loop.', fix: 'Minus to plus across a source is a rise; along the assumed current through a resistor is a drop.' },
+  { m: 'Writing KVL around every loop you can see.', fix: 'Only branches − nodes + 1 loops are independent. The rest repeat information.' },
+  { m: 'Adding RMS values with KCL in an AC circuit.', fix: 'Add instantaneous values or phasors, never plain RMS magnitudes.' },
+]} />

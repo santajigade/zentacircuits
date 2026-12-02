@@ -119,6 +119,67 @@ import * as dc from '../src/sim/dc.js';
   }
   console.log(`${bad ? 'FAIL' : 'PASS'}  DC lab corner sweep: ${n} combinations, ${bad} bad`); fail += bad;
 }
+{
+  // Two source network (Kirchhoff, superposition) and Thevenin / Norton load network.
+  const D0 = dc.DEFAULTS, N = { ...D0, mode: 'network' }, T = { ...D0, mode: 'thevenin' };
+  const cases = [
+    { name: 'Network 10 V / 5 V, 1 k, 2.2 k, 4.7 k', p: { ...N, V: 10, V2: 5, R1: 1000, R2: 2200, R3: 4700 } },
+    { name: 'Network V1 only (V2 shorted)', p: { ...N, V: 10, V2: 5, R1: 1000, R2: 2200, R3: 4700, view: 'v1' } },
+    { name: 'Network V2 only (V1 shorted)', p: { ...N, V: 10, V2: 5, R1: 1000, R2: 2200, R3: 4700, view: 'v2' } },
+    { name: 'Network opposing sources 12 V / −9 V', p: { ...N, V: 12, V2: -9, R1: 470, R2: 1000, R3: 2200 } },
+    { name: 'Network small: 1 V / 0.5 V, 1 MΩ each', p: { ...N, V: 1, V2: 0.5, R1: 1e6, R2: 1e6, R3: 1e6 } },
+    { name: 'Network large: 30 V / 30 V, 10 Ω each', p: { ...N, V: 30, V2: 30, R1: 10, R2: 10, R3: 10 } },
+    { name: 'Network exact cancel: VA = 0 (3 V, 1.5 k / −2 V, 1 k)', p: { ...N, V: 3, V2: -2, R1: 1500, R2: 1000, R3: 3300 } },
+    { name: 'Thevenin 12 V, 1 k, 2.2 k, 470 Ω, 1 k load', p: { ...T, V: 12, R1: 1000, R2: 2200, R3: 470, RL: 1000 } },
+    { name: 'Thevenin small: 1 V, 1 MΩ network, 10 Ω load', p: { ...T, V: 1, R1: 1e6, R2: 1e6, R3: 1e6, RL: 10 } },
+    { name: 'Thevenin large: 30 V, 10 Ω network, 1 MΩ load', p: { ...T, V: 30, R1: 10, R2: 10, R3: 10, RL: 1e6 } },
+  ];
+  for (const c of cases) for (const r of dc.accuracy(c.p).rows) {
+    console.log(`${r.pass ? 'PASS' : 'FAIL'}  DC ${c.name}  ${r.name}: theory ${r.theory.toPrecision(6)} ${r.unit}, sim ${r.sim.toPrecision(6)} ${r.unit}, error ${r.err.toExponential(2)}% (limit ${r.tol}%)`);
+    if (!r.pass) fail++;
+  }
+  // Maximum power transfer: with RL equal to Rth the load gets exactly Vth² / 4Rth, and any other RL gets less.
+  {
+    const p = { ...T, V: 12, R1: 1000, R2: 2200, R3: 470 }, t = dc.theory(p), pm = dc.solve({ ...p, RL: t.rth }).el.RL.p;
+    const err = (Math.abs(pm - t.Pmax) / t.Pmax) * 100, lower = [0.5, 0.9, 1.1, 2].every((k) => dc.solve({ ...p, RL: t.rth * k }).el.RL.p < pm);
+    const ok = err < 1e-6 && lower;
+    console.log(`${ok ? 'PASS' : 'FAIL'}  DC maximum power transfer: Pmax theory ${t.Pmax.toPrecision(6)} W, sim ${pm.toPrecision(6)} W, error ${err.toExponential(2)}%, less power at 0.5, 0.9, 1.1 and 2 × Rth: ${lower}`);
+    if (!ok) fail++;
+  }
+  // Corner sweep: every slider at its ends (V2 at both ends and zero), every source view and equivalent view.
+  let n = 0, bad = 0;
+  for (const V of [1, 30]) for (const V2 of [-30, 0, 30]) for (const R1 of [10, 1e6]) for (const R2 of [10, 1e6]) for (const R3 of [10, 1e6]) for (const view of ['both', 'v1', 'v2']) {
+    const p = { ...N, V, V2, R1, R2, R3, view }; n++;
+    const a = dc.accuracy(p), s = a.s, els = dc.netlist(p);
+    let ok = a.rows.every((r) => r.pass);
+    const vmin = Math.min(0, V, V2), vmax = Math.max(0, V, V2), tol = 1e-12 * 30;
+    ok &&= s.v.every((v) => Number.isFinite(v) && v >= vmin - tol && v <= vmax + tol);
+    for (let k = 1; k <= 3; k++) {
+      let sum = 0;
+      for (const e of els) { const i = s.el[e.name].i * (e.type === 'V' ? -1 : 1); if (e.a === k) sum += i; if (e.b === k) sum -= i; }
+      if (Math.abs(sum) > 1e-12 * 60 / 10) ok = false;
+    }
+    const pR = s.el.R1.p + s.el.R2.p + s.el.R3.p;
+    if (Math.abs(pR - s.Psrc) > 1e-9 * Math.max(pR, 1e-12) || pR < 0) ok = false;
+    // Superposition holds for voltages and currents in every corner.
+    if (view === 'both') {
+      const sum = s.only1.v[2] + s.only2.v[2];
+      if (Math.abs(sum - s.vA) > 1e-12 * 60) ok = false;
+    }
+    for (const key of ['V', 'V2', 'R1', 'R2', 'R3']) { const sw = dc.sweep(p, key, 25); if (!Object.values(sw.data).every((arr) => arr.every(Number.isFinite))) ok = false; }
+    if (!ok) { bad++; console.log(`FAIL  DC network corner V=${V} V2=${V2} R1=${R1} R2=${R2} R3=${R3} view=${view}`); }
+  }
+  for (const V of [1, 30]) for (const R1 of [10, 1e6]) for (const R2 of [10, 1e6]) for (const R3 of [10, 1e6]) for (const RL of [10, 1e6]) for (const eq of ['orig', 'thev', 'norton']) {
+    const p = { ...T, V, R1, R2, R3, RL, eq }; n++;
+    const a = dc.accuracy(p), s = a.s, t = a.t;
+    let ok = a.rows.every((r) => r.pass);
+    ok &&= s.v.every((v) => Number.isFinite(v) && v >= -1e-12 && v <= V * (1 + 1e-12));
+    ok &&= s.vL <= t.vth * (1 + 1e-12) && s.el.RL.p <= t.Pmax * (1 + 1e-9) && s.isc > 0 && s.rth > 0;
+    for (const key of ['V', 'R1', 'R2', 'R3', 'RL']) { const sw = dc.sweep(p, key, 25); if (!Object.values(sw.data).every((arr) => arr.every(Number.isFinite))) ok = false; }
+    if (!ok) { bad++; console.log(`FAIL  DC thevenin corner V=${V} R1=${R1} R2=${R2} R3=${R3} RL=${RL} eq=${eq}`); }
+  }
+  console.log(`${bad ? 'FAIL' : 'PASS'}  DC network and Thevenin corner sweep: ${n} combinations, ${bad} bad`); fail += bad;
+}
 import * as logic from '../src/sim/logic.js';
 for (const g of Object.keys(logic.GATES)) for (const n of logic.GATES[g].n) for (const fam of ['74HC', 'CD4000B']) {
   for (const r of logic.accuracy({ type: g, n, tpd: logic.FAMILIES[fam].tpd }).rows) {

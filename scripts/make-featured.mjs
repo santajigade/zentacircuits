@@ -125,6 +125,19 @@ const ART = {
 <g fill="none" stroke="#FFFFFF" stroke-width="3"><path d="M740 360H1090M740 520H1090M820 360V410M820 470V520M915 360V410M915 470V520M1010 360V410M1010 470V520"/><rect x="806" y="410" width="28" height="60" rx="4"/><rect x="901" y="410" width="28" height="60" rx="4"/><rect x="996" y="410" width="28" height="60" rx="4"/></g>
 <g fill="#22D3EE"><path d="M845 385l8 12h-16z" transform="rotate(180 845 391)"/><path d="M940 385l8 12h-16z" transform="rotate(180 940 391)"/><path d="M1035 385l8 12h-16z" transform="rotate(180 1035 391)"/></g>
 <path d="M750 240H1080" stroke="#F472B6" stroke-width="4"/><path d="M1080 240l-12-7v14z" fill="#F472B6"/>`,
+  kirchhoff: `<g fill="none" stroke="#FFFFFF" stroke-width="3"><path d="M740 172V140H800M850 140H980M1030 140H1080V172M1080 208V300H740V208M910 140V195M910 245V300"/><rect x="896" y="195" width="28" height="50" rx="4"/><rect x="800" y="128" width="50" height="24" rx="4"/><rect x="980" y="128" width="50" height="24" rx="4"/><circle cx="740" cy="190" r="18"/><path d="M740 178v10M735 183h10M735 198h10"/><circle cx="1080" cy="190" r="18"/><path d="M1080 178v10M1075 183h10M1075 198h10"/></g>
+<circle cx="910" cy="140" r="6" fill="#FFFFFF"/><g fill="none" stroke="#34D399" stroke-width="3"><path d="M800 230A26 26 0 1 1 826 256"/><path d="M1000 230A26 26 0 1 1 1026 256"/></g>
+<g stroke="#1E293B" stroke-width="2"><path d="M720 380H1110M720 460H1110M720 540H1110M817 340V550M915 340V550M1012 340V550"/></g>
+<path d="M720 400L1110 500" stroke="#A78BFA" stroke-width="5"/><path d="M720 520L1110 380" stroke="#F472B6" stroke-width="5"/><path d="M720 470L1110 440" stroke="#34D399" stroke-width="5"/>`,
+  superposition: `<g fill="none" stroke="#FFFFFF" stroke-width="3"><path d="M740 172V140H800M850 140H980M1030 140H1080V172M1080 208V300H740V208M910 140V195M910 245V300"/><rect x="896" y="195" width="28" height="50" rx="4"/><rect x="800" y="128" width="50" height="24" rx="4"/><rect x="980" y="128" width="50" height="24" rx="4"/><circle cx="740" cy="190" r="18"/><path d="M740 178v10M735 183h10M735 198h10"/><path d="M1080 172V208"/></g>
+<text x="1080" y="250" font-family="sans-serif" font-size="18" font-weight="700" fill="#94A3B8" text-anchor="middle">short</text>
+<g stroke="#1E293B" stroke-width="2"><path d="M720 380H1110M720 460H1110M720 540H1110M817 340V550M915 340V550M1012 340V550"/></g>
+<path d="M720 420H1110" stroke="#A78BFA" stroke-width="5"/><path d="M720 520L1110 440" stroke="#22D3EE" stroke-width="5"/><path d="M720 480L1110 360" stroke="#FBBF24" stroke-width="6"/>`,
+  thevenin: `<g fill="none" stroke="#FFFFFF" stroke-width="3"><path d="M760 172V140H850M920 140H1000M760 208V290H1000M1000 140H1060V180M1060 250V290H1000"/><rect x="850" y="127" width="70" height="26" rx="4"/><rect x="1046" y="180" width="28" height="70" rx="4" stroke="#F472B6"/><circle cx="760" cy="190" r="18"/><path d="M760 178v10M755 183h10M755 198h10"/></g>
+<circle cx="1000" cy="140" r="7" fill="#0B1320" stroke="#FFFFFF" stroke-width="3"/><circle cx="1000" cy="290" r="7" fill="#0B1320" stroke="#FFFFFF" stroke-width="3"/>
+<g stroke="#1E293B" stroke-width="2"><path d="M720 380H1110M720 460H1110M720 540H1110M817 340V550M915 340V550M1012 340V550"/></g>
+<path d="M915 345V545" stroke="#34D399" stroke-width="2" stroke-dasharray="6 6"/>
+<path d="M720 535C820 530 860 345 915 345S1010 530 1110 535" fill="none" stroke="#FBBF24" stroke-width="5"/>`,
   generic: `<g stroke="#1E293B" stroke-width="2"><path d="M720 200H1110M720 300H1110M720 400H1110M720 500H1110M817 150V540M915 150V540M1012 150V540"/></g>
 <path d="M720 340C760 200 800 200 840 340S920 480 960 340S1040 200 1080 340L1110 380" fill="none" stroke="#22D3EE" stroke-width="5"/>
 <path d="M720 470H790V420H880V470H960V420H1040V470H1110" fill="none" stroke="#FBBF24" stroke-width="4"/>`,

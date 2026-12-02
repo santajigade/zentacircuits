@@ -1,0 +1,234 @@
+---
+title: "Thevenin's Theorem: Steps, Norton Link and Maximum Power"
+seoTitle: "Thevenin's Theorem: Steps to Find Vth and Rth, Norton, Max Power"
+description: "Thevenin's theorem step by step: find Vth and Rth, replace any network with one source and one resistor, convert to Norton, and see maximum power transfer live."
+focusKeyword: "thevenin's theorem"
+category: basics
+subcategory: theorems
+author: santaji-gadepatil
+pubDate: '2026-12-02T00:00:00+05:30'
+readMinutes: 12
+simulator: thevenins-theorem-simulator
+shortAnswer: "Thevenin's theorem says any linear network seen from two terminals behaves like one voltage source Vth in series with one resistor Rth. Vth is the open circuit voltage at the terminals, and Rth is the resistance seen there with the sources switched off. The load current is then Vth / (Rth + RL)."
+featured:
+  kicker: 'Basics'
+  line1: "Thevenin's Theorem"
+  line2: 'Vth, Rth, Norton and max power'
+  art: thevenin
+image:
+  alt: "Thevenin's theorem featured image with a source, a series resistor, two terminals, a load and a power curve peaking at the matched load"
+prerequisites:
+  - name: 'Voltage divider'
+    href: '/basics/voltage-divider/'
+  - name: 'Superposition theorem'
+    href: '/basics/superposition-theorem/'
+learn:
+  - What Thevenin's theorem states and why it saves work
+  - How to find Vth and Rth in three steps
+  - How to convert a Thevenin equivalent to a Norton equivalent
+  - Why the load gets maximum power when RL equals Rth
+  - How to measure the Thevenin equivalent of a real source on the bench
+interview:
+  - q: "State Thevenin's theorem."
+    a: 'Any linear bilateral network with two terminals can be replaced by an equivalent voltage source Vth in series with a resistance Rth. Vth is the open circuit voltage across the terminals; Rth is the resistance between them with all independent sources replaced by their internal resistances.'
+  - q: 'How do you find Rth when the circuit has a dependent source?'
+    a: 'You cannot just switch the dependent source off. Either find Voc and Isc and use Rth = Voc / Isc, or switch off the independent sources, apply a test voltage at the terminals and divide it by the current that flows.'
+  - q: 'What is the relation between Thevenin and Norton equivalents?'
+    a: 'Both use the same Rth. The Norton current is IN = Vth / Rth, the short circuit current. The Norton form puts IN in parallel with Rth.'
+  - q: 'What is the efficiency at maximum power transfer?'
+    a: 'Fifty percent in the Thevenin equivalent, since the same current flows through equal Rth and RL. The real network can be less efficient, because its internal resistors waste power differently.'
+  - q: 'Why do we use Thevenin’s theorem when Kirchhoff’s laws can solve the circuit?'
+    a: 'When the load changes, the network part stays the same. Once Vth and Rth are known, each new load takes one line of arithmetic instead of solving the whole network again.'
+faq:
+  - q: 'How do I find the Thevenin voltage?'
+    a: 'Remove the load and work out the voltage across the open terminals. In a divider network that is usually a voltage divider calculation.'
+  - q: 'How do I find the Thevenin resistance?'
+    a: 'Remove the load, short every independent voltage source and open every independent current source, then work out the resistance looking back into the terminals.'
+  - q: "Does Thevenin's theorem work for AC circuits?"
+    a: 'Yes. The source becomes a phasor Vth and the resistance becomes an impedance Zth. Maximum power then needs ZL equal to the complex conjugate of Zth.'
+  - q: "Can Thevenin's theorem be used with a diode load?"
+    a: 'Yes. The network must be linear, but the load need not be. Thevenin is the usual first step for drawing a load line for a diode or transistor.'
+references:
+  - text: "All About Circuits, Lessons in Electric Circuits Volume I, Chapter 10: Thevenin's Theorem"
+    url: 'https://www.allaboutcircuits.com/textbook/direct-current/chpt-10/thevenins-theorem/'
+  - text: "ROHM TechWeb, Thevenin's Theorem: DC Circuit Analysis"
+    url: 'https://techweb.rohm.com/product/circuit-design/electric-circuit-design/24741/'
+  - text: "IIT Guwahati, EE101 Electric Circuits, Lecture 6: Thevenin's theorem"
+    url: 'https://www.iitg.ac.in/smajhi/Lect_6_uploaded.pdf'
+prev:
+  name: 'Superposition theorem'
+  href: '/basics/superposition-theorem/'
+next:
+  name: 'RC circuit'
+  href: '/basics/rc-circuit/'
+---
+
+import DCSim from '../../../../components/sims/DCSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is Thevenin's theorem?
+
+Thevenin's theorem says that any linear network, seen from two terminals, can be replaced by a single voltage source in series with a single resistor. The source is called Vth and the resistor Rth. Whatever load you connect to those terminals gets exactly the same voltage and current from the simple equivalent as from the full network.
+
+Léon Charles Thévenin, a French telegraph engineer, published it in 1883. It is one of the most used shortcuts in circuit analysis. You have already met it if you have read about the [voltage divider](/basics/voltage-divider/): its output behaves like the unloaded output voltage in series with R1 ‖ R2. Thevenin's theorem says the same idea works for any linear network, however large.
+
+## Why it is useful
+
+Suppose you need the current in a load resistor for five different load values. With [Kirchhoff's law](/basics/kirchhoffs-law/) you would solve the whole network five times. With Thevenin's theorem you find Vth and Rth once, and each load then takes one line:
+
+$$
+I_L = \frac{V_{th}}{R_{th} + R_L}, \qquad V_L = V_{th} \times \frac{R_L}{R_{th} + R_L}
+$$
+
+It also tells you what a source is like as seen by its load. A sensor with a high Rth cannot drive a low impedance input. A battery whose Rth has risen with age sags under load. In both cases Rth is the number that matters.
+
+<figure>
+  <img src="/images/figures/thevenins-theorem-equivalent.webp" alt="A 12 V network with R1 = 1 kΩ, R2 = 2.2 kΩ and R3 = 470 Ω, its Thevenin equivalent of 8.25 V in series with 1.158 kΩ, and its Norton equivalent of 7.127 mA in parallel with 1.158 kΩ" width="1600" height="600" loading="lazy" />
+  <figcaption>Figure 1. A network and its two equivalents, solved by the DC circuit lab. Seen from A and B, the network acts as 8.25 V behind 1.158 kΩ, or as 7.127 mA in parallel with 1.158 kΩ. A 1 kΩ load gets 3.824 V from all three.</figcaption>
+</figure>
+
+## How to find the Thevenin equivalent
+
+Take the network in Figure 1. A 12 V source feeds R1 = 1 kΩ, R2 = 2.2 kΩ runs from the middle node to ground, and R3 = 470 Ω leads to terminal A. The load RL connects across A and B.
+
+### Step 1: find Vth
+
+Remove the load, so A and B are open. No current flows in R3, so it drops nothing. The voltage at A is just the divider output across R2:
+
+$$
+V_{th} = 12 \times \frac{2.2}{1 + 2.2} = 8.25 \text{ V}
+$$
+
+### Step 2: find Rth
+
+Switch the source off. An ideal voltage source becomes a short; an ideal current source becomes an open. Now look back into A and B. R1 and R2 are in parallel, and R3 is in series with that pair:
+
+$$
+R_{th} = R_3 + R_1 \parallel R_2 = 470 + 687.5 = 1157.5 \ \Omega
+$$
+
+### Step 3: connect the load
+
+Draw Vth in series with Rth and put the load back. For RL = 1 kΩ the current is 8.25 V / 2.158 kΩ = 3.824 mA, and the load voltage is 3.824 V. Solving the full network with Kirchhoff's laws gives the same 3.824 V.
+
+<figure>
+  <img src="/images/figures/thevenins-theorem-steps.webp" alt="Three step summary: Vth = 8.25 V with the load removed, Rth = 1.158 kΩ with the source shorted, and load current 3.824 mA with a 1 kΩ load" width="1400" height="460" loading="lazy" />
+  <figcaption>Figure 2. The three steps for the network of Figure 1. Steps 1 and 2 are done once; step 3 is repeated for each load.</figcaption>
+</figure>
+
+### When there is a dependent source
+
+Switching sources off only works for independent sources. If the network has a dependent source, keep it and use one of two other methods. Either find the open circuit voltage Voc and the short circuit current Isc, then Rth = Voc / Isc. Or switch off the independent sources, apply a test voltage of 1 V to the terminals and measure the current; Rth = 1 V / I. The simulator uses that second method, by the way, and checks it against the formula.
+
+## Norton equivalent
+
+Norton's theorem is the twin of Thevenin's. It replaces the network with a current source IN in parallel with the same Rth. The current is the short circuit current at the terminals:
+
+$$
+I_N = \frac{V_{th}}{R_{th}} = \frac{8.25}{1157.5} = 7.127 \text{ mA}
+$$
+
+You can switch between the two forms at any time; this is called source transformation. Thevenin suits loads in series with other parts. Norton suits loads in parallel, and it is the natural model for a 4 to 20 mA transmitter or a photodiode.
+
+| Quantity | How to find it | Example value |
+| --- | --- | --- |
+| Vth | Open circuit voltage at A and B | 8.25 V |
+| Rth | Resistance at A and B, sources off | 1.158 kΩ |
+| IN | Short circuit current, or Vth / Rth | 7.127 mA |
+| Load current | Vth / (Rth + RL) | 3.824 mA for 1 kΩ |
+| Maximum load power | Vth² / (4 Rth), when RL = Rth | 14.70 mW |
+
+## Maximum power transfer
+
+How much power can a network deliver to a load? Too small a load shorts the output and gets little voltage. Too large a load draws little current. The power peaks in between, exactly where RL equals Rth:
+
+$$
+P_{max} = \frac{V_{th}^2}{4 R_{th}} = \frac{8.25^2}{4 \times 1157.5} = 14.70 \text{ mW}
+$$
+
+<figure>
+  <img src="/images/figures/thevenins-theorem-max-power.webp" alt="Graph of load power against load resistance from 10 Ω to 1 MΩ, peaking at 14.7 mW where RL equals Rth = 1.158 kΩ" width="1440" height="780" loading="lazy" />
+  <figcaption>Figure 3. Load power against load resistance for the network of Figure 1, swept by the lab. The peak of 14.70 mW sits at RL = Rth = 1.158 kΩ, where the load voltage is half of Vth.</figcaption>
+</figure>
+
+<Callout type="insight">
+Maximum power is not maximum efficiency. At the matched load, the Thevenin equivalent wastes as much power in Rth as it delivers. The real network does worse: with RL = 1.158 kΩ, the 12 V source supplies about five times the 14.70 mW that reaches the load. Power systems therefore run loads far above Rth, and only signal circuits such as antennas and RF stages are matched.
+</Callout>
+
+## Thevenin's theorem simulator
+
+The lab opens on the network of Figure 1 with a 1 kΩ load. Press "Thevenin equivalent" and "Norton equivalent": the load voltage and current do not change. Then press Load RL under "Graph against" and drag C1 to the green line, where the load power peaks at RL = Rth.
+
+<DCSim mode="thevenin" V={12} R1={1000} R2={2200} R3={470} RL={1000} />
+
+## Worked example
+
+<Callout type="example" title="Worked example">
+
+**Given:** a 24 V source feeding R1 = 3.3 kΩ, with R2 = 6.8 kΩ from the middle node to ground and R3 = 1 kΩ leading to the load terminals
+
+**Find:** the Thevenin and Norton equivalents, the load current for loads of 1 kΩ, 2.2 kΩ and 4.7 kΩ, and the maximum load power
+
+**Solution:**
+
+1. Vth = 24 × 6.8 / (3.3 + 6.8) = 16.16 V.
+2. Rth = 1 kΩ + 3.3 kΩ ‖ 6.8 kΩ = 1 kΩ + 2.222 kΩ = 3.222 kΩ.
+3. IN = 16.16 V / 3.222 kΩ = 5.015 mA.
+4. RL = 1 kΩ: IL = 16.16 / 4.222 kΩ = 3.827 mA, VL = 3.827 V.
+5. RL = 2.2 kΩ: IL = 2.980 mA, VL = 6.557 V. RL = 4.7 kΩ: IL = 2.040 mA, VL = 9.587 V.
+6. Maximum power, at RL = 3.222 kΩ: 16.16² / (4 × 3.222 kΩ) = 20.26 mW.
+
+**Answer:** the network is 16.16 V behind 3.222 kΩ, or 5.015 mA in parallel with 3.222 kΩ. The three loads draw 3.827 mA, 2.980 mA and 2.040 mA, and no load can take more than 20.26 mW.
+
+</Callout>
+
+## Quick check
+
+<QuickCheck q="A 10 V source feeds 1 kΩ, with 1 kΩ to ground at the middle node and 500 Ω in series to the output. What current flows in a 1 kΩ load?" options={['1.667 mA', '2.500 mA', '3.333 mA', '5.000 mA']} answer={1} explain="Vth = 10 × 1 / 2 = 5 V and Rth = 500 + 1 k ‖ 1 k = 1 kΩ, so IL = 5 / (1 k + 1 k) = 2.5 mA. The load matches Rth, so it also gets the maximum power, 6.25 mW." />
+
+## Measuring a Thevenin equivalent on the bench
+
+You can find Vth and Rth of a real source without opening it: a sensor output, a signal generator, or an old battery. Measure the open circuit voltage with a multimeter; that is Vth. Then connect a known load resistor and measure the voltage again. The drop tells you Rth:
+
+$$
+R_{th} = R_L \left( \frac{V_{oc}}{V_L} - 1 \right)
+$$
+
+For the network of Figure 1, 8.25 V open circuit and 3.824 V across 1 kΩ give Rth = 1.158 kΩ, as calculated. Pick a load that pulls the voltage down by a clear amount, ideally to between a third and two thirds of Voc.
+
+<Callout type="warning">
+Never short a battery or a power supply to measure its short circuit current. The current can reach hundreds of amperes and cause burns, fire or a ruined source. Use the load method above, with a resistor rated for the power.
+</Callout>
+
+## Where Thevenin's theorem is used
+
+- **Loading problems.** Any time one stage drives another, compare the input resistance of the second with Rth of the first.
+- **Transistor bias.** The base divider of a common emitter amplifier is replaced by its Thevenin equivalent before the bias current is calculated.
+- **Battery and cell testing.** A battery's internal resistance is its Rth; it rises as the cell ages.
+- **Fault level studies.** Power engineers model the grid at a busbar as a Thevenin source to work out short circuit currents.
+- **Load lines.** For a diode or transistor load, Vth and Rth give the straight line on its characteristic.
+
+More derivations are in the [Thevenin's theorem notes](https://zentaengineering.com/electrical-engineering/thevenins-theorem/) on ZentaEngineering, and the [voltage divider calculator](https://zentacalculator.com/electronics/voltage-divider/) gives Vth for divider networks in one step. [ROHM's TechWeb article](https://techweb.rohm.com/product/circuit-design/electric-circuit-design/24741/) adds the maximum power case, and [All About Circuits](https://www.allaboutcircuits.com/textbook/direct-current/chpt-10/thevenins-theorem/) solves a two battery network the same way.
+
+## Design steps
+
+<Steps items={[
+  { t: 'Mark the terminals', d: 'Decide which two points the load connects to, and take the load out.' },
+  { t: 'Find Vth', d: 'Work out the open circuit voltage across the terminals, often with a voltage divider.' },
+  { t: 'Find Rth', d: 'Short voltage sources, open current sources, and find the resistance between the terminals. With dependent sources, use Voc / Isc or a test source.' },
+  { t: 'Draw the equivalent', d: 'Vth in series with Rth, or IN = Vth / Rth in parallel with Rth for Norton.' },
+  { t: 'Solve each load', d: 'IL = Vth / (Rth + RL). Check the power rating of the load and of Rth.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Leaving the load connected while finding Vth.', fix: 'Vth is the open circuit voltage. Remove the load first.' },
+  { m: 'Opening a voltage source when finding Rth.', fix: 'A voltage source switched off is a short circuit; only current sources become opens.' },
+  { m: 'Forgetting the resistor in series with the terminal.', fix: 'Here R3 carries no current for Vth, but it adds in full to Rth.' },
+  { m: 'Expecting 50% efficiency from the real network at maximum power.', fix: 'The 50% only holds inside the equivalent. Compute the source power separately.' },
+  { m: 'Switching off a dependent source.', fix: 'Keep dependent sources and use Voc / Isc or a test source.' },
+]} />

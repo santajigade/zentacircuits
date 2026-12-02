@@ -1,0 +1,215 @@
+---
+title: 'Superposition Theorem: Steps, Solved Example and Limits'
+seoTitle: 'Superposition Theorem: Statement, Steps, Example, Limitations'
+description: 'The superposition theorem explained: one source at a time, how to switch sources off, a solved two source example, why power does not add, and a live simulator.'
+focusKeyword: 'superposition theorem'
+category: basics
+subcategory: theorems
+author: santaji-gadepatil
+pubDate: '2026-12-02T00:00:00+05:30'
+readMinutes: 12
+simulator: superposition-theorem-simulator
+shortAnswer: 'The superposition theorem says that in a linear circuit with several sources, any voltage or current is the sum of the values each source produces acting alone. To find each part, switch the other sources off: short voltage sources and open current sources. It works for voltage and current, but not for power.'
+featured:
+  kicker: 'Basics'
+  line1: 'Superposition Theorem'
+  line2: 'One source at a time, then add'
+  art: superposition
+image:
+  alt: 'Superposition theorem featured image with a two source circuit, one source shorted, and three straight lines on a graph'
+prerequisites:
+  - name: "Kirchhoff's law"
+    href: '/basics/kirchhoffs-law/'
+  - name: 'Voltage divider'
+    href: '/basics/voltage-divider/'
+learn:
+  - What the superposition theorem states and when it applies
+  - How to switch off voltage sources and current sources correctly
+  - How to solve a two source circuit one source at a time
+  - Why power cannot be found by superposition
+  - Where engineers use the idea, from amplifier bias to error budgets
+interview:
+  - q: 'State the superposition theorem.'
+    a: 'In a linear bilateral network with more than one independent source, the response in any branch equals the algebraic sum of the responses caused by each source acting alone, with all other independent sources replaced by their internal resistances.'
+  - q: 'How do you switch off a voltage source and a current source?'
+    a: 'An ideal voltage source is replaced by a short circuit, because it then holds 0 V. An ideal current source is replaced by an open circuit, because it then carries 0 A. A real source keeps its internal resistance in place.'
+  - q: 'Why can power not be found by superposition?'
+    a: 'Power goes as the square of current or voltage. (I′ + I″)² is not I′² + I″², so the sum of the single source powers misses the cross term 2I′I″ R.'
+  - q: 'Can superposition be used with dependent sources?'
+    a: 'Yes, but dependent sources are never switched off. They stay in every sub-circuit because their value depends on a voltage or current inside the circuit.'
+  - q: 'Does superposition work for a circuit with a diode?'
+    a: 'Not in general. A diode is nonlinear, so the response to two sources together is not the sum of the separate responses. It can be used for small signals around a fixed operating point.'
+faq:
+  - q: 'What is the superposition theorem in simple words?'
+    a: 'Find the effect of each source on its own, with the others turned off, then add the effects. The total is what you would get with all sources on at once.'
+  - q: 'What are the limitations of the superposition theorem?'
+    a: 'It only works in linear circuits, it cannot give power directly, and it needs as many sub-circuits as there are sources, so it gets slow with many sources.'
+  - q: 'Is the superposition theorem used for AC circuits?'
+    a: 'Yes. It is the standard way to handle a circuit fed by sources of different frequencies, such as a DC bias plus an AC signal. Each frequency is solved on its own and the time responses are added.'
+  - q: 'Do I add the results with their signs?'
+    a: 'Yes. Each part has a direction. A part that flows against the chosen direction is negative and reduces the total.'
+references:
+  - text: 'All About Circuits, Lessons in Electric Circuits Volume I, Chapter 10: Superposition Theorem'
+    url: 'https://www.allaboutcircuits.com/textbook/direct-current/chpt-10/superposition-theorem/'
+  - text: 'ROHM TechWeb, What Is the Superposition Theorem?'
+    url: 'https://techweb.rohm.com/product/circuit-design/electric-circuit-design/26425/'
+  - text: 'Wikipedia, Superposition theorem'
+    url: 'https://en.wikipedia.org/wiki/Superposition_theorem'
+prev:
+  name: "Kirchhoff's law"
+  href: '/basics/kirchhoffs-law/'
+next:
+  name: "Thevenin's theorem"
+  href: '/basics/thevenins-theorem/'
+---
+
+import DCSim from '../../../../components/sims/DCSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is the superposition theorem?
+
+The superposition theorem is a way to solve a circuit that has more than one source. You find what each source does on its own, with the others switched off, and then add the results. In a linear circuit, the sum is exactly the answer you would get with every source on.
+
+It turns one hard problem into several easy ones. Each single source circuit is usually a plain series and parallel network, or a [voltage divider](/basics/voltage-divider/) you can solve in one line. You could always get the same answer with [Kirchhoff's law](/basics/kirchhoffs-law/), but superposition also shows how much each source contributes.
+
+## Statement of the theorem
+
+In any linear bilateral network with several independent sources, the voltage across or current through any element equals the algebraic sum of the voltages or currents produced by each independent source acting alone. While one source acts, every other independent source is replaced by its internal resistance.
+
+Two words in that statement carry the weight. Linear means every part obeys a straight line law, like a resistor with V = IR. Bilateral means the part behaves the same with current in either direction. Resistors, capacitors and inductors qualify. Diodes and transistors used as switches do not.
+
+### Switching a source off
+
+This is where most mistakes happen. A source is not removed; it is set to zero.
+
+- An ideal **voltage source** set to 0 V is a **short circuit**. Replace it with a wire.
+- An ideal **current source** set to 0 A is an **open circuit**. Take it out and leave the gap.
+- A **real** source keeps its internal resistance in the circuit, such as the 0.1 Ω of a battery.
+- **Dependent sources** are never switched off. They stay in every sub-circuit.
+
+<figure>
+  <img src="/images/figures/superposition-theorem-three-circuits.webp" alt="Three versions of a two source circuit: V1 alone with V2 shorted gives VA′ = 6.828 V, V2 alone with V1 shorted gives VA″ = 1.552 V, and both sources give VA = 8.379 V" width="1560" height="600" loading="lazy" />
+  <figcaption>Figure 1. Superposition on a 12 V and 6 V circuit with R1 = 1 kΩ, R2 = 2.2 kΩ and R3 = 3.3 kΩ, solved by the DC circuit lab. 6.828 V from V1 plus 1.552 V from V2 equals the 8.379 V seen with both sources on.</figcaption>
+</figure>
+
+## How to apply superposition, step by step
+
+Take the circuit of Figure 1. V1 = 12 V feeds node A through R1 = 1 kΩ, V2 = 6 V feeds it through R2 = 2.2 kΩ, and R3 = 3.3 kΩ runs from A to ground. We want the voltage VA across R3.
+
+### Step 1: V1 alone
+
+Short V2. Now R2 and R3 are in parallel from A to ground: 2.2 kΩ ‖ 3.3 kΩ = 1.320 kΩ. The circuit is a simple divider:
+
+$$
+V_A' = V_1 \times \frac{R_2 \parallel R_3}{R_1 + R_2 \parallel R_3} = 12 \times \frac{1.320}{1 + 1.320} = 6.828 \text{ V}
+$$
+
+### Step 2: V2 alone
+
+Put V1 back as a short and turn V2 on. Now R1 and R3 are in parallel: 1 kΩ ‖ 3.3 kΩ = 767.4 Ω. Again a divider:
+
+$$
+V_A'' = V_2 \times \frac{R_1 \parallel R_3}{R_2 + R_1 \parallel R_3} = 6 \times \frac{0.7674}{2.2 + 0.7674} = 1.552 \text{ V}
+$$
+
+### Step 3: add
+
+$$
+V_A = V_A' + V_A'' = 6.828 + 1.552 = 8.379 \text{ V}
+$$
+
+The two parts are rounded, so they add to 8.380 V by hand. The exact sum is 8.379 V, which is what nodal analysis gives too. Currents work the same way. The current down R3 is 2.069 mA from V1 plus 470.2 µA from V2, a total of 2.539 mA. The current in R1 needs signs: V1 alone pushes 5.172 mA into A, while V2 alone pulls 1.552 mA back out through R1. The net is 3.621 mA.
+
+<figure>
+  <img src="/images/figures/superposition-theorem-linearity.webp" alt="Graph of node voltage against V2: the V1 part is a flat line at 6.828 V, the V2 part is a straight line through zero, and the total is their sum" width="1440" height="780" loading="lazy" />
+  <figcaption>Figure 2. VA as V2 sweeps from −30 V to +30 V with V1 held at 12 V, from the lab. The V1 part stays flat, the V2 part is a straight line through zero, and the total (thick line) lies exactly on their sum (dashed).</figcaption>
+</figure>
+
+| Quantity | V1 alone | V2 alone | Both (sum) |
+| --- | --- | --- | --- |
+| VA across R3 | 6.828 V | 1.552 V | 8.379 V |
+| Current down R3 | 2.069 mA | 470.2 µA | 2.539 mA |
+| Current in R1 into A | 5.172 mA | −1.552 mA | 3.621 mA |
+| Power in R3 | 14.13 mW | 729.7 µW | 21.28 mW, not 14.86 mW |
+
+## Why power does not superpose
+
+The last row of that table is the trap. Adding the two single source powers in R3 gives 14.86 mW. The real power with both sources on is 21.28 mW. The theorem did not fail; power is simply not a linear quantity.
+
+Power in a resistor is I²R. With two parts of current, the true power is (I′ + I″)² R = I′²R + I″²R + 2I′I″R. Superposition only gives you the first two terms. The cross term 2I′I″R is missing, and it can be large. It can even be negative, when the two parts flow in opposite directions.
+
+<figure>
+  <img src="/images/figures/superposition-theorem-power.webp" alt="Graph of power in R3 against V2: the true power is a parabola, and the sum of single source powers is a different curve that only matches at one point" width="1440" height="780" loading="lazy" />
+  <figcaption>Figure 3. True power in R3 against the wrong sum of single source powers, as V2 sweeps. At V2 = 6 V the truth is 21.28 mW and the sum is 14.86 mW. The curves only meet where one part of the current is zero.</figcaption>
+</figure>
+
+<Callout type="warning">
+Use superposition to find currents and voltages, then compute power from the total. Never add the powers of the single source circuits. The simulator shows both numbers side by side, with the wrong one marked in red.
+</Callout>
+
+## Superposition theorem simulator
+
+The lab opens with both sources on. Press "V1 only" and "V2 only" to see each sub-circuit, with the switched off source drawn as a short. Watch VA′ and VA″ in the readouts, and check that their sum matches VA in the "Both sources" view. Then compare "P in R3 (true)" with "P3′ + P3″" to see the power trap.
+
+<DCSim mode="network" V={12} V2={6} R1={1000} R2={2200} R3={3300} />
+
+## Worked example
+
+<Callout type="example" title="Worked example">
+
+**Given:** V1 = 15 V through R1 = 2.2 kΩ and V2 = 9 V through R2 = 3.3 kΩ, both feeding node A, with R3 = 4.7 kΩ from A to ground
+
+**Find:** VA and the current in R3 by superposition, and the power in R3
+
+**Solution:**
+
+1. V1 alone (V2 shorted): R2 ‖ R3 = 3.3 kΩ ‖ 4.7 kΩ = 1.939 kΩ. VA′ = 15 × 1.939 / (2.2 + 1.939) = 7.027 V.
+2. V2 alone (V1 shorted): R1 ‖ R3 = 2.2 kΩ ‖ 4.7 kΩ = 1.499 kΩ. VA″ = 9 × 1.499 / (3.3 + 1.499) = 2.811 V.
+3. Add: VA = 7.027 + 2.811 = 9.837 V (exact sum, the rounded parts give 9.838 V).
+4. Current in R3: I3′ = 1.495 mA and I3″ = 598.0 µA, so I3 = 2.093 mA, which is also 9.837 V / 4.7 kΩ.
+5. Power from the total: P3 = I3² × R3 = 20.59 mW. The single source powers add to only 12.19 mW, which is wrong.
+
+**Answer:** VA = 9.837 V, I3 = 2.093 mA and P3 = 20.59 mW.
+
+</Callout>
+
+## Quick check
+
+<QuickCheck q="Two 10 V sources each feed node A through 1 kΩ, and a third 1 kΩ resistor runs from A to ground. Each source alone gives VA = 3.333 V. What is VA with both on?" options={['3.333 V', '5.000 V', '6.667 V', '10.00 V']} answer={2} explain="By superposition VA = 3.333 + 3.333 = 6.667 V. Nodal analysis agrees: VA = (10 + 10) mA / 3 mS = 6.667 V." />
+
+## Where superposition is used
+
+- **Transistor and op-amp amplifiers.** The DC bias and the AC signal are two sources. Engineers solve the DC operating point first, then the small AC signal on its own, and add the two waveforms.
+- **Error budgets.** An op-amp's output error is the sum of the errors from its offset voltage, its bias currents and the resistor tolerances, each found alone.
+- **Mixed frequency signals.** A filter fed by a 50 Hz hum and a 1 kHz tone is solved at each frequency and the results added.
+- **Sensor bridges with two supplies.** Each excitation source is analysed on its own to see how much it shifts the reading.
+- **Proving other theorems.** [Thevenin's theorem](/basics/thevenins-theorem/) is derived from superposition.
+
+### On the bench
+
+You can check superposition with a meter. Build the circuit with two bench supplies. Measure VA with both on. Then disconnect one supply, fit a wire link in its place, measure again, and repeat for the other. The two partial readings should add to the first. Use a wire link rather than turning a supply down to 0 V: many bench supplies cannot sink current, so at 0 V they do not behave as a true short. If the readings still do not add, look for a nonlinear part.
+
+Each single source sub-circuit is often a current divider; the [current divider calculator](https://zentacalculator.com/electronics/current-divider/) does that split in one step. For the background laws, see the [Ohm's law and Kirchhoff's laws notes](https://zentaengineering.com/electrical-engineering/ohms-law-kirchhoffs-laws/). [ROHM's TechWeb guide](https://techweb.rohm.com/product/circuit-design/electric-circuit-design/26425/) works an example with a current source, and [All About Circuits](https://www.allaboutcircuits.com/textbook/direct-current/chpt-10/superposition-theorem/) covers the same method with two batteries.
+
+## Design steps
+
+<Steps items={[
+  { t: 'Check linearity', d: 'Make sure every part is linear: resistors, capacitors, inductors, linear dependent sources. No diodes switching on and off.' },
+  { t: 'Choose the unknown', d: 'Decide which voltage or current you need and mark its positive direction once.' },
+  { t: 'Solve one source at a time', d: 'Short the other voltage sources, open the other current sources, keep dependent sources. Solve the simple circuit.' },
+  { t: 'Add with signs', d: 'Add the partial answers, each with its sign relative to your marked direction.' },
+  { t: 'Compute power last', d: 'Find power from the total current or voltage, never by adding partial powers.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Removing a voltage source and leaving an open circuit.', fix: 'A voltage source switched off is a short. Only current sources become opens.' },
+  { m: 'Switching off a dependent source.', fix: 'Dependent sources stay in every sub-circuit.' },
+  { m: 'Adding the power from each sub-circuit.', fix: 'Add currents or voltages, then compute power from the total.' },
+  { m: 'Ignoring the sign of a partial current.', fix: 'Draw one reference direction and give each part a sign against it.' },
+  { m: 'Using superposition on a circuit with a diode or a switching transistor.', fix: 'Solve nonlinear circuits directly, or linearise around an operating point first.' },
+]} />
