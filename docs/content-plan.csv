@@ -11,9 +11,9 @@ date,focus_keyword,url,category,subcategory,simulator,lab,notes,status
 2026-12-01,ohms law,/basics/ohms-law/,basics,laws,DC circuit lab,New,Biggest keyword. Build the DC circuit lab in this run,published
 2026-12-01,voltage divider,/basics/voltage-divider/,basics,network-analysis,DC circuit lab,New,"High KD, needs best-in-class depth",published
 2026-12-01,series and parallel circuits,/basics/series-and-parallel-circuits/,basics,network-analysis,DC circuit lab,New,,published
-2026-12-02,thevenin's theorem,/basics/thevenins-theorem/,basics,theorems,DC circuit lab,Extend,,planned
-2026-12-02,superposition theorem,/basics/superposition-theorem/,basics,theorems,DC circuit lab,Extend,,planned
-2026-12-02,kirchhoff's law,/basics/kirchhoffs-law/,basics,laws,DC circuit lab,Extend,Cover KCL and KVL,planned
+2026-12-02,thevenin's theorem,/basics/thevenins-theorem/,basics,theorems,DC circuit lab,Extend,,published
+2026-12-02,superposition theorem,/basics/superposition-theorem/,basics,theorems,DC circuit lab,Extend,,published
+2026-12-02,kirchhoff's law,/basics/kirchhoffs-law/,basics,laws,DC circuit lab,Extend,Cover KCL and KVL,published
 2026-12-03,bridge rectifier,/analog/bridge-rectifier/,analog,diode-circuits,Rectifier lab,Ready,Trim the bridge part of the full wave article and cross-link both ways,planned
 2026-12-03,voltage multiplier,/analog/voltage-multiplier/,analog,diode-circuits,Rectifier lab,Extend,Add voltage doubler mode to the rectifier engine,planned
 2026-12-03,schottky diode,/components/schottky-diode/,components,diodes,Rectifier lab,Ready,Compare 0.3 V vs 0.7 V diode losses,planned
