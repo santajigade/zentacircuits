@@ -91,7 +91,8 @@ Rules:
 - Steps: 4 to 7. `t` is a short title ("Solve for VA"). `d` is optional, one sentence under 20 words. `math` is LaTeX (backslashes doubled inside the JS string); give an array for several equations, one relation per line, each short enough for a phone (about 30 rendered characters). Never put two equations on one line or an equation inside `d`.
 - Answer: the final values as label and value rows; `note` is optional, one sentence.
 - Never put `<` or `>` characters inside the props (the word counter strips tags). Write "below" or "above" instead.
-- Look at it in the preview at 390 px width: no equation may need sideways scrolling.
+- On a phone an equation has about 280 px. Keep each line short: name intermediate results (R1 ‖ R2 = 2.222 kΩ) on their own line, and leave units out of long fractions when the step's sentence says which units are used. `npm run test:ui` fails any page where a worked example equation does not fit at 390 px, and you must still look at it in the preview at 390 px.
+- Avoid LaTeX spacing commands such as `\\;` inside the strings; use separate lines instead.
 
 ## Writing style
 

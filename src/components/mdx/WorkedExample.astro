@@ -24,9 +24,8 @@ const tex = (s: string) => katex.renderToString(s, { displayMode: true, throwOnE
   <ol class="we-s">
     {steps.map((s, i) => (
       <li>
-        <span class="we-n" aria-hidden="true">{i + 1}</span>
+        <div class="we-hd"><span class="we-n" aria-hidden="true">{i + 1}</span><p class="we-st">{s.t}</p></div>
         <div class="we-sb">
-          <p class="we-st">{s.t}</p>
           {s.d && <p class="we-sd">{s.d}</p>}
           {s.math && [s.math].flat().map((m) => <div class="we-m" set:html={tex(m)} />)}
         </div>
@@ -53,11 +52,12 @@ const tex = (s: string) => katex.renderToString(s, { displayMode: true, throwOnE
   .we-f { margin: 0 !important; padding-left: 18px; font-size: 15px; line-height: 1.55; }
   .we-f li { margin: 0 0 4px; }
   .we-s { list-style: none; margin: 0 !important; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-  .we-s > li { min-width: 0; display: flex; gap: 12px; background: #fff; border: 1px solid #FDE68A; border-radius: 12px; padding: 12px 14px; margin: 0; }
-  .we-n { flex: 0 0 28px; height: 28px; border-radius: 50%; background: #A16207; color: #fff; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; margin-top: 1px; }
-  .we-sb { min-width: 0; flex: 1; }
-  .we-st { margin: 0 0 2px !important; font-weight: 600; font-size: 16px; color: var(--ink); line-height: 1.4; }
-  .we-sd { margin: 0 !important; font-size: 15px; line-height: 1.55; color: var(--muted); }
+  .we-s > li { min-width: 0; display: block; background: #fff; border: 1px solid #FDE68A; border-radius: 12px; padding: 12px 14px; margin: 0; }
+  .we-n { flex: 0 0 28px; height: 28px; border-radius: 50%; background: #A16207; color: #fff; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+  .we-hd { display: flex; align-items: center; gap: 12px; }
+  .we-sb { min-width: 0; padding-left: 40px; }
+  .we-st { margin: 0 !important; font-weight: 600; font-size: 16px; color: var(--ink); line-height: 1.4; }
+  .we-sd { margin: 2px 0 0 !important; font-size: 15px; line-height: 1.55; color: var(--muted); }
   .we-m { max-width: 100%; overflow-x: auto; overflow-y: hidden; margin-top: 6px; padding: 2px 0; }
   .we-m :global(.katex-display) { margin: 4px 0 !important; text-align: left; }
   .we-m :global(.katex-display > .katex) { text-align: left; }
@@ -66,5 +66,5 @@ const tex = (s: string) => katex.renderToString(s, { displayMode: true, throwOnE
   .we-a .we-g td { font-weight: 600; color: #065F46; }
   .we-note { margin: 10px 0 0 !important; font-size: 15px; line-height: 1.55; color: var(--ink); }
   .we-m :global(.katex) { font-size: 1.1em; }
-  @media (max-width: 640px) { .we-m :global(.katex) { font-size: 1em; } .we { padding: 16px 14px; } .we-top { grid-template-columns: minmax(0, 1fr); } .we-s > li { padding: 10px 12px; gap: 10px; } }
+  @media (max-width: 640px) { .we-m :global(.katex) { font-size: 0.95em; } .we-sb { padding-left: 0; } .we-sd { margin-top: 6px !important; } .we { padding: 16px 14px; } .we-top { grid-template-columns: minmax(0, 1fr); } .we-s > li { padding: 10px 12px; } .we-hd { gap: 10px; } }
 </style>

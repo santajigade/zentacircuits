@@ -65,6 +65,7 @@ next:
 
 import DCSim from '../../../../components/sims/DCSim.astro';
 import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
 import Steps from '../../../../components/mdx/Steps.astro';
 import Mistakes from '../../../../components/mdx/Mistakes.astro';
 import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
@@ -91,7 +92,7 @@ This is where most mistakes happen. A source is not removed; it is set to zero.
 - **Dependent sources** are never switched off. They stay in every sub-circuit.
 
 <figure>
-  <img src="/images/figures/superposition-theorem-three-circuits.webp" alt="Three versions of a two source circuit: V1 alone with V2 shorted gives VA′ = 6.828 V, V2 alone with V1 shorted gives VA″ = 1.552 V, and both sources give VA = 8.379 V" width="1560" height="600" loading="lazy" />
+  <img src="/images/figures/superposition-theorem-three-circuits.webp" alt="Three versions of a two source circuit: V1 alone with V2 shorted gives VA′ = 6.828 V, V2 alone with V1 shorted gives VA″ = 1.552 V, and both sources give VA = 8.379 V" width="1560" height="652" loading="lazy" />
   <figcaption>Figure 1. Superposition on a 12 V and 6 V circuit with R1 = 1 kΩ, R2 = 2.2 kΩ and R3 = 3.3 kΩ, solved by the DC circuit lab. 6.828 V from V1 plus 1.552 V from V2 equals the 8.379 V seen with both sources on.</figcaption>
 </figure>
 
@@ -135,6 +136,16 @@ The two parts are rounded, so they add to 8.380 V by hand. The exact sum is 8.37
 | Current in R1 into A | 5.172 mA | −1.552 mA | 3.621 mA |
 | Power in R3 | 14.13 mW | 729.7 µW | 21.28 mW, not 14.86 mW |
 
+### Why it works
+
+Superposition is not a trick. It follows from the KCL equation at node A, which is linear in the sources. Solve it and VA comes out as a fixed share of V1 plus a fixed share of V2:
+
+$$
+V_A = 0.5690 \times V_1 + 0.2586 \times V_2
+$$
+
+The two weights depend only on the resistors. Here 0.5690 × 12 V gives the 6.828 V from V1, and 0.2586 × 6 V gives the 1.552 V from V2. Once you know the weights, a new source value takes one multiplication. Raise V2 to 9 V and VA becomes 9.155 V, with no new circuit to solve.
+
 ## Why power does not superpose
 
 The last row of that table is the trap. Adding the two single source powers in R3 gives 14.86 mW. The real power with both sources on is 21.28 mW. The theorem did not fail; power is simply not a linear quantity.
@@ -158,23 +169,18 @@ The lab opens with both sources on. Press "V1 only" and "V2 only" to see each su
 
 ## Worked example
 
-<Callout type="example" title="Worked example">
-
-**Given:** V1 = 15 V through R1 = 2.2 kΩ and V2 = 9 V through R2 = 3.3 kΩ, both feeding node A, with R3 = 4.7 kΩ from A to ground
-
-**Find:** VA and the current in R3 by superposition, and the power in R3
-
-**Solution:**
-
-1. V1 alone (V2 shorted): R2 ‖ R3 = 3.3 kΩ ‖ 4.7 kΩ = 1.939 kΩ. VA′ = 15 × 1.939 / (2.2 + 1.939) = 7.027 V.
-2. V2 alone (V1 shorted): R1 ‖ R3 = 2.2 kΩ ‖ 4.7 kΩ = 1.499 kΩ. VA″ = 9 × 1.499 / (3.3 + 1.499) = 2.811 V.
-3. Add: VA = 7.027 + 2.811 = 9.837 V (exact sum, the rounded parts give 9.838 V).
-4. Current in R3: I3′ = 1.495 mA and I3″ = 598.0 µA, so I3 = 2.093 mA, which is also 9.837 V / 4.7 kΩ.
-5. Power from the total: P3 = I3² × R3 = 20.59 mW. The single source powers add to only 12.19 mW, which is wrong.
-
-**Answer:** VA = 9.837 V, I3 = 2.093 mA and P3 = 20.59 mW.
-
-</Callout>
+<WorkedExample
+  given={[['Source V1', '15 V'], ['R1 (V1 to node A)', '2.2 kΩ'], ['Source V2', '9 V'], ['R2 (V2 to node A)', '3.3 kΩ'], ['R3 (node A to ground)', '4.7 kΩ']]}
+  find={['VA by superposition', 'The current in R3', 'The power in R3']}
+  steps={[
+    { t: 'V1 alone, V2 shorted', d: 'R2 (3.3 kΩ) and R3 (4.7 kΩ) are now in parallel, so V1 sees a divider.', math: ['R_2 \\parallel R_3 = 1.939\\,\\text{k}\\Omega', 'V_A^{\\prime} = 15 \\times \\frac{1.939}{2.2 + 1.939} = 7.027\\,\\text{V}'] },
+    { t: 'V2 alone, V1 shorted', d: 'Now R1 (2.2 kΩ) and R3 (4.7 kΩ) are in parallel.', math: ['R_1 \\parallel R_3 = 1.499\\,\\text{k}\\Omega', 'V_A^{\\prime\\prime} = 9 \\times \\frac{1.499}{3.3 + 1.499} = 2.811\\,\\text{V}'] },
+    { t: 'Add the two parts', d: 'The exact sum is 9.837 V; the rounded parts add to 9.838 V.', math: 'V_A = V_A^{\\prime} + V_A^{\\prime\\prime} = 9.837\\,\\text{V}' },
+    { t: 'Find the current in R3', d: 'Add the two partial currents, then check with Ohm’s law.', math: ['I_3 = 1.495 + 0.598 = 2.093\\,\\text{mA}', 'I_3 = \\frac{9.837\\,\\text{V}}{4.7\\,\\text{k}\\Omega} = 2.093\\,\\text{mA}'] },
+    { t: 'Find the power from the total', d: 'Adding the single source powers gives only 12.19 mW, which is wrong.', math: 'P_3 = I_3^2 \\times R_3 = 20.59\\,\\text{mW}' },
+  ]}
+  answer={[['VA', '9.837 V'], ['I3', '2.093 mA'], ['P3', '20.59 mW']]}
+/>
 
 ## Quick check
 

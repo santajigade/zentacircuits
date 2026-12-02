@@ -67,6 +67,7 @@ next:
 
 import DCSim from '../../../../components/sims/DCSim.astro';
 import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
 import Steps from '../../../../components/mdx/Steps.astro';
 import Mistakes from '../../../../components/mdx/Mistakes.astro';
 import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
@@ -88,7 +89,7 @@ $$
 The reason is conservation of charge. Electrons cannot pile up at a junction in a steady circuit, so whatever arrives must leave. Think of a water pipe tee: litres per second in equals litres per second out.
 
 <figure>
-  <img src="/images/figures/kirchhoffs-law-kcl-node.webp" alt="Node A with 2.639 mA flowing in from the left, 1.073 mA flowing out to the right and 1.566 mA flowing down through R3" width="1120" height="520" loading="lazy" />
+  <img src="/images/figures/kirchhoffs-law-kcl-node.webp" alt="Node A with 2.639 mA flowing in from the left, 1.073 mA flowing out to the right and 1.566 mA flowing down through R3" width="1120" height="572" loading="lazy" />
   <figcaption>Figure 1. KCL at node A of the circuit in Figure 2. 2.639 mA flows in; 1.073 mA and 1.566 mA flow out, and they add to the same 2.639 mA.</figcaption>
 </figure>
 
@@ -111,7 +112,7 @@ This one comes from conservation of energy. A charge that goes around a loop and
 Choose a direction to walk around the loop, say clockwise. Going from the minus to the plus terminal of a source is a rise (+V). Going through a resistor in the same direction as its assumed current is a drop (−IR). Going against the assumed current is a rise (+IR). Apply these four cases the same way in every loop.
 
 <figure>
-  <img src="/images/figures/kirchhoffs-law-two-loop-circuit.webp" alt="Two source circuit: V1 = 10 V through R1 = 1 kΩ to node A, V2 = 5 V through R2 = 2.2 kΩ to node A, R3 = 4.7 kΩ from A to ground, with loop 1 and loop 2 marked and every voltage and current labelled" width="1280" height="640" loading="lazy" />
+  <img src="/images/figures/kirchhoffs-law-two-loop-circuit.webp" alt="Two source circuit: V1 = 10 V through R1 = 1 kΩ to node A, V2 = 5 V through R2 = 2.2 kΩ to node A, R3 = 4.7 kΩ from A to ground, with loop 1 and loop 2 marked and every voltage and current labelled" width="1280" height="692" loading="lazy" />
   <figcaption>Figure 2. A two source circuit solved by the DC circuit lab. Node A sits at 7.361 V. Loop 1: 2.639 V + 7.361 V = 10 V. Loop 2: 7.361 V − 2.361 V = 5 V.</figcaption>
 </figure>
 
@@ -170,24 +171,20 @@ The lab opens on the circuit of Figure 2. Drag V2 down below 8.246 V and watch t
 
 ## Worked example
 
-<Callout type="example" title="Worked example">
-
-**Given:** V1 = 12 V through R1 = 1 kΩ and V2 = 9 V through R2 = 1.5 kΩ, both feeding node A, with R3 = 2.2 kΩ from A to ground (the circuit of Figure 2 with new values)
-
-**Find:** the node voltage VA, the three branch currents, and a KVL and power check
-
-**Solution:**
-
-1. Write KCL at A with currents into the node: (12 − VA) / 1 kΩ + (9 − VA) / 1.5 kΩ = VA / 2.2 kΩ.
-2. Collect terms: 12 mA + 6 mA = VA × (1/1 kΩ + 1/1.5 kΩ + 1/2.2 kΩ) = VA × 2.121 mS.
-3. VA = 18 mA / 2.121 mS = 8.486 V.
-4. I1 = (12 − 8.486) / 1 kΩ = 3.514 mA. I2 = (9 − 8.486) / 1.5 kΩ = 342.9 µA. I3 = 8.486 / 2.2 kΩ = 3.857 mA.
-5. KCL check: 3.514 mA + 0.343 mA = 3.857 mA. KVL check on loop 1: 3.514 V + 8.486 V = 12 V.
-6. Power: V1 delivers 42.17 mW and V2 delivers 3.086 mW, a total of 45.26 mW, the same as the 12.35 mW + 176.3 µW + 32.73 mW in the resistors.
-
-**Answer:** VA = 8.486 V, I1 = 3.514 mA, I2 = 342.9 µA and I3 = 3.857 mA. Both sources deliver power here, because VA is below both of them.
-
-</Callout>
+<WorkedExample
+  given={[['Source V1', '12 V'], ['R1 (V1 to node A)', '1 kΩ'], ['Source V2', '9 V'], ['R2 (V2 to node A)', '1.5 kΩ'], ['R3 (node A to ground)', '2.2 kΩ']]}
+  find={['The node voltage VA', 'The branch currents I1, I2 and I3', 'A KCL, KVL and power check']}
+  steps={[
+    { t: 'Write KCL at node A', d: 'Take every branch current as flowing into A, so I1 + I2 = I3.', math: '\\frac{12 - V_A}{1\\,\\text{k}\\Omega} + \\frac{9 - V_A}{1.5\\,\\text{k}\\Omega} = \\frac{V_A}{2.2\\,\\text{k}\\Omega}' },
+    { t: 'Collect the terms', d: 'The source terms go on the left, the three conductances on the right.', math: '12\\,\\text{mA} + 6\\,\\text{mA} = V_A \\times 2.121\\,\\text{mS}' },
+    { t: 'Solve for VA', math: 'V_A = \\frac{18\\,\\text{mA}}{2.121\\,\\text{mS}} = 8.486\\,\\text{V}' },
+    { t: 'Find the branch currents', d: 'Use Ohm’s law on each branch.', math: ['I_1 = \\frac{12 - 8.486}{1\\,\\text{k}\\Omega} = 3.514\\,\\text{mA}', 'I_2 = \\frac{9 - 8.486}{1.5\\,\\text{k}\\Omega} = 342.9\\,\\mu\\text{A}', 'I_3 = \\frac{8.486}{2.2\\,\\text{k}\\Omega} = 3.857\\,\\text{mA}'] },
+    { t: 'Check KCL and KVL', d: 'KVL is checked around loop 1, through V1, R1 and R3.', math: ['\\text{KCL: } 3.514 + 0.343 = 3.857\\,\\text{mA}', '\\text{KVL: } 3.514\\,\\text{V} + 8.486\\,\\text{V} = 12\\,\\text{V}'] },
+    { t: 'Check the power balance', d: 'The resistors take 12.35 mW, 176.3 µW and 32.73 mW, the same total.', math: 'P_{V1} + P_{V2} = 42.17 + 3.086 = 45.26\\,\\text{mW}' },
+  ]}
+  answer={[['VA', '8.486 V'], ['I1', '3.514 mA'], ['I2', '342.9 µA'], ['I3', '3.857 mA']]}
+  note="Both sources deliver power here, because VA is below both of them."
+/>
 
 ## Quick check
 
@@ -206,7 +203,7 @@ The lab opens on the circuit of Figure 2. Drag V2 down below 8.246 V and watch t
 In process plants, a pressure or flow transmitter sends its reading as a current between 4 mA and 20 mA. The loop is a single series circuit, so KVL decides whether it works. The 24 V supply must cover the drop across the PLC input resistor, the cable and the transmitter itself.
 
 <figure>
-  <img src="/images/figures/kirchhoffs-law-4-20ma-loop.webp" alt="4 to 20 mA loop: 24 V supply, two 12 Ω cable resistances, a 250 Ω PLC input and a transmitter, with 20 mA flowing and the transmitter left with 18.52 V" width="1200" height="620" loading="lazy" />
+  <img src="/images/figures/kirchhoffs-law-4-20ma-loop.webp" alt="4 to 20 mA loop: 24 V supply, two 12 Ω cable resistances, a 250 Ω PLC input and a transmitter, with 20 mA flowing and the transmitter left with 18.52 V" width="1200" height="672" loading="lazy" />
   <figcaption>Figure 4. KVL in a 4 to 20 mA loop at full scale. The 250 Ω input drops 5 V and each 12 Ω cable leg drops 240 mV, leaving 18.52 V for the transmitter.</figcaption>
 </figure>
 

@@ -7,7 +7,7 @@
 //   - any slider, checkbox or option button changes nothing on screen (canvas, readouts or tables) on every tab,
 //   - any text shows NaN, undefined, Infinity or a badly scaled number such as "1000.0 m",
 //   - any row of the "Theory vs simulated" table fails, including after moving each control to its extremes,
-//   - the page scrolls sideways on a phone.
+//   - the page scrolls sideways on a phone, or a worked example equation is too wide for it.
 // Physics accuracy is tested separately in scripts/test-sims.mjs. This file tests what the reader sees and touches.
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
@@ -47,6 +47,8 @@ for (const url of list) {
     const nSims = await sims.count();
     if (!nSims) fail(url, 'no simulator rendered');
     if (vp.name === 'phone' && (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1))) fail(url, 'phone: page scrolls sideways');
+    // Worked example equations must fit a phone screen without scrolling inside their box.
+    if (vp.name === 'phone') for (const m of await page.evaluate(() => [...document.querySelectorAll('.we-m')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.slice(0, 50)))) fail(url, `phone: worked example equation too wide: ${m}`);
     for (let s = 0; s < nSims; s++) {
       const sim = sims.nth(s);
       await sim.scrollIntoViewIfNeeded(); await page.waitForTimeout(400);

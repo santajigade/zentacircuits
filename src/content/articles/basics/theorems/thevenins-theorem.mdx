@@ -65,6 +65,7 @@ next:
 
 import DCSim from '../../../../components/sims/DCSim.astro';
 import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
 import Steps from '../../../../components/mdx/Steps.astro';
 import Mistakes from '../../../../components/mdx/Mistakes.astro';
 import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
@@ -86,7 +87,7 @@ $$
 It also tells you what a source is like as seen by its load. A sensor with a high Rth cannot drive a low impedance input. A battery whose Rth has risen with age sags under load. In both cases Rth is the number that matters.
 
 <figure>
-  <img src="/images/figures/thevenins-theorem-equivalent.webp" alt="A 12 V network with R1 = 1 kΩ, R2 = 2.2 kΩ and R3 = 470 Ω, its Thevenin equivalent of 8.25 V in series with 1.158 kΩ, and its Norton equivalent of 7.127 mA in parallel with 1.158 kΩ" width="1600" height="600" loading="lazy" />
+  <img src="/images/figures/thevenins-theorem-equivalent.webp" alt="A 12 V network with R1 = 1 kΩ, R2 = 2.2 kΩ and R3 = 470 Ω, its Thevenin equivalent of 8.25 V in series with 1.158 kΩ, and its Norton equivalent of 7.127 mA in parallel with 1.158 kΩ" width="1600" height="652" loading="lazy" />
   <figcaption>Figure 1. A network and its two equivalents, solved by the DC circuit lab. Seen from A and B, the network acts as 8.25 V behind 1.158 kΩ, or as 7.127 mA in parallel with 1.158 kΩ. A 1 kΩ load gets 3.824 V from all three.</figcaption>
 </figure>
 
@@ -115,7 +116,7 @@ $$
 Draw Vth in series with Rth and put the load back. For RL = 1 kΩ the current is 8.25 V / 2.158 kΩ = 3.824 mA, and the load voltage is 3.824 V. Solving the full network with Kirchhoff's laws gives the same 3.824 V.
 
 <figure>
-  <img src="/images/figures/thevenins-theorem-steps.webp" alt="Three step summary: Vth = 8.25 V with the load removed, Rth = 1.158 kΩ with the source shorted, and load current 3.824 mA with a 1 kΩ load" width="1400" height="460" loading="lazy" />
+  <img src="/images/figures/thevenins-theorem-steps.webp" alt="Three step summary: Vth = 8.25 V with the load removed, Rth = 1.158 kΩ with the source shorted, and load current 3.824 mA with a 1 kΩ load" width="1400" height="512" loading="lazy" />
   <figcaption>Figure 2. The three steps for the network of Figure 1. Steps 1 and 2 are done once; step 3 is repeated for each load.</figcaption>
 </figure>
 
@@ -140,6 +141,10 @@ You can switch between the two forms at any time; this is called source transfor
 | IN | Short circuit current, or Vth / Rth | 7.127 mA |
 | Load current | Vth / (Rth + RL) | 3.824 mA for 1 kΩ |
 | Maximum load power | Vth² / (4 Rth), when RL = Rth | 14.70 mW |
+
+### Checking an equivalent
+
+There are two quick checks on any Thevenin answer. First, Vth / Rth must equal the short circuit current you would get by shorting the terminals of the original network. Second, a load equal to Rth must get exactly half of Vth across it. The simulator's table runs the first check every time you move a slider. It also solves the equivalent circuit again and compares its load voltage with the full circuit's.
 
 ## Maximum power transfer
 
@@ -166,24 +171,19 @@ The lab opens on the network of Figure 1 with a 1 kΩ load. Press "Thevenin equi
 
 ## Worked example
 
-<Callout type="example" title="Worked example">
-
-**Given:** a 24 V source feeding R1 = 3.3 kΩ, with R2 = 6.8 kΩ from the middle node to ground and R3 = 1 kΩ leading to the load terminals
-
-**Find:** the Thevenin and Norton equivalents, the load current for loads of 1 kΩ, 2.2 kΩ and 4.7 kΩ, and the maximum load power
-
-**Solution:**
-
-1. Vth = 24 × 6.8 / (3.3 + 6.8) = 16.16 V.
-2. Rth = 1 kΩ + 3.3 kΩ ‖ 6.8 kΩ = 1 kΩ + 2.222 kΩ = 3.222 kΩ.
-3. IN = 16.16 V / 3.222 kΩ = 5.015 mA.
-4. RL = 1 kΩ: IL = 16.16 / 4.222 kΩ = 3.827 mA, VL = 3.827 V.
-5. RL = 2.2 kΩ: IL = 2.980 mA, VL = 6.557 V. RL = 4.7 kΩ: IL = 2.040 mA, VL = 9.587 V.
-6. Maximum power, at RL = 3.222 kΩ: 16.16² / (4 × 3.222 kΩ) = 20.26 mW.
-
-**Answer:** the network is 16.16 V behind 3.222 kΩ, or 5.015 mA in parallel with 3.222 kΩ. The three loads draw 3.827 mA, 2.980 mA and 2.040 mA, and no load can take more than 20.26 mW.
-
-</Callout>
+<WorkedExample
+  given={[['Source V1', '24 V'], ['R1 (series from V1)', '3.3 kΩ'], ['R2 (middle node to ground)', '6.8 kΩ'], ['R3 (to the load terminals)', '1 kΩ'], ['Loads RL', '1 kΩ, 2.2 kΩ, 4.7 kΩ']]}
+  find={['The Thevenin and Norton equivalents', 'The load current for each load', 'The maximum load power']}
+  steps={[
+    { t: 'Find Vth', d: 'Remove the load. R3 then carries no current, so Vth is the divider output.', math: 'V_{th} = 24 \\times \\frac{6.8}{3.3 + 6.8} = 16.16\\,\\text{V}' },
+    { t: 'Find Rth', d: 'Short the 24 V source and look back into the terminals.', math: ['R_1 \\parallel R_2 = 2.222\\,\\text{k}\\Omega', 'R_{th} = 1 + 2.222 = 3.222\\,\\text{k}\\Omega'] },
+    { t: 'Find the Norton current', math: 'I_N = \\frac{16.16\\,\\text{V}}{3.222\\,\\text{k}\\Omega} = 5.015\\,\\text{mA}' },
+    { t: 'Find each load current', d: 'Use IL = Vth / (Rth + RL), with resistances in kΩ so the current is in mA.', math: ['I_{L1} = \\frac{16.16}{3.222 + 1} = 3.827\\,\\text{mA}', 'I_{L2} = \\frac{16.16}{3.222 + 2.2} = 2.980\\,\\text{mA}', 'I_{L3} = \\frac{16.16}{3.222 + 4.7} = 2.040\\,\\text{mA}'] },
+    { t: 'Find the maximum load power', d: 'It occurs when RL equals Rth. Volts squared over kΩ gives mW.', math: 'P_{max} = \\frac{16.16^2}{4 \\times 3.222} = 20.26\\,\\text{mW}' },
+  ]}
+  answer={[['Vth', '16.16 V'], ['Rth', '3.222 kΩ'], ['IN', '5.015 mA'], ['IL with 1 kΩ', '3.827 mA'], ['IL with 2.2 kΩ', '2.980 mA'], ['IL with 4.7 kΩ', '2.040 mA'], ['Pmax', '20.26 mW']]}
+  note="The load voltages are 3.827 V, 6.557 V and 9.587 V. No load can take more than 20.26 mW from this network."
+/>
 
 ## Quick check
 
