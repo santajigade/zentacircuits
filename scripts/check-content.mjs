@@ -1,7 +1,7 @@
 // Quality gate for every article. The build fails if any rule breaks.
 // Rules: no em or en dash, 1,200+ words of body text, SEO slug (max 40 characters, 4 words, no stop words or years),
 // outbound links only to own sites or high-authority sources, 3+ references, description and title lengths.
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, basename } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname;
@@ -55,6 +55,20 @@ for (const f of files) {
   const kw = ((fm.match(/^focusKeyword:\s*['"]?(.*?)['"]?$/m) || [])[1] || '').toLowerCase();
   const title = ((fm.match(/^title:\s*['"]?(.*?)['"]?$/m) || [])[1] || '').toLowerCase();
   if (kw && !(title.includes(kw) && desc.toLowerCase().includes(kw) && slug.includes(kw.replace(/'/g, '').replace(/\s+/g, '-')))) errors.push(`${rel}: focus keyword must be in title, description and slug`);
+  // Figures: the img width and height must be twice the SVG viewBox, so nothing is stretched.
+  // From 3 Dec 2026 every figure carries the ZentaCircuits logo (scripts/fig-brand.mjs) and the worked example
+  // uses the <WorkedExample> component (src/components/mdx/WorkedExample.astro), not a Callout.
+  const pub = ((fm.match(/^pubDate:\s*['"]?([0-9-]{10})/m) || [])[1] || '');
+  const branded = pub >= '2026-12-03';
+  for (const m of body.matchAll(/src="\/images\/figures\/([^"]+)\.webp"[^>]*?width="(\d+)"\s+height="(\d+)"/g)) {
+    const f = join(root, 'public/images/figures', m[1] + '.svg');
+    if (!existsSync(f)) { errors.push(`${rel}: figure ${m[1]}.svg not found`); continue; }
+    const svgSrc = readFileSync(f, 'utf8'), vb = svgSrc.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
+    if (vb && (+m[2] !== 2 * +vb[1] || +m[3] !== 2 * +vb[2])) errors.push(`${rel}: ${m[1]} is ${m[2]} × ${m[3]} in the article but its viewBox needs ${2 * +vb[1]} × ${2 * +vb[2]}`);
+    if (branded && !svgSrc.includes('data-brand="zentacircuits"')) errors.push(`${rel}: figure ${m[1]}.svg has no ZentaCircuits logo (use brand() from scripts/fig-brand.mjs)`);
+  }
+  if (branded && !body.includes('<WorkedExample')) errors.push(`${rel}: the worked example must use <WorkedExample> (see docs/WRITING-GUIDE.md)`);
+  if (branded && /type="example"/.test(body)) errors.push(`${rel}: use <WorkedExample>, not <Callout type="example">`);
   console.log(`${rel}: ${n} words`);
 }
 if (errors.length) { console.error('\nContent check failed:\n' + errors.join('\n')); process.exit(1); }

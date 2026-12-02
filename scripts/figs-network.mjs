@@ -3,11 +3,13 @@
 import { writeFileSync } from 'node:fs';
 import { solve, sweep, theory, DEFAULTS } from '../src/sim/dc.js';
 import { fmtSI } from '../src/sim/format.js';
+import { brand } from './fig-brand.mjs';
 const out = 'public/images/figures/';
 const F = 'font-family="Open Sans, DejaVu Sans, sans-serif"', M = 'font-family="DejaVu Sans Mono, monospace"';
 const fmt = (v, u) => fmtSI(v, u).replace(/(\.\d*?)0+ /, '$1 ').replace(/\. /, ' ').replace(/^-/, '−');
 const INK = '#0F172A', RED = '#BE123C', BLUE = '#2563EB', GREY = '#475569', GREEN = '#047857';
-const svg = (w, h, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w * 2}" height="${h * 2}"><rect width="${w}" height="${h}" fill="#FFFFFF"/>${body}</svg>`;
+// Diagrams get a 26 px strip under the drawing for the logo, so it never sits on a label: the figure is w × (h + 26).
+const svg = (w, h, body) => { const H = h + 26; return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${H}" width="${w * 2}" height="${H * 2}"><rect width="${w}" height="${H}" fill="#FFFFFF"/>${body}${brand(w, H)}</svg>`; };
 const wire = (d) => `<path d="${d}" stroke="${INK}" stroke-width="2.5" fill="none"/>`;
 const resH = (x, y, w = 72) => `<rect x="${x - w / 2}" y="${y - 11}" width="${w}" height="22" rx="3" fill="#FFF1F2" stroke="${INK}" stroke-width="2.5"/>`;
 const resV = (x, y, h = 72) => `<rect x="${x - 11}" y="${y - h / 2}" width="22" height="${h}" rx="3" fill="#FFF1F2" stroke="${INK}" stroke-width="2.5"/>`;
@@ -34,7 +36,7 @@ function chart({ title, xs, series, ylab, xlab, logx = false, h = 300, marks = [
   marks.forEach((m) => { s += `<path d="${m.x !== undefined ? `M${X(m.x)} ${y0}V${y0 + ph}` : `M${L} ${Y(m.y)}H${R}`}" stroke="#64748B" stroke-dasharray="4 4"/><text x="${m.x !== undefined ? X(m.x) + (m.left ? -5 : 5) : m.right ? R - 6 : L + 6}" y="${m.x !== undefined ? y0 + (m.ty ?? 14) : Y(m.y) - 6}" ${M} font-size="11" fill="#CBD5E1" text-anchor="${m.right || m.left ? 'end' : 'start'}">${m.t}</text>`; });
   series.forEach((sr) => { let d = ''; xs.forEach((x, i) => (d += `${i ? 'L' : 'M'}${X(x).toFixed(1)} ${Y(sr.y[i]).toFixed(1)}`)); s += `<path d="${d}" fill="none" stroke="${sr.c}" stroke-width="${sr.w ?? 2.4}" clip-path="url(#plot)"${sr.dash ? ' stroke-dasharray="6 5"' : ''}/>`; });
   s += `<g ${F} font-size="12">${series.map((sr, i) => `<text x="${legLeft ? L + 10 : R - 8}" y="${y0 + legY + i * 17}" text-anchor="${legLeft ? 'start' : 'end'}" fill="${sr.c}">${sr.name}</text>`).join('')}</g>`;
-  s += `<g ${M} font-size="11" fill="#94A3B8"><text x="6" y="${Y(mx) + 10}">${ylab[0]}</text>${ylab[2] ? `<text x="6" y="${Y(0) + 4}">${ylab[2]}</text>` : ''}<text x="6" y="${Y(mn) + 4}">${ylab[1]}</text></g><text x="${W / 2}" y="${H - 14}" text-anchor="middle" ${M} font-size="11" fill="#94A3B8">${xlab}</text></svg>`;
+  s += `<g ${M} font-size="11" fill="#94A3B8"><text x="6" y="${Y(mx) + 10}">${ylab[0]}</text>${ylab[2] ? `<text x="6" y="${Y(0) + 4}">${ylab[2]}</text>` : ''}<text x="6" y="${Y(mn) + 4}">${ylab[1]}</text></g><text x="${W / 2}" y="${H - 14}" text-anchor="middle" ${M} font-size="11" fill="#94A3B8">${xlab}</text>${brand(W, H, { dark: true })}</svg>`;
   return s;
 }
 const save = (name, s) => { writeFileSync(out + name, s); console.log('wrote', name); };

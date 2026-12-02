@@ -58,13 +58,40 @@ Copy the shape of a recent article, for example `src/content/articles/analog/dio
 4. A formulas or comparison table.
 5. At least one `<Callout type="insight">` or `type="warning"`.
 6. `## <Keyword> simulator`: 2 or 3 sentences telling the reader exactly what to try, then the simulator component.
-7. `## Worked example` inside `<Callout type="example" title="Worked example">` with Given, Find, numbered Solution, Answer. Numbers computed by code.
+7. `## Worked example` using the `<WorkedExample>` component (see "Worked example layout" below). Numbers computed by code.
 8. `## Quick check` with one `<QuickCheck .../>`.
 9. Applications or uses (bullets allowed).
 10. `## Design steps` with `<Steps items={[...]} />` where it fits.
 11. `## Common mistakes` with `<Mistakes items={[...]} />`.
 
 MDX imports use `'../../../../components/...'`.
+
+### Worked example layout (from 3 Dec 2026, owner's request)
+
+The owner found the old Callout worked examples hard to read: long equations inside numbered sentences, wrapping across lines. Every worked example now uses `src/components/mdx/WorkedExample.astro`, which lays it out in four clear sections: Given (a table of quantity and value), Find (a list), Solution (numbered step cards, each with a short title, at most one sentence, and typeset equations) and Answer (a green results table). The content check refuses an article from 3 Dec 2026 without it, or with `<Callout type="example">`.
+
+```mdx
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+<WorkedExample
+  given={[['Source V1', '12 V'], ['R1 (V1 to node A)', '1 kΩ'], ['R3 (node A to ground)', '2.2 kΩ']]}
+  find={['Node voltage VA', 'The three branch currents']}
+  steps={[
+    { t: 'Write KCL at node A', d: 'Take every branch current as flowing into A.', math: '\\frac{12 - V_A}{1\\,\\text{k}\\Omega} + \\frac{9 - V_A}{1.5\\,\\text{k}\\Omega} = \\frac{V_A}{2.2\\,\\text{k}\\Omega}' },
+    { t: 'Find the branch currents', math: ['I_1 = 3.514\\,\\text{mA}', 'I_2 = 342.9\\,\\mu\\text{A}'] },
+  ]}
+  answer={[['VA', '8.486 V'], ['I1', '3.514 mA']]}
+  note="One sentence that interprets the result, if it adds something."
+/>
+```
+
+Rules:
+- Given: one quantity per row, the value short (`'12 V'`, `'1 kΩ'`), the label saying what it is (`'R1 (V1 to node A)'`). Never a sentence in a value.
+- Find: 2 to 4 short items.
+- Steps: 4 to 7. `t` is a short title ("Solve for VA"). `d` is optional, one sentence under 20 words. `math` is LaTeX (backslashes doubled inside the JS string); give an array for several equations, one relation per line, each short enough for a phone (about 30 rendered characters). Never put two equations on one line or an equation inside `d`.
+- Answer: the final values as label and value rows; `note` is optional, one sentence.
+- Never put `<` or `>` characters inside the props (the word counter strips tags). Write "below" or "above" instead.
+- Look at it in the preview at 390 px width: no equation may need sideways scrolling.
 
 ## Writing style
 
@@ -101,9 +128,18 @@ A simulator ships only when all of these pass. If one cannot be made to pass, do
 - Waveforms and graphs must come from the simulator engines (see `scripts/figs-rect.mjs`, `scripts/figs-rlc.mjs`, `scripts/figs-logic.mjs`; add a block or a new script). Circuit diagrams are hand-drawn SVG in the existing style (white background, #0F172A strokes, #BE123C labels, Open Sans).
 - Render every new SVG to PNG and look at it before using it. Fix overlaps, clipped labels and wrong symbol directions.
 
+### Logo on every figure (from 3 Dec 2026, owner's request)
+
+Every circuit diagram, chart and other figure carries the ZentaCircuits logo (the IC chip mark and the wordmark) in its bottom right corner. Use `brand(W, H)` from `scripts/fig-brand.mjs`, never a hand-drawn copy:
+- White diagrams: make the diagram helper add a 26 px strip under the drawing and put `brand(w, h + 26)` in it, as `svg()` in `scripts/figs-network.mjs` does. The figure is then `w × (h + 26)`, so the img `width` and `height` are `2w` and `2(h + 26)`.
+- Dark charts: `brand(W, H, { dark: true })` at the end of the chart SVG, as `chart()` in `scripts/figs-network.mjs` does. Keep the bottom right corner below the x axis free of labels.
+- When adding to an older figure script (figs-rect, figs-rlc, figs-logic, figs-dc and others), import `brand` and add it to that script's `svg` and `chart` helpers the same way. Re-running an older script re-draws its older figures too: then update the img sizes in those articles, which the content check verifies.
+- The content check refuses an article from 3 Dec 2026 whose figures lack the logo, and any article whose img `width` and `height` are not twice the SVG viewBox.
+- Look at the corner in the PNG render: the logo must not touch any label, line or curve.
+
 ## Before pushing
 
-1. `npm run build` passes (content check, simulator tests, featured images, link check).
+1. `npm run build` passes (content check, simulator tests, featured images, link check). The content check also enforces the WorkedExample component and the figure logo for articles from 3 Dec 2026.
 2. Run `npm run test:ui`; every simulator page must pass. Then preview with `npx astro preview`, take Playwright screenshots of each new simulator and figure and look at them; there must be no page errors.
 3. Update `docs/content-plan.csv` status to `published` for the rows done.
 4. Commit with a clear message and push to `main`. The push deploys the site; confirm the GitHub Actions run succeeded.
