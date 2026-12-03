@@ -1,31 +1,50 @@
 date,slug,url,focus_keyword,group,in_volume,us_volume,kd,notes,status
-2026-12-04,number-system-converter,/tools/number-system-converter/,number system converter,solvers,2900,110,29,"Base 2 to 36, fractions, step by step division and multiplication method",planned
-2026-12-04,binary-calculator,/tools/binary-calculator/,binary calculator,solvers,1300,4400,14,"Add, subtract, multiply, divide with column working and carries",planned
-2026-12-05,twos-complement-calculator,/tools/twos-complement-calculator/,twos complement calculator,solvers,720,480,27,"Signed ranges 4 to 32 bit, overflow flags, steps",planned
-2026-12-05,ieee-754-converter,/tools/ieee-754-converter/,ieee 754 converter,solvers,720,880,17,"Single and double, bit fields clickable, special values",planned
-2026-12-06,smd-resistor-code-calculator,/tools/smd-resistor-code-calculator/,smd resistor code calculator,solvers,1900,140,10,"3 digit, 4 digit, EIA 96 table, R notation; zentacalculator has only colour code",planned
-2026-12-06,capacitor-code-calculator,/tools/capacitor-code-calculator/,capacitor code calculator,solvers,170,110,14,"3 digit codes, tolerance and voltage letters, reverse lookup",planned
-2026-12-07,electronics-formulas,/tools/electronics-formulas/,electronics formulas,downloads,3600,170,10,"Web page plus PDF, link to zentacalculator for each calculator",planned
-2026-12-07,electronic-symbols,/tools/electronic-symbols/,electronic symbols,downloads,2900,880,28,"SVG symbols drawn in code, IEC and ANSI side by side, PDF",planned
-2026-12-08,bode-plot-generator,/tools/bode-plot-generator/,bode plot generator,solvers,140,590,7,"Poles and zeros or H(s), asymptotes vs exact, margins",planned
-2026-12-08,rms-calculator,/tools/rms-calculator/,rms calculator,solvers,170,720,11,"Waveform picker with live plot, numeric integration check",planned
-2026-12-09,crc-calculator,/tools/crc-calculator/,crc calculator,solvers,880,480,13,"CRC 8, 16, 32 presets, polynomial long division steps, test vectors",planned
-2026-12-09,bitwise-calculator,/tools/bitwise-calculator/,bitwise calculator,solvers,480,480,6,"AND OR XOR NOT shifts, bit grid view, signed and unsigned",planned
-2026-12-10,gray-code-converter,/tools/gray-code-converter/,gray code converter,solvers,390,20,23,"Binary to Gray and back, XOR steps, Gray table generator",planned
-2026-12-10,bcd-converter,/tools/bcd-converter/,bcd converter,solvers,260,90,27,"8421, excess 3, 2421, packed BCD, BCD addition with correction",planned
-2026-12-11,fourier-series-calculator,/tools/fourier-series-calculator/,fourier series calculator,solvers,140,390,22,"Square, triangle, sawtooth, custom; live synthesis with N harmonics",planned
-2026-12-11,hamming-code-calculator,/tools/hamming-code-calculator/,hamming code calculator,solvers,110,40,30,"Encode, inject error, detect and correct, parity bit table",planned
-2026-12-12,seven-segment-decoder,/tools/seven-segment-decoder/,seven segment display decoder,simulators,90,170,18,"Clickable display, truth table, K maps per segment, common anode or cathode",planned
-2026-12-12,resistor-color-code-chart,/tools/resistor-color-code-chart/,resistor color code chart,downloads,2400,4400,49,"Printable PDF chart; link to zentacalculator resistor colour code calculator",planned
-2026-12-13,flip-flop-simulator,/tools/flip-flop-simulator/,flip flop truth table,simulators,1000,110,36,"SR, D, JK, T with clock, timing diagram, characteristic and excitation tables",planned
-2026-12-13,logic-gates-cheat-sheet,/tools/logic-gates-cheat-sheet/,logic gates cheat sheet,downloads,20,30,0,"One page PDF: symbols, tables, expressions, 74xx part numbers",planned
-2026-12-14,digital-electronics-viva-questions,/tools/digital-electronics-viva-questions/,digital electronics viva questions,practice,880,20,23,"60 plus questions grouped by unit, answers in accordions",planned
-2026-12-14,digital-electronics-mcq,/tools/digital-electronics-mcq/,digital electronics mcq,practice,480,20,23,"Scored quiz, explanation per question, random order",planned
-2026-12-15,electronics-interview-questions,/tools/electronics-interview-questions/,electronics interview questions,practice,320,20,27,"Freshers and experienced, answers with diagrams",planned
-2026-12-15,electronics-mini-projects,/tools/electronics-mini-projects/,electronics mini projects,practice,480,10,7,"20 projects with circuit, parts list, difficulty filter",planned
-2026-12-16,logic-circuit-simulator,/tools/logic-circuit-simulator/,logic circuit simulator,simulators,1600,1000,52,"Drag and drop gates, wires, probes, truth table export",planned
-2026-12-16,k-map-template,/tools/k-map-template/,k map template,downloads,0,70,21,"Printable 2 to 5 variable maps, PDF",planned
-2026-12-17,logic-diagram-generator,/tools/logic-diagram-generator/,logic diagram generator,solvers,30,140,26,"Expression to gate diagram SVG, NAND only option, uses boolean.js",planned
-2026-12-17,inductor-color-code-calculator,/tools/inductor-color-code-calculator/,inductor color code calculator,solvers,90,20,0,"4 band, µH, tolerance, reverse lookup",planned
-2026-12-18,ece-project-report-template,/tools/ece-project-report-template/,project report format for engineering,downloads,20,20,0,"Editable DOCX, page with section by section guide",planned
-2026-12-18,op-amp-cheat-sheet,/tools/op-amp-cheat-sheet/,op amp cheat sheet,downloads,0,70,18,"PDF of configurations and formulas; link zentacalculator op amp calculators",planned
+2026-12-04,electronics-formulas,/tools/electronics-formulas/,electronics formulas,downloads,3600,170,23,"PDF. Web page plus PDF by unit; link zentacalculator calculators per formula",planned
+2026-12-04,control-systems-mcq,/tools/control-systems-mcq/,control systems mcq,practice,1000,0,15,"30+ questions, scored in browser, explanation each",planned
+2026-12-05,electronic-symbols,/tools/electronic-symbols/,electronic symbols,downloads,2900,880,48,"PDF. Symbols drawn as SVG in code, IEC and ANSI side by side, searchable page plus PDF",planned
+2026-12-05,final-year-projects-for-ece,/tools/final-year-projects-for-ece/,final year projects for ece,practice,1000,20,10,"25 projects, difficulty and domain filters",planned
+2026-12-06,resistor-color-code-chart,/tools/resistor-color-code-chart/,resistor color code chart,downloads,2400,4400,49,"PDF. Printable chart; link zentacalculator resistor colour code calculator",planned
+2026-12-06,basic-electronics-interview-questions,/tools/basic-electronics-interview-questions/,basic electronics interview questions,practice,880,20,30,"40+ questions with answers and diagrams",planned
+2026-12-07,logic-gate-ic-numbers,/tools/logic-gate-ic-numbers/,logic gate ic numbers,downloads,880,0,32,"PDF. Gate to IC table with pin diagrams of the gate ICs only; link logic gate articles",planned
+2026-12-07,digital-electronics-viva-questions,/tools/digital-electronics-viva-questions/,digital electronics viva questions,practice,880,20,23,"60+ questions by unit, accordions",planned
+2026-12-08,internship-report-format,/tools/internship-report-format/,internship report format,downloads,1600,20,28,"DOCX. Editable DOCX plus section by section guide",planned
+2026-12-08,embedded-systems-interview-questions,/tools/embedded-systems-interview-questions/,embedded systems interview questions,practice,590,140,31,"40+ questions with code snippets",planned
+2026-12-09,electronic-components-list,/tools/electronic-components-list/,electronic components list,downloads,1000,140,30,"PDF. Components with symbol, function, common values and uses; different from the symbols chart",planned
+2026-12-09,digital-electronics-mcq,/tools/digital-electronics-mcq/,digital electronics mcq,practice,480,20,23,"30+ questions, reuse quiz component",planned
+2026-12-10,ic-pin-diagram,/tools/ic-pin-diagram/,ic pin diagram,downloads,720,20,17,"PDF. Common non logic ICs only (logic gates are on logic-gate-ic-numbers)",planned
+2026-12-10,vlsi-interview-questions,/tools/vlsi-interview-questions/,vlsi interview questions,practice,480,50,23,"40+ questions with answers",planned
+2026-12-11,transistor-pinout,/tools/transistor-pinout/,transistor pinout,downloads,480,260,11,"PDF. Package drawings, EBC orders, how to verify with a multimeter",planned
+2026-12-11,electronics-mini-projects,/tools/electronics-mini-projects/,electronics mini projects,practice,480,10,7,"20 small projects with circuit and parts; distinct from final year list",planned
+2026-12-12,awg-wire-gauge-chart,/tools/awg-wire-gauge-chart/,awg wire gauge chart,downloads,20,1000,26,"PDF. Values computed from the AWG formula; link zentacalculator wire resistance",planned
+2026-12-12,basic-electronics-mcq,/tools/basic-electronics-mcq/,basic electronics mcq,practice,260,20,17,"30+ questions",planned
+2026-12-13,smd-package-sizes,/tools/smd-package-sizes/,smd package sizes,downloads,170,90,18,"PDF. Imperial and metric codes, dimensions, power ratings",planned
+2026-12-13,arduino-projects-for-beginners,/tools/arduino-projects-for-beginners/,arduino projects for beginners,practice,260,1600,39,"15 projects with wiring and tested code",planned
+2026-12-14,mini-project-report-format,/tools/mini-project-report-format/,mini project report format,downloads,140,20,19,"DOCX. Editable DOCX for a mini project; distinct from internship report",planned
+2026-12-14,power-electronics-mcq,/tools/power-electronics-mcq/,power electronics mcq,practice,50,20,0,"30+ questions",planned
+2026-12-15,boolean-algebra-cheat-sheet,/tools/boolean-algebra-cheat-sheet/,boolean algebra cheat sheet,downloads,70,90,9,"PDF. One page laws with examples; link Boolean algebra calculator",planned
+2026-12-15,analog-electronics-mcq,/tools/analog-electronics-mcq/,analog electronics mcq,practice,50,0,0,"30+ questions",planned
+2026-12-16,k-map-template,/tools/k-map-template/,k map template,downloads,0,70,21,"PDF. Printable blank maps with Gray code labels; link K map calculator",planned
+2026-12-16,8051-viva-questions,/tools/8051-viva-questions/,8051 viva questions,practice,20,0,0,"50+ questions with answers",planned
+2026-12-17,op-amp-cheat-sheet,/tools/op-amp-cheat-sheet/,op amp cheat sheet,downloads,0,70,18,"PDF. Configurations with gain formulas; link zentacalculator op amp calculators",planned
+2026-12-17,analog-electronics-viva-questions,/tools/analog-electronics-viva-questions/,analog electronics viva questions,practice,30,0,0,"50+ questions by unit",planned
+2026-12-18,breadboard-layout,/tools/breadboard-layout/,breadboard layout,downloads,10,210,29,"PDF. Printable full and half breadboard grids with power rails, how a breadboard connects",planned
+2026-12-18,op-amp-interview-questions,/tools/op-amp-interview-questions/,op amp interview questions,practice,30,0,0,"40+ questions with circuits",planned
+2026-12-19,number-system-converter,/tools/number-system-converter/,number system converter,solvers,2900,110,29,"Base 2 to 36, fractions, step by step",planned
+2026-12-19,binary-calculator,/tools/binary-calculator/,binary calculator,solvers,1300,4400,14,"Column working with carries",planned
+2026-12-20,twos-complement-calculator,/tools/twos-complement-calculator/,twos complement calculator,solvers,720,480,27,"4 to 32 bit, overflow flags",planned
+2026-12-20,ieee-754-converter,/tools/ieee-754-converter/,ieee 754 converter,solvers,720,880,17,"Single and double, clickable bit fields",planned
+2026-12-21,smd-resistor-code-calculator,/tools/smd-resistor-code-calculator/,smd resistor code calculator,solvers,1900,140,10,"zentacalculator has only colour code",planned
+2026-12-21,capacitor-code-calculator,/tools/capacitor-code-calculator/,capacitor code calculator,solvers,170,110,19,"Reverse lookup, tolerance and voltage letters",planned
+2026-12-22,bode-plot-generator,/tools/bode-plot-generator/,bode plot generator,solvers,140,590,7,"Asymptotes vs exact, margins",planned
+2026-12-22,rms-calculator,/tools/rms-calculator/,rms calculator,solvers,170,720,11,"Live plot, numeric integration check",planned
+2026-12-23,crc-calculator,/tools/crc-calculator/,crc calculator,solvers,880,480,13,"Long division steps, check values",planned
+2026-12-23,bitwise-calculator,/tools/bitwise-calculator/,bitwise calculator,solvers,480,480,6,"Bit grid, signed and unsigned",planned
+2026-12-24,gray-code-converter,/tools/gray-code-converter/,gray code converter,solvers,390,20,23,"XOR steps, table generator",planned
+2026-12-24,bcd-converter,/tools/bcd-converter/,bcd converter,solvers,260,90,27,"BCD addition with correction",planned
+2026-12-25,fourier-series-calculator,/tools/fourier-series-calculator/,fourier series calculator,solvers,140,390,22,"N harmonics synthesis",planned
+2026-12-25,hamming-code-calculator,/tools/hamming-code-calculator/,hamming code calculator,solvers,110,40,30,"Inject error, correct",planned
+2026-12-26,seven-segment-decoder,/tools/seven-segment-decoder/,seven segment display decoder,simulators,90,170,18,"K map per segment",planned
+2026-12-26,flip-flop-simulator,/tools/flip-flop-simulator/,flip flop truth table,simulators,1000,110,36,"Timing diagram, excitation tables",planned
+2026-12-27,logic-circuit-simulator,/tools/logic-circuit-simulator/,logic circuit simulator,simulators,1600,1000,52,"Wires, probes, truth table export",planned
+2026-12-27,logic-diagram-generator,/tools/logic-diagram-generator/,logic diagram generator,solvers,30,140,26,"Uses boolean.js, NAND only option",planned
+2026-12-28,inductor-color-code-calculator,/tools/inductor-color-code-calculator/,inductor color code calculator,solvers,90,20,0,"Reverse lookup",planned

@@ -41,3 +41,14 @@ with the next free date, and say so in the summary. Never ship a thin or templat
 ## Before pushing
 - `npm run build` passes (content checks, all engine tests, `scripts/check-tools.mjs`, link check).
 - `PREVIEW=1` build, open the tool page at 1366 and 390 wide with Playwright: no console errors, no overflow, the worked example gives the stated answer, every "Try it" button works.
+
+## Order (set by Santaji on 3 Dec 2026)
+- 4 to 18 Dec: one Download and one Practice page a day. Solvers and Simulators start on 19 Dec. Follow the dates in docs/tools-plan.csv.
+
+## Reusable parts (build once, then reuse; never copy and paste a whole page)
+- Downloads: the first download builds `src/components/tools/DownloadCard.astro` (file name, format, size, pages, a big Download button, "Print this page" button) and every later download reuses it. The HTML version on the page must hold all the content of the file.
+- MCQ pages: the first MCQ page builds `src/components/tools/Quiz.astro` (questions passed as data: question, 4 options, answer, explanation; shuffle option, score, review of wrong answers, retry, progress bar, light colours). Every later MCQ page reuses it with its own questions in `src/data/practice/<slug>.ts`.
+- Viva and interview pages: the first one builds `src/components/tools/QAList.astro` (search box, unit filter chips, expand all, accordions, light colours). Questions live in `src/data/practice/<slug>.ts`.
+- Project lists: the first one builds `src/components/tools/ProjectList.astro` (filter by difficulty and domain, cards with block diagram, parts list and how it works).
+- Every practice page still needs its own intro, a "how to prepare" block, worked answers written for that subject, and the FAQ. Questions must be correct: check facts against textbooks and datasheets, never invent part numbers or values.
+- Never repeat a question across two pages unless the page genuinely needs it.
