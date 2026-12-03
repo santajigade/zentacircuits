@@ -1,11 +1,14 @@
 ---
 import Logo from './Logo.astro';
 import { CATEGORIES } from '../data/categories';
-import { liveArticles } from '../lib/content';
+import { liveArticles, articleUrl } from '../lib/content';
+import { TOOLS, LABS } from '../data/tools';
 const all = await liveArticles();
 const live = new Set(all.map((a) => `${a.data.category}/${a.data.subcategory}`));
 const nCat = (c: string) => all.filter((a) => a.data.category === c).length;
 const nSub = (c: string, s: string) => all.filter((a) => a.data.category === c && a.data.subcategory === s).length;
+const liveUrls = new Set(all.map(articleUrl));
+const labs = LABS.filter((l) => liveUrls.has(l.href));
 const subHref = (c: string, s: string) => (live.has(`${c}/${s}`) ? `/${c}/${s}/` : `/${c}/`);
 ---
 <header class="hdr">
@@ -31,8 +34,35 @@ const subHref = (c: string, s: string) => (live.has(`${c}/${s}`) ? `/${c}/${s}/`
           </div>
         </div>
       </div>
-      <a href="/simulators/">Simulators</a>
-      <a href="/calculators/">Calculators</a>
+      <div class="mm" data-mm>
+        <button type="button" class="mm-btn" aria-expanded="false" aria-controls="mm-tools">Free Tools <b class="new">NEW</b> <span aria-hidden="true">▾</span></button>
+        <div class="mm-panel" id="mm-tools">
+          <div class="wrap mm-grid mm-tools">
+            <div class="mm-col">
+              <p class="mm-h">Solvers</p>
+              <ul class="tl">
+                {TOOLS.map((t) => (
+                  <li><a href={`/tools/${t.slug}/`}><span class="ti"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={t.icon} /></svg></span>{t.short}{t.isNew && <em>New</em>}</a></li>
+                ))}
+              </ul>
+            </div>
+            <div class="mm-col">
+              <p class="mm-h">Circuit simulators</p>
+              <ul class="tl">
+                {labs.map((l) => <li><a href={l.href}><span class="dot" aria-hidden="true"></span>{l.name}</a></li>)}
+              </ul>
+            </div>
+            <a class="feat" href="/tools/truth-table-generator/">
+              <span class="fk">Try it now</span>
+              <b>Truth table generator</b>
+              <code>Y = A·B + C′</code>
+              <span class="fd">Every row, step columns and minterms in one click.</span>
+              <span class="fb">Open the tool →</span>
+            </a>
+          </div>
+          <div class="wrap mm-foot">Every tool is free, needs no signup and runs in your browser. <a href="/tools/">See all free tools →</a></div>
+        </div>
+      </div>
       <a href="/about/">About</a>
     </nav>
     <a href="/search/" class="icon" aria-label="Search">
@@ -42,20 +72,23 @@ const subHref = (c: string, s: string) => (live.has(`${c}/${s}`) ? `/${c}/${s}/`
   </div>
 </header>
 <script>
-  // Mega menu: opens on hover (desktop) or click/tap; closes on mouse leave, outside click or Escape.
-  const mm = document.querySelector<HTMLElement>('[data-mm]');
-  if (mm) {
+  // Mega menus: open on hover (desktop) or click/tap; close on mouse leave, outside click or Escape. One open at a time.
+  const menus = [...document.querySelectorAll<HTMLElement>('[data-mm]')];
+  const hover = matchMedia('(hover: hover) and (min-width: 900px)');
+  menus.forEach((mm) => {
     const btn = mm.querySelector<HTMLButtonElement>('.mm-btn')!;
-    const hover = matchMedia('(hover: hover) and (min-width: 900px)');
     let timer = 0;
-    const set = (open: boolean) => { mm.classList.toggle('open', open); btn.setAttribute('aria-expanded', String(open)); };
+    const set = (open: boolean) => {
+      if (open) menus.forEach((o) => { if (o !== mm) { o.classList.remove('open'); o.querySelector('.mm-btn')!.setAttribute('aria-expanded', 'false'); } });
+      mm.classList.toggle('open', open); btn.setAttribute('aria-expanded', String(open));
+    };
     mm.addEventListener('mouseenter', () => { if (hover.matches) { clearTimeout(timer); set(true); } });
     mm.addEventListener('mouseleave', () => { if (hover.matches) timer = window.setTimeout(() => set(false), 150); });
     btn.addEventListener('click', () => set(!mm.classList.contains('open')));
     document.addEventListener('click', (e) => { if (!mm.contains(e.target as Node)) set(false); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { set(false); btn.focus(); } });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && mm.classList.contains('open')) { set(false); btn.focus(); } });
     mm.addEventListener('focusout', (e) => { if (!mm.contains(e.relatedTarget as Node)) set(false); });
-  }
+  });
 </script>
 <style>
   .hdr { background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 30; }
@@ -79,9 +112,26 @@ const subHref = (c: string, s: string) => (live.has(`${c}/${s}`) ? `/${c}/${s}/`
   .mm-col li a:hover { color: var(--red-dark); }
   .mm-all { font-weight: 600; }
   .mm-n { margin-left: 4px; font-weight: 400; color: var(--faint); font-size: 13px; }
+  .new { font: 700 9px var(--sans); color: #fff; background: var(--red); border-radius: 999px; padding: 2px 6px; vertical-align: 2px; letter-spacing: .04em; }
+  .mm-tools { grid-template-columns: 1fr 1fr 1.1fr; }
+  .mm-h { font: 700 12px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); margin: 0 0 10px; }
+  .mm-col ul.tl { padding-left: 0; }
+  .tl li a { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 15px; color: var(--ink); }
+  .tl em { font: 700 10px var(--sans); font-style: normal; color: var(--red-dark); background: var(--red-tint); border-radius: 999px; padding: 2px 7px; }
+  .ti { width: 28px; height: 28px; border-radius: 8px; background: var(--red-tint); color: var(--red-dark); display: inline-flex; align-items: center; justify-content: center; flex: 0 0 28px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); flex: 0 0 8px; margin: 0 10px 0 10px; }
+  .feat { display: flex; flex-direction: column; gap: 6px; background: var(--bench); color: #e2e8f0; border-radius: 16px; padding: 20px; text-decoration: none; }
+  .feat:hover { box-shadow: 0 0 0 2px var(--red); }
+  .fk { font: 600 11px var(--mono); color: #fda4af; text-transform: uppercase; letter-spacing: 1px; }
+  .feat b { color: #fff; font-size: 18px; }
+  .feat code { font: 600 18px var(--mono); color: #fb7185; background: #111c2e; border-radius: 8px; padding: 8px 12px; align-self: flex-start; }
+  .fd { font-size: 14px; color: #94a3b8; }
+  .fb { margin-top: 4px; color: #fff; font-weight: 600; font-size: 14px; }
+  .mm-foot { border-top: 1px solid var(--line); padding-top: 14px; padding-bottom: 16px; font-size: 14px; color: var(--muted); }
+  .mm-foot a { font-weight: 600; color: var(--red-dark); margin-left: 6px; }
   .icon { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--ink); }
   @media (max-width: 1100px) { .mm-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  @media (max-width: 900px) { .mm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .start { display: none; } }
+  @media (max-width: 900px) { .mm-grid, .mm-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); } .feat { grid-column: 1 / -1; } .start { display: none; } }
   @media (max-width: 700px) {
     .hdr { position: static; }
     .row { gap: 10px 14px; padding-top: 10px; padding-bottom: 6px; }
@@ -90,7 +140,7 @@ const subHref = (c: string, s: string) => (live.has(`${c}/${s}`) ? `/${c}/${s}/`
     .nav > a, .mm-btn { font-size: 15px; white-space: nowrap; }
     .mm-panel { position: fixed; top: var(--hdr-h, 110px); }
   }
-  @media (max-width: 560px) { .mm-grid { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { .mm-grid, .mm-tools { grid-template-columns: 1fr; } }
 </style>
 <script>
   // Keep the mega menu right under the header, whatever its height.

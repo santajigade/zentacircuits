@@ -1,0 +1,59 @@
+---
+import ToolLayout from '../../layouts/ToolLayout.astro';
+import TruthTableTool from '../../components/tools/TruthTableTool.astro';
+const faq = [
+  { q: 'How many variables can the truth table generator handle?', a: 'Up to 8 variables, which gives 256 rows. Past that a table stops being useful to read, and a K map or the Boolean algebra calculator tells you more.' },
+  { q: 'Which symbol should I use for NOT?', a: "Any of them. A′, A', ~A, !A and NOT A all mean the same thing. A double prime such as A'' cancels out, just as it does on paper." },
+  { q: 'Does AB mean A AND B?', a: 'Yes. Two variables written side by side are ANDed, the same as A·B. Every variable is a single letter, so ABC is A AND B AND C.' },
+  { q: 'Can I use the table in a lab report?', a: 'Yes. Download it as a CSV file, or press Copy for Excel and paste it into a spreadsheet or a Word table. The Copy link button saves the exact expression and settings.' },
+];
+---
+<ToolLayout
+  slug="truth-table-generator"
+  title="Truth Table Generator: Free, With Step Columns | ZentaCircuits"
+  description="Free truth table generator for Boolean expressions. Type A·B + C′ and get every row, step columns, minterms, maxterms, a CSV download and an equivalence check."
+  h1="Truth Table Generator"
+  lead="Type a Boolean expression and get its full truth table, with a column for every step, the minterm and maxterm lists and a check of whether two expressions are equal."
+  updated="2026-12-03"
+  faq={faq}
+>
+  <TruthTableTool slot="tool" />
+
+  <h2>How to use the truth table generator</h2>
+  <p>Type your expression in the box and the table builds itself as you type. The variables are found automatically and listed from A to Z, with the first one as the most significant bit. So for three variables the rows run from 000 at the top to 111 at the bottom, and the number in the grey # column is the row index in decimal. That index is the same number you use when you write minterms, which saves a lot of counting by hand.</p>
+  <p>Leave <b>Step columns</b> switched on while you are learning. The generator breaks your expression into the parts a teacher would write as separate columns on the board, and works them out inner bracket first. For (A + B)′·C you get a column for A + B, one for (A + B)′, and the output last. When your own answer disagrees with the tool, the first step column that differs shows you where the slip happened.</p>
+  <p>The other switches change the view, not the logic. <b>Only rows where output is 1</b> trims the table down to the rows you need for a sum of products. <b>Show T and F</b> swaps 1 and 0 for true and false, which is how many logic and discrete maths courses write it. <b>Start from 1 1 1</b> flips the row order for textbooks that count downwards.</p>
+
+  <h2>How to type an expression</h2>
+  <p>You can type the way your textbook writes or the way a programmer would. The keypad under the box adds the special symbols on a phone.</p>
+  <table>
+    <thead><tr><th>Operation</th><th>Any of these work</th></tr></thead>
+    <tbody>
+      <tr><td>NOT</td><td>A′, A', ~A, !A, NOT A</td></tr>
+      <tr><td>AND</td><td>A·B, A*B, A&amp;B, AB, A AND B</td></tr>
+      <tr><td>OR</td><td>A + B, A|B, A OR B</td></tr>
+      <tr><td>XOR and XNOR</td><td>A ⊕ B, A^B, A XOR B, A XNOR B</td></tr>
+      <tr><td>NAND and NOR</td><td>A NAND B, A NOR B</td></tr>
+      <tr><td>Constants</td><td>0 and 1</td></tr>
+    </tbody>
+  </table>
+  <p>The order of operations follows the usual convention: NOT first, then AND, then XOR, then OR. So A + B·C means A + (B·C), and A′B means (NOT A) AND B. When in doubt, add brackets. The line at the top of each result card shows how the tool read your input, with only the brackets that matter, so you can confirm it understood you.</p>
+
+  <h2>Worked example: F = A·B + C′</h2>
+  <p>With three variables there are 2³ = 8 rows. The C′ term is 1 whenever C is 0, which covers rows 0, 2, 4 and 6. The A·B term adds rows 6 and 7, where A and B are both 1. Row 6 is already counted, so the output is 1 in five rows: 0, 2, 4, 6 and 7.</p>
+  <p>The tool writes this as <b>F = Σm(0, 2, 4, 6, 7)</b>, the sum of minterms, and as <b>F = ΠM(1, 3, 5)</b>, the product of maxterms, which simply lists the rows where F is 0. The two lists always split the row numbers between them. If you want the shortest circuit for the same function, press <b>Simplify this</b> to open the expression in our <a href="/tools/boolean-algebra-calculator/">Boolean algebra calculator</a>, or <b>Open on a K map</b> to see the groups drawn on a <a href="/tools/k-map-calculator/">K map</a>.</p>
+
+  <h2>Minterms and maxterms in plain words</h2>
+  <p>A minterm is one row of the table written as an AND of every variable, true or complemented, so that it is 1 on that row only. Row 6 of A, B, C is 110, so its minterm is A·B·C′. OR together the minterms of every row where F is 1 and you have the canonical sum of products. A maxterm is the mirror idea: an OR of every variable that is 0 on its row only, and ANDing them gives the canonical product of sums. The <a href="https://en.wikipedia.org/wiki/Canonical_normal_form">canonical normal form</a> article covers the notation in more depth. Canonical forms are long, but they are a direct copy of the table, which is why every simplification method starts from them.</p>
+
+  <h2>Check if two expressions are equal</h2>
+  <p>Separate two expressions with a semicolon and the tool puts both outputs side by side and compares them on every row. Try <b>(A + B)′ ; A′B′</b>. Both columns match in all four rows, which proves the first of <a href="/digital/de-morgans-law/">De Morgan's laws</a>. Now try <b>A + B ; A ⊕ B</b>. They differ in row 3 only, where A and B are both 1, which is exactly the difference between an <a href="/digital/or-gate-digital-electronics/">OR gate</a> and an <a href="/digital/xor-gate/">XOR gate</a>.</p>
+  <p>This is the most reliable way to check homework. Algebraic simplification is easy to get wrong by one prime, but two expressions with identical truth tables are equal, full stop. Comparing <a href="https://en.wikipedia.org/wiki/Truth_table">truth tables</a> is the oldest test of logical equivalence, and chip design software still runs the same check, in a faster form, before a design goes to production.</p>
+
+  <h2>Tips for lab work and exams</h2>
+  <ul>
+    <li>Match the variable order to your circuit. The first letter alphabetically is always the most significant bit, so name your inputs A, B, C in the order your switches are wired.</li>
+    <li>When a table comes out all 1s, the expression is a tautology and the circuit output is stuck high. All 0s means it can never switch on. Both usually point to a missing prime or a wrong bracket.</li>
+    <li>Use the step columns to build the circuit one gate at a time. Each step column is the output of one gate, so you can probe it with a logic probe or an LED and compare. Our <a href="/digital/logic-gates/">logic gates guide</a> has the symbol and chip number for each one.</li>
+  </ul>
+</ToolLayout>

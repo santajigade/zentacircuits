@@ -1,0 +1,154 @@
+---
+// Truth table generator. Runs fully in the browser on src/sim/boolean.js.
+import '../../styles/tool.css';
+const keys = ['A', 'B', 'C', 'D', '′', '·', '+', '⊕', '(', ')'];
+const examples = ['A·B + C′', 'A ⊕ B ⊕ C', "(A + B)' ; A'B'", "AB + A'C + BC", '(A + B)(A + C)'];
+---
+<section class="tool" data-tt-tool data-pagefind-ignore aria-label="Truth table generator">
+  <div class="t-top"><div><p class="t-kick">Free tool</p><p class="t-ttl">Truth table generator</p></div><span class="pill" data-badge>Ready</span></div>
+  <label class="grp" for="tt-in">Boolean expression (separate up to 4 outputs with ;)</label>
+  <div class="inrow">
+    <input id="tt-in" class="inp" data-in type="text" value="A·B + C′" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+    <button type="button" class="tb go" data-go>Generate</button>
+  </div>
+  <div class="keys">{keys.map((k) => <button type="button" data-key={k}>{k}</button>)}<button type="button" data-key="⌫" aria-label="Delete">⌫</button></div>
+  <div class="ex">Try: {examples.map((e) => <button type="button" data-ex={e}>{e}</button>)}</div>
+  <p class="err" data-err role="alert"></p>
+  <div class="opts">
+    <label class="chk"><input type="checkbox" data-steps checked /> Step columns</label>
+    <label class="chk"><input type="checkbox" data-only1 /> Only rows where output is 1</label>
+    <label class="chk"><input type="checkbox" data-tf /> Show T and F</label>
+    <label class="chk"><input type="checkbox" data-desc /> Start from 1 1 1</label>
+  </div>
+  <div class="cards" data-cards></div>
+  <div class="card2" style="margin-top:12px">
+    <p class="grp" data-tcap>Truth table</p>
+    <div class="tblw"><table><thead data-th></thead><tbody data-tb></tbody></table></div>
+  </div>
+  <div class="btns">
+    <button type="button" class="tb" data-share>Copy link</button>
+    <button type="button" class="tb" data-csv>Download CSV</button>
+    <button type="button" class="tb" data-tsv>Copy for Excel</button>
+    <a class="tb" data-to-calc href="/tools/boolean-algebra-calculator/">Simplify this</a>
+    <a class="tb" data-to-kmap href="/tools/k-map-calculator/">Open on a K map</a>
+  </div>
+  <p class="note">Operators: NOT as A′, A' , ~A or !A. AND as A·B, A*B, A&amp;B or just AB. OR as A + B or A|B. XOR as A ⊕ B or A^B. Words AND, OR, NOT, XOR, NAND, NOR and XNOR also work. Precedence: NOT, then AND, then XOR, then OR. Up to 8 variables (256 rows).</p>
+</section>
+
+<script>
+  import { parse, show, truthTable, sigma, pi, BoolError } from '../../sim/boolean.js';
+
+  document.querySelectorAll<HTMLElement>('[data-tt-tool]').forEach((root) => {
+    const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector(s) as unknown as T;
+    const inp = $<HTMLInputElement>('[data-in]'), err = $('[data-err]'), badge = $('[data-badge]');
+    const cb = (s: string) => $<HTMLInputElement>(s);
+    let last: any = null;
+
+    const split = (s: string) => s.split(/[;\n]+/).map((x) => x.trim()).filter(Boolean);
+    const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
+
+    function run(push = true) {
+      err.textContent = '';
+      const list = split(inp.value);
+      try {
+        if (!list.length) throw new BoolError('Type an expression, for example A·B + C′');
+        if (list.length > 4) throw new BoolError('Up to 4 outputs at a time');
+        const tt = truthTable(list, { showSteps: cb('[data-steps]').checked });
+        last = tt;
+        draw(tt);
+        badge.textContent = `${tt.n} variable${tt.n === 1 ? '' : 's'} · ${tt.rows} rows`; badge.className = 'pill';
+        if (push) save();
+      } catch (e: any) {
+        err.textContent = e instanceof BoolError ? e.message : 'That expression could not be read.';
+        badge.textContent = 'Check input'; badge.className = 'pill warn';
+        if (e instanceof BoolError && e.pos >= 0) { inp.focus(); inp.setSelectionRange(e.pos, e.pos + 1); }
+      }
+    }
+
+    function draw(tt: any) {
+      const tf = cb('[data-tf]').checked, only1 = cb('[data-only1]').checked, desc = cb('[data-desc]').checked;
+      const v = (b: number) => (tf ? (b ? 'T' : 'F') : String(b));
+      // Summary cards.
+      let cards = tt.outputs.map((o: any) => {
+        const zeros = Array.from({ length: tt.rows }, (_, k) => k).filter((k) => !o.values[k]);
+        const kind = o.minterms.length === tt.rows ? 'Always 1 (a tautology)' : !o.minterms.length ? 'Always 0 (a contradiction)' : `${o.minterms.length} of ${tt.rows} rows are 1`;
+        return `<div class="card2"><p class="grp">${o.label} = </p><p class="res sm">${esc(o.expr)}</p><p class="meta">${kind}</p><p class="meta">Minterms ${sigma(o.minterms)}</p><p class="meta">Maxterms ${pi(zeros)}</p></div>`;
+      }).join('');
+      if (tt.outputs.length > 1) {
+        const f1 = tt.outputs[0];
+        const lines = tt.outputs.slice(1).map((o: any) => {
+          const diff = o.values.map((x: number, k: number) => (x !== f1.values[k] ? k : -1)).filter((k: number) => k >= 0);
+          return diff.length ? `<p class="meta"><b class="bad">F1 ≠ ${o.label}</b> in rows ${diff.slice(0, 12).join(', ')}${diff.length > 12 ? ' …' : ''}</p>` : `<p class="meta"><b class="ok">F1 = ${o.label}</b> in every row, so the two expressions are equivalent.</p>`;
+        }).join('');
+        cards += `<div class="card2"><p class="grp">Equivalence check</p>${lines}</div>`;
+      }
+      $('[data-cards]').innerHTML = cards;
+      // Table.
+      const steps = tt.cols, outs = tt.outputs;
+      $('[data-th]').innerHTML = `<tr><th class="idx">#</th>${tt.vars.map((x: string) => `<th>${x}</th>`).join('')}${steps.map((c: any) => `<th class="stp">${esc(c.label)}</th>`).join('')}${outs.map((o: any) => `<th class="out" title="${esc(o.expr)}">${outs.length > 1 ? o.label : 'F'}</th>`).join('')}</tr>`;
+      const order = Array.from({ length: tt.rows }, (_, k) => (desc ? tt.rows - 1 - k : k)).filter((k) => !only1 || outs.some((o: any) => o.values[k]));
+      $('[data-tb]').innerHTML = order.map((k) => {
+        const bits = Array.from({ length: tt.n }, (_, i) => (k >> (tt.n - 1 - i)) & 1);
+        return `<tr><td class="idx">${k}</td>${bits.map((b) => `<td>${v(b)}</td>`).join('')}${steps.map((c: any) => `<td class="stp">${v(c.values[k])}</td>`).join('')}${outs.map((o: any) => `<td class="out${o.values[k] ? ' one' : ''}">${v(o.values[k])}</td>`).join('')}</tr>`;
+      }).join('') || `<tr><td colspan="99">No row gives a 1.</td></tr>`;
+      $('[data-tcap]').textContent = `Truth table · ${order.length} row${order.length === 1 ? '' : 's'} shown`;
+      // Hand off links.
+      const first = split(inp.value)[0] || '';
+      $<HTMLAnchorElement>('[data-to-calc]').href = `/tools/boolean-algebra-calculator/#e=${encodeURIComponent(first)}`;
+      const km = $<HTMLAnchorElement>('[data-to-kmap]');
+      const ok = tt.n >= 2 && tt.n <= 5;
+      km.hidden = !ok;
+      if (ok) km.href = `/tools/k-map-calculator/#n=${tt.n}&m=${outs[0].minterms.join(',')}&v=${tt.vars.join('')}`;
+    }
+
+    function save() {
+      const h = new URLSearchParams({ e: inp.value });
+      if (!cb('[data-steps]').checked) h.set('s', '0');
+      if (cb('[data-only1]').checked) h.set('o', '1');
+      if (cb('[data-tf]').checked) h.set('t', '1');
+      if (cb('[data-desc]').checked) h.set('d', '1');
+      history.replaceState(null, '', `#${h.toString()}`);
+    }
+    function load() {
+      const h = new URLSearchParams(location.hash.slice(1));
+      if (h.get('e')) inp.value = h.get('e')!;
+      cb('[data-steps]').checked = h.get('s') !== '0';
+      cb('[data-only1]').checked = h.get('o') === '1';
+      cb('[data-tf]').checked = h.get('t') === '1';
+      cb('[data-desc]').checked = h.get('d') === '1';
+    }
+
+    $('[data-go]').addEventListener('click', () => run());
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
+    let deb = 0;
+    inp.addEventListener('input', () => { clearTimeout(deb); deb = window.setTimeout(() => run(), 350); });
+    root.querySelectorAll<HTMLInputElement>('.opts input').forEach((c) => c.addEventListener('change', () => run()));
+    root.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((b) => b.addEventListener('click', () => {
+      const k = b.dataset.key!, s = inp.selectionStart ?? inp.value.length, t = inp.selectionEnd ?? s;
+      if (k === '⌫') { const a = s === t ? Math.max(0, s - 1) : s; inp.value = inp.value.slice(0, a) + inp.value.slice(t); inp.setSelectionRange(a, a); }
+      else { inp.value = inp.value.slice(0, s) + k + inp.value.slice(t); inp.setSelectionRange(s + k.length, s + k.length); }
+      inp.focus(); run();
+    }));
+    root.querySelectorAll<HTMLButtonElement>('[data-ex]').forEach((b) => b.addEventListener('click', () => { inp.value = b.dataset.ex!; run(); }));
+
+    const flash = (b: HTMLElement, t: string) => { const o = b.textContent; b.textContent = t; setTimeout(() => (b.textContent = o), 1400); };
+    const rowsOut = (sep: string) => {
+      if (!last) return '';
+      const head = ['#', ...last.vars, ...last.cols.map((c: any) => c.label), ...last.outputs.map((o: any) => `${o.label} = ${o.expr}`)];
+      const q = (s: string) => (sep === ',' && /[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+      const lines = [head.map(q).join(sep)];
+      for (let k = 0; k < last.rows; k++) {
+        const bits = Array.from({ length: last.n }, (_, i) => (k >> (last.n - 1 - i)) & 1);
+        lines.push([k, ...bits, ...last.cols.map((c: any) => c.values[k]), ...last.outputs.map((o: any) => o.values[k])].join(sep));
+      }
+      return lines.join('\n');
+    };
+    $('[data-share]').addEventListener('click', (e) => { save(); navigator.clipboard?.writeText(location.href); flash(e.currentTarget as HTMLElement, 'Link copied'); });
+    $('[data-tsv]').addEventListener('click', (e) => { navigator.clipboard?.writeText(rowsOut('\t')); flash(e.currentTarget as HTMLElement, 'Copied'); });
+    $('[data-csv]').addEventListener('click', () => {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rowsOut(',')], { type: 'text/csv' })); a.download = 'truth-table.csv'; a.click();
+    });
+
+    load(); run(false);
+  });
+</script>

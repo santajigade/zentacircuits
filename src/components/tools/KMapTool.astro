@@ -1,0 +1,193 @@
+---
+// K map calculator: 2 to 5 variables, click to set 0, 1 or don't care, with groups drawn on the map.
+import '../../styles/tool.css';
+---
+<section class="tool" data-km-tool data-pagefind-ignore aria-label="K map calculator">
+  <div class="t-top"><div><p class="t-kick">Free tool</p><p class="t-ttl">K map calculator</p></div><span class="pill" data-badge>Ready</span></div>
+  <div class="inrow" style="gap:18px">
+    <div><p class="grp">Variables</p><div class="seg">{[2, 3, 4, 5].map((n) => <button type="button" class="tb" data-n={n}>{n}</button>)}</div></div>
+    <div><p class="grp">Group the</p><div class="seg"><button type="button" class="tb" data-kind="sop">1s (SOP)</button><button type="button" class="tb" data-kind="pos">0s (POS)</button></div></div>
+  </div>
+  <div class="inrow" style="margin-top:10px">
+    <label style="flex:2 1 240px"><span class="grp" style="display:block">Minterms Σm</span><input class="inp sm" data-m type="text" style="width:100%" autocomplete="off" /></label>
+    <label style="flex:1 1 160px"><span class="grp" style="display:block">Don't cares d</span><input class="inp sm" data-d type="text" style="width:100%" autocomplete="off" /></label>
+  </div>
+  <div class="inrow" style="margin-top:10px">
+    <input class="inp sm" data-e type="text" placeholder="Or fill from an expression, for example A′C + BD" autocomplete="off" spellcheck="false" />
+    <button type="button" class="tb" data-fill>Fill map</button>
+  </div>
+  <p class="err" data-err role="alert"></p>
+  <div class="card2" style="margin-top:12px">
+    <p class="grp">Click a cell to cycle 0, 1, X <span style="text-transform:none">(X is a don't care)</span></p>
+    <svg data-map role="img" aria-label="Karnaugh map" style="width:100%;height:auto;display:block;margin-top:6px"></svg>
+    <div class="opts" style="margin-top:6px">
+      <label class="chk"><input type="checkbox" data-idx checked /> Cell numbers</label>
+      <label class="chk"><input type="checkbox" data-grp checked /> Show groups</label>
+    </div>
+  </div>
+  <div class="cards">
+    <div class="card2"><button type="button" class="tb copy" data-copy>Copy</button><p class="grp" data-rtitle>Simplified expression</p><p class="res" data-res></p><p class="meta" data-rmeta></p><p class="meta" data-other></p></div>
+    <div class="card2"><p class="grp">Groups</p><div data-groups></div></div>
+  </div>
+  <div class="btns">
+    <button type="button" class="tb" data-clear>Clear</button>
+    <button type="button" class="tb" data-inv>Invert</button>
+    <button type="button" class="tb" data-share>Copy link</button>
+    <button type="button" class="tb" data-svg>Download map (SVG)</button>
+    <a class="tb" data-to-calc href="/tools/boolean-algebra-calculator/">See the working</a>
+    <a class="tb" data-to-tt href="/tools/truth-table-generator/">Truth table</a>
+  </div>
+  <p class="note">Rows and columns follow Gray code order (00, 01, 11, 10), so neighbouring cells differ in one variable and the edges wrap around. Five variables use two 4 variable maps, one for A = 0 and one for A = 1; a group may sit in the same place on both.</p>
+</section>
+
+<script>
+  import { minimise, kmapLayout, groupRects, htmlForm, dashes, parseList, truthTable, BoolError } from '../../sim/boolean.js';
+  const COLORS = ['#fb7185', '#22d3ee', '#fbbf24', '#a78bfa', '#34d399', '#f472b6', '#60a5fa', '#fb923c', '#a3e635', '#e879f9'];
+  const DEF: Record<number, number[]> = { 2: [1, 2, 3], 3: [0, 2, 4, 5, 6], 4: [0, 2, 5, 7, 8, 10, 13, 15], 5: [0, 2, 5, 7, 8, 10, 13, 15, 16, 18, 21, 23, 24, 26, 29, 31] };
+
+  document.querySelectorAll<HTMLElement>('[data-km-tool]').forEach((root) => {
+    const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector(s) as unknown as T;
+    const svg = $<SVGSVGElement>('[data-map]'), err = $('[data-err]'), badge = $('[data-badge]');
+    const mIn = $<HTMLInputElement>('[data-m]'), dIn = $<HTMLInputElement>('[data-d]'), eIn = $<HTMLInputElement>('[data-e]');
+    const st = { n: 4, kind: 'sop', vars: 'ABCDE', cells: [] as number[] }; // cell value 0, 1 or 2 (don't care)
+    let R: any = null;
+
+    const V = () => st.vars.slice(0, st.n).split('');
+    const setCells = (ones: number[], dcs: number[] = []) => { st.cells = Array.from({ length: 1 << st.n }, (_, k) => (dcs.includes(k) ? 2 : ones.includes(k) ? 1 : 0)); };
+    const ones = () => st.cells.flatMap((v, k) => (v === 1 ? [k] : []));
+    const dcs = () => st.cells.flatMap((v, k) => (v === 2 ? [k] : []));
+    const writeLists = () => { mIn.value = ones().join(', '); dIn.value = dcs().join(', '); };
+
+    function sync() {
+      root.querySelectorAll<HTMLElement>('[data-n]').forEach((b) => b.classList.toggle('on', +b.dataset.n! === st.n));
+      root.querySelectorAll<HTMLElement>('[data-kind]').forEach((b) => b.classList.toggle('on', b.dataset.kind === st.kind));
+    }
+
+    function solve(push = true) {
+      sync();
+      R = minimise(st.n, ones(), dcs(), V());
+      drawMap(); drawResult();
+      badge.textContent = `${st.n} variables · ${ones().length} ones`; badge.className = 'pill';
+      if (push) save();
+    }
+
+    function drawMap() {
+      const L = kmapLayout(st.n), v = V(), cs = 62, lx = 74, ty = 66, gap = 40;
+      const showIdx = $<HTMLInputElement>('[data-idx]').checked, showG = $<HTMLInputElement>('[data-grp]').checked;
+      const off = L.maps === 2 ? 1 : 0, rowVars = v.slice(off, off + L.rb).join(''), colVars = v.slice(off + L.rb).join('');
+      const mw = lx + L.cols.length * cs, W = L.maps * mw + (L.maps - 1) * gap + 10, H = ty + L.rows.length * cs + 10 + (L.maps === 2 ? 26 : 0);
+      const code = (c: number, w: number) => c.toString(2).padStart(w, '0');
+      const t = (x: number, y: number, s: string, o = '') => `<text x="${x}" y="${y}" ${o}>${s}</text>`;
+      let h = `<style>text{font-family:IBM Plex Mono,monospace;fill:#cbd5e1;font-size:14px}.v{font-size:24px;font-weight:600;text-anchor:middle;fill:#e2e8f0}.v1{fill:#fb7185}.vx{fill:#fbbf24}.i{font-size:11px;fill:#64748b}.lb{fill:#fda4af;font-weight:600}.c{cursor:pointer}.c rect{fill:#0e1828;stroke:#334155}.c:hover rect,.c:focus rect{fill:#1b2740;outline:none}</style>`;
+      h += `<rect width="${W}" height="${H}" fill="#111c2e"/>`;
+      for (let mp = 0; mp < L.maps; mp++) {
+        const ox = mp * (mw + gap), oy = L.maps === 2 ? 26 : 0;
+        if (L.maps === 2) h += t(ox + lx + (L.cols.length * cs) / 2, 18, `${v[0]} = ${mp}`, 'class="lb" text-anchor="middle"');
+        h += `<line x1="${ox + 8}" y1="${oy + 12}" x2="${ox + lx - 4}" y2="${oy + ty - 6}" stroke="#334155"/>`;
+        h += t(ox + 8, oy + ty - 10, rowVars, 'class="lb"') + t(ox + lx - 6, oy + 22, colVars, 'class="lb" text-anchor="end"');
+        L.cols.forEach((c, j) => (h += t(ox + lx + j * cs + cs / 2, oy + ty - 12, code(c, L.cb), 'text-anchor="middle"')));
+        L.rows.forEach((r, i) => (h += t(ox + lx - 10, oy + ty + i * cs + cs / 2 + 5, code(r, L.rb), 'text-anchor="end"')));
+        for (let i = 0; i < L.rows.length; i++) for (let j = 0; j < L.cols.length; j++) {
+          const k = L.cell(mp, i, j), val = st.cells[k], x = ox + lx + j * cs, y = oy + ty + i * cs;
+          const s = val === 2 ? 'X' : String(val);
+          h += `<g class="c" data-k="${k}" tabindex="0" role="button" aria-label="Cell ${k}, value ${s}"><rect x="${x}" y="${y}" width="${cs}" height="${cs}"/>${showIdx ? t(x + 5, y + 14, String(k), 'class="i"') : ''}${t(x + cs / 2, y + cs / 2 + 9, s, `class="v ${val === 1 ? 'v1' : val === 2 ? 'vx' : ''}"`)}</g>`;
+        }
+      }
+      if (showG && R) {
+        const f = st.kind === 'sop' ? R.sop : R.pos;
+        f.terms.forEach((term: any, gi: number) => {
+          const col = COLORS[gi % COLORS.length], ins = 4 + (gi % 4) * 4;
+          for (const g of groupRects(term, L)) {
+            const ox = g.map * (mw + gap), oy = L.maps === 2 ? 26 : 0;
+            const x = ox + lx + g.c0 * cs + ins, y = oy + ty + g.r0 * cs + ins, w = (g.c1 - g.c0 + 1) * cs - 2 * ins, hh = (g.r1 - g.r0 + 1) * cs - 2 * ins;
+            h += `<rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="14" fill="${col}" fill-opacity=".10" stroke="${col}" stroke-width="3" pointer-events="none"/>`;
+          }
+        });
+      }
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      svg.style.maxWidth = `${W * 1.25}px`;
+      svg.innerHTML = h;
+      svg.querySelectorAll<SVGGElement>('.c').forEach((g) => {
+        const hit = () => { const k = +g.dataset.k!; st.cells[k] = (st.cells[k] + 1) % 3; writeLists(); solve(); (svg.querySelector(`[data-k="${k}"]`) as SVGGElement | null)?.focus(); };
+        g.addEventListener('click', hit);
+        g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); hit(); } });
+      });
+    }
+
+    function drawResult() {
+      const pos = st.kind === 'pos', f = pos ? R.pos : R.sop, o = pos ? R.sop : R.pos, v = V(), k = pos ? 'pos' : 'sop';
+      $('[data-rtitle]').textContent = pos ? 'Minimal POS from the 0s' : 'Minimal SOP from the 1s';
+      $('[data-res]').innerHTML = `F = ${htmlForm(f.terms, v, k)}`;
+      $('[data-rmeta]').textContent = `${f.terms.length} group${f.terms.length === 1 ? '' : 's'}, ${f.literals} literal${f.literals === 1 ? '' : 's'}`;
+      $('[data-other]').innerHTML = `${pos ? 'SOP' : 'POS'} for comparison: F = ${htmlForm(o.terms, v, pos ? 'sop' : 'pos')}`;
+      $<HTMLButtonElement>('[data-copy]').dataset.t = `F = ${f.ascii}`;
+      const ess = new Set(f.essential.map((t: any) => `${t.v}|${t.m}`));
+      $('[data-groups]').innerHTML = f.terms.length ? f.terms.map((t: any, i: number) => {
+        const size = t.cov.length;
+        return `<p class="meta" style="display:flex;gap:10px;align-items:baseline"><span style="flex:0 0 14px;height:14px;border-radius:4px;border:3px solid ${COLORS[i % COLORS.length]}"></span><span><b class="res sm" style="font-weight:600">${htmlForm([t], v, k)}</b> · ${size} cell${size === 1 ? '' : 's'} (${t.cov.join(', ')}) · ${dashes(t, st.n)}${ess.has(`${t.v}|${t.m}`) ? ' · essential' : ''}</span></p>`;
+      }).join('') : `<p class="meta">No ${pos ? '0s' : '1s'} to group. F = ${pos ? '1' : '0'}.</p>`;
+      const vs = v.join('');
+      $<HTMLAnchorElement>('[data-to-calc]').href = `/tools/boolean-algebra-calculator/#n=${st.n}&m=${ones().join(',')}${dcs().length ? `&d=${dcs().join(',')}` : ''}`;
+      $<HTMLAnchorElement>('[data-to-tt]').href = `/tools/truth-table-generator/#e=${encodeURIComponent(R.sop.ascii)}`;
+      $<HTMLAnchorElement>('[data-to-tt]').hidden = vs !== 'ABCDE'.slice(0, st.n) || !ones().length;
+    }
+
+    function readLists() {
+      err.textContent = '';
+      try {
+        const m = parseList(mIn.value, 1 << st.n), d = parseList(dIn.value, 1 << st.n);
+        const both = m.filter((x) => d.includes(x));
+        if (both.length) throw new BoolError(`${both.join(', ')} cannot be both a minterm and a don't care`);
+        setCells(m, d); solve();
+      } catch (e: any) { err.textContent = e.message; badge.textContent = 'Check input'; badge.className = 'pill warn'; }
+    }
+
+    function fill() {
+      err.textContent = '';
+      try {
+        const tt = truthTable([eIn.value]);
+        if (tt.n < 2 || tt.n > 5) throw new BoolError(`K maps here take 2 to 5 variables (this expression has ${tt.n})`);
+        st.n = tt.n; st.vars = tt.vars.join('').padEnd(5, 'VWXYZ');
+        setCells(tt.outputs[0].minterms); writeLists(); solve();
+      } catch (e: any) { err.textContent = e.message; }
+    }
+
+    function save() {
+      const h = new URLSearchParams({ n: String(st.n), m: ones().join(',') });
+      if (dcs().length) h.set('d', dcs().join(','));
+      if (st.kind === 'pos') h.set('k', 'pos');
+      if (st.vars.slice(0, st.n) !== 'ABCDE'.slice(0, st.n)) h.set('v', st.vars.slice(0, st.n));
+      history.replaceState(null, '', `#${h.toString()}`);
+    }
+    function load() {
+      const h = new URLSearchParams(location.hash.slice(1));
+      const n = +(h.get('n') || 4);
+      st.n = n >= 2 && n <= 5 ? n : 4;
+      st.kind = h.get('k') === 'pos' ? 'pos' : 'sop';
+      const vv = (h.get('v') || '').toUpperCase().replace(/[^A-Z]/g, '');
+      st.vars = vv.length === st.n ? vv.padEnd(5, 'VWXYZ') : 'ABCDE';
+      try { setCells(h.has('m') ? parseList(h.get('m')!, 1 << st.n) : DEF[st.n], h.has('d') ? parseList(h.get('d')!, 1 << st.n) : []); }
+      catch { setCells(DEF[st.n]); }
+      writeLists();
+    }
+
+    root.querySelectorAll<HTMLElement>('[data-n]').forEach((b) => b.addEventListener('click', () => { st.n = +b.dataset.n!; st.vars = 'ABCDE'; setCells(DEF[st.n]); writeLists(); err.textContent = ''; solve(); }));
+    root.querySelectorAll<HTMLElement>('[data-kind]').forEach((b) => b.addEventListener('click', () => { st.kind = b.dataset.kind!; solve(); }));
+    let deb = 0;
+    [mIn, dIn].forEach((el) => el.addEventListener('input', () => { clearTimeout(deb); deb = window.setTimeout(readLists, 400); }));
+    $('[data-fill]').addEventListener('click', fill);
+    eIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') fill(); });
+    root.querySelectorAll<HTMLInputElement>('.opts input').forEach((c) => c.addEventListener('change', () => drawMap()));
+    $('[data-clear]').addEventListener('click', () => { setCells([]); writeLists(); solve(); });
+    $('[data-inv]').addEventListener('click', () => { st.cells = st.cells.map((x) => (x === 2 ? 2 : 1 - x)); writeLists(); solve(); });
+    $('[data-copy]').addEventListener('click', (e) => { const b = e.currentTarget as HTMLElement; navigator.clipboard?.writeText(b.dataset.t || ''); b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy'), 1200); });
+    $('[data-share]').addEventListener('click', (e) => { save(); navigator.clipboard?.writeText(location.href); const b = e.currentTarget as HTMLElement; b.textContent = 'Link copied'; setTimeout(() => (b.textContent = 'Copy link'), 1400); });
+    $('[data-svg]').addEventListener('click', () => {
+      const s = svg.outerHTML.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([s], { type: 'image/svg+xml' })); a.download = `k-map-${st.n}-variables.svg`; a.click();
+    });
+    addEventListener('hashchange', () => { load(); solve(false); });
+
+    load(); solve(false);
+  });
+</script>

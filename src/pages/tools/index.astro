@@ -1,0 +1,69 @@
+---
+import Base from '../../layouts/Base.astro';
+import { SITE } from '../../data/site';
+import { TOOLS, LABS } from '../../data/tools';
+import { liveArticles, articleUrl } from '../../lib/content';
+const live = new Set((await liveArticles()).map(articleUrl));
+const labs = LABS.filter((l) => live.has(l.href));
+const abs = (p: string) => new URL(p, SITE.url).href;
+const schema = [
+  { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Free Electronics Tools', url: abs('/tools/'), description: 'Free electronics tools for students and engineers.' },
+  { '@context': 'https://schema.org', '@type': 'ItemList', itemListElement: TOOLS.map((t, i) => ({ '@type': 'ListItem', position: i + 1, name: t.name, url: abs(`/tools/${t.slug}/`) })) },
+];
+---
+<Base title={`Free Electronics Tools: Simulators and Solvers | ${SITE.name}`} description="Free electronics tools that run in your browser: a truth table generator, Boolean algebra calculator, K map calculator and live circuit simulators. No signup." schema={schema}>
+  <div class="wrap hub">
+    <nav aria-label="Breadcrumb" class="crumbs"><a href="/">Home</a><span>›</span><span>Free Tools</span></nav>
+    <p class="eyebrow" style="color:var(--red-dark)">Free · No signup · Runs in your browser</p>
+    <h1>Free Electronics Tools</h1>
+    <p class="lead">Solvers and simulators built for students and working engineers. Each tool shows its working, so you learn the method and not just the answer.</p>
+
+    <h2>Digital logic solvers</h2>
+    <div class="grid">
+      {TOOLS.map((t) => (
+        <a href={`/tools/${t.slug}/`} class="card">
+          <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={t.icon} /></svg></span>
+          <b>{t.name}{t.isNew && <em>New</em>}</b>
+          <span>{t.blurb}</span>
+        </a>
+      ))}
+    </div>
+
+    <h2>Circuit simulators</h2>
+    <p class="sub">Each simulator lives inside the lesson that explains it, so the theory and the live circuit sit on one page.</p>
+    <div class="grid">
+      {labs.map((l) => (
+        <a href={l.href} class="card lab">
+          <b>{l.name}</b><span>{l.blurb}</span><span class="go">Open the lab →</span>
+        </a>
+      ))}
+    </div>
+
+    <div class="prose about">
+      <h2>How these tools are built</h2>
+      <p>Every tool on this page runs entirely in your browser. Nothing you type is sent to a server, there is no account to create and nothing to install, so they work on a college lab PC or a phone just as well as at home.</p>
+      <p>The logic solvers share one engine. It reads your expression, builds the truth table, and simplifies with the Quine McCluskey method and an exact search for the smallest cover. Before the site is published, that engine is tested on hundreds of random functions and on every possible three variable function, and the results are compared with an exhaustive search. The simulators go through the same kind of test against textbook equations. If a check fails, the site does not build.</p>
+      <p>The tools link to each other. A truth table opens on a K map in one click, and a K map opens in the Boolean algebra calculator with its full working. Use whichever view makes the idea click for you. For component values such as resistor colour codes, 555 timers or LED resistors, our sister site <a href="https://zentacalculator.com/">ZentaCalculator</a> has a large set of engineering calculators.</p>
+    </div>
+  </div>
+</Base>
+<style>
+  .hub { max-width: 1080px; padding-top: 22px; padding-bottom: 48px; }
+  .crumbs { font-size: 14px; color: var(--faint); display: flex; gap: 8px; margin-bottom: 18px; }
+  .crumbs a { color: var(--muted); }
+  h1 { font-size: 42px; margin: 0 0 10px; }
+  .lead { font-size: 19px; color: var(--muted); max-width: 760px; margin: 0 0 8px; }
+  h2 { font-size: 26px; margin: 40px 0 14px; }
+  .sub { color: var(--muted); margin: -6px 0 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .card { display: flex; flex-direction: column; gap: 8px; padding: 20px; border: 1px solid var(--line); border-radius: 16px; text-decoration: none; color: var(--text); background: #fff; }
+  .card:hover { border-color: var(--red); box-shadow: 0 8px 24px rgba(15, 23, 42, .06); }
+  .card b { color: var(--ink); font-size: 18px; display: flex; gap: 8px; align-items: center; }
+  .card em { font-style: normal; font-size: 11px; font-weight: 700; color: #fff; background: var(--red); border-radius: 999px; padding: 2px 8px; }
+  .card span { font-size: 15px; color: var(--muted); }
+  .card .go { color: var(--red-dark); font-weight: 600; margin-top: auto; }
+  .lab { background: var(--paper); }
+  .ic { width: 40px; height: 40px; border-radius: 12px; background: var(--red); display: inline-flex; align-items: center; justify-content: center; }
+  .about { max-width: 780px; margin-top: 12px; }
+  @media (max-width: 700px) { h1 { font-size: 32px; } }
+</style>

@@ -1,0 +1,72 @@
+---
+// Page shell for every free tool: breadcrumb, H1, the tool itself, then the guide text, FAQ, references and related tools.
+import Base from './Base.astro';
+import { SITE, AUTHORS } from '../data/site';
+import { TOOLS } from '../data/tools';
+interface Props { slug: string; title: string; description: string; h1: string; lead: string; updated: string; faq: { q: string; a: string }[] }
+const { slug, title, description, h1, lead, updated, faq } = Astro.props;
+const abs = (p: string) => new URL(p, SITE.url).href;
+const url = `/tools/${slug}/`;
+const au = AUTHORS['santaji-gadepatil'];
+const tool = TOOLS.find((t) => t.slug === slug)!;
+const others = TOOLS.filter((t) => t.slug !== slug);
+const date = new Date(`${updated}T06:00:00+05:30`);
+const fmt = date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+const schema = [
+  { '@context': 'https://schema.org', '@type': 'WebApplication', name: tool.name, url: abs(url), description, applicationCategory: 'EducationalApplication', operatingSystem: 'Any (runs in the browser)',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, isAccessibleForFree: true, inLanguage: 'en', dateModified: date.toISOString(),
+    author: { '@type': 'Person', name: au.name, url: abs(`/author/${au.slug}/`) }, publisher: { '@type': 'Organization', name: SITE.name, url: SITE.url } },
+  { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: abs('/') },
+    { '@type': 'ListItem', position: 2, name: 'Free Tools', item: abs('/tools/') },
+    { '@type': 'ListItem', position: 3, name: tool.name, item: abs(url) } ] },
+  { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) },
+];
+---
+<Base title={title} description={description} schema={schema}>
+  <div class="wrap tl">
+    <nav aria-label="Breadcrumb" class="crumbs"><a href="/">Home</a><span>›</span><a href="/tools/">Free Tools</a><span>›</span><span>{tool.name}</span></nav>
+    <div data-pagefind-body>
+      <p class="eyebrow" style="color:var(--red-dark)">Free tool · No signup · Runs in your browser</p>
+      <h1>{h1}</h1>
+      <p class="lead">{lead}</p>
+      <p class="by">By <a href={`/author/${au.slug}/`}>{au.name}</a> · Updated {fmt}</p>
+      <slot name="tool" />
+      <div class="prose" data-tool-body>
+        <slot />
+        <h2>Frequently asked questions</h2>
+        {faq.map((f) => (<><h3>{f.q}</h3><p>{f.a}</p></>))}
+      </div>
+    </div>
+    <aside class="more" data-pagefind-ignore>
+      <p class="eyebrow">More free tools</p>
+      <div class="grid">
+        {others.map((t) => (
+          <a href={`/tools/${t.slug}/`} class="tcard">
+            <span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={t.icon} /></svg></span>
+            <b>{t.name}</b><span>{t.blurb}</span>
+          </a>
+        ))}
+        <a href="/tools/" class="tcard all"><b>All free tools →</b><span>Simulators, solvers and more as we build them.</span></a>
+      </div>
+    </aside>
+  </div>
+</Base>
+<style>
+  .tl { max-width: 980px; padding-top: 22px; padding-bottom: 40px; }
+  .crumbs { font-size: 14px; color: var(--faint); display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+  .crumbs a { color: var(--muted); }
+  h1 { font-size: 40px; line-height: 1.15; margin: 0 0 10px; }
+  .lead { font-size: 19px; color: var(--muted); margin: 0 0 8px; max-width: 760px; }
+  .by { font-size: 14px; color: var(--faint); margin: 0 0 18px; }
+  .prose { max-width: 780px; }
+  .more { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 28px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+  .tcard { display: flex; flex-direction: column; gap: 6px; padding: 18px; border: 1px solid var(--line); border-radius: 14px; text-decoration: none; color: var(--text); }
+  .tcard:hover { border-color: var(--red); }
+  .tcard b { color: var(--ink); }
+  .tcard span:last-child { font-size: 14px; color: var(--muted); }
+  .tcard.all { background: var(--paper); justify-content: center; }
+  .ic { width: 36px; height: 36px; border-radius: 10px; background: var(--red); display: inline-flex; align-items: center; justify-content: center; }
+  @media (max-width: 700px) { h1 { font-size: 30px; } .lead { font-size: 17px; } }
+</style>

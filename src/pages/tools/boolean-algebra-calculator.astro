@@ -1,0 +1,48 @@
+---
+import ToolLayout from '../../layouts/ToolLayout.astro';
+import BoolCalcTool from '../../components/tools/BoolCalcTool.astro';
+const faq = [
+  { q: 'Is the simplified answer always the smallest possible?', a: 'For two level SOP and POS forms, yes. The calculator searches every cover of the prime implicant chart and keeps the one with the fewest terms, then the fewest literals. If a huge 8 variable function ever makes that search too long, the result is marked near minimum instead of being passed off as exact.' },
+  { q: 'Why does my textbook give a different answer?', a: 'Many functions have more than one minimal answer with the same cost. AB + A′C + BC and AB + A′C are equal, for example, and some functions have two covers of equal size. Paste the textbook answer into the equivalence box to confirm both are correct.' },
+  { q: 'What is the difference between SOP and POS?', a: 'SOP is an OR of AND terms and is built from the 1s of the truth table. POS is an AND of OR terms and is built from the 0s. They describe the same function, but one is often cheaper in gates than the other.' },
+  { q: 'How do don’t care conditions help?', a: 'A don’t care is a row that never happens or whose output does not matter. The calculator treats each one as a 1 or a 0, whichever makes the groups larger, so the answer gets shorter.' },
+];
+---
+<ToolLayout
+  slug="boolean-algebra-calculator"
+  title="Boolean Algebra Calculator With Steps (SOP and POS) | ZentaCircuits"
+  description="Free Boolean algebra calculator. Simplify any expression or minterm list to its minimal SOP and POS, with Quine McCluskey steps, NAND and NOR forms and gate counts."
+  h1="Boolean Algebra Calculator"
+  lead="Simplify a Boolean expression or a minterm list to its minimal sum of products and product of sums, and see every step of the working."
+  updated="2026-12-03"
+  faq={faq}
+>
+  <BoolCalcTool slot="tool" />
+
+  <h2>What this calculator gives you</h2>
+  <p>Type an expression, or switch to <b>From minterms</b> and paste a list such as Σm(0, 2, 5, 7) with optional don't cares. The calculator returns the minimal SOP, the minimal POS, both canonical forms, a NAND only and a NOR only version, and a cost table that compares terms, literals and gates for each form. Under that sits the full Quine McCluskey working, so you can follow how the answer was reached and copy the method into an exam answer.</p>
+  <p>Every result is checked against the original function on all input rows before it appears. If the shown answer ever disagreed with your input, you would see an error instead of a wrong answer. That check matters, because a simplifier that drops a prime gives an answer that looks neat and is wrong.</p>
+
+  <h2>Worked example: AB + AB′ + A′B</h2>
+  <p>This is the default example, and it is a classic first exercise. By the laws of Boolean algebra you would write AB + AB′ = A(B + B′) = A, then A + A′B = A + B. The calculator reaches the same result by a route that never needs a clever guess:</p>
+  <ol>
+    <li>Find the minterms. A′B is row 01, AB′ is row 10 and AB is row 11, so F = Σm(1, 2, 3).</li>
+    <li>Group them by the number of 1s. Row 1 (01) and row 2 (10) have one 1 each; row 3 (11) has two.</li>
+    <li>Combine terms in neighbouring groups that differ in exactly one bit. 01 and 11 differ in A, giving the pattern -1, which is B. 10 and 11 differ in B, giving 1-, which is A.</li>
+    <li>Nothing else combines, so A and B are the prime implicants. Each covers a minterm the other does not, so both are essential and F = A + B.</li>
+  </ol>
+  <p>You can see this as an <a href="/digital/or-gate-digital-electronics/">OR gate</a>: the three AND terms and their OR collapse into one two input gate. The cost table makes the saving plain. The canonical form needs 6 literals and 6 gates once you count the inverters; the minimal form needs 2 literals and 1 gate.</p>
+
+  <h2>How the Quine McCluskey method works</h2>
+  <p>W. V. Quine described the method in 1952 in The American Mathematical Monthly, and Edward McCluskey turned it into a tabular procedure in the Bell System Technical Journal in 1956. The <a href="https://en.wikipedia.org/wiki/Quine%E2%80%93McCluskey_algorithm">Quine McCluskey algorithm</a> has two stages, and the working panel shows both.</p>
+  <p><b>Stage one finds the prime implicants.</b> Each round of the grouping table merges pairs of terms that differ in one bit and marks them combined. A term that never merges is prime: it cannot grow any larger. Round 1 holds single cells, round 2 pairs, round 3 quads, and so on.</p>
+  <p><b>Stage two picks the cheapest set of primes.</b> The prime implicant chart puts primes in rows and minterms in columns. A column with a single X makes that row essential, because no other prime covers that minterm. After the essentials are taken, whatever is left is a covering problem. Textbooks solve it with <a href="https://en.wikipedia.org/wiki/Petrick%27s_method">Petrick's method</a>; this calculator runs an exact branch and bound search that finds the same minimum. Chosen rows carry a tick and essential rows are shaded green.</p>
+  <p>The method is mechanical, which is why it works well beyond the four variables where a <a href="/tools/k-map-calculator/">K map</a> stays comfortable. The calculator accepts up to 8 variables.</p>
+
+  <h2>SOP or POS: which one should you build?</h2>
+  <p>Switch the working to <b>For POS</b> and the same steps run on the 0s of the function. Each group of 0s becomes an OR term with the variables complemented, and the terms are ANDed. Neither form is always smaller. A function with few 1s usually has a short SOP; one with few 0s usually has a short POS. The cost table lets you compare them directly instead of guessing.</p>
+  <p>If you are wiring a circuit from one chip type, look at the NAND only and NOR only lines. A minimal SOP maps straight onto two levels of <a href="/digital/nand-gate/">NAND gates</a>, and a minimal POS onto two levels of NOR gates. Where a single complemented input is needed, the tool writes (X·X)′, a NAND with its inputs tied together acting as an inverter.</p>
+
+  <h2>Using it to check your homework</h2>
+  <p>Simplify by hand first, then paste your answer into <b>Check equivalence</b>. If it says equivalent, your answer is correct even when it looks different from the one shown, because many functions have several minimal answers of equal cost. If it says not equivalent, the rows listed are inputs where your circuit would give the wrong output. Open those rows in the <a href="/tools/truth-table-generator/">truth table generator</a> to find the slip. For the algebra rules themselves, our <a href="/digital/de-morgans-law/">De Morgan's law</a> guide is the best place to start.</p>
+</ToolLayout>

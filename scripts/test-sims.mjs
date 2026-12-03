@@ -298,3 +298,103 @@ console.log('\nSimulator tests: all passed.');
   console.log(`${bad ? 'FAIL' : 'PASS'}  number formatter: ${cases.length} cases`);
   if (bad) { console.error('Simulator tests failed.'); process.exit(1); }
 }
+
+// Boolean engine behind the free tools (truth table generator, Boolean algebra calculator, K map calculator).
+{
+  const B = await import('../src/sim/boolean.js');
+  let bad = 0;
+  const check = (ok, msg) => { if (!ok) { bad++; console.log(`FAIL  ${msg}`); } };
+  // Parser: each expression against a JS reference over every input combination.
+  const ref = [
+    ["AB + C'", (a, b, c) => (a & b) | (1 - c)],
+    ['A·(B+C)', (a, b, c) => a & (b | c)],
+    ['~(A+B) + C', (a, b, c) => (1 - (a | b)) | c],
+    ['A xor B xor C', (a, b, c) => a ^ b ^ c],
+    ["(A+B)'(C+A)", (a, b, c) => (1 - (a | b)) & (c | a)],
+    ['A NAND B NAND C', (a, b, c) => 1 - ((1 - (a & b)) & c)],
+    ['a and not b or c', (a, b, c) => (a & (1 - b)) | c],
+    ["A''B", (a, b) => a & b],
+    ['!A && B || C', (a, b, c) => ((1 - a) & b) | c],
+    ['A ⊕ B·C', (a, b, c) => a ^ (b & c)],
+    ['A + B ⊕ C', (a, b, c) => a | (b ^ c)],
+    ['A XNOR B', (a, b) => 1 - (a ^ b)],
+    ['A NOR B + C', (a, b, c) => (1 - (a | b)) | c],
+    ['1 + 0A', () => 1],
+  ];
+  for (const [e, f] of ref) {
+    const ast = B.parse(e), vs = [...B.varsOf(ast)].sort();
+    for (let k = 0; k < 1 << vs.length; k++) {
+      const bits = B.bitsOf(k, vs.length), env = {}; vs.forEach((v, i) => (env[v] = bits[i]));
+      if (B.evalAst(ast, env) !== f(...bits)) { check(false, `parse "${e}" row ${k}`); break; }
+      if (B.evalAst(B.parse(B.show(ast)), env) !== f(...bits)) { check(false, `print and reparse "${e}" -> "${B.show(ast)}"`); break; }
+    }
+  }
+  for (const e of ['', 'A +', '(A + B', 'A + B)', 'A ? B', '+A']) { let threw = false; try { B.parse(e); } catch (x) { threw = x instanceof B.BoolError; } check(threw, `parse error expected for "${e}"`); }
+  check(B.truthTable(['A·B + C']).outputs[0].minterms.join() === '1,3,5,6,7', 'truth table minterms of AB + C');
+  check(B.truthTable(['A(B+C)'], { showSteps: true }).cols.map((c) => c.label).join('|') === 'B + C', 'step columns');
+  check(B.parseList('0, 2-4,9', 16).join() === '0,2,3,4,9', 'minterm list with ranges');
+
+  // Textbook results (fewest terms, then fewest literals).
+  const book = [
+    [4, [4, 8, 10, 11, 12, 15], [9, 14], 'AB′ + AC + BC′D′', 7],
+    [4, [0, 1, 2, 5, 6, 7, 8, 9, 10, 14], [], null, 7],
+    [3, [0, 1, 2, 5, 6, 7], [], null, 6],
+    [4, [0, 2, 5, 7, 8, 10, 13, 15], [], 'BD + B′D′', 4],
+    [3, [1, 2, 4, 7], [], null, 12],
+    [2, [0, 1, 2, 3], [], '1', 0],
+    [3, [], [], '0', 0],
+  ];
+  for (const [n, on, dc, want, lits] of book) {
+    const r = B.minimise(n, on, dc);
+    if (want) check(r.sop.text === want, `SOP of Σm(${on}) d(${dc}): got ${r.sop.text}, expected ${want}`);
+    check(r.sop.literals === lits, `literal count of Σm(${on}): got ${r.sop.literals}, expected ${lits}`);
+  }
+
+  // Random functions: SOP, POS, NAND only and NOR only forms must reproduce the function (don't cares free).
+  let seed = 12345; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  let nf = 0;
+  for (let n = 2; n <= 6; n++) for (let trial = 0; trial < 120; trial++) {
+    const N = 1 << n, on = [], dc = [];
+    for (let k = 0; k < N; k++) { const r = rnd(); if (r < 0.4) on.push(k); else if (r < 0.5) dc.push(k); }
+    const r = B.minimise(n, on, dc), vars = r.vars;
+    const forms = [r.sop.ascii, r.pos.ascii, B.nandForm(r.sop.terms, vars), B.norForm(r.pos.terms, vars)];
+    for (const f of forms) {
+      const tt = B.truthTable([f], { vars });
+      const ok = on.every((k) => tt.outputs[0].values[k] === 1) && r.zeros.every((k) => tt.outputs[0].values[k] === 0);
+      if (!ok) { check(false, `n=${n} Σm(${on}) d(${dc}) form ${f}`); break; }
+    }
+    nf++;
+  }
+  // Minimality: every 3 variable function, with and without don't cares, against an exhaustive search over prime implicant subsets.
+  let nm = 0;
+  for (let f = 0; f < 256; f++) for (const dmask of [0, 0b10000001, 0b00100100]) {
+    const on = [], dc = [];
+    for (let k = 0; k < 8; k++) { if (dmask >> k & 1) dc.push(k); else if (f >> k & 1) on.push(k); }
+    const r = B.minimise(3, on, dc), P = r.sop.primes;
+    let best = Infinity;
+    for (let s = 0; s < 1 << P.length; s++) {
+      const pick = P.filter((_, i) => s >> i & 1);
+      if (!on.every((x) => pick.some((p) => p.cov.includes(x)))) continue;
+      best = Math.min(best, pick.length * 1000 + pick.reduce((a, p) => a + B.literalsOf(p, 3), 0));
+    }
+    const got = r.sop.terms.length * 1000 + r.sop.literals;
+    if (!on.length) best = 0;
+    if (got !== best) { check(false, `not minimal: Σm(${on}) d(${dc}) got ${r.sop.text}`); }
+    nm++;
+  }
+  // K map rectangles cover exactly the cells of each implicant, including wrap around and 5 variable maps.
+  let nk = 0;
+  for (let n = 2; n <= 5; n++) {
+    const L = B.kmapLayout(n), on = []; for (let k = 0; k < 1 << n; k++) if (rnd() < 0.5) on.push(k);
+    for (const p of B.primeImplicants(n, on).primes) {
+      const cells = new Set();
+      for (const R of B.groupRects(p, L)) for (let r = R.r0; r <= R.r1; r++) for (let c = R.c0; c <= R.c1; c++) cells.add(L.cell(R.map, r, c));
+      check([...cells].sort((a, b) => a - b).join() === p.cov.join(), `K map rectangles n=${n} term ${B.dashes(p, n)}`);
+      nk++;
+    }
+  }
+  const eq = B.equivalent("(A+B)'", "A'B'"), ne = B.equivalent('A+B', 'A^B');
+  check(eq.equal && !ne.equal && ne.diff.join() === '3', "De Morgan equivalence and counterexample");
+  console.log(`${bad ? 'FAIL' : 'PASS'}  Boolean engine: ${ref.length} parser cases, ${nf} random functions, ${nm} minimality checks, ${nk} K map groups`);
+  if (bad) { console.error('Boolean engine tests failed.'); process.exit(1); }
+}

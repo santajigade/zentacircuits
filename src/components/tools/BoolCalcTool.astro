@@ -1,0 +1,205 @@
+---
+// Boolean algebra calculator: minimal SOP and POS by Quine McCluskey with an exact minimum cover, with full working.
+import '../../styles/tool.css';
+const keys = ['A', 'B', 'C', 'D', '′', '·', '+', '⊕', '(', ')'];
+const examples = ["AB + AB' + A'B", "A'B'C + A'BC + AB'C + ABC", '(A + B)(A + C)', "AB + A'C + BC", 'A ⊕ B ⊕ C'];
+---
+<section class="tool" data-bc-tool data-pagefind-ignore aria-label="Boolean algebra calculator">
+  <div class="t-top"><div><p class="t-kick">Free tool</p><p class="t-ttl">Boolean algebra calculator</p></div><span class="pill" data-badge>Ready</span></div>
+  <div class="seg" role="tablist" style="margin-bottom:12px">
+    <button type="button" class="tb" data-mode="expr">From an expression</button>
+    <button type="button" class="tb" data-mode="list">From minterms</button>
+  </div>
+  <div data-show="expr">
+    <label class="grp" for="bc-in">Boolean expression</label>
+    <div class="inrow">
+      <input id="bc-in" class="inp" data-in type="text" value="AB + AB' + A'B" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+      <button type="button" class="tb go" data-go>Simplify</button>
+    </div>
+    <div class="keys">{keys.map((k) => <button type="button" data-key={k}>{k}</button>)}<button type="button" data-key="⌫" aria-label="Delete">⌫</button></div>
+    <div class="ex">Try: {examples.map((e) => <button type="button" data-ex={e}>{e}</button>)}</div>
+  </div>
+  <div data-show="list">
+    <p class="grp">Number of variables</p>
+    <div class="seg">{[2, 3, 4, 5, 6, 7, 8].map((n) => <button type="button" class="tb" data-n={n}>{n}</button>)}</div>
+    <div class="inrow" style="margin-top:10px">
+      <label style="flex:2 1 260px"><span class="grp" style="display:block">Minterms Σm (ranges like 4-7 allowed)</span><input class="inp sm" data-m type="text" value="0, 2, 5, 7, 8, 10, 13, 15" style="width:100%" /></label>
+      <label style="flex:1 1 200px"><span class="grp" style="display:block">Don't cares d</span><input class="inp sm" data-d type="text" value="" style="width:100%" /></label>
+    </div>
+  </div>
+  <p class="err" data-err role="alert"></p>
+  <div class="cards" data-cards></div>
+  <div class="card2" style="margin-top:12px">
+    <p class="grp">Cost of each form</p>
+    <div class="tblw"><table class="cmp"><thead><tr><th>Form</th><th>Terms</th><th>Literals</th><th>Gates</th><th>Gate inputs</th></tr></thead><tbody data-cost></tbody></table></div>
+    <p class="meta">Gates count inverters for complemented inputs, the first level gates and the final gate of a two level circuit.</p>
+  </div>
+  <div class="card2" style="margin-top:12px">
+    <p class="grp">Check equivalence (optional)</p>
+    <div class="inrow"><input class="inp sm" data-cmp type="text" placeholder="Compare with another expression, for example A + B" autocomplete="off" spellcheck="false" /></div>
+    <p class="meta" data-cmpout></p>
+  </div>
+  <details open class="card2" style="margin-top:12px">
+    <summary>Show the working (Quine McCluskey)</summary>
+    <div class="seg" style="margin:10px 0"><button type="button" class="tb" data-work="sop">For SOP (group the 1s)</button><button type="button" class="tb" data-work="pos">For POS (group the 0s)</button></div>
+    <div data-work-out></div>
+  </details>
+  <div class="btns">
+    <button type="button" class="tb" data-share>Copy link</button>
+    <a class="tb" data-to-tt href="/tools/truth-table-generator/">See the truth table</a>
+    <a class="tb" data-to-kmap href="/tools/k-map-calculator/">Open on a K map</a>
+  </div>
+  <p class="note">Minimal means the fewest terms first, then the fewest literals. When several answers tie, the calculator shows one of them. Every result is checked against the original function on all input rows before it is shown.</p>
+</section>
+
+<script>
+  import { truthTable, minimise, htmlForm, nandForm, norForm, dashes, sigma, pi, parseList, equivalent, literalsOf, BoolError } from '../../sim/boolean.js';
+
+  document.querySelectorAll<HTMLElement>('[data-bc-tool]').forEach((root) => {
+    const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector(s) as unknown as T;
+    const inp = $<HTMLInputElement>('[data-in]'), err = $('[data-err]'), badge = $('[data-badge]');
+    const st = { mode: 'expr', n: 4, work: 'sop' };
+    let R: any = null, srcExpr = '';
+    const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
+
+    function sync() {
+      root.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === st.mode));
+      root.querySelectorAll<HTMLElement>('[data-show]').forEach((d) => (d.hidden = d.dataset.show !== st.mode));
+      root.querySelectorAll<HTMLElement>('[data-n]').forEach((b) => b.classList.toggle('on', +b.dataset.n! === st.n));
+      root.querySelectorAll<HTMLElement>('[data-work]').forEach((b) => b.classList.toggle('on', b.dataset.work === st.work));
+    }
+
+    function run(push = true) {
+      err.textContent = ''; sync();
+      try {
+        let n: number, vars: string[], ones: number[], dcs: number[] = [];
+        if (st.mode === 'expr') {
+          srcExpr = inp.value.trim();
+          const tt = truthTable([srcExpr]);
+          n = tt.n; vars = tt.vars; ones = tt.outputs[0].minterms;
+          if (n === 0) throw new BoolError(`This expression has no variables. It is always ${tt.outputs[0].values[0]}.`);
+        } else {
+          n = st.n; vars = 'ABCDEFGH'.slice(0, n).split('');
+          ones = parseList($<HTMLInputElement>('[data-m]').value, 1 << n);
+          dcs = parseList($<HTMLInputElement>('[data-d]').value, 1 << n);
+          const both = ones.filter((x) => dcs.includes(x));
+          if (both.length) throw new BoolError(`${both.join(', ')} cannot be both a minterm and a don't care`);
+          srcExpr = '';
+        }
+        R = minimise(n, ones, dcs, vars);
+        verify(R);
+        draw();
+        badge.textContent = `${n} variables · ${ones.length} minterm${ones.length === 1 ? '' : 's'}`; badge.className = 'pill';
+        if (push) save();
+      } catch (e: any) {
+        err.textContent = e instanceof BoolError ? e.message : 'That input could not be read.';
+        badge.textContent = 'Check input'; badge.className = 'pill warn';
+      }
+    }
+
+    // Belt and braces: the shown forms must give the same output as the input on every non don't care row.
+    function verify(r: any) {
+      for (const f of [r.sop.ascii, r.pos.ascii]) {
+        const tt = truthTable([f], { vars: r.vars });
+        const ok = r.ones.every((k: number) => tt.outputs[0].values[k]) && r.zeros.every((k: number) => !tt.outputs[0].values[k]);
+        if (!ok) throw new BoolError('Internal check failed. Please report this expression to us.');
+      }
+    }
+
+    const card = (title: string, html: string, meta: string, copy?: string) =>
+      `<div class="card2">${copy ? `<button type="button" class="tb copy" data-copy="${esc(copy)}">Copy</button>` : ''}<p class="grp">${title}</p><p class="res">${html}</p>${meta}</div>`;
+
+    function draw() {
+      const r = R, v = r.vars, N = 1 << r.n;
+      const ex = (f: any) => (f.exact ? '' : ' <span class="pill warn">near minimum</span>');
+      const canon = r.n <= 4 && r.ones.length && r.ones.length < N ? `<p class="meta">Expanded: ${r.ones.map((k: number) => htmlForm([{ v: k, m: 0 }], v, 'sop')).join(' + ')}</p>` : '';
+      $('[data-cards]').innerHTML =
+        card('Minimal SOP', `F = ${htmlForm(r.sop.terms, v, 'sop')}`, `<p class="meta">${r.sop.terms.length} term${r.sop.terms.length === 1 ? '' : 's'}, ${r.sop.literals} literal${r.sop.literals === 1 ? '' : 's'}${ex(r.sop)}</p>`, `F = ${r.sop.ascii}`) +
+        card('Minimal POS', `F = ${htmlForm(r.pos.terms, v, 'pos')}`, `<p class="meta">${r.pos.terms.length} term${r.pos.terms.length === 1 ? '' : 's'}, ${r.pos.literals} literal${r.pos.literals === 1 ? '' : 's'}${ex(r.pos)}</p>`, `F = ${r.pos.ascii}`) +
+        card('Canonical forms', `<span class="res sm">F = ${sigma(r.ones)}${r.dcs.length ? ` + d(${r.dcs.join(', ')})` : ''}</span>`, `<p class="meta">F = ${pi(r.zeros)}${r.dcs.length ? ` · D(${r.dcs.join(', ')})` : ''}</p>${canon}`) +
+        card('NAND only and NOR only', `<span class="res sm">F = ${esc(nandForm(r.sop.terms, v))}</span>`, `<p class="meta">NOR only: F = ${esc(norForm(r.pos.terms, v))}</p><p class="meta">(X·X)′ is a NAND used as an inverter, (X + X)′ a NOR used as one.</p>`);
+      const row = (name: string, f: any) => `<tr><td>${name}</td><td>${f.terms.length}</td><td>${f.literals}</td><td>${f.gates.total}</td><td>${f.gates.inputs}</td></tr>`;
+      const canonLits = r.ones.length * r.n, canonGates = (r.ones.length > 1 ? r.ones.length + 1 : r.ones.length) + new Set(r.ones.flatMap((k: number) => v.filter((_: string, i: number) => !((k >> (r.n - 1 - i)) & 1)))).size;
+      $('[data-cost]').innerHTML = row('Minimal SOP', r.sop) + row('Minimal POS', r.pos) + `<tr><td>Canonical SOP (no simplifying)</td><td>${r.ones.length}</td><td>${canonLits}</td><td>${canonGates}</td><td>${canonLits + (r.ones.length > 1 ? r.ones.length : 0)}</td></tr>`;
+      root.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', () => { navigator.clipboard?.writeText(b.dataset.copy!); b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy'), 1200); }));
+      drawWork(); compare();
+      const e = srcExpr || r.sop.ascii;
+      $<HTMLAnchorElement>('[data-to-tt]').href = `/tools/truth-table-generator/#e=${encodeURIComponent(e)}`;
+      const km = $<HTMLAnchorElement>('[data-to-kmap]');
+      km.hidden = r.n < 2 || r.n > 5;
+      km.href = `/tools/k-map-calculator/#n=${r.n}&m=${r.ones.join(',')}&d=${r.dcs.join(',')}&v=${v.join('')}`;
+    }
+
+    function drawWork() {
+      const r = R, pos = st.work === 'pos', f = pos ? r.pos : r.sop, targets = pos ? r.zeros : r.ones, n = r.n, v = r.vars;
+      const kind = pos ? 'pos' : 'sop', word = pos ? 'maxterm' : 'minterm';
+      if (!targets.length) { $('[data-work-out]').innerHTML = `<p class="meta">There are no ${word}s to group, so the answer is the constant ${pos ? '1' : '0'}.</p>`; return; }
+      let h = `<p class="meta"><b>Step 1.</b> List every ${word}${r.dcs.length ? ' and don\'t care' : ''} in binary, grouped by the number of 1s. Terms in neighbouring groups that differ in one bit combine, and that bit becomes a dash. Repeat until nothing combines. Terms that never combine are prime implicants.</p>`;
+      r && f.rounds.forEach((round: any[], i: number) => {
+        if (!round.length) return;
+        h += `<p class="grp">Round ${i + 1} · terms of ${1 << i} cell${i ? 's' : ''}</p><div class="tblw" style="max-height:320px"><table class="qm"><thead><tr><th>1s</th><th>Covers</th><th>Pattern</th><th>Result</th></tr></thead><tbody>`;
+        let g = -1;
+        for (const t of round) { h += `<tr class="${t.ones !== g && g >= 0 ? 'gs' : ''}"><td>${t.ones}</td><td>${t.cov.join(', ')}</td><td>${dashes(t, n)}</td><td>${t.used ? '<span class="ok">combined</span>' : '<b>prime</b>'}</td></tr>`; g = t.ones; }
+        h += '</tbody></table></div>';
+      });
+      const chosen = new Set(f.terms.map((t: any) => `${t.v}|${t.m}`)), ess = new Set(f.essential.map((t: any) => `${t.v}|${t.m}`));
+      h += `<p class="meta" style="margin-top:14px"><b>Step 2.</b> Prime implicant chart. An X shows which ${word}s each prime implicant covers. A ${word} with a single X makes that prime implicant essential (green rows). Then the smallest set of the rest that covers what is left is chosen (✓).${r.dcs.length ? ' Don\'t cares are not columns because they need no cover.' : ''}</p>`;
+      h += `<div class="tblw" style="max-height:420px"><table class="qm"><thead><tr><th>Prime implicant</th><th>Pattern</th>${targets.map((x: number) => `<th>${x}</th>`).join('')}</tr></thead><tbody>`;
+      for (const p of f.primes) {
+        const k = `${p.v}|${p.m}`;
+        h += `<tr class="${ess.has(k) ? 'ess' : ''} ${chosen.has(k) ? 'pick' : ''}"><td>${chosen.has(k) ? '✓ ' : ''}${htmlForm([p], v, kind)}</td><td>${dashes(p, n)}</td>${targets.map((x: number) => `<td class="x">${p.cov.includes(x) ? 'X' : ''}</td>`).join('')}</tr>`;
+      }
+      h += '</tbody></table></div>';
+      const essTxt = f.essential.length ? f.essential.map((t: any) => htmlForm([t], v, kind)).join(', ') : 'none';
+      h += `<p class="meta" style="margin-top:14px"><b>Step 3.</b> Essential prime implicants: ${essTxt}. Selected cover: ${f.terms.map((t: any) => htmlForm([t], v, kind)).join(', ')} (${f.terms.reduce((s: number, t: any) => s + literalsOf(t, n), 0)} literals).</p>`;
+      h += `<p class="res" style="font-size:17px">F = ${htmlForm(f.terms, v, kind)}</p>`;
+      $('[data-work-out]').innerHTML = h;
+    }
+
+    function compare() {
+      const c = $<HTMLInputElement>('[data-cmp]').value.trim(), out = $('[data-cmpout]');
+      if (!c) { out.innerHTML = 'Leave empty to skip. Useful for checking a hand simplification.'; return; }
+      try {
+        const a = srcExpr || R.sop.ascii;
+        if (R.dcs.length) { out.innerHTML = 'Comparison works in expression mode or without don\'t cares.'; return; }
+        const q = equivalent(a, c);
+        out.innerHTML = q.equal ? `<b class="ok">Equivalent.</b> Both give the same output on all ${q.tt.rows} rows.` : `<b class="bad">Not equivalent.</b> They differ in row${q.diff.length > 1 ? 's' : ''} ${q.diff.slice(0, 10).join(', ')}${q.diff.length > 10 ? ' …' : ''} (variables ${q.vars.join('')}).`;
+      } catch (e: any) { out.innerHTML = `<span class="bad">${esc(e.message || 'Could not read that expression')}</span>`; }
+    }
+
+    function save() {
+      const h = new URLSearchParams();
+      if (st.mode === 'expr') h.set('e', inp.value);
+      else { h.set('n', String(st.n)); h.set('m', $<HTMLInputElement>('[data-m]').value.replace(/\s+/g, '')); const d = $<HTMLInputElement>('[data-d]').value.replace(/\s+/g, ''); if (d) h.set('d', d); }
+      const c = $<HTMLInputElement>('[data-cmp]').value.trim(); if (c) h.set('c', c);
+      history.replaceState(null, '', `#${h.toString()}`);
+    }
+    function load() {
+      const h = new URLSearchParams(location.hash.slice(1));
+      if (h.get('e')) { st.mode = 'expr'; inp.value = h.get('e')!; }
+      else if (h.get('m') !== null && h.get('n')) { st.mode = 'list'; st.n = Math.min(8, Math.max(2, +h.get('n')!)); $<HTMLInputElement>('[data-m]').value = h.get('m')!.replace(/,/g, ', '); $<HTMLInputElement>('[data-d]').value = (h.get('d') || '').replace(/,/g, ', '); }
+      if (h.get('c')) $<HTMLInputElement>('[data-cmp]').value = h.get('c')!;
+    }
+
+    root.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => { st.mode = b.dataset.mode!; run(); }));
+    root.querySelectorAll<HTMLElement>('[data-n]').forEach((b) => b.addEventListener('click', () => { st.n = +b.dataset.n!; run(); }));
+    root.querySelectorAll<HTMLElement>('[data-work]').forEach((b) => b.addEventListener('click', () => { st.work = b.dataset.work!; sync(); if (R) drawWork(); }));
+    $('[data-go]').addEventListener('click', () => run());
+    let deb = 0;
+    const later = () => { clearTimeout(deb); deb = window.setTimeout(() => run(), 400); };
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
+    [inp, $('[data-m]'), $('[data-d]')].forEach((el) => el.addEventListener('input', later));
+    $('[data-cmp]').addEventListener('input', () => { clearTimeout(deb); deb = window.setTimeout(() => { if (R) { compare(); save(); } }, 400); });
+    root.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((b) => b.addEventListener('click', () => {
+      const k = b.dataset.key!, s = inp.selectionStart ?? inp.value.length, t = inp.selectionEnd ?? s;
+      if (k === '⌫') { const a = s === t ? Math.max(0, s - 1) : s; inp.value = inp.value.slice(0, a) + inp.value.slice(t); inp.setSelectionRange(a, a); }
+      else { inp.value = inp.value.slice(0, s) + k + inp.value.slice(t); inp.setSelectionRange(s + k.length, s + k.length); }
+      inp.focus(); later();
+    }));
+    root.querySelectorAll<HTMLButtonElement>('[data-ex]').forEach((b) => b.addEventListener('click', () => { st.mode = 'expr'; inp.value = b.dataset.ex!; run(); }));
+    $('[data-share]').addEventListener('click', (e) => { save(); navigator.clipboard?.writeText(location.href); const b = e.currentTarget as HTMLElement; b.textContent = 'Link copied'; setTimeout(() => (b.textContent = 'Copy link'), 1400); });
+    addEventListener('hashchange', () => { load(); run(false); });
+
+    load(); run(false);
+  });
+</script>

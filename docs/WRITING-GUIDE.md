@@ -144,3 +144,7 @@ Every circuit diagram, chart and other figure carries the ZentaCircuits logo (th
 2. Run `npm run test:ui`; every simulator page must pass. Then preview with `npx astro preview`, take Playwright screenshots of each new simulator and figure and look at them; there must be no page errors.
 3. Update `docs/content-plan.csv` status to `published` for the rows done.
 4. Commit with a clear message and push to `main`. The push deploys the site; confirm the GitHub Actions run succeeded.
+
+## Free tools (/tools/)
+- Live tools: /tools/truth-table-generator/, /tools/boolean-algebra-calculator/, /tools/k-map-calculator/. Digital logic articles (Boolean algebra, K maps, SOP and POS, combinational circuits) should link to the matching tool once in the body, naturally.
+- A tool joins the menu and sitemap only through src/data/tools.ts, and only once it is built and tested. Tool pages carry 600 to 900 words of guide text plus an FAQ (checked by scripts/check-tools.mjs).

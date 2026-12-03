@@ -19,6 +19,7 @@ ErrorDocument 404 /404.html
 </IfModule>
 
 # Permanent redirects for changed URLs (with or without the trailing slash).
+RedirectMatch 301 ^/(simulators|calculators)/?$ https://zentacircuits.com/tools/
 RedirectMatch 301 ^/digital/and-gate/?$ https://zentacircuits.com/digital/and-gate-digital-electronics/
 RedirectMatch 301 ^/digital/or-gate/?$ https://zentacircuits.com/digital/or-gate-digital-electronics/
 RedirectMatch 301 ^/digital/nor-gate/?$ https://zentacircuits.com/digital/nor-gate-digital-electronics/
