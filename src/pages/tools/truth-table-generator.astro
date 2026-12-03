@@ -28,9 +28,9 @@ const faq = [
   </ol>
 
   <div class="g-cards">
-    <div class="g-card c-blue"><b class="h"><span class="e">🔍</span>Only rows where output is 1</b><p>Trims the table to the rows you need for a sum of products.</p></div>
-    <div class="g-card c-green"><b class="h"><span class="e">✅</span>Show T and F</b><p>Swaps 1 and 0 for true and false, the way logic and discrete maths courses write it.</p></div>
-    <div class="g-card c-amber"><b class="h"><span class="e">↕️</span>Start from 1 1 1</b><p>Flips the row order for textbooks that count downwards.</p></div>
+    <div class="g-card c-blue"><b class="h">Only rows where output is 1</b><p>Trims the table to the rows you need for a sum of products.</p></div>
+    <div class="g-card c-green"><b class="h">Show T and F</b><p>Swaps 1 and 0 for true and false, the way logic and discrete maths courses write it.</p></div>
+    <div class="g-card c-amber"><b class="h">Start from 1 1 1</b><p>Flips the row order for textbooks that count downwards.</p></div>
   </div>
 
   <h2>How to type an expression</h2>
@@ -43,7 +43,7 @@ const faq = [
     <div class="g-op"><b>NAND, NOR</b><code>A NAND B</code><code>A NOR B</code></div>
     <div class="g-op"><b>Constants</b><code>0</code><code>1</code></div>
   </div>
-  <div class="g-card c-slate"><b class="h"><span class="e">📐</span>Order of operations</b><p>NOT first, then AND, then XOR, then OR. So A + B·C means A + (B·C), and A′B means (NOT A) AND B. The result card shows how the tool read your input, so you can confirm it understood you. When in doubt, add brackets.</p></div>
+  <div class="g-card c-slate"><b class="h">Order of operations</b><p>NOT first, then AND, then XOR, then OR. So A + B·C means A + (B·C), and A′B means (NOT A) AND B. The result card shows how the tool read your input, so you can confirm it understood you. When in doubt, add brackets.</p></div>
 
   <h2>Worked example: F = A·B + C′</h2>
   <div class="g-tabs" data-gtabs>
@@ -73,10 +73,10 @@ const faq = [
   <h2>Check if two expressions are equal</h2>
   <p class="g-intro">Separate two expressions with a semicolon. The tool shows both outputs side by side and compares every row.</p>
   <div class="g-cards">
-    <div class="g-card c-green"><b class="h"><span class="e">✅</span>Equal</b><p><b>(A + B)′ ; A′B′</b> match in all four rows. That proves the first of <a href="/digital/de-morgans-law/">De Morgan's laws</a>.</p><p style="margin-top:10px"><a class="g-trybtn" data-try href="#e=(A%20%2B%20B)'%20%3B%20A'B'">Try it ↑</a></p></div>
-    <div class="g-card c-red"><b class="h"><span class="e">❌</span>Not equal</b><p><b>A + B ; A ⊕ B</b> differ in row 3 only, where A and B are both 1. That is the whole difference between an <a href="/digital/or-gate-digital-electronics/">OR gate</a> and an <a href="/digital/xor-gate/">XOR gate</a>.</p><p style="margin-top:10px"><a class="g-trybtn" data-try href="#e=A%20%2B%20B%20%3B%20A%20%E2%8A%95%20B">Try it ↑</a></p></div>
+    <div class="g-card c-green"><b class="h">Equal</b><p><b>(A + B)′ ; A′B′</b> match in all four rows. That proves the first of <a href="/digital/de-morgans-law/">De Morgan's laws</a>.</p><p style="margin-top:10px"><a class="g-trybtn" data-try href="#e=(A%20%2B%20B)'%20%3B%20A'B'">Try it ↑</a></p></div>
+    <div class="g-card c-red"><b class="h">Not equal</b><p><b>A + B ; A ⊕ B</b> differ in row 3 only, where A and B are both 1. That is the whole difference between an <a href="/digital/or-gate-digital-electronics/">OR gate</a> and an <a href="/digital/xor-gate/">XOR gate</a>.</p><p style="margin-top:10px"><a class="g-trybtn" data-try href="#e=A%20%2B%20B%20%3B%20A%20%E2%8A%95%20B">Try it ↑</a></p></div>
   </div>
-  <div class="g-card c-slate"><b class="h"><span class="e">💡</span>Why this beats algebra for checking</b><p>Algebra is easy to get wrong by one prime. Two expressions with identical <a href="https://en.wikipedia.org/wiki/Truth_table">truth tables</a> are equal, full stop. Chip design software still runs the same check, in a faster form, before a design goes to production.</p></div>
+  <div class="g-card c-slate"><b class="h">Why this beats algebra for checking</b><p>Algebra is easy to get wrong by one prime. Two expressions with identical <a href="https://en.wikipedia.org/wiki/Truth_table">truth tables</a> are equal, full stop. Chip design software still runs the same check, in a faster form, before a design goes to production.</p></div>
 
   <div class="g-quiz">
     <b>Quick check</b>
@@ -86,8 +86,8 @@ const faq = [
 
   <h2>Tips for lab work and exams</h2>
   <div class="g-cards">
-    <div class="g-card c-blue"><b class="h"><span class="e">🔌</span>Match your wiring</b><p>The first letter alphabetically is always the most significant bit. Name inputs A, B, C in the order your switches are wired.</p></div>
-    <div class="g-card c-amber"><b class="h"><span class="e">⚠️</span>All 1s or all 0s?</b><p>All 1s is a tautology, so the output is stuck high. All 0s means it never switches on. Both usually mean a missing prime or a wrong bracket.</p></div>
-    <div class="g-card c-green"><b class="h"><span class="e">🧪</span>Build gate by gate</b><p>Each step column is one gate's output. Probe it with an LED and compare. Our <a href="/digital/logic-gates/">logic gates guide</a> lists the symbol and chip for each.</p></div>
+    <div class="g-card c-blue"><b class="h">Match your wiring</b><p>The first letter alphabetically is always the most significant bit. Name inputs A, B, C in the order your switches are wired.</p></div>
+    <div class="g-card c-amber"><b class="h">All 1s or all 0s?</b><p>All 1s is a tautology, so the output is stuck high. All 0s means it never switches on. Both usually mean a missing prime or a wrong bracket.</p></div>
+    <div class="g-card c-green"><b class="h">Build gate by gate</b><p>Each step column is one gate's output. Probe it with an LED and compare. Our <a href="/digital/logic-gates/">logic gates guide</a> lists the symbol and chip for each.</p></div>
   </div>
 </ToolLayout>

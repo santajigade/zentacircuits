@@ -22,10 +22,10 @@ const faq = [
   <h2>What you get</h2>
   <p class="g-intro">Type an expression, or switch to <b>From minterms</b> and paste a list such as Σm(0, 2, 5, 7) with optional don't cares.</p>
   <div class="g-cards">
-    <div class="g-card c-red"><b class="h"><span class="e">🎯</span>Minimal SOP and POS</b><p>The shortest sum of products and product of sums, plus both canonical forms.</p></div>
-    <div class="g-card c-blue"><b class="h"><span class="e">🔧</span>NAND and NOR versions</b><p>Ready to wire with a single chip type, plus a table of terms, literals and gates.</p></div>
-    <div class="g-card c-violet"><b class="h"><span class="e">📝</span>Full working</b><p>The Quine McCluskey grouping table and prime implicant chart, ready to copy into an exam answer.</p></div>
-    <div class="g-card c-green"><b class="h"><span class="e">✅</span>Checked every time</b><p>Each answer is tested against your function on every input row before it appears.</p></div>
+    <div class="g-card c-red"><b class="h">Minimal SOP and POS</b><p>The shortest sum of products and product of sums, plus both canonical forms.</p></div>
+    <div class="g-card c-blue"><b class="h">NAND and NOR versions</b><p>Ready to wire with a single chip type, plus a table of terms, literals and gates.</p></div>
+    <div class="g-card c-violet"><b class="h">Full working</b><p>The Quine McCluskey grouping table and prime implicant chart, ready to copy into an exam answer.</p></div>
+    <div class="g-card c-green"><b class="h">Checked every time</b><p>Each answer is tested against your function on every input row before it appears.</p></div>
   </div>
 
   <h2>Worked example: AB + AB′ + A′B</h2>
@@ -58,7 +58,7 @@ const faq = [
     <div class="g-card c-blue"><b class="h">Stage 1 · Find the primes</b><p>Each round merges pairs of terms that differ in one bit. A term that never merges is a prime implicant: it cannot grow any larger. Round 1 holds single cells, round 2 pairs, round 3 quads.</p></div>
     <div class="g-card c-violet"><b class="h">Stage 2 · Pick the cheapest set</b><p>The chart puts primes in rows and minterms in columns. A column with one X makes that prime essential (green). The rest is chosen by an exact search that matches <a href="https://en.wikipedia.org/wiki/Petrick%27s_method">Petrick's method</a> (✓).</p></div>
   </div>
-  <div class="g-card c-slate"><b class="h"><span class="e">📏</span>Why use it over a K map?</b><p>It is fully mechanical, so it keeps working past the four variables where a <a href="/tools/k-map-calculator/">K map</a> stays comfortable. This calculator accepts up to 8.</p></div>
+  <div class="g-card c-slate"><b class="h">Why use it over a K map?</b><p>It is fully mechanical, so it keeps working past the four variables where a <a href="/tools/k-map-calculator/">K map</a> stays comfortable. This calculator accepts up to 8.</p></div>
 
   <h2>SOP or POS: which should you build?</h2>
   <div class="g-tabs" data-gtabs>
