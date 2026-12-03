@@ -149,6 +149,7 @@ const examples = ['A·B + C′', 'A ⊕ B ⊕ C', "(A + B)' ; A'B'", "AB + A'C +
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rowsOut(',')], { type: 'text/csv' })); a.download = 'truth-table.csv'; a.click();
     });
 
+    addEventListener('hashchange', () => { load(); run(false); });
     load(); run(false);
   });
 </script>

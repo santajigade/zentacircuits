@@ -6,7 +6,7 @@ for (const slug of readdirSync(dir, { withFileTypes: true }).filter((d) => d.isD
   const f = `${dir}/${slug}/index.html`;
   if (!existsSync(f)) continue;
   const html = readFileSync(f, 'utf8');
-  const m = html.match(/data-tool-body[^>]*>([\s\S]*?)<\/div>\s*<\/div>\s*<aside/);
+  const m = html.match(/data-tool-body[^>]*>([\s\S]*?)<\/div>\s*<\/div>\s*<div class="abw/);
   const text = (m ? m[1] : '').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/g, ' ');
   const words = text.split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w)).length;
   const visible = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, '');

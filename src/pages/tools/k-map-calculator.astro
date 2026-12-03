@@ -19,31 +19,53 @@ const faq = [
 >
   <KMapTool slot="tool" />
 
-  <h2>How to use the K map solver</h2>
-  <p>Pick the number of variables, then fill the map in whichever way suits you. Click a cell to cycle it from 0 to 1 to X, where X is a don't care. Or type the minterm and don't care lists, with ranges such as 4-7 allowed. Or type an expression like A′C + BD and press <b>Fill map</b>. All three stay in sync, so you can paste a list from a question and then click a few cells to try an idea.</p>
-  <p>The groups appear on the map in colour, and the list on the right names each one with its term, the cells it covers and whether it is essential. Switch <b>Group the</b> to 0s to get the minimal product of sums instead. <b>Download map</b> saves the drawing as an SVG file that stays sharp in a report, and <b>See the working</b> opens the same function in our <a href="/tools/boolean-algebra-calculator/">Boolean algebra calculator</a> with the full prime implicant chart.</p>
+  <h2>Three ways to fill the map</h2>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h"><span class="e">👆</span>Click cells</b><p>Each click cycles a cell 0 → 1 → X. X is a don't care.</p></div>
+    <div class="g-card c-blue"><b class="h"><span class="e">📋</span>Paste minterms</b><p>Type the minterm and don't care lists. Ranges such as 4-7 work.</p></div>
+    <div class="g-card c-violet"><b class="h"><span class="e">✍️</span>Type an expression</b><p>Enter something like A′C + BD and press <b>Fill map</b>.</p></div>
+  </div>
+  <p>All three stay in sync. The groups appear in colour, and the list beside them names each term, the cells it covers and whether it is essential. Switch <b>Group the</b> to 0s for the product of sums. <b>Download map</b> saves an SVG for your report, and <b>See the working</b> opens the full chart in our <a href="/tools/boolean-algebra-calculator/">Boolean algebra calculator</a>.</p>
 
   <h2>Why the map works</h2>
-  <p>A Karnaugh map is a truth table folded into a grid. Maurice Karnaugh, an engineer at Bell Labs, published it in 1953 as a refinement of a chart Edward Veitch had shown a year earlier. The trick is the order of the rows and columns. They follow <a href="https://en.wikipedia.org/wiki/Gray_code">Gray code</a>, 00, 01, 11, 10, so every cell differs from its neighbours in a single variable.</p>
-  <p>When two neighbouring cells are both 1, the variable that changes between them cannot matter, and it drops out. That is the rule XY + XY′ = X from Boolean algebra, done by eye. Four cells in a block drop two variables, eight cells drop three. The <a href="https://en.wikipedia.org/wiki/Karnaugh_map">Karnaugh map</a> article shows how the same idea extends to more variables, and why it gets awkward past five.</p>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">Gray code</button><button type="button" role="tab">Dropping a variable</button><button type="button" role="tab">History</button></div>
+    <div class="g-panel" role="tabpanel"><p>Rows and columns follow <a href="https://en.wikipedia.org/wiki/Gray_code">Gray code</a>, not binary order. Neighbours differ in one bit only, so touching cells differ in one variable.</p><p class="g-math">00 → 01 → 11 → 10</p></div>
+    <div class="g-panel" role="tabpanel"><p>When two touching cells are both 1, the variable that changes between them cannot matter, so it drops out. That is the rule XY + XY′ = X, done by eye.</p><p class="g-math">2 cells drop 1 variable · 4 drop 2 · 8 drop 3</p></div>
+    <div class="g-panel" role="tabpanel"><p>Maurice Karnaugh, an engineer at Bell Labs, published the map in 1953 as a refinement of a chart Edward Veitch showed a year earlier. The <a href="https://en.wikipedia.org/wiki/Karnaugh_map">Karnaugh map</a> article explains why it gets awkward past five variables.</p></div>
+  </div>
 
   <h2>Rules for grouping</h2>
-  <ul>
-    <li>Groups are rectangles of 1, 2, 4, 8 or 16 cells. Shapes of 3 or 6 cells are never allowed.</li>
-    <li>Make each group as large as possible. A bigger group means fewer literals in its term.</li>
-    <li>Use as few groups as possible, while every 1 sits in at least one group. Overlap is fine.</li>
-    <li>Edges wrap. The left column touches the right column, and the top row touches the bottom row.</li>
-    <li>Don't cares may join a group when that makes it bigger, and are left out otherwise.</li>
-  </ul>
-  <p>The solver follows these rules exactly. It does not guess groups on the grid; it finds every prime implicant first and then picks the smallest set that covers all the 1s, so the result is the true minimum and not just a good looking one.</p>
+  <div class="g-cards">
+    <div class="g-card c-green"><b class="h"><span class="e">▭</span>Rectangles of 1, 2, 4, 8 or 16</b><p>Groups of 3 or 6 cells are never allowed.</p></div>
+    <div class="g-card c-blue"><b class="h"><span class="e">⬆️</span>As large as possible</b><p>A bigger group means fewer literals in its term.</p></div>
+    <div class="g-card c-amber"><b class="h"><span class="e">🔢</span>As few as possible</b><p>Every 1 must sit in a group. Overlap is fine.</p></div>
+    <div class="g-card c-violet"><b class="h"><span class="e">🔁</span>Edges wrap</b><p>Left touches right, top touches bottom. Don't cares join only when they help.</p></div>
+  </div>
+  <div class="g-card c-slate"><b class="h"><span class="e">🧠</span>How the solver groups</b><p>It does not guess groups on the grid. It finds every prime implicant first, then picks the smallest set that covers all the 1s, so the result is the true minimum.</p></div>
 
   <h2>Worked example: four corners and a centre</h2>
-  <p>The default map holds Σm(0, 2, 5, 7, 8, 10, 13, 15). Look at the four corners, cells 0, 2, 8 and 10. They seem far apart, but because the edges wrap, they form one group of four. In all four cells B = 0 and D = 0, while A and C change, so the group is B′D′.</p>
-  <p>The centre block, cells 5, 7, 13 and 15, has B = 1 and D = 1 in every cell, so it gives BD. The answer is F = BD + B′D′, which is the XNOR of B and D. That is a nice surprise: a function of four variables turns out not to depend on A or C at all, and it can be built with one <a href="/digital/xnor-gate-digital-electronics/">XNOR gate</a>. Spotting that from the truth table alone would be hard; on the map it takes seconds.</p>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">The corners</button><button type="button" role="tab">The centre</button><button type="button" role="tab">The surprise</button></div>
+    <div class="g-panel" role="tabpanel"><p>Cells 0, 2, 8 and 10 look far apart, but the edges wrap, so they form one group of four. B = 0 and D = 0 in all four cells, while A and C change.</p><p class="g-math">Corners → B′D′</p></div>
+    <div class="g-panel" role="tabpanel"><p>Cells 5, 7, 13 and 15 have B = 1 and D = 1 in every cell.</p><p class="g-math">Centre → BD</p></div>
+    <div class="g-panel" role="tabpanel"><p>The answer F = BD + B′D′ is the XNOR of B and D. A four variable function that ignores A and C entirely, built with one <a href="/digital/xnor-gate-digital-electronics/">XNOR gate</a>. Hard to see in a truth table, obvious on the map.</p></div>
+  </div>
+  <div class="g-try"><span>Load this map into the calculator above.</span><a class="g-trybtn" data-try href="#n=4&m=0,2,5,7,8,10,13,15">Σm(0,2,5,7,8,10,13,15) ↑</a></div>
 
   <h2>Five variable maps</h2>
-  <p>Choose 5 variables and the solver shows two 4 variable maps, one for A = 0 and one for A = 1. Picture them stacked on top of each other. A cell on the left map and the cell in the same position on the right map are neighbours, so a group may appear in both places at once, and then A drops out of its term. Groups that sit on one map only keep A or A′ in the term.</p>
+  <div class="g-card c-blue"><b class="h"><span class="e">📚</span>Two maps, stacked</b><p>Choose 5 variables and you get one map for A = 0 and one for A = 1. Picture them stacked. Cells in the same position on both maps are neighbours, so a group can sit on both and A drops out. A group on one map only keeps A or A′.</p></div>
+  <div class="g-try"><span>See a group that spans both maps.</span><a class="g-trybtn" data-try href="#n=5&m=0,2,5,7,16,18,21,23">5 variable example ↑</a></div>
 
-  <h2>Common mistakes the solver helps you catch</h2>
-  <p>Students most often miss the wrap around groups, make a group of three, or add a group that is not needed because all its cells are already covered. Draw your own groups first, write your answer, then compare it with the solver. If yours is longer, look for a group you could have made bigger. If it looks different but has the same number of terms and literals, check it with the equivalence box in the <a href="/tools/boolean-algebra-calculator/">calculator</a>; some maps have two equally good answers. To see the result as a full table, open it in the <a href="/tools/truth-table-generator/">truth table generator</a>.</p>
+  <h2>Common mistakes</h2>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h"><span class="e">❌</span>Missing the wrap</b><p>Edge and corner groups are the most often missed.</p></div>
+    <div class="g-card c-red"><b class="h"><span class="e">❌</span>Groups of three</b><p>Split them, or grow them to four if the cells allow.</p></div>
+    <div class="g-card c-red"><b class="h"><span class="e">❌</span>Extra groups</b><p>If every cell in a group is already covered, drop it.</p></div>
+  </div>
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>Your answer has the same number of terms and literals as the solver's, but looks different. Is it wrong?</p>
+    <details><summary>Show answer</summary><p>Not necessarily. Some maps have two equally good answers. Paste yours into the equivalence box in the <a href="/tools/boolean-algebra-calculator/">calculator</a>, or compare both in the <a href="/tools/truth-table-generator/">truth table generator</a>.</p></details>
+  </div>
 </ToolLayout>

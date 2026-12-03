@@ -19,30 +19,65 @@ const faq = [
 >
   <BoolCalcTool slot="tool" />
 
-  <h2>What this calculator gives you</h2>
-  <p>Type an expression, or switch to <b>From minterms</b> and paste a list such as Σm(0, 2, 5, 7) with optional don't cares. The calculator returns the minimal SOP, the minimal POS, both canonical forms, a NAND only and a NOR only version, and a cost table that compares terms, literals and gates for each form. Under that sits the full Quine McCluskey working, so you can follow how the answer was reached and copy the method into an exam answer.</p>
-  <p>Every result is checked against the original function on all input rows before it appears. If the shown answer ever disagreed with your input, you would see an error instead of a wrong answer. That check matters, because a simplifier that drops a prime gives an answer that looks neat and is wrong.</p>
+  <h2>What you get</h2>
+  <p class="g-intro">Type an expression, or switch to <b>From minterms</b> and paste a list such as Σm(0, 2, 5, 7) with optional don't cares.</p>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h"><span class="e">🎯</span>Minimal SOP and POS</b><p>The shortest sum of products and product of sums, plus both canonical forms.</p></div>
+    <div class="g-card c-blue"><b class="h"><span class="e">🔧</span>NAND and NOR versions</b><p>Ready to wire with a single chip type, plus a table of terms, literals and gates.</p></div>
+    <div class="g-card c-violet"><b class="h"><span class="e">📝</span>Full working</b><p>The Quine McCluskey grouping table and prime implicant chart, ready to copy into an exam answer.</p></div>
+    <div class="g-card c-green"><b class="h"><span class="e">✅</span>Checked every time</b><p>Each answer is tested against your function on every input row before it appears.</p></div>
+  </div>
 
   <h2>Worked example: AB + AB′ + A′B</h2>
-  <p>This is the default example, and it is a classic first exercise. By the laws of Boolean algebra you would write AB + AB′ = A(B + B′) = A, then A + A′B = A + B. The calculator reaches the same result by a route that never needs a clever guess:</p>
-  <ol>
-    <li>Find the minterms. A′B is row 01, AB′ is row 10 and AB is row 11, so F = Σm(1, 2, 3).</li>
-    <li>Group them by the number of 1s. Row 1 (01) and row 2 (10) have one 1 each; row 3 (11) has two.</li>
-    <li>Combine terms in neighbouring groups that differ in exactly one bit. 01 and 11 differ in A, giving the pattern -1, which is B. 10 and 11 differ in B, giving 1-, which is A.</li>
-    <li>Nothing else combines, so A and B are the prime implicants. Each covers a minterm the other does not, so both are essential and F = A + B.</li>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">By algebra</button><button type="button" role="tab">By Quine McCluskey</button><button type="button" role="tab">What it saves</button></div>
+    <div class="g-panel" role="tabpanel">
+      <p>The textbook route needs you to spot the right law at each step:</p>
+      <p class="g-math">AB + AB′ = A(B + B′) = A</p>
+      <p class="g-math">A + A′B = A + B</p>
+      <p>Neat, but it relies on a clever guess.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <ol class="g-steps" style="margin:0 !important">
+        <li><b>Minterms.</b> A′B is 01, AB′ is 10, AB is 11, so F = Σm(1, 2, 3).</li>
+        <li><b>Group by 1s.</b> 01 and 10 have one 1 each; 11 has two.</li>
+        <li><b>Combine.</b> 01 and 11 give -1, which is B. 10 and 11 give 1-, which is A.</li>
+        <li><b>Pick the cover.</b> A and B each cover a minterm the other misses, so both are essential: F = A + B.</li>
+      </ol>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>Three AND terms and an OR collapse into one two input <a href="/digital/or-gate-digital-electronics/">OR gate</a>.</p>
+      <p class="g-math">Canonical: 6 literals, 6 gates → Minimal: 2 literals, 1 gate</p>
+    </div>
+  </div>
+  <div class="g-try"><span>Load this example into the calculator above.</span><a class="g-trybtn" data-try href="#e=AB%20%2B%20AB'%20%2B%20A'B">AB + AB′ + A′B ↑</a></div>
+
+  <h2>How Quine McCluskey works</h2>
+  <p class="g-intro">W. V. Quine described the method in 1952 and Edward McCluskey turned it into a table in 1956. The <a href="https://en.wikipedia.org/wiki/Quine%E2%80%93McCluskey_algorithm">Quine McCluskey algorithm</a> runs in two stages, and the working panel shows both.</p>
+  <div class="g-cards">
+    <div class="g-card c-blue"><b class="h">Stage 1 · Find the primes</b><p>Each round merges pairs of terms that differ in one bit. A term that never merges is a prime implicant: it cannot grow any larger. Round 1 holds single cells, round 2 pairs, round 3 quads.</p></div>
+    <div class="g-card c-violet"><b class="h">Stage 2 · Pick the cheapest set</b><p>The chart puts primes in rows and minterms in columns. A column with one X makes that prime essential (green). The rest is chosen by an exact search that matches <a href="https://en.wikipedia.org/wiki/Petrick%27s_method">Petrick's method</a> (✓).</p></div>
+  </div>
+  <div class="g-card c-slate"><b class="h"><span class="e">📏</span>Why use it over a K map?</b><p>It is fully mechanical, so it keeps working past the four variables where a <a href="/tools/k-map-calculator/">K map</a> stays comfortable. This calculator accepts up to 8.</p></div>
+
+  <h2>SOP or POS: which should you build?</h2>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">SOP</button><button type="button" role="tab">POS</button><button type="button" role="tab">One chip type</button></div>
+    <div class="g-panel" role="tabpanel"><p>An OR of AND terms, built from the <b>1s</b> of the truth table. Usually shorter when the function has few 1s.</p><p class="g-math">F = AB′ + AC + BC′D′</p></div>
+    <div class="g-panel" role="tabpanel"><p>An AND of OR terms, built from the <b>0s</b>. Switch the working to <b>For POS</b> to see the same steps run on the 0s. Usually shorter when the function has few 0s.</p><p class="g-math">F = (A + B)(A + C′)(C + D′)</p></div>
+    <div class="g-panel" role="tabpanel"><p>A minimal SOP maps onto two levels of <a href="/digital/nand-gate/">NAND gates</a>; a minimal POS onto two levels of NOR gates. Where one inverted input is needed the tool writes (X·X)′, a NAND with its inputs tied together.</p></div>
+  </div>
+  <div class="g-try"><span>Both examples above are the same function. See for yourself:</span><a class="g-trybtn" data-try href="#n=4&m=4,8,10,11,12,15&d=9,14">Σm(4,8,10,11,12,15) + d(9,14) ↑</a></div>
+
+  <h2>Check your homework</h2>
+  <ol class="g-steps">
+    <li><b>Simplify by hand first.</b> That is where the learning happens.</li>
+    <li><b>Paste your answer into Check equivalence.</b> Equivalent means you are right, even if it looks different, because many functions have several minimal answers.</li>
+    <li><b>Not equivalent?</b> The listed rows are inputs where your circuit gives the wrong output. Open them in the <a href="/tools/truth-table-generator/">truth table generator</a> to find the slip.</li>
   </ol>
-  <p>You can see this as an <a href="/digital/or-gate-digital-electronics/">OR gate</a>: the three AND terms and their OR collapse into one two input gate. The cost table makes the saving plain. The canonical form needs 6 literals and 6 gates once you count the inverters; the minimal form needs 2 literals and 1 gate.</p>
-
-  <h2>How the Quine McCluskey method works</h2>
-  <p>W. V. Quine described the method in 1952 in The American Mathematical Monthly, and Edward McCluskey turned it into a tabular procedure in the Bell System Technical Journal in 1956. The <a href="https://en.wikipedia.org/wiki/Quine%E2%80%93McCluskey_algorithm">Quine McCluskey algorithm</a> has two stages, and the working panel shows both.</p>
-  <p><b>Stage one finds the prime implicants.</b> Each round of the grouping table merges pairs of terms that differ in one bit and marks them combined. A term that never merges is prime: it cannot grow any larger. Round 1 holds single cells, round 2 pairs, round 3 quads, and so on.</p>
-  <p><b>Stage two picks the cheapest set of primes.</b> The prime implicant chart puts primes in rows and minterms in columns. A column with a single X makes that row essential, because no other prime covers that minterm. After the essentials are taken, whatever is left is a covering problem. Textbooks solve it with <a href="https://en.wikipedia.org/wiki/Petrick%27s_method">Petrick's method</a>; this calculator runs an exact branch and bound search that finds the same minimum. Chosen rows carry a tick and essential rows are shaded green.</p>
-  <p>The method is mechanical, which is why it works well beyond the four variables where a <a href="/tools/k-map-calculator/">K map</a> stays comfortable. The calculator accepts up to 8 variables.</p>
-
-  <h2>SOP or POS: which one should you build?</h2>
-  <p>Switch the working to <b>For POS</b> and the same steps run on the 0s of the function. Each group of 0s becomes an OR term with the variables complemented, and the terms are ANDed. Neither form is always smaller. A function with few 1s usually has a short SOP; one with few 0s usually has a short POS. The cost table lets you compare them directly instead of guessing.</p>
-  <p>If you are wiring a circuit from one chip type, look at the NAND only and NOR only lines. A minimal SOP maps straight onto two levels of <a href="/digital/nand-gate/">NAND gates</a>, and a minimal POS onto two levels of NOR gates. Where a single complemented input is needed, the tool writes (X·X)′, a NAND with its inputs tied together acting as an inverter.</p>
-
-  <h2>Using it to check your homework</h2>
-  <p>Simplify by hand first, then paste your answer into <b>Check equivalence</b>. If it says equivalent, your answer is correct even when it looks different from the one shown, because many functions have several minimal answers of equal cost. If it says not equivalent, the rows listed are inputs where your circuit would give the wrong output. Open those rows in the <a href="/tools/truth-table-generator/">truth table generator</a> to find the slip. For the algebra rules themselves, our <a href="/digital/de-morgans-law/">De Morgan's law</a> guide is the best place to start.</p>
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>Your textbook says AB + A′C. Your answer is AB + A′C + BC. Are both correct?</p>
+    <details><summary>Show answer</summary><p>Both describe the same function, so both are correct, but BC is redundant (the consensus theorem), so AB + A′C is the minimal one. Paste them into the equivalence box to confirm. Our <a href="/digital/de-morgans-law/">De Morgan's law</a> guide covers the other key rules.</p></details>
+  </div>
 </ToolLayout>
