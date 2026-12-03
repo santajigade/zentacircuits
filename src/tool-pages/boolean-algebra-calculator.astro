@@ -1,6 +1,6 @@
 ---
-import ToolLayout from '../../layouts/ToolLayout.astro';
-import BoolCalcTool from '../../components/tools/BoolCalcTool.astro';
+import ToolLayout from '../layouts/ToolLayout.astro';
+import BoolCalcTool from '../components/tools/BoolCalcTool.astro';
 const faq = [
   { q: 'Is the simplified answer always the smallest possible?', a: 'For two level SOP and POS forms, yes. The calculator searches every cover of the prime implicant chart and keeps the one with the fewest terms, then the fewest literals. If a huge 8 variable function ever makes that search too long, the result is marked near minimum instead of being passed off as exact.' },
   { q: 'Why does my textbook give a different answer?', a: 'Many functions have more than one minimal answer with the same cost. AB + A′C + BC and AB + A′C are equal, for example, and some functions have two covers of equal size. Paste the textbook answer into the equivalence box to confirm both are correct.' },

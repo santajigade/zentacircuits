@@ -1,17 +1,34 @@
-// Free Tools section. Only built, tested tools belong here: the menu, the hub and the sitemap read this list.
-export type Tool = { slug: string; name: string; short: string; sub: string; blurb: string; isNew?: boolean; icon: string };
+// Free Tools section. The menu, the /tools/ hub, the sitemap and the tool pages all read this file.
+// A tool goes live at 6:00 AM IST on its `live` date (the site rebuilds at 06:00, 12:00 and 18:00 IST).
+// Each live tool needs a page at src/tool-pages/<slug>.astro. Planned items sit in PLANNED and show as "Soon" until live.
+import { IS_PREVIEW } from './site';
+
+export type Group = 'simulators' | 'solvers' | 'downloads' | 'practice';
+export type Tool = { slug: string; name: string; short: string; sub: string; blurb: string; group: Group; live: string; icon: string; fmt?: 'PDF' | 'DOCX' };
+
+export const GROUPS: { id: Group; name: string; all: string }[] = [
+  { id: 'simulators', name: 'Simulators', all: 'All simulators' },
+  { id: 'solvers', name: 'Solvers', all: 'All solvers' },
+  { id: 'downloads', name: 'Downloads', all: 'All downloads' },
+  { id: 'practice', name: 'Practice', all: 'All practice' },
+];
 
 export const TOOLS: Tool[] = [
-  { slug: 'truth-table-generator', name: 'Truth Table Generator', short: 'Truth table generator', sub: 'Any Boolean expression', isNew: true,
+  { slug: 'truth-table-generator', name: 'Truth Table Generator', short: 'Truth table generator', sub: 'Any Boolean expression', group: 'solvers', live: '2026-12-03T06:00:00+05:30',
     blurb: 'Type any Boolean expression and get the full truth table with step columns, minterms and a CSV download.',
     icon: 'M4 5h16v14H4zM4 10h16M10 5v14' },
-  { slug: 'boolean-algebra-calculator', name: 'Boolean Algebra Calculator', short: 'Boolean algebra calculator', sub: 'Step by step working', isNew: true,
+  { slug: 'boolean-algebra-calculator', name: 'Boolean Algebra Calculator', short: 'Boolean algebra calculator', sub: 'Step by step working', group: 'solvers', live: '2026-12-03T06:00:00+05:30',
     blurb: 'Simplify an expression to its minimal SOP and POS, with the Quine McCluskey working, NAND and NOR forms.',
     icon: 'M5 7h6M8 4v6M14 17h6M5 17l5 0M15 5l4 4M19 5l-4 4' },
-  { slug: 'k-map-calculator', name: 'K Map Calculator', short: 'K map calculator', sub: '2 to 5 variables', isNew: true,
+  { slug: 'k-map-calculator', name: 'K Map Calculator', short: 'K map calculator', sub: '2 to 5 variables', group: 'solvers', live: '2026-12-03T06:00:00+05:30',
     blurb: 'Click cells or paste minterms for 2 to 5 variables and see every group drawn on the Karnaugh map.',
     icon: 'M4 4h16v16H4zM12 4v16M4 12h16' },
 ];
+
+const NEW_DAYS = 14; // "New" badge for two weeks after going live
+export const isLive = (t: Tool) => IS_PREVIEW || new Date(t.live) <= new Date();
+export const isNew = (t: Tool) => Date.now() - +new Date(t.live) < NEW_DAYS * 864e5;
+export const liveTools = () => TOOLS.filter(isLive).sort((a, b) => +new Date(b.live) - +new Date(a.live));
 
 // Simulators live inside the lessons. Each link goes to the article that hosts the lab.
 export const LABS = [
@@ -22,24 +39,38 @@ export const LABS = [
   { name: 'Logic gate lab', href: '/digital/logic-gates/', blurb: 'Gates, NAND builds and propagation delay', sub: 'Truth tables and timing' },
 ];
 
-// Planned items shown in the menu as plain text with a Soon badge (never linked until the page exists).
-export const SOON = {
-  simulators: [{ name: 'Logic circuit simulator', sub: 'Drag and drop gates' }],
-  solvers: [
-    { name: 'Number system converter', sub: 'Binary, decimal, hex, octal' },
-    { name: 'Bode plot generator', sub: 'Gain and phase from H(s)' },
-    { name: 'Active filter designer', sub: 'Butterworth, Chebyshev' },
-  ],
-  downloads: [
-    { name: 'Electronic symbols chart', sub: '200+ schematic symbols', fmt: 'PDF' },
-    { name: 'Electronics formula sheet', sub: 'Basics to power electronics', fmt: 'PDF' },
-    { name: 'Logic gates cheat sheet', sub: 'Symbols, tables, ICs', fmt: 'PDF' },
-    { name: 'ECE project report template', sub: 'University format, editable', fmt: 'DOCX' },
-  ],
-  practice: [
-    { name: 'Viva questions', sub: 'By subject, with answers' },
-    { name: 'MCQ quizzes', sub: 'Digital, analog, power' },
-    { name: 'Interview questions', sub: 'For freshers and engineers' },
-    { name: 'Mini project ideas', sub: 'With circuits and parts lists' },
-  ],
-};
+// Planned items, in build order (see docs/tools-plan.csv). Shown in the menu as plain text with a Soon badge
+// and never linked. An item disappears from here automatically once a live tool has the same slug.
+export const PLANNED: { slug: string; name: string; sub: string; group: Group; fmt?: 'PDF' | 'DOCX' }[] = [
+  { slug: 'number-system-converter', name: 'Number system converter', sub: 'Binary, decimal, hex, octal', group: 'solvers' },
+  { slug: 'binary-calculator', name: 'Binary calculator', sub: 'Add, subtract, multiply, divide', group: 'solvers' },
+  { slug: 'twos-complement-calculator', name: "Two's complement calculator", sub: 'Signed binary with steps', group: 'solvers' },
+  { slug: 'ieee-754-converter', name: 'IEEE 754 converter', sub: 'Float to binary and back', group: 'solvers' },
+  { slug: 'smd-resistor-code-calculator', name: 'SMD resistor code calculator', sub: '3 digit, 4 digit, EIA 96', group: 'solvers' },
+  { slug: 'capacitor-code-calculator', name: 'Capacitor code calculator', sub: '104, 472J and more', group: 'solvers' },
+  { slug: 'electronics-formulas', name: 'Electronics formula sheet', sub: 'Basics to power electronics', group: 'downloads', fmt: 'PDF' },
+  { slug: 'electronic-symbols', name: 'Electronic symbols chart', sub: 'Schematic symbols, printable', group: 'downloads', fmt: 'PDF' },
+  { slug: 'bode-plot-generator', name: 'Bode plot generator', sub: 'Gain and phase from H(s)', group: 'solvers' },
+  { slug: 'rms-calculator', name: 'RMS calculator', sub: 'Sine, square, triangle, PWM', group: 'solvers' },
+  { slug: 'crc-calculator', name: 'CRC calculator', sub: 'CRC 8, 16, 32 with steps', group: 'solvers' },
+  { slug: 'bitwise-calculator', name: 'Bitwise calculator', sub: 'AND, OR, XOR, shifts', group: 'solvers' },
+  { slug: 'gray-code-converter', name: 'Gray code converter', sub: 'Binary to Gray and back', group: 'solvers' },
+  { slug: 'bcd-converter', name: 'BCD converter', sub: '8421, excess 3, 2421', group: 'solvers' },
+  { slug: 'fourier-series-calculator', name: 'Fourier series calculator', sub: 'Harmonics, live synthesis', group: 'solvers' },
+  { slug: 'hamming-code-calculator', name: 'Hamming code calculator', sub: 'Encode, detect, correct', group: 'solvers' },
+  { slug: 'seven-segment-decoder', name: 'Seven segment decoder', sub: 'Segments, truth table, logic', group: 'simulators' },
+  { slug: 'resistor-color-code-chart', name: 'Resistor colour code chart', sub: 'Printable 4, 5, 6 band', group: 'downloads', fmt: 'PDF' },
+  { slug: 'flip-flop-simulator', name: 'Flip flop simulator', sub: 'SR, D, JK, T with timing', group: 'simulators' },
+  { slug: 'logic-gates-cheat-sheet', name: 'Logic gates cheat sheet', sub: 'Symbols, tables, ICs', group: 'downloads', fmt: 'PDF' },
+  { slug: 'digital-electronics-viva-questions', name: 'Digital electronics viva', sub: 'Questions with answers', group: 'practice' },
+  { slug: 'digital-electronics-mcq', name: 'Digital electronics MCQ', sub: 'Quiz with explanations', group: 'practice' },
+  { slug: 'electronics-interview-questions', name: 'Interview questions', sub: 'For freshers and engineers', group: 'practice' },
+  { slug: 'electronics-mini-projects', name: 'Mini project ideas', sub: 'With circuits and parts lists', group: 'practice' },
+  { slug: 'logic-circuit-simulator', name: 'Logic circuit simulator', sub: 'Drag and drop gates', group: 'simulators' },
+  { slug: 'k-map-template', name: 'K map template', sub: '2 to 5 variable, printable', group: 'downloads', fmt: 'PDF' },
+  { slug: 'logic-diagram-generator', name: 'Logic diagram generator', sub: 'Expression to circuit', group: 'solvers' },
+  { slug: 'inductor-color-code-calculator', name: 'Inductor colour code calculator', sub: '4 band, µH values', group: 'solvers' },
+  { slug: 'ece-project-report-template', name: 'ECE project report template', sub: 'University format, editable', group: 'downloads', fmt: 'DOCX' },
+  { slug: 'op-amp-cheat-sheet', name: 'Op amp cheat sheet', sub: 'Configurations and formulas', group: 'downloads', fmt: 'PDF' },
+];
+export const plannedLeft = () => { const live = new Set(liveTools().map((t) => t.slug)); return PLANNED.filter((p) => !live.has(p.slug)); };

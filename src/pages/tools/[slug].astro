@@ -1,0 +1,11 @@
+---
+// Each tool page lives in src/tool-pages/<slug>.astro and is built only once the tool is live (see src/data/tools.ts).
+import { liveTools } from '../../data/tools';
+export function getStaticPaths() {
+  const files = import.meta.glob('../../tool-pages/*.astro', { eager: true });
+  return liveTools().filter((t) => files[`../../tool-pages/${t.slug}.astro`]).map((t) => ({ params: { slug: t.slug } }));
+}
+const files = import.meta.glob('../../tool-pages/*.astro', { eager: true }) as Record<string, { default: any }>;
+const Page = files[`../../tool-pages/${Astro.params.slug}.astro`].default;
+---
+<Page />

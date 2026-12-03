@@ -148,3 +148,4 @@ Every circuit diagram, chart and other figure carries the ZentaCircuits logo (th
 ## Free tools (/tools/)
 - Live tools: /tools/truth-table-generator/, /tools/boolean-algebra-calculator/, /tools/k-map-calculator/. Digital logic articles (Boolean algebra, K maps, SOP and POS, combinational circuits) should link to the matching tool once in the body, naturally.
 - A tool joins the menu and sitemap only through src/data/tools.ts, and only once it is built and tested. Tool pages carry 600 to 900 words of guide text plus an FAQ (checked by scripts/check-tools.mjs).
+- From 5 Dec 2026 the daily task also builds 2 tools a day from docs/tools-plan.csv, following docs/TOOLS-GUIDE.md. Tool pages live in src/tool-pages/ and go live at 6 AM IST on their `live` date in src/data/tools.ts.

@@ -1,7 +1,9 @@
 ---
 import Base from '../../layouts/Base.astro';
 import { SITE } from '../../data/site';
-import { TOOLS, LABS } from '../../data/tools';
+import { LABS, GROUPS, liveTools, isNew } from '../../data/tools';
+const TOOLS = liveTools();
+const DESC: Record<string, string> = { simulators: 'Interactive simulators that run on their own page.', solvers: 'Type a problem, get the answer and every step of the working.', downloads: 'Printable charts, cheat sheets and templates.', practice: 'Questions with answers to prepare for viva, exams and interviews.' };
 import { liveArticles, articleUrl } from '../../lib/content';
 const live = new Set((await liveArticles()).map(articleUrl));
 const labs = LABS.filter((l) => live.has(l.href));
@@ -18,29 +20,38 @@ const schema = [
     <h1>Free Electronics Tools</h1>
     <p class="lead">Solvers and simulators built for students and working engineers. Each tool shows its working, so you learn the method and not just the answer.</p>
 
-    <h2>Digital logic solvers</h2>
-    <div class="grid">
-      {TOOLS.map((t) => (
-        <a href={`/tools/${t.slug}/`} class="card">
-          <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={t.icon} /></svg></span>
-          <b>{t.name}{t.isNew && <em>New</em>}</b>
-          <span>{t.blurb}</span>
-        </a>
-      ))}
-    </div>
+    {GROUPS.filter((g) => g.id !== 'simulators' && TOOLS.some((t) => t.group === g.id)).map((g) => (
+      <section id={g.id}>
+        <h2>{g.name}</h2>
+        <p class="sub">{DESC[g.id]}</p>
+        <div class="grid">
+          {TOOLS.filter((t) => t.group === g.id).map((t) => (
+            <a href={`/tools/${t.slug}/`} class="card">
+              <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={t.icon} /></svg></span>
+              <b>{t.name}{t.fmt ? <em>{t.fmt}</em> : isNew(t) && <em>New</em>}</b>
+              <span>{t.blurb}</span>
+            </a>
+          ))}
+        </div>
+      </section>
+    ))}
 
-    <h2>Circuit simulators</h2>
+    <section id="simulators"><h2>Circuit simulators</h2>
     <p class="sub">Each simulator lives inside the lesson that explains it, so the theory and the live circuit sit on one page.</p>
     <div class="grid">
+      {TOOLS.filter((t) => t.group === 'simulators').map((t) => (
+        <a href={`/tools/${t.slug}/`} class="card lab"><b>{t.name}{isNew(t) && <em>New</em>}</b><span>{t.blurb}</span><span class="go">Open the simulator →</span></a>
+      ))}
       {labs.map((l) => (
         <a href={l.href} class="card lab">
           <b>{l.name}</b><span>{l.blurb}</span><span class="go">Open the lab →</span>
         </a>
       ))}
-      {labs.length % 3 !== 0 && (
+      {(labs.length + TOOLS.filter((t) => t.group === 'simulators').length) % 3 !== 0 && (
         <a href="/basics/" class="card lab more"><b>More labs in every lesson</b><span>Each new topic adds or extends a simulator. Start with the basics.</span><span class="go">Browse topics →</span></a>
       )}
     </div>
+    </section>
 
     <h2>How these tools are built</h2>
     <div class="grid why">
@@ -57,7 +68,8 @@ const schema = [
   .crumbs a { color: var(--muted); }
   h1 { font-size: 42px; margin: 0 0 10px; }
   .lead { font-size: 19px; color: var(--muted); margin: 0 0 8px; }
-  h2 { font-size: 26px; margin: 40px 0 14px; }
+  h2 { font-size: 26px; margin: 40px 0 14px; scroll-margin-top: 90px; }
+  section { scroll-margin-top: 90px; }
   .sub { color: var(--muted); margin: -6px 0 14px; }
   .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
   .why { grid-template-columns: repeat(2, minmax(0, 1fr)); }

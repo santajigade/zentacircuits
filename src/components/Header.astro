@@ -2,13 +2,31 @@
 import Logo from './Logo.astro';
 import { CATEGORIES } from '../data/categories';
 import { liveArticles, articleUrl } from '../lib/content';
-import { TOOLS, LABS, SOON } from '../data/tools';
+import { LABS, GROUPS, liveTools, plannedLeft, isNew } from '../data/tools';
 const all = await liveArticles();
 const live = new Set(all.map((a) => `${a.data.category}/${a.data.subcategory}`));
 const nCat = (c: string) => all.filter((a) => a.data.category === c).length;
 const nSub = (c: string, s: string) => all.filter((a) => a.data.category === c && a.data.subcategory === s).length;
 const liveUrls = new Set(all.map(articleUrl));
 const labs = LABS.filter((l) => liveUrls.has(l.href));
+// Free Tools menu: live items first, then planned ones as Soon. At most 6 per column, then an "All ..." link.
+const MAX = 6;
+const ICON = {
+  simulators: { c: '#e11d48', t: '#ffe4e6', d: 'M3 4h18v13H3zM6 13l3-4 3 3 3-5 3 6M8 21h8' },
+  solvers: { c: '#2563eb', t: '#dbeafe', d: 'M4 7h10M4 12h7M4 17h5M15 14l2 2 4-5' },
+  downloads: { c: '#7c3aed', t: '#ede9fe', d: 'M12 4v11M7 10l5 5 5-5M5 20h14' },
+  practice: { c: '#059669', t: '#d1fae5', d: 'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5' },
+} as const;
+const liveT = liveTools(), planned = plannedLeft();
+const cols = GROUPS.map((g) => {
+  const items = [
+    ...(g.id === 'simulators' ? labs.map((l) => ({ name: l.name, sub: l.sub, href: l.href, badge: 'Live', cls: 'b-live' })) : []),
+    ...liveT.filter((t) => t.group === g.id).map((t) => ({ name: t.short, sub: t.sub, href: `/tools/${t.slug}/`, badge: t.fmt ?? (isNew(t) ? 'New' : g.id === 'simulators' ? 'Live' : ''), cls: t.fmt ? 'b-fmt' : isNew(t) ? 'b-new' : 'b-live' })),
+    ...planned.filter((p) => p.group === g.id).map((p) => ({ name: p.name, sub: p.sub, href: '', badge: p.fmt ?? 'Soon', cls: p.fmt ? 'b-fmt' : 'b-soon' })),
+  ];
+  const liveN = items.filter((i) => i.href).length;
+  return { ...g, ...ICON[g.id], items: items.slice(0, MAX), more: items.length > MAX || liveN > MAX, liveN, soonOnly: liveN === 0 };
+});
 const subHref = (c: string, s: string) => (live.has(`${c}/${s}`) ? `/${c}/${s}/` : `/${c}/`);
 ---
 <header class="hdr">
@@ -40,33 +58,20 @@ const subHref = (c: string, s: string) => (live.has(`${c}/${s}`) ? `/${c}/${s}/`
           <div class="wrap">
             <div class="tp">
               <div class="tp-cols">
-                <div class="tp-col">
-                  <p class="tp-h" style="--c:#e11d48;--t:#ffe4e6"><span class="tp-hi"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M6 13l3-4 3 3 3-5 3 6M8 21h8"/></svg></span>Simulators</p>
-                  <ul>
-                    {labs.map((l) => <li><a href={l.href}><span class="tp-t">{l.name}<small>{l.sub}</small></span><em class="b-live">Live</em></a></li>)}
-                    {SOON.simulators.map((x) => <li><span class="tp-s"><span class="tp-t">{x.name}<small>{x.sub}</small></span><em class="b-soon">Soon</em></span></li>)}
-                  </ul>
-                </div>
-                <div class="tp-col">
-                  <p class="tp-h" style="--c:#2563eb;--t:#dbeafe"><span class="tp-hi"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M4 12h7M4 17h5M15 14l2 2 4-5"/></svg></span>Solvers</p>
-                  <ul>
-                    {TOOLS.map((t) => <li><a href={`/tools/${t.slug}/`}><span class="tp-t">{t.short}<small>{t.sub}</small></span>{t.isNew && <em class="b-new">New</em>}</a></li>)}
-                    {SOON.solvers.map((x) => <li><span class="tp-s"><span class="tp-t">{x.name}<small>{x.sub}</small></span><em class="b-soon">Soon</em></span></li>)}
-                  </ul>
-                </div>
-                <div class="tp-col">
-                  <p class="tp-h" style="--c:#7c3aed;--t:#ede9fe"><span class="tp-hi"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span>Downloads</p>
-                  <ul>
-                    {SOON.downloads.map((x) => <li><span class="tp-s"><span class="tp-t">{x.name}<small>{x.sub}</small></span><em class="b-fmt">{x.fmt}</em></span></li>)}
-                  </ul>
-                  <p class="tp-note">Downloads arrive soon</p>
-                </div>
-                <div class="tp-col">
-                  <p class="tp-h" style="--c:#059669;--t:#d1fae5"><span class="tp-hi"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/></svg></span>Practice</p>
-                  <ul>
-                    {SOON.practice.map((x) => <li><span class="tp-s"><span class="tp-t">{x.name}<small>{x.sub}</small></span><em class="b-soon">Soon</em></span></li>)}
-                  </ul>
-                </div>
+                {cols.map((c) => (
+                  <div class="tp-col">
+                    <p class="tp-h" style={`--c:${c.c};--t:${c.t}`}><span class="tp-hi"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={c.d} /></svg></span>{c.name}</p>
+                    <ul>
+                      {c.items.map((i) => (
+                        <li>{i.href
+                          ? <a href={i.href}><span class="tp-t">{i.name}<small>{i.sub}</small></span>{i.badge && <em class={i.cls}>{i.badge}</em>}</a>
+                          : <span class="tp-s"><span class="tp-t">{i.name}<small>{i.sub}</small></span><em class={i.cls}>{i.badge}</em></span>}</li>
+                      ))}
+                    </ul>
+                    {c.liveN > 0 && c.more && <a class="tp-all" href={`/tools/#${c.id}`}>{c.all} →</a>}
+                    {c.soonOnly && <p class="tp-note">Coming soon</p>}
+                  </div>
+                ))}
                 <div class="tp-feat">
                   <span class="fk">New tool</span>
                   <b>Truth table generator</b>
@@ -151,6 +156,7 @@ const subHref = (c: string, s: string) => (live.has(`${c}/${s}`) ? `/${c}/${s}/`
   .b-new { background: var(--red); color: #fff; }
   .b-soon { background: #f1f5f9; color: #64748b; }
   .b-fmt { background: #ede9fe; color: #6d28d9; }
+  .tp-all { display: inline-block; margin: 8px 8px 0; font-size: 13px; font-weight: 600; color: var(--red-dark); text-decoration: none; }
   .tp-note { margin: 8px 8px 0; font-size: 12px; color: var(--faint); }
   .tp-feat { background: var(--bench); color: #cbd5e1; padding: 22px 20px; display: flex; flex-direction: column; gap: 10px; }
   .tp-feat .fk { font: 700 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: #fb7185; }

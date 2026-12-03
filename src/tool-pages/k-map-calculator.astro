@@ -1,6 +1,6 @@
 ---
-import ToolLayout from '../../layouts/ToolLayout.astro';
-import KMapTool from '../../components/tools/KMapTool.astro';
+import ToolLayout from '../layouts/ToolLayout.astro';
+import KMapTool from '../components/tools/KMapTool.astro';
 const faq = [
   { q: 'How many variables can a K map have?', a: 'This calculator draws maps for 2, 3, 4 and 5 variables. Five variables use two 4 variable maps side by side. Beyond that, grouping by eye stops being practical, so use the Boolean algebra calculator, which handles up to 8.' },
   { q: 'Why are the rows labelled 00, 01, 11, 10 and not 00, 01, 10, 11?', a: 'That is Gray code. Neighbouring labels differ in one bit only, so any two cells that touch differ in one variable, and that is what lets a group drop a variable.' },

@@ -1,0 +1,43 @@
+# Free Tools standard (2 tools a day)
+
+The daily task builds the next 2 rows of docs/tools-plan.csv (status `planned`, earliest date first) for tomorrow, next to the 3 articles.
+Quality beats count: if a tool cannot be finished and fully tested in the run, ship one, set the other back to `planned`
+with the next free date, and say so in the summary. Never ship a thin or template page. This is what keeps us clear of scaled content.
+
+## Hard rules
+- No en or em dashes anywhere. No emojis. Humanized, plain English, short blocks.
+- Never rebuild a calculator that zentacalculator.com already has (docs/zentacalculator-urls.txt). Link to it instead.
+- One tool, one page, one focus keyword. Never make near duplicate pages for keyword variants (no separate hex to binary page when the number system converter covers it).
+- Each tool must do something a basic converter does not: step by step working, a visual (plot, bit grid, diagram), and at least one of: share link, CSV or SVG export, worked example loader.
+- Facts in the guide come from real sources, linked as natural text (allowed hosts in scripts/check-content.mjs).
+- Internal links only to live pages (articles with pubDate reached, tools whose `live` date has passed by the go live time).
+
+## Files for a tool with slug X
+1. Engine: `src/sim/X.js` (plain JS, no DOM). Reuse `src/sim/boolean.js` and `src/sim/format.js` where it fits.
+2. Tests: append a block to `scripts/test-sims.mjs` with textbook or standard test vectors (for example the CRC "123456789" check values, IEEE 754 known bit patterns), round trips on random inputs and edge cases (zero, max, negative, invalid input). Must print `PASS  <name>: ...` and exit 1 on failure.
+3. Component: `src/components/tools/<Name>Tool.astro`, dark bench style from `src/styles/tool.css` (classes: tool, t-top, inp, tb, keys, ex, cards, card2, res, meta, err, btns, note). State saved in the URL hash and read back on `hashchange`, so "Try it" links work.
+4. Page: `src/tool-pages/X.astro` using `ToolLayout` (props slug, title under 60 characters, description 140 to 160 characters, h1, lead, updated, faq with 4 items). Copy the structure of `src/tool-pages/k-map-calculator.astro`.
+5. Register in `src/data/tools.ts`: add to TOOLS with `group`, `live: '<date>T06:00:00+05:30'`, `short`, `sub`, `blurb`, `icon` (one SVG path, 24 by 24 grid, stroke style) and `fmt` for downloads. Leave its PLANNED row; it hides itself once live.
+6. Mark the row `written` in docs/tools-plan.csv.
+
+## Guide text (below the tool)
+600 to 900 words plus the FAQ, built only from the light blocks in `src/styles/guide.css`, never long paragraphs:
+- `g-steps` numbered how to use list
+- `g-cards` with `g-card c-red|c-blue|c-green|c-amber|c-violet|c-slate` (rows of 2, 3 or 4 cards)
+- `g-tabs` with `data-gtabs` for worked examples (2 or 3 tabs), `g-math` for formulas
+- `g-try` with `<a class="g-trybtn" data-try href="#...">` loading an example into the tool
+- `g-ops` chips for input syntax, `g-quiz` with a details reveal
+- at least one worked example whose numbers the engine reproduces, and 3 or more internal links to live articles or tools.
+
+## Downloads (group downloads)
+- The page shows the full content as HTML (indexable) inside an element with `data-print`, plus a download button to `/downloads/X.pdf` (or `.docx`).
+- PDF: `PREVIEW=1 npx astro build`, `npx astro preview --port 4321 &`, then `python3 scripts/make-pdf.py X` (add `A4 landscape` for wide charts). Commit the file in `public/downloads/`. Open it and check every page.
+- DOCX: build with the docx skill, save to `public/downloads/X.docx`, and check it opens.
+- Footer line on every printable page: "ZentaCircuits.com · Free to print and share".
+
+## Practice (group practice)
+- Real questions with correct, checked answers. Viva and interview pages: 40 or more questions in `g-acc` accordions, grouped by unit. MCQ: 30 or more questions, scored in the browser, each with an explanation.
+
+## Before pushing
+- `npm run build` passes (content checks, all engine tests, `scripts/check-tools.mjs`, link check).
+- `PREVIEW=1` build, open the tool page at 1366 and 390 wide with Playwright: no console errors, no overflow, the worked example gives the stated answer, every "Try it" button works.

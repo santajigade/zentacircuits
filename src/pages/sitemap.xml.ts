@@ -2,11 +2,11 @@
 import { SITE, AUTHORS } from '../data/site';
 import { CATEGORIES } from '../data/categories';
 import { liveArticles, articleUrl, featuredSrc } from '../lib/content';
-import { TOOLS } from '../data/tools';
+import { liveTools } from '../data/tools';
 
 export async function GET() {
   const all = await liveArticles();
-  const urls: { loc: string; mod?: Date; img?: string }[] = [{ loc: '/' }, { loc: '/about/' }, { loc: '/editorial-policy/' }, { loc: '/tools/' }, ...TOOLS.map((t) => ({ loc: `/tools/${t.slug}/` }))];
+  const urls: { loc: string; mod?: Date; img?: string }[] = [{ loc: '/' }, { loc: '/about/' }, { loc: '/editorial-policy/' }, { loc: '/tools/' }, ...liveTools().map((t) => ({ loc: `/tools/${t.slug}/` }))];
   for (const c of CATEGORIES) {
     const n = all.filter((a) => a.data.category === c.slug);
     if (n.length >= SITE.categoryMinItems) urls.push({ loc: `/${c.slug}/` });
