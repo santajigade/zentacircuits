@@ -9,8 +9,8 @@ const nCat = (c: string) => all.filter((a) => a.data.category === c).length;
 const nSub = (c: string, s: string) => all.filter((a) => a.data.category === c && a.data.subcategory === s).length;
 const liveUrls = new Set(all.map(articleUrl));
 const labs = LABS.filter((l) => liveUrls.has(l.href));
-// Free Tools menu: live items first, then planned ones as Soon. At most 6 per column, then an "All ..." link.
-const MAX = 6;
+// Free Tools menu: live items first, then planned ones as Soon. At most 5 per column, then an "All ..." link.
+const MAX = 5;
 const ICON = {
   simulators: { c: '#e11d48', t: '#ffe4e6', d: 'M3 4h18v13H3zM6 13l3-4 3 3 3-5 3 6M8 21h8' },
   solvers: { c: '#2563eb', t: '#dbeafe', d: 'M4 7h10M4 12h7M4 17h5M15 14l2 2 4-5' },
