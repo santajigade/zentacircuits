@@ -1,6 +1,6 @@
 # Free Tools standard (2 tools a day)
 
-The daily task builds the next 2 rows of docs/tools-plan.csv (status `planned`, earliest date first) for tomorrow, next to the 3 articles.
+The daily task (08:30 IST) builds the rows of docs/tools-plan.csv dated today with status `planned` (2 a day), next to the 3 articles, and publishes them the same day.
 Quality beats count: if a tool cannot be finished and fully tested in the run, ship one, set the other back to `planned`
 with the next free date, and say so in the summary. Never ship a thin or template page. This is what keeps us clear of scaled content.
 
@@ -17,8 +17,8 @@ with the next free date, and say so in the summary. Never ship a thin or templat
 2. Tests: append a block to `scripts/test-sims.mjs` with textbook or standard test vectors (for example the CRC "123456789" check values, IEEE 754 known bit patterns), round trips on random inputs and edge cases (zero, max, negative, invalid input). Must print `PASS  <name>: ...` and exit 1 on failure.
 3. Component: `src/components/tools/<Name>Tool.astro`, dark bench style from `src/styles/tool.css` (classes: tool, t-top, inp, tb, keys, ex, cards, card2, res, meta, err, btns, note). State saved in the URL hash and read back on `hashchange`, so "Try it" links work.
 4. Page: `src/tool-pages/X.astro` using `ToolLayout` (props slug, title under 60 characters, description 140 to 160 characters, h1, lead, updated, faq with 4 items). Copy the structure of `src/tool-pages/k-map-calculator.astro`.
-5. Register in `src/data/tools.ts`: add to TOOLS with `group`, `live: '<date>T06:00:00+05:30'`, `short`, `sub`, `blurb`, `icon` (one SVG path, 24 by 24 grid, stroke style) and `fmt` for downloads. Leave its PLANNED row; it hides itself once live.
-6. Mark the row `written` in docs/tools-plan.csv.
+5. Register in `src/data/tools.ts`: add to TOOLS with `group`, `live: '<today>T00:00:00+05:30'` (live as soon as it deploys), `short`, `sub`, `blurb`, `icon` (one SVG path, 24 by 24 grid, stroke style) and `fmt` for downloads. Leave its PLANNED row; it hides itself once live.
+6. Mark the row `published` in docs/tools-plan.csv. A row that could not ship moves to the next day with fewer than 2 rows.
 
 ## Guide text (below the tool)
 600 to 900 words plus the FAQ, built only from the light blocks in `src/styles/guide.css`, never long paragraphs:
