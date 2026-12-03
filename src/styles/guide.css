@@ -1,6 +1,6 @@
 /* Light, interactive guide blocks for tool pages: short chunks instead of long paragraphs. */
 .g-intro { font-size: 18px; color: var(--muted); margin: 0 0 18px; }
-.g-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 14px 0 22px; }
+.g-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 14px 0 22px; }
 .g-card { border-radius: 14px; padding: 16px 18px; border: 1px solid transparent; font-size: 16px; line-height: 1.55; }
 .g-card b.h { display: flex; align-items: center; gap: 8px; color: var(--ink); font-size: 16px; margin-bottom: 4px; }
 .g-card p { margin: 0; }
@@ -46,3 +46,7 @@
 .g-acc details[open] summary::after { content: '−'; }
 .g-acc details p { margin: 0 0 14px; font-size: 16px; line-height: 1.6; }
 .g-src { font-size: 14px; color: var(--faint); margin-top: 18px; }
+/* Even rows: 3 across, 2 across for pairs and fours, 1 across on phones. */
+.g-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.g-cards:has(> :nth-child(2):last-child), .g-cards:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 760px) { .g-cards, .g-cards:has(> :nth-child(2):last-child), .g-cards:has(> :nth-child(4):last-child) { grid-template-columns: 1fr; } }

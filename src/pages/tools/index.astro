@@ -37,13 +37,17 @@ const schema = [
           <b>{l.name}</b><span>{l.blurb}</span><span class="go">Open the lab →</span>
         </a>
       ))}
+      {labs.length % 3 !== 0 && (
+        <a href="/basics/" class="card lab more"><b>More labs in every lesson</b><span>Each new topic adds or extends a simulator. Start with the basics.</span><span class="go">Browse topics →</span></a>
+      )}
     </div>
 
-    <div class="prose about">
-      <h2>How these tools are built</h2>
-      <p>Every tool on this page runs entirely in your browser. Nothing you type is sent to a server, there is no account to create and nothing to install, so they work on a college lab PC or a phone just as well as at home.</p>
-      <p>The logic solvers share one engine. It reads your expression, builds the truth table, and simplifies with the Quine McCluskey method and an exact search for the smallest cover. Before the site is published, that engine is tested on hundreds of random functions and on every possible three variable function, and the results are compared with an exhaustive search. The simulators go through the same kind of test against textbook equations. If a check fails, the site does not build.</p>
-      <p>The tools link to each other. A truth table opens on a K map in one click, and a K map opens in the Boolean algebra calculator with its full working. Use whichever view makes the idea click for you. For component values such as resistor colour codes, 555 timers or LED resistors, our sister site <a href="https://zentacalculator.com/">ZentaCalculator</a> has a large set of engineering calculators.</p>
+    <h2>How these tools are built</h2>
+    <div class="grid why">
+      <div class="w c-blue"><b>🔒 Private and free</b><span>Every tool runs in your browser. Nothing you type is sent to a server, and there is no account or install, so they work on a lab PC or a phone.</span></div>
+      <div class="w c-green"><b>✅ Tested before publishing</b><span>The logic engine is checked on hundreds of random functions and every three variable function. Simulators are checked against textbook equations. If a check fails, the site does not build.</span></div>
+      <div class="w c-violet"><b>🔗 Linked together</b><span>A truth table opens on a K map in one click, and a K map opens in the Boolean algebra calculator with its full working.</span></div>
+      <div class="w c-amber"><b>🧮 Need component values?</b><span>For resistor colour codes, 555 timers or LED resistors, our sister site <a href="https://zentacalculator.com/">ZentaCalculator</a> has a large set of engineering calculators.</span></div>
     </div>
   </div>
 </Base>
@@ -52,10 +56,18 @@ const schema = [
   .crumbs { font-size: 14px; color: var(--faint); display: flex; gap: 8px; margin-bottom: 18px; }
   .crumbs a { color: var(--muted); }
   h1 { font-size: 42px; margin: 0 0 10px; }
-  .lead { font-size: 19px; color: var(--muted); max-width: 760px; margin: 0 0 8px; }
+  .lead { font-size: 19px; color: var(--muted); margin: 0 0 8px; }
   h2 { font-size: 26px; margin: 40px 0 14px; }
   .sub { color: var(--muted); margin: -6px 0 14px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .why { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .w { display: flex; flex-direction: column; gap: 6px; border-radius: 16px; padding: 18px 20px; border: 1px solid transparent; }
+  .w b { color: var(--ink); font-size: 17px; }
+  .w span { color: var(--text); font-size: 15px; line-height: 1.6; }
+  .c-blue { background: #eff8ff; border-color: #cfe7fb; } .c-green { background: #effcf5; border-color: #c4efd8; } .c-violet { background: #f6f3ff; border-color: #e0d8fd; } .c-amber { background: #fffaeb; border-color: #fde8b0; }
+  .more { border-style: dashed; }
+  @media (max-width: 900px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 600px) { .grid, .why { grid-template-columns: 1fr; } }
   .card { display: flex; flex-direction: column; gap: 8px; padding: 20px; border: 1px solid var(--line); border-radius: 16px; text-decoration: none; color: var(--text); background: #fff; }
   .card:hover { border-color: var(--red); box-shadow: 0 8px 24px rgba(15, 23, 42, .06); }
   .card b { color: var(--ink); font-size: 18px; display: flex; gap: 8px; align-items: center; }
@@ -64,6 +76,5 @@ const schema = [
   .card .go { color: var(--red-dark); font-weight: 600; margin-top: auto; }
   .lab { background: var(--paper); }
   .ic { width: 40px; height: 40px; border-radius: 12px; background: var(--red); display: inline-flex; align-items: center; justify-content: center; }
-  .about { max-width: 780px; margin-top: 12px; }
   @media (max-width: 700px) { h1 { font-size: 32px; } }
 </style>
