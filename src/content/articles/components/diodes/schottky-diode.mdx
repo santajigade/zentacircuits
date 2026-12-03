@@ -1,0 +1,206 @@
+---
+title: 'Schottky Diode: Working, Low Forward Voltage and Uses'
+seoTitle: 'Schottky Diode: Metal Semiconductor Junction, Vf, Leakage, Uses'
+description: 'How a Schottky diode works, why its forward drop is about half that of a silicon diode, its leakage and voltage limits, and a simulated 0.35 V vs 0.75 V bridge.'
+focusKeyword: 'schottky diode'
+category: components
+subcategory: diodes
+author: santaji-gadepatil
+pubDate: '2026-12-03T00:00:00+05:30'
+readMinutes: 12
+simulator: schottky-diode-simulator
+shortAnswer: 'A Schottky diode uses a metal to semiconductor junction instead of a PN junction. Its forward drop is about 0.15 to 0.45 V instead of 0.6 to 0.7 V, and it switches almost instantly because no minority charge is stored. The trade off is higher reverse leakage, which rises fast with temperature, and lower reverse voltage ratings.'
+featured:
+  kicker: 'Components'
+  line1: 'Schottky Diode'
+  line2: 'Low drop, fast, but leaky'
+  art: schottky
+image:
+  alt: 'Schottky diode featured image with the Schottky symbol and two forward characteristic curves, the Schottky curve turning on at a lower voltage'
+prerequisites:
+  - name: 'Bridge rectifier'
+    href: '/analog/bridge-rectifier/'
+learn:
+  - How a metal to semiconductor junction makes a diode
+  - Why the forward drop is low and the switching is fast
+  - Why leakage and reverse voltage limit where you can use it
+  - How much power a Schottky saves in a low voltage rectifier, from the simulator
+  - How to read a Schottky datasheet and pick a part
+interview:
+  - q: 'Why is the forward voltage of a Schottky diode lower than a silicon PN diode?'
+    a: 'The metal to semiconductor barrier is lower than the built in potential of a silicon PN junction, so the same current flows at a lower forward voltage, typically 0.15 to 0.45 V.'
+  - q: 'Why does a Schottky diode have almost no reverse recovery time?'
+    a: 'It conducts with majority carriers only. No minority charge is stored in the junction, so there is nothing to sweep out when it turns off. Only the junction capacitance has to be charged.'
+  - q: 'What are the disadvantages of a Schottky diode?'
+    a: 'Higher reverse leakage, which rises steeply with temperature, and lower reverse voltage ratings, typically 50 V or less for silicon parts.'
+  - q: 'Where is a Schottky diode used in a buck converter?'
+    a: 'As the freewheeling diode. It carries the inductor current while the switch is off, and its low drop and fast turn off reduce losses.'
+  - q: 'What is the symbol of a Schottky diode?'
+    a: 'A diode triangle and bar, with the bar bent into an S shape at both ends.'
+faq:
+  - q: 'Can I replace a 1N4007 with a Schottky diode?'
+    a: 'Only if the reverse voltage is within the Schottky rating. A 1N4007 blocks 1000 V; a 1N5819 blocks only 40 V. On mains rectifiers, keep the silicon diode.'
+  - q: 'Is a Schottky diode the same as a Zener diode?'
+    a: 'No. A Zener is used in reverse breakdown to hold a fixed voltage. A Schottky is a rectifier, chosen for its low forward drop and speed.'
+  - q: 'Why does my Schottky diode get hot with no load?'
+    a: 'Reverse leakage. At high temperature it can reach several milliamps at the rated voltage, and that leakage heats the diode, which raises the leakage further.'
+  - q: 'What is a typical Schottky diode part number?'
+    a: 'The 1N5817, 1N5818 and 1N5819 (1 A, 20 to 40 V) and the SS32 to SS36 surface mount series (3 A, 20 to 60 V) are common.'
+references:
+  - text: 'Wikipedia, Schottky diode'
+    url: 'https://en.wikipedia.org/wiki/Schottky_diode'
+  - text: 'Vishay, 1N5817, 1N5818, 1N5819 Schottky Barrier Plastic Rectifier datasheet'
+    url: 'https://www.vishay.com/docs/88525/1n5817.pdf'
+  - text: 'onsemi, 1N5817, 1N5818, 1N5819 Schottky Barrier Rectifiers datasheet'
+    url: 'https://www.onsemi.com/pdf/datasheet/1n5817-d.pdf'
+  - text: 'Vishay, SS32 to SS36 Surface-Mount Schottky Barrier Rectifier datasheet'
+    url: 'https://www.vishay.com/docs/88751/ss32.pdf'
+  - text: 'Vishay, 1N4001 to 1N4007 General Purpose Plastic Rectifier datasheet'
+    url: 'https://www.vishay.com/docs/88503/1n4001.pdf'
+prev:
+  name: 'Zener diode'
+  href: '/components/zener-diode/'
+next:
+  name: 'Diode'
+  href: '/components/diode/'
+---
+
+import RectSim from '../../../../components/sims/RectSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is a Schottky diode?
+
+A Schottky diode is a diode made from a metal in contact with a lightly doped semiconductor, usually N type silicon. The metal to semiconductor junction conducts in one direction like any diode, but it starts conducting at a much lower voltage. Where a silicon PN diode drops 0.6 to 0.7 V, a Schottky drops about 0.15 to 0.45 V.
+
+That one difference makes it the standard choice wherever a diode drop wastes power: low voltage rectifiers, the freewheeling diode in a [buck converter](/power-electronics/buck-converter/), solar panel bypass diodes and reverse polarity protection. It is named after Walter Schottky, who explained the barrier in the 1930s. In its symbol the bar of the diode is bent into an S at both ends.
+
+## How a Schottky diode works
+
+Figure 1 compares the two structures. In a PN diode, the junction is between P type and N type silicon. In a Schottky diode, a metal such as molybdenum, platinum or chromium sits directly on N type silicon. Electrons in the silicon need a certain energy to cross into the metal. That energy step is the Schottky barrier.
+
+<figure>
+  <img src="/images/figures/schottky-diode-structure.webp" alt="Cross sections of a PN junction diode, with P type and N type silicon between two metal contacts, and a Schottky diode, with a metal anode directly on N type silicon and an ohmic contact underneath. The PN diode has a forward drop of about 0.6 to 0.7 V and stores minority carriers; the Schottky has about 0.15 to 0.45 V, uses majority carriers only and leaks more." width="1400" height="652" loading="lazy" />
+  <figcaption>Figure 1. PN junction diode and Schottky diode. The Schottky replaces the P region with a metal, so only electrons carry the current.</figcaption>
+</figure>
+
+### Forward bias
+
+A forward voltage lowers the barrier seen from the silicon side. Electrons flow from the N type silicon into the metal, and the current rises exponentially with voltage, just as in a PN diode. The barrier is lower than a silicon PN junction's, so a useful current flows at a lower voltage.
+
+### Reverse bias
+
+A reverse voltage raises the barrier and widens the depletion region in the silicon. A small leakage current still crosses by thermal emission over the barrier. Because the barrier is low, this leakage is much larger than in a PN diode, and it climbs steeply with temperature. The 1N5819 datasheet allows 1 mA at 25 °C but 10 mA at 100 °C.
+
+### Why it switches so fast
+
+In a PN diode, forward current injects minority carriers into each side. When the diode turns off, that stored charge has to be removed first, so the diode conducts backwards for a short reverse recovery time. A Schottky conducts with electrons only, so there is no stored charge to remove. The [Wikipedia Schottky diode article](https://en.wikipedia.org/wiki/Schottky_diode) puts the switching time at about 100 ps for small signal parts, limited only by junction capacitance.
+
+## Schottky diode vs silicon diode
+
+The numbers below come from the [Vishay 1N5817 to 1N5819 datasheet](https://www.vishay.com/docs/88525/1n5817.pdf) and the Vishay 1N4001 to 1N4007 datasheet, both 1 A parts in the same DO-41 package.
+
+| Parameter | 1N5819 Schottky | 1N4007 silicon |
+| --- | --- | --- |
+| Reverse voltage VRRM | 40 V | 1000 V |
+| Average forward current | 1 A | 1 A |
+| Maximum forward drop at 1 A | 0.60 V | 1.1 V |
+| Maximum reverse current at rated voltage, 25 °C | 1 mA | 5 µA |
+| Maximum reverse current at high temperature | 10 mA at 100 °C | 50 µA at 125 °C |
+| Surge current, one half cycle | 25 A | 30 A |
+| Reverse recovery | Negligible (majority carriers only) | Present; general purpose rectifier, not specified |
+
+Read the leakage rows twice. At 25 °C the Schottky leaks two hundred times more than the silicon diode. That is the price of the low forward drop. It is also why silicon Schottky parts are usually rated for 50 V or less, as Wikipedia notes, while silicon rectifiers reach 1000 V and more.
+
+<Callout type="warning">
+Leakage can run away. Leakage heats the diode, the heat raises the leakage, and in a hot enclosure near its rated reverse voltage a Schottky can overheat with no forward current at all. Derate the reverse voltage at high temperature and check the datasheet's leakage curve, not just the 25 °C figure.
+</Callout>
+
+## Schottky diodes in a low voltage rectifier
+
+The forward drop matters most where the output voltage is low. Figure 2 shows the same 6 V RMS bridge from the simulator, once with silicon diodes modelled at 0.75 V and once with Schottky diodes at 0.35 V. Two diodes conduct at a time, so the Schottky bridge gains about 0.8 V at the peak.
+
+<figure>
+  <img src="/images/figures/schottky-diode-bridge-comparison.webp" alt="Simulated 6 V RMS bridge rectifier with 4700 µF and a 10 Ω load. With Schottky diodes at 0.35 V the output is 6.247 V DC; with silicon diodes at 0.75 V it is 5.562 V DC. The diode current pulses peak at 2.442 A and 2.263 A." width="1440" height="878" loading="lazy" />
+  <figcaption>Figure 2. The same bridge with Schottky and silicon diodes. The Schottky version gives 6.247 V DC against 5.562 V, a 12% higher output from the same winding.</figcaption>
+</figure>
+
+The saving in heat is just as useful. The simulator adds up the diode loss over the cycle. At the 10 Ω load the four silicon diodes dissipate 934.7 mW while the Schottky bridge dissipates 558.9 mW, even though it delivers more current. Figure 3 sweeps the load from light to heavy.
+
+<figure>
+  <img src="/images/figures/schottky-diode-loss.webp" alt="Simulated total bridge diode loss against DC load current for a 6 V RMS bridge with 4700 µF. Silicon diodes at 0.75 V reach 3.303 W at 1.762 A; Schottky diodes at 0.35 V reach 2.217 W at 2.003 A. The Schottky loss is well below the silicon loss at every current." width="1440" height="792" loading="lazy" />
+  <figcaption>Figure 3. Bridge diode loss against load current, from the simulator. At about 1 A the silicon bridge loses 1.816 W at 1.027 A, the Schottky bridge 975.0 mW at 1.010 A.</figcaption>
+</figure>
+
+For a 5 V supply drawing 2 A or more, that difference decides whether the bridge needs a heat sink. The [heat sink calculator](https://zentacalculator.com/electronics/heat-sink/) turns the loss into a required thermal resistance.
+
+## Schottky diode simulator
+
+The rectifier lab opens on a 6 V RMS bridge with 4700 µF, a 10 Ω load and Schottky diodes (Vf 0.35 V). Note V dc and the Diode loss row in the stress table. Then drag Diode knee voltage Vf to 0.75 V for silicon and watch both numbers change, and try Centre tap, which puts only one diode in the path.
+
+<RectSim topo="bridge" vrms={6} vf={0.35} C={4.7e-3} R={10} />
+
+The model treats each diode as a knee voltage plus a resistance, which is how datasheet curves are usually linearised. It does not model reverse leakage, so it shows the forward side of the trade off only.
+
+## Worked example
+
+<WorkedExample
+  given={[['Circuit', 'bridge, 6 V RMS winding'], ['DC load current', '1 A'], ['Silicon diode VF', '1.1 V at 1 A (1N4007)'], ['Schottky diode VF', '0.60 V at 1 A (1N5819)'], ['1N5819 rating', '40 V, 10 mA leakage at 100 °C']]}
+  find={['Reverse voltage margin', 'Conduction loss with each diode type', 'Worst case leakage loss of the Schottky']}
+  steps={[
+    { t: 'Find the peak reverse voltage', d: 'In a bridge each diode blocks about Vm.', math: 'V_m = 6 \\times \\sqrt{2} = 8.485\\,\\text{V}' },
+    { t: 'Check the margin', math: '\\frac{40\\,\\text{V}}{8.485\\,\\text{V}} = 4.71' },
+    { t: 'Silicon bridge loss', d: 'Two diodes carry the load current at all times.', math: 'P = 2 \\times 1.1 \\times 1 = 2.2\\,\\text{W}' },
+    { t: 'Schottky bridge loss', math: 'P = 2 \\times 0.60 \\times 1 = 1.2\\,\\text{W}' },
+    { t: 'Leakage loss, worst case', d: 'Two diodes block about Vm at 10 mA each.', math: 'P_R = 2 \\times 0.01 \\times 8.485 = 169.7\\,\\text{mW}' },
+  ]}
+  answer={[['Voltage margin', '4.71 times'], ['Silicon conduction loss', '2.2 W'], ['Schottky conduction loss', '1.2 W'], ['Schottky leakage loss', '169.7 mW at most'], ['Net saving', 'about 0.83 W']]}
+  note="The leakage figure is an upper bound: the diode only sees the full reverse voltage near the peaks, so the real leakage loss is lower."
+/>
+
+The datasheet maximum of 1.1 V is a worst case at 1 A. A typical 1N4007 drops less, which is why the simulator uses 0.75 V. The comparison holds either way: in a low voltage bridge the Schottky saves about half the conduction loss.
+
+## Testing a Schottky diode
+
+On the bench, a multimeter's diode test range is the quickest check. With the red lead on the anode and the black lead on the cathode band, a healthy Schottky reads noticeably lower than the 0.5 to 0.7 V of a silicon diode. Reversed, it should read open (OL).
+
+Leakage can fool you. A large Schottky, especially a hot one just removed from a board, may show a high but finite reading in reverse instead of OL. Let it cool and test again before you call it faulty. A reading near zero in both directions means a shorted diode, which is the usual failure after a voltage spike above VRRM.
+
+In circuit, compare the forward drop under load with the datasheet curve. A drop well above the curve at the same current points to a poor solder joint or a damaged part.
+
+## Quick check
+
+<QuickCheck q="You need a rectifier for a 230 V AC mains input. Why is a 1N5819 Schottky diode the wrong choice?" options={['Its forward drop is too high', 'Its reverse voltage rating of 40 V is far below the 325 V peak', 'It cannot carry 50 Hz current', 'It has too much reverse recovery']} answer={1} explain="230 V RMS has a peak of about 325 V. A 40 V Schottky would break down on the first negative half cycle. Mains rectifiers use silicon diodes rated 600 V or more." />
+
+## Applications
+
+- **Low voltage rectifiers.** Output rectifiers in 3.3 V, 5 V and 12 V switched mode supplies, where a 0.7 V drop wastes too much. See the [switched mode power supply](/power-electronics/switched-mode-power-supply/) guide.
+- **Freewheeling diodes.** In buck and boost converters the diode switches at tens to hundreds of kHz, and a slow PN diode would waste power in reverse recovery.
+- **Reverse polarity and OR-ing.** A Schottky in series with a 24 V DC input protects a PLC module or field transmitter against reversed wiring, and two Schottkys let two supplies share a load.
+- **Solar panels.** Bypass diodes inside the junction box carry current around shaded cells. Kleev's notes on [solar systems](https://www.kleevusa.com/solar/) cover where these panels fit.
+- **RF and signal work.** Small signal Schottkys are used as mixers and detectors up to microwave frequencies, and as clamps on microcontroller inputs.
+
+At higher currents and very low voltages, designers go one step further and replace the Schottky with a MOSFET switched in step with the current, called synchronous rectification. Zenta Engineering's [power electronics](https://zentaengineering.com/electronics-engineering/power-electronics/) section covers these converter stages.
+
+## Design steps
+
+<Steps items={[
+  { t: 'Find the reverse voltage', d: 'Peak reverse voltage in the circuit, plus spikes; choose a rating at least 1.5 to 2 times higher.' },
+  { t: 'Find the currents', d: 'Average, RMS and peak diode current; the simulator stress table gives all three for rectifiers.' },
+  { t: 'Read VF at your current', d: 'Use the datasheet curve at the real pulse current and temperature, not the headline figure.' },
+  { t: 'Check leakage when hot', d: 'Leakage at maximum temperature times reverse voltage must stay small against the conduction loss.' },
+  { t: 'Size the heat sink', d: 'Add conduction and leakage loss, then check the junction temperature against the rating.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Using a Schottky on mains or other high voltage rectifiers.', fix: 'Check VRRM against the peak; most silicon Schottky parts are rated for tens of volts.' },
+  { m: 'Taking the 25 °C leakage figure as the operating value.', fix: 'Use the leakage at the real junction temperature, often ten times higher.' },
+  { m: 'Comparing forward drops at different currents.', fix: 'Compare VF at the same current and temperature from the datasheet curves.' },
+  { m: 'Using a Schottky where a precise low leakage is needed, such as a sample and hold or a sensor input.', fix: 'Use a low leakage silicon diode there.' },
+  { m: 'Treating a Schottky like a Zener.', fix: 'A Schottky is not meant to work in reverse breakdown; that is the job of a Zener diode.' },
+]} />

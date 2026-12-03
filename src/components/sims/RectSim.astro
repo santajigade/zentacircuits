@@ -1,18 +1,19 @@
 ---
 // Live rectifier and Zener regulator lab. Runs in the browser (src/sim/rectifier.js), no server.
-const { topo = 'bridge', C = 470e-6, R = 100, zen = false } = Astro.props as { topo?: 'half' | 'ct' | 'bridge'; C?: number; R?: number; zen?: boolean };
+const { topo = 'bridge', C = 470e-6, R = 100, zen = false, stages = 1, vrms = 12, vf = 0.7 } = Astro.props as { topo?: 'half' | 'ct' | 'bridge' | 'cw' | 'fwd'; C?: number; R?: number; zen?: boolean; stages?: number; vrms?: number; vf?: number };
+const mult = topo === 'cw' || topo === 'fwd';
 const caps = [0, 10e-6, 22e-6, 47e-6, 100e-6, 220e-6, 470e-6, 1e-3, 2.2e-3, 4.7e-3, 10e-3];
 const loads = [10, 15, 22, 33, 47, 68, 100, 150, 220, 330, 470, 680, 1000, 2200, 4700, 10000];
 const vzs = [3.3, 4.7, 5.1, 5.6, 6.2, 6.8, 7.5, 8.2, 9.1, 10, 12, 15, 18, 24];
 const rsers = [10, 22, 33, 47, 68, 100, 150, 220, 330, 470, 680, 1000];
 const main = [
-  { k: 'vrms', label: 'Secondary voltage (RMS)', min: 1, max: 50, step: 0.5, val: 12, unit: 'V' },
+  { k: 'vrms', label: 'Secondary voltage (RMS)', min: 1, max: 50, step: 0.5, val: vrms, unit: 'V' },
   { k: 'f', label: 'Mains frequency', list: [50, 60, 400], val: 50, unit: 'Hz' },
   { k: 'C', label: 'Reservoir capacitor C', list: caps, val: C, unit: 'F' },
   { k: 'R', label: 'Load resistance', list: loads, val: R, unit: 'Ω' },
 ];
 const parts = [
-  { k: 'vf', label: 'Diode knee voltage Vf', min: 0, max: 1.2, step: 0.01, val: 0.7, unit: 'V' },
+  { k: 'vf', label: 'Diode knee voltage Vf', min: 0, max: 1.2, step: 0.01, val: vf, unit: 'V' },
   { k: 'rd', label: 'Diode resistance Rd', min: 0, max: 0.5, step: 0.01, val: 0.05, unit: 'Ω' },
   { k: 'rs', label: 'Winding resistance Rs', min: 0, max: 5, step: 0.05, val: 0.5, unit: 'Ω' },
 ];
@@ -22,7 +23,7 @@ const zparts = [
   { k: 'rser', label: 'Series resistor Rs', list: rsers, val: 100, unit: 'Ω' },
   { k: 'pz', label: 'Zener power rating', list: [0.5, 1, 5], val: 1, unit: 'W' },
 ];
-const name = zen ? 'Zener regulator lab' : 'Rectifier lab';
+const name = zen ? 'Zener regulator lab' : mult ? 'Voltage multiplier lab' : 'Rectifier lab';
 ---
 <section class="sim" data-rect-sim data-topo={topo} data-pagefind-ignore aria-label={`${name} simulator`}>
   <div class="top">
@@ -40,10 +41,16 @@ const name = zen ? 'Zener regulator lab' : 'Rectifier lab';
         <button type="button" class="tb" data-topo="half">Half wave</button>
         <button type="button" class="tb" data-topo="ct">Centre tap</button>
         <button type="button" class="tb" data-topo="bridge">Bridge</button>
+        <button type="button" class="tb" data-topo="cw">Multiplier (CW)</button>
+        <button type="button" class="tb" data-topo="fwd">Full wave doubler</button>
       </div>
+      <label class="ctl" data-stagectl>
+        <span class="row"><span>Multiplier stages</span><output data-out="stages"></output></span>
+        <input type="range" data-k="stages" data-scale="lin" data-unit="" data-def={stages} min="1" max="4" step="1" value={stages} />
+      </label>
       {main.map((s) => (
         <label class="ctl">
-          <span class="row"><span>{s.label}</span><output data-out={s.k}></output></span>
+          <span class="row"><span data-lab={s.k}>{s.label}</span><output data-out={s.k}></output></span>
           {s.list
             ? <input type="range" data-k={s.k} data-scale="list" data-list={JSON.stringify(s.list)} data-unit={s.unit} data-def={s.list.indexOf(s.val)} min="0" max={s.list.length - 1} step="1" value={s.list.indexOf(s.val)} />
             : <input type="range" data-k={s.k} data-scale="lin" data-unit={s.unit} data-def={s.val} min={s.min} max={s.max} step={s.step} value={s.val} />}
@@ -56,7 +63,7 @@ const name = zen ? 'Zener regulator lab' : 'Rectifier lab';
           <input type="range" data-k={s.k} data-scale="lin" data-unit={s.unit} data-def={s.val} min={s.min} max={s.max} step={s.step} value={s.val} />
         </label>
       ))}
-      <label class="chk"><input type="checkbox" data-k="zen" checked={zen} data-def={zen ? '1' : '0'} /> Add Zener regulator</label>
+      <label class="chk" data-zenlab><input type="checkbox" data-k="zen" checked={zen} data-def={zen ? '1' : '0'} /> Add Zener regulator</label>
       <div class="zen" data-zen hidden={!zen}>
         {zparts.map((s: any) => (
           <label class="ctl">
@@ -72,8 +79,8 @@ const name = zen ? 'Zener regulator lab' : 'Rectifier lab';
     <div class="scopewrap">
       <div class="chs">
         <label style="--c:#A78BFA"><input type="checkbox" data-ch="vs" checked /> V secondary</label>
-        <label style="--c:#F472B6"><input type="checkbox" data-ch="vo" checked /> V rectified</label>
-        <label style="--c:#34D399" data-zch><input type="checkbox" data-ch="vz" checked /> V Zener out</label>
+        <label style="--c:#F472B6"><input type="checkbox" data-ch="vo" checked /> <span data-voname>V rectified</span></label>
+        <label style="--c:#34D399" data-zch><input type="checkbox" data-ch="vz" checked /> <span data-zchname>V Zener out</span></label>
         <label style="--c:#FBBF24"><input type="checkbox" data-ch="id" checked /> i diode</label>
         <label style="--c:#22D3EE"><input type="checkbox" data-ch="vr" /> V reverse (PIV)</label>
       </div>
@@ -92,15 +99,16 @@ const name = zen ? 'Zener regulator lab' : 'Rectifier lab';
       <div class="loss" data-loss></div>
     </div>
   </div>
-  <p class="note">Model: sine source with winding resistance, piecewise linear diodes (Vf plus Rd), reservoir capacitor, resistive load and an optional Zener shunt regulator. Exact backward Euler solution, 1,200 steps per cycle. Real transformers also add leakage inductance and regulation effects.</p>
+  <p class="note">Model: sine source with winding resistance, piecewise linear diodes (Vf plus Rd), reservoir capacitor, resistive load and an optional Zener shunt regulator. Multipliers use equal capacitors in every stage and a nodal solver. Backward Euler solution, 1,200 steps per cycle, periodic steady state found by shooting. Real transformers also add leakage inductance and regulation effects.</p>
 </section>
 
 <script>
   import { fmtSI } from '../../sim/format.js';
-  import { steadyState, startup, accuracy } from '../../sim/rectifier.js';
+  import { steadyState, startup, accuracy, isMult, multNet } from '../../sim/rectifier.js';
 
   const fmt = (v: number, unit = '') => fmtSI(v, unit, 1e-9);
-  const TOPO: Record<string, string> = { half: 'Half wave', ct: 'Centre tap', bridge: 'Bridge' };
+  const TOPO: Record<string, string> = { half: 'Half wave', ct: 'Centre tap', bridge: 'Bridge', fwd: 'Full wave doubler ×2' };
+  const CW = ['', 'Doubler ×2', 'Quadrupler ×4', 'Multiplier ×6', 'Multiplier ×8'];
 
   document.querySelectorAll<HTMLElement>('[data-rect-sim]').forEach((root) => {
     const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
@@ -115,11 +123,24 @@ const name = zen ? 'Zener regulator lab' : 'Rectifier lab';
     let rec: any = null, res: any = null;
 
     const valOf = (el: HTMLInputElement) => (el.type === 'checkbox' ? el.checked : el.dataset.scale === 'list' ? JSON.parse(el.dataset.list!)[+el.value] : +el.value);
-    const params = () => { const p: any = { topo }; inputs.forEach((el) => (p[el.dataset.k!] = valOf(el))); return p; };
+    const params = () => { const p: any = { topo }; inputs.forEach((el) => (p[el.dataset.k!] = valOf(el))); if (isMult(p)) p.zen = false; return p; };
+    const cIn = root.querySelector<HTMLInputElement>('input[data-k="C"]')!, zIn = root.querySelector<HTMLInputElement>('input[data-k="zen"]')!, sIn = root.querySelector<HTMLInputElement>('input[data-k="stages"]')!;
+    // Controls that only apply to some circuits are disabled, with a tooltip, in the others.
+    function modeControls() {
+      const m = topo === 'cw' || topo === 'fwd';
+      cIn.min = m ? '1' : '0'; if (m && +cIn.value < 1) cIn.value = '1';
+      zIn.disabled = m; $('[data-zenlab]').title = m ? 'The Zener stage is available for the half wave, centre tap and bridge circuits' : '';
+      ($('[data-zenlab]') as HTMLElement).classList.toggle('off', m);
+      sIn.disabled = topo !== 'cw'; $('[data-stagectl]').title = topo === 'cw' ? '' : 'Stages apply to the Multiplier (CW) circuit';
+      ($('[data-stagectl]') as HTMLElement).classList.toggle('off', topo !== 'cw');
+      $('[data-lab="C"]').textContent = m ? 'Capacitor per stage C' : 'Reservoir capacitor C';
+      $('[data-voname]').textContent = m ? 'V output' : 'V rectified';
+      $('[data-zchname]').textContent = topo === 'cw' ? 'V clamp node' : topo === 'fwd' ? 'V on C1' : 'V Zener out';
+    }
     const showVals = (p: any) => inputs.forEach((el) => {
       const o = root.querySelector(`[data-out="${el.dataset.k}"]`);
       if (!o) return;
-      o.textContent = el.dataset.k === 'C' && p.C === 0 ? 'None' : el.dataset.k === 'f' ? `${p.f} Hz` : fmt(p[el.dataset.k!], el.dataset.unit);
+      o.textContent = el.dataset.k === 'C' && p.C === 0 ? 'None' : el.dataset.k === 'f' ? `${p.f} Hz` : el.dataset.k === 'stages' ? `${p.stages} (×${2 * p.stages})` : fmt(p[el.dataset.k!], el.dataset.unit);
     });
     const fromHash = () => {
       const m = location.hash.match(/rect=([^&]+)/);
@@ -135,7 +156,7 @@ const name = zen ? 'Zener regulator lab' : 'Rectifier lab';
       canvas.width = W * dpr; canvas.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = '#0E1828'; ctx.fillRect(0, 0, W, H);
       if (!rec) return;
-      const on = (k: string) => { const el = root.querySelector<HTMLInputElement>(`[data-ch="${k}"]`); return !!el?.checked && !(k === 'vz' && !params().zen); };
+      const on = (k: string) => { const el = root.querySelector<HTMLInputElement>(`[data-ch="${k}"]`); const pp = params(); return !!el?.checked && !(k === 'vz' && !pp.zen && !isMult(pp)); };
       const volt = ([['vs', '#A78BFA'], ['vo', '#F472B6'], ['vz', '#34D399']] as const).filter(([k]) => on(k));
       const bands: { keys: (readonly [string, string])[]; unit: string; zero: boolean }[] = [];
       if (volt.length) bands.push({ keys: volt as any, unit: 'V', zero: true });
@@ -184,10 +205,11 @@ const name = zen ? 'Zener regulator lab' : 'Rectifier lab';
       const p = params(), k = p.zen ? 'vz' : 'vo';
       const [ta, va] = at(cur[0], k), [tb, vb] = at(cur[1], k), [, ia] = at(cur[0], 'id'), [, ib] = at(cur[1], 'id');
       const items: [string, string, string?][] = [
-        ['C1 → C2 Δt', fmt(tb - ta, 's')], [`${p.zen ? 'Vout' : 'V rectified'} C1 / C2`, `${fmt(va, 'V')} / ${fmt(vb, 'V')}`, p.zen ? '#34D399' : '#F472B6'], ['ΔV', fmt(vb - va, 'V')], ['i diode C1 / C2', `${fmt(ia, 'A')} / ${fmt(ib, 'A')}`, '#FBBF24'],
+        ['C1 → C2 Δt', fmt(tb - ta, 's')], [`${p.zen ? 'Vout' : isMult(p) ? 'V output' : 'V rectified'} C1 / C2`, `${fmt(va, 'V')} / ${fmt(vb, 'V')}`, p.zen ? '#34D399' : '#F472B6'], ['ΔV', fmt(vb - va, 'V')], ['i diode C1 / C2', `${fmt(ia, 'A')} / ${fmt(ib, 'A')}`, '#FBBF24'],
       ];
       if (tab === 'steady' && res) {
-        items.push(['V dc', fmt(res.vdc, 'V'), '#F472B6'], ['V rms', fmt(res.vrms, 'V')], ['Ripple p-p', fmt(res.ripple, 'V')], ['Ripple factor', res.rf.toFixed(3)], ['Conduction', `${res.cond.toFixed(0)}° · ${res.condMs.toFixed(2)} ms`]);
+        items.push(['V dc', fmt(res.vdc, 'V'), '#F472B6'], ['V rms', fmt(res.vrms, 'V')], ['Ripple p-p', fmt(res.ripple, 'V')], ['Ripple factor', Number.isFinite(res.rf) ? res.rf.toFixed(3) : 'n/a'], ['Conduction', `${res.cond.toFixed(0)}° · ${res.condMs.toFixed(2)} ms`]);
+        if (isMult(p)) { const mult = multNet(p).mult; items.push(['V dc / Vm', `${res.gain.toFixed(3)} of ${mult}`, '#34D399'], ['Ideal no-load output', fmt(mult * p.vrms * Math.SQRT2, 'V')]); }
         if (!(p.C > 0)) items.push(['Rectification η', `${(res.eta * 100).toFixed(1)} %`, '#34D399']);
         if (p.zen) items.push(['Zener V out', fmt(res.vz, 'V'), '#34D399'], ['Zener out ripple', fmt(res.vzRipple, 'V')], ['Iz min / max', `${fmt(res.izMin, 'A')} / ${fmt(res.izMax, 'A')}`], ['Load current', fmt(res.iLoad, 'A')]);
       } else if (res) items.push(['Peak inrush current', fmt(res.inrush, 'A'), '#FBBF24']);
@@ -195,16 +217,17 @@ const name = zen ? 'Zener regulator lab' : 'Rectifier lab';
     }
 
     function run() {
+      modeControls();
       const p = params();
       showVals(p);
       $$<HTMLButtonElement>('[data-topo]').forEach((b) => b.classList.toggle('on', b.dataset.topo === topo));
       $('[data-zen]').hidden = !p.zen;
-      ($('[data-zch]') as HTMLElement).style.display = p.zen ? '' : 'none';
+      ($('[data-zch]') as HTMLElement).style.display = p.zen || isMult(p) ? '' : 'none';
       const st = steadyState(p);
       if (tab === 'steady') { res = st; rec = st.rec; } else { res = startup(p); rec = res.rec; }
       const badge = $('[data-mode]');
       if (p.zen) { badge.textContent = st.regulated ? 'Regulating' : 'Out of regulation'; badge.classList.toggle('warn', !st.regulated); }
-      else { badge.textContent = TOPO[topo]; badge.classList.remove('warn'); }
+      else { badge.textContent = topo === 'cw' ? CW[p.stages] : TOPO[topo]; badge.classList.remove('warn'); }
       const acc = accuracy(p);
       $('[data-acc]').innerHTML = acc.rows.map((r: any) => {
         const st2 = r.note ? '<td class="sim-warn">Outside formula range</td>' : `<td class="${r.pass ? 'sim-ok' : 'sim-bad'}">${r.pass ? '✓ Pass' : '✗ Fail'}</td>`;
@@ -213,15 +236,17 @@ const name = zen ? 'Zener regulator lab' : 'Rectifier lab';
       const per = topo === 'half' ? 1 : 2;
       const capRipple = Math.sqrt(Math.max(0, st.idRms ** 2 - st.idAvg ** 2));
       const sec = topo === 'ct' ? st.idRms / Math.SQRT2 : st.idRms;
-      const rows: [string, string, string?][] = [
-        ['Peak diode current', fmt(st.idPk, 'A')], ['Average current per diode', fmt(st.idAvg / per, 'A')], ['RMS current per diode', fmt(st.idRms / Math.sqrt(per), 'A')],
-        ['Peak inverse voltage', fmt(st.piv, 'V')], ['Secondary RMS current', fmt(sec, 'A')],
-      ];
-      if (p.C > 0) rows.push(['Capacitor ripple current (RMS)', fmt(capRipple, 'A')]);
+      const rows: [string, string, string?][] = isMult(p)
+        ? [['Peak diode current (any diode)', fmt(st.idPk, 'A')], ['Average current per diode', fmt(st.idAvg, 'A')], ['RMS current, D1', fmt(st.idRms, 'A')],
+          ['Peak inverse voltage', fmt(st.piv, 'V')], ['Highest capacitor voltage', fmt(st.vcMax, 'V')], ['Secondary RMS current', fmt(st.isRms, 'A')]]
+        : [['Peak diode current', fmt(st.idPk, 'A')], ['Average current per diode', fmt(st.idAvg / per, 'A')], ['RMS current per diode', fmt(st.idRms / Math.sqrt(per), 'A')],
+          ['Peak inverse voltage', fmt(st.piv, 'V')], ['Secondary RMS current', fmt(sec, 'A')]];
+      if (p.C > 0 && !isMult(p)) rows.push(['Capacitor ripple current (RMS)', fmt(capRipple, 'A')]);
       if (p.zen) { const over = st.pz > p.pz; rows.push(['Zener power (average)', fmt(st.pz, 'W'), over ? 'sim-bad' : 'sim-ok'], ['Series resistor power', fmt(st.pser, 'W')]); }
+      rows.push(['Diode loss, all diodes', fmt(st.pDiode, 'W')]);
       rows.push(['Load power', fmt(st.pLoad, 'W'), 'tot']);
       $('[data-loss]').innerHTML = rows.map(([a, b, c]) => `<span class="${c === 'tot' ? 'tot' : ''}">${a}</span><b class="${c ?? ''}">${b}${c === 'sim-bad' ? ' · over rating' : ''}</b>`).join('');
-      $('[data-hint]').textContent = tab === 'steady' ? 'Two mains cycles in steady state. Drag the orange cursors C1 and C2 to measure.' : 'Switch on from a discharged capacitor. Watch the inrush current pulses. Drag C1 and C2 to measure.';
+      $('[data-hint]').textContent = tab === 'steady' ? 'Two mains cycles in steady state. Drag the orange cursors C1 and C2 to measure.' : isMult(p) ? 'Switch on from discharged capacitors. Watch the output climb in steps as charge is pumped up the ladder. Drag C1 and C2 to measure.' : 'Switch on from a discharged capacitor. Watch the inrush current pulses. Drag C1 and C2 to measure.';
       draw();
       const q = new URLSearchParams({ topo, ...Object.fromEntries(inputs.map((el) => [el.dataset.k!, el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value])) });
       history.replaceState(null, '', `#rect=${encodeURIComponent(q.toString())}`);
@@ -244,7 +269,8 @@ const name = zen ? 'Zener regulator lab' : 'Rectifier lab';
     });
     $('[data-share]').addEventListener('click', async (e) => { const b = e.currentTarget as HTMLButtonElement; try { await navigator.clipboard.writeText(location.href); b.textContent = 'Link copied'; } catch { b.textContent = 'Copy failed'; } setTimeout(() => (b.textContent = 'Copy link'), 2000); });
     $('[data-csv]').addEventListener('click', () => {
-      const rows = ['time_s,v_secondary_V,v_rectified_V,i_diode_A,v_zener_out_V,i_zener_A,v_reverse_V', ...rec.t.map((t: number, i: number) => [t, rec.vs[i], rec.vo[i], rec.id[i], rec.vz[i], rec.iz[i], rec.vr[i]].map((x: number) => x.toPrecision(6)).join(','))];
+      const head = isMult(params()) ? `time_s,v_secondary_V,v_output_V,i_diode_D1_A,${topo === 'cw' ? 'v_clamp_node' : 'v_C1'}_V,unused_A,v_reverse_max_V` : 'time_s,v_secondary_V,v_rectified_V,i_diode_A,v_zener_out_V,i_zener_A,v_reverse_V';
+      const rows = [head, ...rec.t.map((t: number, i: number) => [t, rec.vs[i], rec.vo[i], rec.id[i], rec.vz[i], rec.iz[i], rec.vr[i]].map((x: number) => x.toPrecision(6)).join(','))];
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })); a.download = `rectifier-${topo}-${tab}.csv`; a.click();
     });
     $('[data-fs]').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.()));
@@ -286,6 +312,7 @@ const name = zen ? 'Zener regulator lab' : 'Rectifier lab';
   .seg { display: flex; gap: 4px; flex-wrap: wrap; }
   .seg .tb { flex: 1 1 auto; }
   .zen[hidden] { display: none; }
+  .off { opacity: 0.45; }
   .zen { display: flex; flex-direction: column; gap: 10px; }
   .chk input { width: 18px; height: 18px; accent-color: var(--red); }
   .btns { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -300,6 +327,7 @@ const name = zen ? 'Zener regulator lab' : 'Rectifier lab';
   .reads :global(span) { color: #94a3b8; font-size: 12px; }
   .lower { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
   .card2 { flex: 1 1 300px; min-width: 0; background: var(--bench-2); border-radius: 12px; padding: 14px 16px; }
+  .card2:first-child { flex: 3 1 440px; }
   .tblw { overflow-x: auto; }
   .sim :global(table) { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 13px; margin-top: 8px; }
   .sim :global(th) { text-align: left; color: #94a3b8; font-weight: 400; padding: 6px 8px; background: none; }

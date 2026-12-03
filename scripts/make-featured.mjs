@@ -138,6 +138,15 @@ const ART = {
 <g stroke="#1E293B" stroke-width="2"><path d="M720 380H1110M720 460H1110M720 540H1110M817 340V550M915 340V550M1012 340V550"/></g>
 <path d="M915 345V545" stroke="#34D399" stroke-width="2" stroke-dasharray="6 6"/>
 <path d="M720 535C820 530 860 345 915 345S1010 530 1110 535" fill="none" stroke="#FBBF24" stroke-width="5"/>`,
+  multiplier: `<g fill="none" stroke="#FFFFFF" stroke-width="3"><path d="M740 160H1080M800 300H1080M800 300L860 160L920 300L980 160L1040 300"/><path d="M790 146v28M802 146v28M910 146v28M922 146v28M850 286v28M862 286v28M970 286v28M982 286v28"/></g>
+<g fill="#FFFFFF"><path d="M823 236l12-14 4 18z"/><path d="M883 222l12 14-16 4z"/><path d="M943 236l12-14 4 18z"/><path d="M1003 222l12 14-16 4z"/></g>
+<g stroke="#1E293B" stroke-width="2"><path d="M720 420H1110M720 520H1110M817 360V540M915 360V540M1012 360V540"/></g>
+<path d="M720 470C744 420 768 420 793 470S841 520 866 470S914 420 939 470S987 520 1012 470S1060 420 1085 470" fill="none" stroke="#A78BFA" stroke-width="3" stroke-opacity="0.7"/>
+<path d="M720 530L760 530L770 500L815 500L825 460L870 460L880 430L925 430L935 410L1110 410" fill="none" stroke="#F472B6" stroke-width="5"/>`,
+  schottky: `<g fill="none" stroke="#FFFFFF" stroke-width="3"><path d="M760 230H880M960 230H1080"/><path d="M880 190V270L950 230Z" fill="#FFFFFF"/><path d="M938 184V190H950V270H962V276"/></g>
+<g stroke="#1E293B" stroke-width="2"><path d="M720 420H1110M720 520H1110M817 360V540M915 360V540M1012 360V540"/></g>
+<path d="M720 530H800C840 530 850 520 860 500C875 460 880 420 890 380" fill="none" stroke="#34D399" stroke-width="5"/>
+<path d="M720 530H900C940 530 950 520 960 500C975 460 980 420 990 380" fill="none" stroke="#F472B6" stroke-width="4"/>`,
   generic: `<g stroke="#1E293B" stroke-width="2"><path d="M720 200H1110M720 300H1110M720 400H1110M720 500H1110M817 150V540M915 150V540M1012 150V540"/></g>
 <path d="M720 340C760 200 800 200 840 340S920 480 960 340S1040 200 1080 340L1110 380" fill="none" stroke="#22D3EE" stroke-width="5"/>
 <path d="M720 470H790V420H880V470H960V420H1040V470H1110" fill="none" stroke="#FBBF24" stroke-width="4"/>`,

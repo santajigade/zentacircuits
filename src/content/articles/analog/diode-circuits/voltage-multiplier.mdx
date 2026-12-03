@@ -1,0 +1,213 @@
+---
+title: 'Voltage Multiplier: Doubler, Cockcroft-Walton and Load Formulas'
+seoTitle: 'Voltage Multiplier: Doubler, Tripler, Cockcroft-Walton Ladder'
+description: 'How a voltage multiplier pumps charge up a diode and capacitor ladder, with doubler and Cockcroft-Walton circuits, load drop and ripple formulas and a live lab.'
+focusKeyword: 'voltage multiplier'
+category: analog
+subcategory: diode-circuits
+author: santaji-gadepatil
+pubDate: '2026-12-03T00:00:00+05:30'
+readMinutes: 12
+simulator: voltage-multiplier-simulator
+shortAnswer: 'A voltage multiplier is a ladder of diodes and capacitors that turns an AC voltage into a DC voltage several times its peak. A doubler gives about 2Vm, and an N stage Cockcroft-Walton ladder gives up to 2N × Vm with no load. Under load the output falls quickly, roughly with the cube of the number of stages, so multipliers suit high voltage at small current.'
+featured:
+  kicker: 'Diode Circuits'
+  line1: 'Voltage Multiplier'
+  line2: 'Doubler and Cockcroft-Walton ladder'
+  art: multiplier
+image:
+  alt: 'Voltage multiplier featured image with a diode and capacitor ladder and an output that rises in steps'
+prerequisites:
+  - name: 'Half wave rectifier'
+    href: '/analog/half-wave-rectifier/'
+  - name: 'Smoothing capacitor'
+    href: '/analog/smoothing-capacitor/'
+learn:
+  - How a clamp and a peak detector combine into a voltage doubler
+  - How a Cockcroft-Walton ladder pumps charge up stage by stage
+  - The load drop and ripple formulas, and why they grow so fast with stages
+  - The difference between half wave and full wave doublers
+  - How to choose capacitors, diodes and the number of stages
+interview:
+  - q: 'What is the output of an ideal half wave voltage doubler?'
+    a: 'Twice the peak input, 2Vm, with no load. With real diodes it is 2(Vm − VF), and it falls further as load current is drawn.'
+  - q: 'What is the PIV of the diodes in a Cockcroft-Walton multiplier?'
+    a: 'About 2Vm for every diode, whatever the number of stages. Each capacitor except the first also holds about 2Vm. That is why ladders can reach very high voltages with low voltage parts.'
+  - q: 'Why does adding stages not always raise the output under load?'
+    a: 'The voltage drop grows roughly with the cube of the number of stages, while the ideal output only grows linearly. Past a point, a new stage loses more to the drop than it adds.'
+  - q: 'What is the ripple frequency of a half wave doubler and a full wave doubler on 50 Hz?'
+    a: '50 Hz for the half wave (Greinacher) doubler, because the output capacitor is charged once per cycle. 100 Hz for the full wave (Delon) doubler, because its two capacitors are charged on alternate half cycles.'
+  - q: 'Where are voltage multipliers used?'
+    a: 'CRT anode supplies, X-ray and photomultiplier supplies, air ionisers, insect zappers, electrostatic sprayers and the first stage of particle accelerators.'
+faq:
+  - q: 'Can a voltage multiplier work on DC?'
+    a: 'No. It needs an alternating input to move charge from stage to stage. A DC supply is first chopped into a square wave by an oscillator.'
+  - q: 'How do I make a voltage tripler?'
+    a: 'Add a third diode and capacitor to a doubler, or take the output across the first and third capacitors of a ladder. A tripler gives about 3Vm with no load.'
+  - q: 'Does a voltage multiplier increase power?'
+    a: 'No. Power out is less than power in. Raising the voltage N times means the input has to supply about N times the output current, plus losses.'
+  - q: 'What capacitor voltage rating do I need in a doubler?'
+    a: 'At least Vm for the first capacitor and 2Vm for the output capacitor, with a safety margin. In a ladder, every capacitor after the first needs at least 2Vm.'
+references:
+  - text: 'All About Circuits, Voltage Multipliers (Doublers, Triplers, Quadruplers, and More), Lessons in Electric Circuits Volume III'
+    url: 'https://www.allaboutcircuits.com/textbook/semiconductors/chpt-3/voltage-multipliers/'
+  - text: 'Wikipedia, Voltage multiplier'
+    url: 'https://en.wikipedia.org/wiki/Voltage_multiplier'
+  - text: 'Wikipedia, Cockcroft-Walton generator'
+    url: 'https://en.wikipedia.org/wiki/Cockcroft%E2%80%93Walton_generator'
+  - text: 'Kuffel et al., High Voltage Engineering Fundamentals, 2nd edition, Elsevier (Newnes)'
+    url: 'https://shop.elsevier.com/books/high-voltage-engineering-fundamentals/kuffel/978-0-7506-3634-6'
+prev:
+  name: 'Smoothing capacitor'
+  href: '/analog/smoothing-capacitor/'
+next:
+  name: 'Zener diode'
+  href: '/components/zener-diode/'
+---
+
+import RectSim from '../../../../components/sims/RectSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is a voltage multiplier?
+
+A voltage multiplier is a circuit of diodes and capacitors that turns an AC input into a DC output several times higher than the input peak. There is no transformer step up inside it. The diodes act as one way valves and the capacitors as buckets, and each cycle of the AC moves a little charge one step further up the ladder.
+
+You have already met the parts. The first stage is a clamp, and the second is the peak detector from a [half wave rectifier](/analog/half-wave-rectifier/) with a [smoothing capacitor](/analog/smoothing-capacitor/). Join the two and the output doubles. Stack more of them and you get a tripler, a quadrupler or a Cockcroft-Walton ladder that reaches tens or hundreds of kilovolts.
+
+The catch is current. A multiplier delivers its full voltage only with almost no load. Draw current and the output sags much faster than in a normal rectifier, so multipliers are used where the voltage is high and the current is tiny.
+
+## How a voltage doubler works
+
+Figure 1 shows the half wave voltage doubler, often called the Greinacher or Villard doubler. Follow it over two half cycles.
+
+<figure>
+  <img src="/images/figures/voltage-multiplier-half-wave-doubler.webp" alt="Half wave voltage doubler: AC source Vs, series capacitor C1 to the clamp node, D1 from ground up to the clamp node, D2 from the clamp node to the output, output capacitor C2 and load RL. C1 holds Vm minus Vf, C2 holds about 2Vm. With 12 V RMS, 100 µF and 10 kΩ the simulated output is 31.61 V DC from a 16.97 V peak." width="1400" height="664" loading="lazy" />
+  <figcaption>Figure 1. Half wave (Greinacher) doubler. C1 and D1 form a clamp; D2 and C2 form a peak detector on the clamped wave.</figcaption>
+</figure>
+
+**Negative half cycle.** The source swings to −Vm. D1 conducts and charges C1 to Vm, with the plate at the clamp node positive. D2 is reverse biased.
+
+**Positive half cycle.** The source swings to +Vm. C1 still holds Vm and now sits in series with the source, so the clamp node reaches Vm + Vm = 2Vm. D2 conducts and charges C2 towards 2Vm.
+
+The clamp node is the source wave lifted by Vm. It swings from 0 to 2Vm instead of from −Vm to +Vm. C2 simply holds the top of that wave. With silicon diodes each step loses one drop, so the no-load output is 2(Vm − VF).
+
+<figure>
+  <img src="/images/figures/voltage-multiplier-startup.webp" alt="Simulated switch on of a half wave doubler at 12 V RMS, 100 µF and 10 kΩ: the output rises in steps over the first cycles to about 32 V, the clamp node swings between 0 and the output, and the D1 charging pulses shrink from 533 mA as the capacitors fill" width="1440" height="844" loading="lazy" />
+  <figcaption>Figure 2. The simulated doubler switching on. The output climbs in steps, one per cycle, and the charging pulses shrink as C1 and C2 fill. After eight cycles it has reached 31.27 V, within about 1% of its final 31.61 V.</figcaption>
+</figure>
+
+### Full wave doubler
+
+The full wave or Delon doubler uses two diodes and two capacitors in series across the output. The winding connects between the diode junction and the capacitor junction. D1 charges the top capacitor to Vm on positive peaks and D2 charges the bottom one on negative peaks, so the total is 2Vm. Each capacitor is topped up on alternate half cycles, so the ripple is at twice the mains frequency and regulation is better than the half wave doubler. Its drawback is that neither side of the winding can share a ground with the output.
+
+## Cockcroft-Walton multiplier
+
+Repeat the doubler and you get the Cockcroft-Walton ladder in Figure 3. The top row of capacitors is the pump column, which rides up and down with the AC. The bottom row is the smoothing column, which holds steady DC. Each pair of diodes moves charge from one column to the other and one step higher.
+
+<figure>
+  <img src="/images/figures/voltage-multiplier-cockcroft-walton.webp" alt="Two stage Cockcroft-Walton voltage quadrupler: pump column capacitors C1 and C3 on the top row, smoothing column capacitors C2 and C4 on the bottom row, diodes D1 to D4 zigzag between the rows. DC levels: pump nodes Vm and 3Vm plus AC, smoothing nodes 2Vm and 4Vm. Load RL across the output." width="1400" height="712" loading="lazy" />
+  <figcaption>Figure 3. Two stage Cockcroft-Walton ladder (quadrupler). Each stage adds 2Vm with no load, and no part ever sees more than 2Vm.</figcaption>
+</figure>
+
+With N stages the no-load output is 2N × Vm. The neat part is the stress. Every diode blocks about 2Vm and every capacitor except the first holds about 2Vm, however tall the ladder. John Cockcroft and Ernest Walton used this ladder in 1932 to power the accelerator that first split the atom, and the [Cockcroft-Walton generator](https://en.wikipedia.org/wiki/Cockcroft%E2%80%93Walton_generator) article notes it is still used in particle accelerators.
+
+## Voltage multiplier formulas
+
+With equal capacitors C in every position, load current I and supply frequency f, the standard high voltage engineering results are:
+
+$$
+\Delta V = \frac{I}{fC}\left(\frac{2N^3}{3} + \frac{N^2}{2} - \frac{N}{6}\right) \qquad \delta V = \frac{I}{fC} \cdot \frac{N(N+1)}{2}
+$$
+
+ΔV is the drop of the peak output below 2N × Vm and δV is the peak to peak ripple. The average output is 2NVm − ΔV − δV / 2. Diodes take a further toll: [Wikipedia's voltage multiplier article](https://en.wikipedia.org/wiki/Voltage_multiplier) gives the output with diode drops as 2N × Us − N(N + 1) × Uf.
+
+| Circuit | No-load output | Ripple frequency | Drop and ripple factors (× I / fC) |
+| --- | --- | --- | --- |
+| Half wave doubler (N = 1) | 2Vm | f | ΔV 1, δV 1 |
+| Full wave (Delon) doubler | 2Vm | 2f | ΔV 0.5, δV 1, both on the sum of two capacitors |
+| Quadrupler (N = 2) | 4Vm | f | ΔV 7, δV 3 |
+| Six times (N = 3) | 6Vm | f | ΔV 22, δV 6 |
+| Eight times (N = 4) | 8Vm | f | ΔV 50, δV 10 |
+
+<Callout type="warning">
+The N³ term changes the design. In Figure 4, a 12 V RMS ladder with 100 µF per stage and a 2.2 kΩ load gives 38.52 V with two stages but only 27.52 V with four. Beyond a point, more stages give less voltage. Raise the frequency or the capacitance instead.
+</Callout>
+
+<figure>
+  <img src="/images/figures/voltage-multiplier-stages.webp" alt="Simulated output against number of stages for a Cockcroft-Walton ladder at 12 V RMS and 100 µF per stage. The ideal no-load line rises to 135.8 V at four stages. A 100 kΩ load nearly follows it, a 10 kΩ load levels off near 67 V, and a 2.2 kΩ load peaks at 38.52 V with two stages and falls to 27.52 V at four." width="1440" height="792" loading="lazy" />
+  <figcaption>Figure 4. Output against number of stages from the simulator, with real diodes. Only the light 100 kΩ load benefits from every added stage.</figcaption>
+</figure>
+
+This is why practical multipliers run from a high frequency inverter rather than 50 Hz mains. The drop scales with I / fC, so moving from 50 Hz to 50 kHz cuts it a thousand times with the same capacitors. CRT televisions ran their ladders at the line scan frequency, around 15.6 kHz, for exactly this reason.
+
+## Voltage multiplier simulator
+
+The lab opens on a half wave doubler, 12 V RMS, 100 µF per stage and a 10 kΩ load. Raise Multiplier stages from 1 to 4 and watch V dc / Vm against the ideal number, then lower the load to 2.2 kΩ and repeat. Switch to Full wave doubler to compare the ripple, and open the Switch on tab to watch the output climb in steps.
+
+<RectSim topo="cw" stages={1} C={100e-6} R={10000} />
+
+The theory table checks the simulation with ideal diodes against the ΔV and δV formulas above. It also checks a law that holds exactly: every diode in a multiplier carries the full load current on average, because each capacitor must gain as much charge per cycle as it loses.
+
+## Worked example
+
+<WorkedExample
+  given={[['Winding voltage', '12 V RMS, 50 Hz'], ['Circuit', 'half wave doubler'], ['C1 and C2', '100 µF each'], ['Diode drop VF', '0.7 V'], ['Load RL', '10 kΩ']]}
+  find={['No-load output', 'DC output and ripple', 'Capacitor and diode ratings']}
+  steps={[
+    { t: 'Find the winding peak', math: 'V_m = 12 \\times \\sqrt{2} = 16.97\\,\\text{V}' },
+    { t: 'Find the no-load output', d: 'Each of the two steps loses one diode drop.', math: 'V_{NL} = 2(16.97 - 0.7) = 32.54\\,\\text{V}' },
+    { t: 'Write the loaded output', d: 'For N = 1 the drop is I / fC and half the ripple adds I / 2fC.', math: 'V_{dc} = V_{NL} - \\frac{1.5\\,I}{fC}' },
+    { t: 'Solve with I = Vdc / RL', d: 'Here f × C × RL = 50.', math: ['V_{dc} = \\frac{32.54}{1 + 1.5 / 50}', 'V_{dc} = 31.59\\,\\text{V}'] },
+    { t: 'Find the current and ripple', math: ['I = 31.59 / 10\\,\\text{k}\\Omega = 3.159\\,\\text{mA}', '\\delta V = \\frac{3.159\\,\\text{mA}}{50 \\times 100\\,\\mu\\text{F}} = 631.8\\,\\text{mV}'] },
+    { t: 'Rate the parts', d: 'C1 holds about Vm, C2 and both diodes about 2Vm.', math: ['V_{C1} \\approx 17\\,\\text{V}', 'V_{C2} \\approx PIV \\approx 33.94\\,\\text{V}'] },
+  ]}
+  answer={[['No-load output', '32.54 V'], ['DC output', '31.59 V'], ['Load current', '3.159 mA'], ['Ripple', '631.8 mV p-p'], ['Ratings', 'C1 25 V, C2 50 V, diodes 50 V or more']]}
+  note="The simulator gives 31.61 V DC and 592.4 mV of ripple for the same circuit, within 0.1% of the estimate for the DC output."
+/>
+
+Now try two stages in the lab with the same parts. The formula predicts 55.63 V and the simulator shows 56.33 V, so a second stage adds about 25 V instead of the 34 V you might expect.
+
+## Quick check
+
+<QuickCheck q="A three stage Cockcroft-Walton ladder runs from a winding with a 100 V peak. What is the ideal no-load output, and what voltage must each diode block?" options={['300 V and 100 V', '600 V and 200 V', '600 V and 600 V', '300 V and 200 V']} answer={1} explain="The no-load output is 2N × Vm = 2 × 3 × 100 = 600 V. Every diode in the ladder blocks about 2Vm = 200 V, whatever the number of stages." />
+
+## Where voltage multipliers are used
+
+- Anode supplies for CRT televisions and monitors, running at the line scan frequency
+- X-ray tubes, photomultiplier tubes and Geiger counters; All About Circuits describes [Cockcroft-Walton supplies for photomultiplier tubes](https://www.allaboutcircuits.com/textbook/semiconductors/chpt-3/voltage-multipliers/) of up to 2000 V
+- Air ionisers, insect zappers, electrostatic precipitators and powder coating guns
+- Particle accelerators and high voltage test sets in laboratories
+- Low power bias supplies on circuit boards, where a charge pump doubler makes a gate drive rail
+
+In industrial plants you meet them inside insulation testers and electrostatic sensors. A 5 kV insulation tester, for example, chops its battery to a high frequency square wave and multiplies it, which is fine because the test current is only a few milliamps.
+
+## Measuring a multiplier on the bench
+
+A multiplier output is hard to measure with an ordinary meter. A typical digital multimeter has an input resistance of 10 MΩ, and on a light ladder that is a real load. The reading sags, and it sags more on the top stages. Use a high voltage probe rated for the output, or measure the bottom capacitors one at a time and add them.
+
+Expect a slow climb after switch on. A ladder with large capacitors takes many cycles to charge, as Figure 2 shows for even a single stage. Treat the output as live for minutes after switch off unless a bleeder resistor is fitted.
+
+## Design steps
+
+<Steps items={[
+  { t: 'Set the output', d: 'Required DC voltage, load current and acceptable ripple.' },
+  { t: 'Pick the drive', d: 'Choose the input peak Vm and the frequency; higher frequency allows smaller capacitors.' },
+  { t: 'Choose the stages', d: 'N is about Vout / 2Vm plus margin for the drop; avoid more stages than the load allows.' },
+  { t: 'Size the capacitors', d: 'Use ΔV = (I / fC)(2N³/3 + N²/2 − N/6) and the ripple formula to find C.' },
+  { t: 'Rate the parts', d: 'Every diode and every capacitor after the first at least 2Vm with margin; fast diodes above a few kHz.' },
+  { t: 'Check in the simulator', d: 'Confirm the output under load and the time it takes to charge after switch on.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Expecting the multiplier to deliver real power at the high voltage.', fix: 'Output current is small; the input supplies about N times the output current plus losses.' },
+  { m: 'Adding stages to fix a voltage that sags under load.', fix: 'The drop grows with N³; raise f or C, or reduce the load instead.' },
+  { m: 'Rating all capacitors for the full output voltage.', fix: 'Each ladder capacitor sees about 2Vm; the series stack shares the output.' },
+  { m: 'Using slow rectifier diodes at tens of kHz.', fix: 'Use fast recovery or Schottky diodes rated for the frequency.' },
+  { m: 'Touching the output after switch off.', fix: 'The capacitors hold their charge; fit a bleeder resistor and discharge with an insulated probe.' },
+]} />

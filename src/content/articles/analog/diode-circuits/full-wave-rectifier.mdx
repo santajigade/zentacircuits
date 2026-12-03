@@ -59,8 +59,8 @@ prev:
   name: 'Half wave rectifier'
   href: '/analog/half-wave-rectifier/'
 next:
-  name: 'Smoothing capacitor'
-  href: '/analog/smoothing-capacitor/'
+  name: 'Bridge rectifier'
+  href: '/analog/bridge-rectifier/'
 ---
 
 import RectSim from '../../../../components/sims/RectSim.astro';
@@ -95,7 +95,7 @@ The catch is the transformer. A 12 V output needs a 12-0-12 V winding, which is 
 
 In the bridge, the AC winding connects to two corners of a diamond of four diodes and the load connects to the other two. On the positive half cycle, current flows through D2, the load and D4. On the negative half cycle it flows through D1, the load and D3. Either way it passes through the load in the same direction.
 
-Because two diodes conduct at once, the bridge loses about 1.4 V instead of 0.7 V. In return each diode only has to block about Vm, and the transformer needs a single plain winding with no DC current in it.
+Because two diodes conduct at once, the bridge loses about 1.4 V instead of 0.7 V. In return each diode only has to block about Vm, and the transformer needs a single plain winding with no DC current in it. The [bridge rectifier](/analog/bridge-rectifier/) guide follows both current paths step by step and covers diode selection and load regulation in detail.
 
 <figure>
   <img src="/images/figures/full-wave-rectifier-waveforms.webp" alt="Bridge rectifier waveforms from the simulator: secondary voltage, full wave output without capacitor, output with 1000 µF and diode current pulses at 100 Hz" width="1440" height="1040" loading="lazy" />
@@ -184,11 +184,11 @@ At the moment of switch on, the reservoir capacitor is empty and behaves almost 
 
 This surge is why rectifier datasheets list a non repetitive peak forward surge current, IFSM. The 1N4001 series, for example, is rated for 30 A for one half cycle. Large supplies add an NTC thermistor or a resistor with a bypass relay in series with the input to limit the surge. Use the Switch on tab of the simulator above to see the first pulses, then reduce the winding resistance and watch the peak climb.
 
-## Testing a bridge rectifier
+## Testing a full wave rectifier
 
-With the power off, set a multimeter to diode test. Each of the four diodes should read about 0.5 to 0.7 V in one direction and open circuit in the other. A reading near zero in both directions means a shorted diode; open in both directions means an open diode.
+With the power off, set a multimeter to diode test. Each diode should read about 0.5 to 0.7 V in one direction and open circuit in the other. A reading near zero in both directions means a shorted diode; open in both directions means an open diode. The [bridge rectifier](/analog/bridge-rectifier/) article shows the pin by pin readings for a four pin bridge module.
 
-On a bridge module, measure from each AC terminal to the positive and negative terminals. Positive lead on an AC pin and negative lead on the + pin should conduct, as should positive lead on the − pin and negative lead on an AC pin. Under power, an open diode shows up on an oscilloscope as missing pulses: the ripple drops to the supply frequency instead of twice it.
+Under power, an oscilloscope tells you more. A healthy full wave rectifier gives ripple at twice the supply frequency. If every other pulse is missing, one diode or one half of a centre tapped winding is open, and the circuit has fallen back to half wave operation.
 
 ## Applications
 

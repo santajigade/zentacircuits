@@ -14,9 +14,9 @@ date,focus_keyword,url,category,subcategory,simulator,lab,notes,status
 2026-12-02,thevenin's theorem,/basics/thevenins-theorem/,basics,theorems,DC circuit lab,Extend,,published
 2026-12-02,superposition theorem,/basics/superposition-theorem/,basics,theorems,DC circuit lab,Extend,,published
 2026-12-02,kirchhoff's law,/basics/kirchhoffs-law/,basics,laws,DC circuit lab,Extend,Cover KCL and KVL,published
-2026-12-03,bridge rectifier,/analog/bridge-rectifier/,analog,diode-circuits,Rectifier lab,Ready,Trim the bridge part of the full wave article and cross-link both ways,planned
-2026-12-03,voltage multiplier,/analog/voltage-multiplier/,analog,diode-circuits,Rectifier lab,Extend,Add voltage doubler mode to the rectifier engine,planned
-2026-12-03,schottky diode,/components/schottky-diode/,components,diodes,Rectifier lab,Ready,Compare 0.3 V vs 0.7 V diode losses,planned
+2026-12-03,bridge rectifier,/analog/bridge-rectifier/,analog,diode-circuits,Rectifier lab,Ready,Trim the bridge part of the full wave article and cross-link both ways,published
+2026-12-03,voltage multiplier,/analog/voltage-multiplier/,analog,diode-circuits,Rectifier lab,Extend,Add voltage doubler mode to the rectifier engine,published
+2026-12-03,schottky diode,/components/schottky-diode/,components,diodes,Rectifier lab,Ready,Compare 0.3 V vs 0.7 V diode losses,published
 2026-12-04,diode,/components/diode/,components,diodes,Diode I-V lab,New,Pillar page linking all diode articles. Build the diode I-V lab in this run,planned
 2026-12-04,light emitting diode,/components/light-emitting-diode/,components,diodes,Diode I-V lab,New,Link the LED resistor calculator,planned
 2026-12-04,photodiode,/components/photodiode/,components,diodes,Diode I-V lab,New,Industrial sensing angle,planned

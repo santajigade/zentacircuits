@@ -1,0 +1,225 @@
+---
+title: 'Bridge Rectifier: Working, Formulas and Diode Selection'
+seoTitle: 'Bridge Rectifier: How It Works, Vdc, PIV, Ripple and Testing'
+description: 'How a bridge rectifier works on each half cycle, with Vdc, PIV and ripple formulas, a simulated 12 V design, diode ratings and how to test a bridge module.'
+focusKeyword: 'bridge rectifier'
+category: analog
+subcategory: diode-circuits
+author: santaji-gadepatil
+pubDate: '2026-12-03T00:00:00+05:30'
+readMinutes: 12
+simulator: bridge-rectifier-simulator
+shortAnswer: 'A bridge rectifier uses four diodes in a diamond to turn both halves of an AC wave into DC of one polarity. On each half cycle two diodes conduct in series, so the output loses about 1.4 V, but each diode only has to block about the peak voltage Vm. With a capacitor, the output sits near Vm − 1.4 V with a ripple of about I / (2fC).'
+featured:
+  kicker: 'Diode Circuits'
+  line1: 'Bridge Rectifier'
+  line2: 'Working, formulas and diode selection'
+  art: rectifier
+image:
+  alt: 'Bridge rectifier featured image with a diamond of four diodes and full wave rectified waveforms'
+prerequisites:
+  - name: 'Full wave rectifier'
+    href: '/analog/full-wave-rectifier/'
+learn:
+  - Which two diodes conduct on each half cycle and why the load current never reverses
+  - The Vdc, ripple and peak inverse voltage formulas for a bridge with a capacitor
+  - Why real outputs come out lower than the textbook estimate
+  - How to rate the diodes for average, peak and surge current
+  - How to test a bridge module with a multimeter
+interview:
+  - q: 'How many diodes conduct at a time in a bridge rectifier?'
+    a: 'Two. On the positive half cycle one pair conducts and on the negative half cycle the other pair does. The load current flows through two diodes in series every time.'
+  - q: 'What is the PIV of a diode in a bridge rectifier?'
+    a: 'About Vm, the peak secondary voltage. The blocking diode sits across the output through the conducting diode, so it sees Vm minus one diode drop.'
+  - q: 'What is the output frequency of a bridge rectifier on 50 Hz mains?'
+    a: '100 Hz. There are two output pulses per input cycle.'
+  - q: 'What happens if one diode of a bridge opens?'
+    a: 'The circuit becomes a half wave rectifier. The ripple frequency falls to 50 Hz, the ripple roughly doubles and the output drops under load.'
+  - q: 'Why can you not ground one AC terminal and the DC negative of a bridge at the same time?'
+    a: 'On one half cycle that ground link shorts out a conducting diode and puts the winding straight across the other. The diode or the transformer fails, or the fuse blows.'
+faq:
+  - q: 'What is the difference between a bridge rectifier and a full wave rectifier?'
+    a: 'A bridge rectifier is one kind of full wave rectifier. The other kind uses a centre tapped transformer and two diodes.'
+  - q: 'What is the output voltage of a bridge rectifier?'
+    a: 'Without a capacitor the average is 2Vm/π minus the diode losses. With a reservoir capacitor it is close to Vm − 1.4 V, less half the ripple.'
+  - q: 'Can I make a bridge rectifier with four 1N4007 diodes?'
+    a: 'Yes, for loads up to about 0.5 A. The 1N4007 is rated 1 A average and 1000 V, but the capacitor charging pulses are several times the DC current, so leave margin.'
+  - q: 'Which pins of a bridge module are AC?'
+    a: 'The two pins marked with a ~ (tilde) take the AC. The pins marked + and − are the DC output.'
+references:
+  - text: 'All About Circuits, Rectifier Circuits, Lessons in Electric Circuits Volume III'
+    url: 'https://www.allaboutcircuits.com/textbook/semiconductors/chpt-3/rectifier-circuits/'
+  - text: 'Vishay, 1N4001 to 1N4007 General Purpose Plastic Rectifier datasheet'
+    url: 'https://www.vishay.com/docs/88503/1n4001.pdf'
+  - text: 'Wikipedia, Diode bridge'
+    url: 'https://en.wikipedia.org/wiki/Diode_bridge'
+  - text: 'Boylestad and Nashelsky, Electronic Devices and Circuit Theory, 11th edition, Pearson'
+    url: 'https://www.pearson.com/en-us/subject-catalog/p/electronic-devices-and-circuit-theory/P200000003195'
+prev:
+  name: 'Full wave rectifier'
+  href: '/analog/full-wave-rectifier/'
+next:
+  name: 'Smoothing capacitor'
+  href: '/analog/smoothing-capacitor/'
+---
+
+import RectSim from '../../../../components/sims/RectSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is a bridge rectifier?
+
+A bridge rectifier is four diodes arranged in a diamond that turns AC into DC of one polarity. The AC goes into two opposite corners and the DC comes out of the other two. It rectifies both half cycles, so it is a [full wave rectifier](/analog/full-wave-rectifier/), but it needs only a plain transformer winding instead of a centre tapped one.
+
+That is why you find it almost everywhere. Phone chargers, LED drivers, PLC power supplies and welding machines all start with a bridge. The circuit dates back to the 1890s and is sometimes called the Graetz bridge. Today you usually buy it as one four pin module.
+
+## How a bridge rectifier works
+
+Look at Figure 1. Call the two AC corners A and B, the top corner + and the bottom corner −. Each diode points towards + or away from −, so current can only leave the bridge at + and only return at −.
+
+<figure>
+  <img src="/images/figures/bridge-rectifier-current-paths.webp" alt="Two bridge rectifier diagrams side by side. Left: positive half cycle, D1 and D4 conduct from A through the load to B. Right: negative half cycle, D3 and D2 conduct from B through the load to A. The load current flows the same way in both." width="2400" height="860" loading="lazy" />
+  <figcaption>Figure 1. Current paths in a bridge rectifier. On each half cycle a different pair of diodes conducts, but the current through RL always flows from + to −.</figcaption>
+</figure>
+
+### Positive half cycle
+
+When A is positive, D1 is forward biased and current flows from A into the + corner. It passes down through the load to the − corner, then through D4 back to B. D2 and D3 are reverse biased and block.
+
+### Negative half cycle
+
+When B is positive, D3 conducts from B to +, the current passes through the load in the same direction as before, and D2 returns it to A. Now D1 and D4 block. The load sees a pulse of the same polarity every half cycle, so the output has two pulses per mains cycle: 100 Hz on 50 Hz mains, 120 Hz on 60 Hz.
+
+### Why two diode drops matter
+
+Every half cycle the current passes through two diodes in series. With silicon diodes that costs about 1.4 V, a point the [All About Circuits rectifier chapter](https://www.allaboutcircuits.com/textbook/semiconductors/chpt-3/rectifier-circuits/) makes as well. For a 24 V supply it hardly matters. For a 5 V supply it is a quarter of the output, which is why low voltage designs often use Schottky diodes or a centre tapped winding instead.
+
+## Bridge rectifier formulas
+
+With ideal diodes and a resistive load, the output is the full wave rectified sine |Vm sin ωt|. Real diodes take about 0.7 V each off the peak.
+
+$$
+V_{dc} = \frac{2V_m}{\pi} \qquad V_{rms} = \frac{V_m}{\sqrt{2}} \qquad PIV \approx V_m
+$$
+
+With a reservoir capacitor C and a load current I, the capacitor is topped up twice per cycle. The usual estimates are:
+
+$$
+V_{peak} = V_m - 2V_F \qquad \Delta V \approx \frac{I}{2fC} \qquad V_{dc} \approx V_{peak} - \frac{\Delta V}{2}
+$$
+
+| Quantity | No capacitor | With capacitor C |
+| --- | --- | --- |
+| DC output | 2Vm / π (0.637 Vm), minus diode losses | About Vm − 2VF − ΔV / 2 |
+| Ripple frequency | 2f | 2f |
+| Ripple | Ripple factor 0.48 | ΔV ≈ I / (2fC) peak to peak |
+| Diode PIV | Vm | Vm |
+| Average current per diode | I / 2 | I / 2 |
+| Peak diode current | Vm / RL | Several times I (charging pulses) |
+| Transformer utilisation factor | 0.812 | Lower, because of the pulses |
+
+The PIV is the bridge's big advantage. When D1 and D4 conduct, D2 is connected across the output through D1, so it only blocks about Vm. A centre tap circuit makes each diode block about 2Vm.
+
+## Bridge rectifier with a smoothing capacitor
+
+Figure 2 shows the simulator's waveforms for a 12 V RMS winding, a 2200 µF capacitor and a 33 Ω load. The grey dashed line is the raw full wave output with no capacitor. With the capacitor, the output stays near the peak and only dips a little before each new pulse arrives.
+
+<figure>
+  <img src="/images/figures/bridge-rectifier-waveforms.webp" alt="Simulated bridge rectifier waveforms: 12 V RMS secondary, raw full wave output, smoothed output of 13.98 V DC with 1.426 V ripple using 2200 µF and 33 Ω, and diode current pulses of 2.366 A peak alternating between the D1 D4 pair and the D3 D2 pair" width="1440" height="878" loading="lazy" />
+  <figcaption>Figure 2. Simulated bridge, 12 V RMS, 2200 µF, 33 Ω load. The capacitor holds 13.98 V DC with 1.426 V of ripple. Each diode pair conducts in short pulses of 2.366 A peak, more than five times the 423.7 mA load current.</figcaption>
+</figure>
+
+The lower trace is the part beginners miss. The diodes only conduct for the short time when the winding voltage is above the capacitor voltage. All the charge for a whole half cycle has to flow in that window, so the peak current is high. That is what heats the diodes and the transformer, and it is why the [smoothing capacitor](/analog/smoothing-capacitor/) needs a ripple current rating.
+
+<Callout type="insight">
+The real DC output is lower than the textbook estimate. Winding resistance, diode resistance and the transformer's own regulation all subtract in proportion to those pulse currents. In Figure 3, the same 12 V winding gives 15.41 V at 15.41 mA but only 12.20 V at 1.22 A.
+</Callout>
+
+<figure>
+  <img src="/images/figures/bridge-rectifier-load-regulation.webp" alt="Simulated DC output against load current for a bridge and a centre tap rectifier from a 12 V RMS winding with 2200 µF. Both fall as the load rises; the bridge stays about 0.7 V below the centre tap. The winding peak of 16.97 V is shown as a dashed line." width="1440" height="792" loading="lazy" />
+  <figcaption>Figure 3. Load regulation from the simulator. The bridge sits one diode drop below a centre tap circuit (12-0-12 V winding) at every load, and both fall well below the 16.97 V winding peak as the current rises.</figcaption>
+</figure>
+
+## Bridge rectifier simulator
+
+The lab opens on a bridge with 2200 µF and a 33 Ω load, the circuit of Figure 2. Drag the Load resistance slider from 10 Ω to 10 kΩ and watch V dc and the peak diode current in the stress table. Then click Centre tap and compare the peak inverse voltage, and set C to None to check the theory table against 2Vm/π.
+
+<RectSim topo="bridge" C={2.2e-3} R={33} />
+
+## Worked example
+
+<WorkedExample
+  given={[['Winding voltage', '12 V RMS, 50 Hz'], ['Diode drop VF', '0.7 V each'], ['Reservoir capacitor C', '2200 µF'], ['Load RL', '33 Ω']]}
+  find={['Peak output voltage', 'DC output and load current', 'Ripple and diode ratings']}
+  steps={[
+    { t: 'Find the winding peak', math: 'V_m = 12 \\times \\sqrt{2} = 16.97\\,\\text{V}' },
+    { t: 'Subtract two diode drops', math: 'V_{peak} = 16.97 - 1.4 = 15.57\\,\\text{V}' },
+    { t: 'Solve for the DC output', d: 'Put I = Vdc / RL into Vdc = Vpeak − I / (4fC).', math: ['V_{dc} = \\frac{V_{peak}}{1 + \\frac{1}{4fCR_L}}', 'V_{dc} = \\frac{15.57}{1.0689} = 14.57\\,\\text{V}'] },
+    { t: 'Find the load current', math: 'I = \\frac{14.57\\,\\text{V}}{33\\,\\Omega} = 441.4\\,\\text{mA}' },
+    { t: 'Find the ripple', math: '\\Delta V = \\frac{0.4414}{2 \\times 50 \\times 0.0022} = 2.007\\,\\text{V}' },
+    { t: 'Rate the diodes', d: 'Each diode carries half the load current and blocks about Vm minus one drop.', math: ['I_{avg} = 220.7\\,\\text{mA per diode}', 'PIV = 16.97 - 0.7 = 16.27\\,\\text{V}'] },
+  ]}
+  answer={[['DC output (estimate)', '14.57 V'], ['Load current', '441.4 mA'], ['Ripple', '2.007 V p-p'], ['Diode average current', '220.7 mA'], ['Diode PIV', '16.27 V']]}
+  note="The simulator, with 0.5 Ω of winding resistance and 0.05 Ω per diode, gives 13.98 V DC and 2.366 A peak diode pulses, so pick at least a 1 A, 50 V bridge."
+/>
+
+The hand estimate is useful for a first choice of winding and capacitor. The simulator then shows what the winding resistance does: set Winding resistance Rs to zero and the output climbs to 14.74 V, close to the estimate, but the peak diode current more than doubles to 5.422 A.
+
+## Quick check
+
+<QuickCheck q="In a bridge rectifier on 50 Hz mains, D1 and D4 conduct on the positive half cycle. Which diodes conduct on the negative half cycle, and what is the ripple frequency?" options={['D1 and D2, 50 Hz', 'D3 and D2, 100 Hz', 'All four, 100 Hz', 'D3 and D4, 50 Hz']} answer={1} explain="The other pair, D3 and D2, carries the current on the negative half cycle. Two pulses per cycle give a ripple at 2 × 50 = 100 Hz." />
+
+## Choosing the diodes or a bridge module
+
+Start from the four numbers in the simulator's stress table: average current per diode, peak current, PIV and the switch on surge.
+
+- **Voltage.** Pick a reverse rating of at least twice Vm. Mains supplies see spikes, so 230 V AC bridges normally use 600 V to 1000 V parts.
+- **Average current.** Each diode carries half the DC load current. The [Vishay 1N4001 to 1N4007 datasheet](https://www.vishay.com/docs/88503/1n4001.pdf) rates these diodes at 1 A average, 1.1 V maximum forward drop at 1 A and 30 A surge for one half cycle.
+- **Surge.** An empty capacitor at switch on draws a large first pulse. Check it on the Switch on tab against the IFSM rating.
+- **Heat.** Diode loss is roughly 2 × VF × I for the whole bridge. With silicon diodes at 2 A that is about 2 × 0.7 × 2 = 2.8 W, which needs a module that bolts to a heat sink. The [heat sink calculator](https://zentacalculator.com/electronics/heat-sink/) sizes one from the loss and the allowed temperature rise.
+
+Modules such as the DB107, KBP, GBU and KBPC series package all four diodes with the pins marked ~, ~, + and −. They save board space, and the four diodes share one heat path.
+
+To choose the winding, work backwards from the DC you need. Add half the ripple, two diode drops and a margin for low mains, then convert the peak to RMS. The [transformer turns ratio calculator](https://zentacalculator.com/electrical/transformer-turns-ratio/) turns that into a ratio, and Zenta Engineering's notes on [transformers](https://zentaengineering.com/electrical-engineering/transformers/) explain the regulation that the simulator models as winding resistance.
+
+## Testing a bridge rectifier
+
+On the bench, a failed bridge is common after a short on the output or a lightning surge. You can check one in a minute with a multimeter on its diode test range, with the power off and the capacitor discharged.
+
+<figure>
+  <img src="/images/figures/bridge-rectifier-module-test.webp" alt="A four pin bridge module with pins marked plus, tilde, tilde and minus, next to a table of multimeter diode test readings: red on AC and black on plus reads 0.5 to 0.7 V, the reverse reads OL, red on minus and black on AC reads 0.5 to 0.7 V, the reverse reads OL. About 0 V both ways means a shorted diode, OL both ways means an open diode." width="1320" height="592" loading="lazy" />
+  <figcaption>Figure 4. Diode test readings for a healthy bridge module. Repeat the four checks for the second ~ pin; each of the four diodes is tested once.</figcaption>
+</figure>
+
+Under power, an oscilloscope across the output tells the same story faster. A healthy bridge gives ripple at twice the mains frequency. If every other dip is deeper, or the ripple is at the mains frequency, one diode is open and the bridge is working as a [half wave rectifier](/analog/half-wave-rectifier/).
+
+## Applications
+
+- The input stage of switched mode power supplies, rectifying 230 V AC straight from the mains
+- Linear supplies for instruments, audio and control panels
+- 24 V DC supplies for PLCs and field transmitters in industrial cabinets
+- Battery chargers, DC motor drives and electroplating supplies
+- Polarity protection, so a DC device works whichever way round it is wired
+
+## Design steps
+
+<Steps items={[
+  { t: 'Set the target', d: 'DC voltage, maximum load current and the ripple the next stage can accept.' },
+  { t: 'Size the capacitor', d: 'C ≈ I / (2f × ΔV), then check its ripple current and voltage rating.' },
+  { t: 'Choose the winding', d: 'Peak must cover Vdc + ΔV / 2 + 1.4 V plus a margin for low mains and winding resistance.' },
+  { t: 'Rate the bridge', d: 'PIV at least 2Vm, average current at least I / 2 per diode with margin, surge above the switch on pulse.' },
+  { t: 'Check in the simulator', d: 'Confirm Vdc at full load, the peak diode current and the inrush pulse before building.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Using the 2Vm/π formula for a circuit that has a capacitor.', fix: 'With a capacitor the output sits near the peak: about Vm − 1.4 V − ΔV / 2.' },
+  { m: 'Forgetting the second diode drop.', fix: 'Two diodes conduct at once, so subtract about 1.4 V, more at high current.' },
+  { m: 'Rating the bridge from the DC load current alone.', fix: 'Check the peak and RMS pulse currents and the switch on surge too.' },
+  { m: 'Connecting an AC terminal and the DC negative to the same ground.', fix: 'Only one point may be grounded; tying both shorts a diode every half cycle.' },
+  { m: 'Swapping the + and ~ pins on a module.', fix: 'Read the markings: the AC pins carry a tilde, and the + pin is often the longer or bevelled one.' },
+]} />

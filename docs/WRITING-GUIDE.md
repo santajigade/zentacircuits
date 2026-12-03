@@ -106,7 +106,7 @@ Rules:
 
 - Every article embeds a live simulator. Reuse an existing lab where the plan says Ready:
   - `src/components/sims/BuckSim.astro` (buck, boost; engine `src/sim/buck.js`)
-  - `src/components/sims/RectSim.astro` (rectifiers, smoothing, Zener; engine `src/sim/rectifier.js`)
+  - `src/components/sims/RectSim.astro` (rectifiers, smoothing, Zener, voltage doubler and Cockcroft-Walton multiplier modes `cw` and `fwd`; engine `src/sim/rectifier.js`)
   - `src/components/sims/RLCSim.astro` (series RC, RL, RLC, time and frequency; engine `src/sim/rlc.js`)
   - `src/components/sims/LogicSim.astro` (gates, NAND builds, timing; engine `src/sim/logic.js`)
 - Where the plan says Extend or New, build it in that run before writing. A lab must be deep: several parameters, a multi-channel scope or plot with draggable cursors, readouts, a "Theory vs simulated" table that checks the simulation against textbook formulas, CSV export, copy link (URL hash), full screen, works on mobile. Copy the style block and patterns from an existing lab.

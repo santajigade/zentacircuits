@@ -29,6 +29,77 @@ for (const c of rcases) {
     if (!r.pass) fail++;
   }
 }
+// Voltage multipliers (rectifier lab, Doubler and Full wave doubler modes): ideal diode theory at typical, small and large values.
+{
+  const mcases = [
+    { name: 'Half wave doubler, 12 V, 1000 µF, 10 kΩ', p: { ...R0, topo: 'cw', stages: 1, C: 1e-3, R: 10000 } },
+    { name: 'Half wave doubler, 12 V, 100 µF, 10 kΩ', p: { ...R0, topo: 'cw', stages: 1, C: 100e-6, R: 10000 } },
+    { name: 'Small: doubler, 1 V, 10 µF, 10 kΩ, 400 Hz', p: { ...R0, topo: 'cw', stages: 1, vrms: 1, f: 400, C: 10e-6, R: 10000 } },
+    { name: 'Large: doubler, 50 V, 10 mF, 10 Ω, 400 Hz', p: { ...R0, topo: 'cw', stages: 1, vrms: 50, f: 400, C: 10e-3, R: 10 } },
+    { name: 'Quadrupler (2 stages), 12 V, 1000 µF, 10 kΩ', p: { ...R0, topo: 'cw', stages: 2, C: 1e-3, R: 10000 } },
+    { name: 'Six times (3 stages), 12 V, 1000 µF, 10 kΩ', p: { ...R0, topo: 'cw', stages: 3, C: 1e-3, R: 10000 } },
+    { name: 'Large: 8 times (4 stages), 50 V, 10 mF, 10 kΩ, 400 Hz', p: { ...R0, topo: 'cw', stages: 4, vrms: 50, f: 400, C: 10e-3, R: 10000 } },
+    { name: 'Full wave doubler, 12 V, 1000 µF, 10 kΩ', p: { ...R0, topo: 'fwd', C: 1e-3, R: 10000 } },
+    { name: 'Full wave doubler, 12 V, 470 µF, 1 kΩ', p: { ...R0, topo: 'fwd', C: 470e-6, R: 1000 } },
+    { name: 'Small: full wave doubler, 1 V, 10 µF, 10 kΩ, 400 Hz', p: { ...R0, topo: 'fwd', vrms: 1, f: 400, C: 10e-6, R: 10000 } },
+    { name: 'Large: full wave doubler, 50 V, 10 mF, 10 Ω, 400 Hz', p: { ...R0, topo: 'fwd', vrms: 50, f: 400, C: 10e-3, R: 10 } },
+  ];
+  for (const c of mcases) {
+    const a = rect.accuracy(c.p);
+    for (const r of a.rows) {
+      const ok = r.pass && !r.note;
+      console.log(`${ok ? 'PASS' : 'FAIL'}  ${c.name}  ${r.name}: theory ${r.theory.toPrecision(5)} ${r.unit}, sim ${r.sim.toPrecision(5)} ${r.unit}, error ${r.err.toFixed(3)}% (limit ${r.tol}%)`);
+      if (!ok) fail++;
+    }
+  }
+  // The Newton shooting must land on the same steady state as simply running the circuit for a long time.
+  for (const c of [{ topo: 'cw', stages: 1 }, { topo: 'cw', stages: 2 }, { topo: 'fwd' }]) {
+    const p = { ...R0, ...c, C: 100e-6, R: 2200 }, s = rect.steadyState(p), net = rect.multNet(p);
+    let x = net.caps.map(() => 0);
+    for (let k = 0; k < 600; k++) x = rect.multRun(p, net, x, 1).vc;
+    const b = rect.multMeasure(p, rect.multRun(p, net, x, 2, true).rec), err = (Math.abs(b.vdc - s.vdc) / b.vdc) * 100, ok = err < 0.01;
+    console.log(`${ok ? 'PASS' : 'FAIL'}  Multiplier ${c.topo} ${c.stages ?? ''} real diodes: shooting V dc ${s.vdc.toFixed(5)} V, 600 cycle run ${b.vdc.toFixed(5)} V, error ${err.toFixed(5)}%`);
+    if (!ok) fail++;
+  }
+}
+// Energy balance with real parts: source power = load + diodes + winding resistance (the capacitor stores no net energy over a cycle).
+for (const c of [{ topo: 'bridge', C: 1e-3, R: 100 }, { topo: 'half', C: 470e-6, R: 47 }, { topo: 'ct', C: 0, R: 10 }, { topo: 'bridge', vrms: 6, vf: 0.35, C: 4.7e-3, R: 5 }]) {
+  const p = { ...R0, ...c }, s = rect.steadyState(p), r = s.rec, n = Math.floor((r.t.length - 1) / 2), lo = r.t.length - 1 - n;
+  let ps = 0, pr = 0;
+  for (let i = lo + 1; i < r.t.length; i++) { const e = p.topo === 'half' ? r.vs[i] : Math.abs(r.vs[i]); ps += e * r.id[i]; pr += p.rs * r.id[i] ** 2; }
+  ps /= n; pr /= n;
+  const err = (Math.abs(ps - (s.pLoad + s.pDiode + pr)) / ps) * 100, ok = err < 1;
+  console.log(`${ok ? 'PASS' : 'FAIL'}  Energy balance ${JSON.stringify(c)}: source ${ps.toFixed(4)} W, load ${s.pLoad.toFixed(4)} + diodes ${s.pDiode.toFixed(4)} + winding ${pr.toFixed(4)} W, error ${err.toFixed(3)}%`);
+  if (!ok) fail++;
+}
+// Rectifier lab corner sweep: every circuit, every slider at both ends. Every value must stay finite and physically
+// bounded, the steady state must be periodic, and every theory row must pass or be marked outside its formula range.
+{
+  let n = 0, bad = 0;
+  const check = (p) => {
+    n++;
+    const Vm = p.vrms * Math.SQRT2, mult = rect.isMult(p), top = mult ? Vm * rect.multNet(p).mult : Vm;
+    const a = rect.accuracy(p), s = rect.steadyState(p), su = rect.startup(p);
+    let ok = a.rows.every((r) => r.pass || r.note);
+    const keys = ['vs', 'vo', 'id', 'vz', 'iz', 'vr', 'pd'];
+    for (const rec of [a.s.rec, s.rec, su.rec]) for (const k of keys) if (!rec[k].every(Number.isFinite)) ok = false;
+    for (const rec of [s.rec, su.rec]) {
+      if (!rec.vo.every((v) => Math.abs(v) <= top * (1 + 1e-6))) ok = false; // never more than the ideal no-load output
+      if (!rec.vr.every((v) => v <= 2 * Vm * (1 + 1e-6))) ok = false; // no diode ever blocks more than 2Vm
+      if (!rec.id.every((v) => v >= 0)) ok = false;
+      if (mult && !rec.vcMax.every((v) => v <= 2 * Vm * (1 + 1e-6))) ok = false; // no capacitor holds more than 2Vm
+    }
+    for (const k of ['vdc', 'vrms', 'ripple', 'idAvg', 'idRms', 'idPk', 'piv', 'pLoad', 'pDiode']) if (!Number.isFinite(s[k])) ok = false;
+    if (mult && (a.s.residual > 1e-5 * (1 + top) || s.residual > 1e-5 * (1 + top))) ok = false; // periodic to within 10 ppm of full scale per cycle
+    if (mult && Math.abs(a.rows[0].err) > 0.5) ok = false; // charge balance: every diode carries the load current on average
+    if (!ok) { bad++; console.log(`FAIL  Rectifier corner ${JSON.stringify(p)}`); }
+  };
+  for (const topo of ['half', 'ct', 'bridge', 'cw', 'fwd']) for (const stages of topo === 'cw' ? [1, 4] : [1]) for (const vrms of [1, 50]) for (const f of [50, 400]) for (const C of [rect.isMult({ topo }) ? 10e-6 : 0, 10e-3]) for (const R of [10, 10000]) for (const vf of [0, 1.2]) for (const rd of [0, 0.5]) for (const rs of [0, 5])
+    check({ ...R0, topo, stages, vrms, f, C, R, vf, rd, rs });
+  for (const topo of ['half', 'ct', 'bridge']) for (const vrms of [1, 50]) for (const C of [0, 10e-3]) for (const R of [10, 10000]) for (const vz of [3.3, 24]) for (const rz of [0.5, 50]) for (const rser of [10, 1000])
+    check({ ...R0, topo, vrms, C, R, zen: true, vz, rz, rser });
+  console.log(`${bad ? 'FAIL' : 'PASS'}  Rectifier lab corner sweep (rectifiers, Zener, multipliers): ${n} combinations, ${bad} bad`); fail += bad;
+}
 import * as rlc from '../src/sim/rlc.js';
 const L0 = rlc.DEFAULTS;
 const lcases = [
