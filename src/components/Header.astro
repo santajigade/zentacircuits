@@ -2,7 +2,7 @@
 import Logo from './Logo.astro';
 import { CATEGORIES } from '../data/categories';
 import { liveArticles, articleUrl } from '../lib/content';
-import { TOOLS, LABS } from '../data/tools';
+import { TOOLS, LABS, SOON } from '../data/tools';
 const all = await liveArticles();
 const live = new Set(all.map((a) => `${a.data.category}/${a.data.subcategory}`));
 const nCat = (c: string) => all.filter((a) => a.data.category === c).length;
@@ -16,7 +16,7 @@ const subHref = (c: string, s: string) => (live.has(`${c}/${s}`) ? `/${c}/${s}/`
     <a href="/" class="home" aria-label="ZentaCircuits home"><Logo /></a>
     <nav aria-label="Main" class="nav">
       <div class="mm" data-mm>
-        <button type="button" class="mm-btn" aria-expanded="false" aria-controls="mm-panel">Learn <span aria-hidden="true">▾</span></button>
+        <button type="button" class="mm-btn" aria-expanded="false" aria-controls="mm-panel">Topics <span aria-hidden="true">▾</span></button>
         <div class="mm-panel" id="mm-panel">
           <div class="wrap mm-grid">
             {CATEGORIES.map((c) => (
@@ -36,31 +36,51 @@ const subHref = (c: string, s: string) => (live.has(`${c}/${s}`) ? `/${c}/${s}/`
       </div>
       <div class="mm" data-mm>
         <button type="button" class="mm-btn" aria-expanded="false" aria-controls="mm-tools">Free Tools <b class="new">NEW</b> <span aria-hidden="true">▾</span></button>
-        <div class="mm-panel" id="mm-tools">
-          <div class="wrap mm-grid mm-tools">
-            <div class="mm-col">
-              <p class="mm-h">Solvers</p>
-              <ul class="tl">
-                {TOOLS.map((t) => (
-                  <li><a href={`/tools/${t.slug}/`}><span class="ti"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={t.icon} /></svg></span>{t.short}{t.isNew && <em>New</em>}</a></li>
-                ))}
-              </ul>
+        <div class="mm-panel tp-panel" id="mm-tools">
+          <div class="wrap">
+            <div class="tp">
+              <div class="tp-cols">
+                <div class="tp-col">
+                  <p class="tp-h" style="--c:#e11d48;--t:#ffe4e6"><span class="tp-hi"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M6 13l3-4 3 3 3-5 3 6M8 21h8"/></svg></span>Simulators</p>
+                  <ul>
+                    {labs.map((l) => <li><a href={l.href}><span class="tp-t">{l.name}<small>{l.sub}</small></span><em class="b-live">Live</em></a></li>)}
+                    {SOON.simulators.map((x) => <li><span class="tp-s"><span class="tp-t">{x.name}<small>{x.sub}</small></span><em class="b-soon">Soon</em></span></li>)}
+                  </ul>
+                </div>
+                <div class="tp-col">
+                  <p class="tp-h" style="--c:#2563eb;--t:#dbeafe"><span class="tp-hi"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M4 12h7M4 17h5M15 14l2 2 4-5"/></svg></span>Solvers</p>
+                  <ul>
+                    {TOOLS.map((t) => <li><a href={`/tools/${t.slug}/`}><span class="tp-t">{t.short}<small>{t.sub}</small></span>{t.isNew && <em class="b-new">New</em>}</a></li>)}
+                    {SOON.solvers.map((x) => <li><span class="tp-s"><span class="tp-t">{x.name}<small>{x.sub}</small></span><em class="b-soon">Soon</em></span></li>)}
+                  </ul>
+                </div>
+                <div class="tp-col">
+                  <p class="tp-h" style="--c:#7c3aed;--t:#ede9fe"><span class="tp-hi"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span>Downloads</p>
+                  <ul>
+                    {SOON.downloads.map((x) => <li><span class="tp-s"><span class="tp-t">{x.name}<small>{x.sub}</small></span><em class="b-fmt">{x.fmt}</em></span></li>)}
+                  </ul>
+                  <p class="tp-note">Downloads arrive soon</p>
+                </div>
+                <div class="tp-col">
+                  <p class="tp-h" style="--c:#059669;--t:#d1fae5"><span class="tp-hi"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/></svg></span>Practice</p>
+                  <ul>
+                    {SOON.practice.map((x) => <li><span class="tp-s"><span class="tp-t">{x.name}<small>{x.sub}</small></span><em class="b-soon">Soon</em></span></li>)}
+                  </ul>
+                </div>
+                <div class="tp-feat">
+                  <span class="fk">New tool</span>
+                  <b>Truth table generator</b>
+                  <span class="fd">Type any expression and get the truth table, the K map and the simplest form, with every step shown.</span>
+                  <div class="mini" aria-hidden="true">
+                    <p>Y = A·B + C′</p>
+                    <table><tr><th>A</th><th>B</th><th>C</th><th>Y</th></tr><tr><td>0</td><td>0</td><td>0</td><td class="o">1</td></tr><tr><td>0</td><td>0</td><td>1</td><td>0</td></tr><tr><td>0</td><td>1</td><td>0</td><td class="o">1</td></tr><tr><td colspan="4" class="dots">⋮</td></tr><tr><td>1</td><td>1</td><td>1</td><td class="o">1</td></tr></table>
+                  </div>
+                  <a class="fbtn" href="/tools/truth-table-generator/">Try it free →</a>
+                </div>
+              </div>
+              <div class="tp-foot"><span>Every tool is <b>free</b>, needs <b>no signup</b> and runs in your browser.</span><a href="/tools/">See all free tools →</a></div>
             </div>
-            <div class="mm-col">
-              <p class="mm-h">Circuit simulators</p>
-              <ul class="tl">
-                {labs.map((l) => <li><a href={l.href}><span class="dot" aria-hidden="true"></span>{l.name}</a></li>)}
-              </ul>
-            </div>
-            <a class="feat" href="/tools/truth-table-generator/">
-              <span class="fk">Try it now</span>
-              <b>Truth table generator</b>
-              <code>Y = A·B + C′</code>
-              <span class="fd">Every row, step columns and minterms in one click.</span>
-              <span class="fb">Open the tool →</span>
-            </a>
           </div>
-          <div class="wrap mm-foot">Every tool is free, needs no signup and runs in your browser. <a href="/tools/">See all free tools →</a></div>
         </div>
       </div>
       <a href="/about/">About</a>
@@ -113,25 +133,46 @@ const subHref = (c: string, s: string) => (live.has(`${c}/${s}`) ? `/${c}/${s}/`
   .mm-all { font-weight: 600; }
   .mm-n { margin-left: 4px; font-weight: 400; color: var(--faint); font-size: 13px; }
   .new { font: 700 9px var(--sans); color: #fff; background: var(--red); border-radius: 999px; padding: 2px 6px; vertical-align: 2px; letter-spacing: .04em; }
-  .mm-tools { grid-template-columns: 1fr 1fr 1.1fr; }
-  .mm-h { font: 700 12px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); margin: 0 0 10px; }
-  .mm-col ul.tl { padding-left: 0; }
-  .tl li a { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 15px; color: var(--ink); }
-  .tl em { font: 700 10px var(--sans); font-style: normal; color: var(--red-dark); background: var(--red-tint); border-radius: 999px; padding: 2px 7px; }
-  .ti { width: 28px; height: 28px; border-radius: 8px; background: var(--red-tint); color: var(--red-dark); display: inline-flex; align-items: center; justify-content: center; flex: 0 0 28px; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); flex: 0 0 8px; margin: 0 10px 0 10px; }
-  .feat { display: flex; flex-direction: column; gap: 6px; background: var(--bench); color: #e2e8f0; border-radius: 16px; padding: 20px; text-decoration: none; }
-  .feat:hover { box-shadow: 0 0 0 2px var(--red); }
-  .fk { font: 600 11px var(--mono); color: #fda4af; text-transform: uppercase; letter-spacing: 1px; }
-  .feat b { color: #fff; font-size: 18px; }
-  .feat code { font: 600 18px var(--mono); color: #fb7185; background: #111c2e; border-radius: 8px; padding: 8px 12px; align-self: flex-start; }
-  .fd { font-size: 14px; color: #94a3b8; }
-  .fb { margin-top: 4px; color: #fff; font-weight: 600; font-size: 14px; }
-  .mm-foot { border-top: 1px solid var(--line); padding-top: 14px; padding-bottom: 16px; font-size: 14px; color: var(--muted); }
-  .mm-foot a { font-weight: 600; color: var(--red-dark); margin-left: 6px; }
+  .mm.open .mm-btn { background: var(--red-tint); border-radius: 8px; padding: 8px 12px; margin: 0 -12px; }
+  .tp-panel { background: transparent; border: 0; box-shadow: none; padding: 8px 0 24px; }
+  .tp { background: #fff; border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 24px 60px rgba(15, 23, 42, .16); overflow: hidden; }
+  .tp-cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 1.15fr; }
+  .tp-col { padding: 20px 14px 18px; border-right: 1px solid var(--line); min-width: 0; }
+  .tp-h { display: flex; align-items: center; gap: 10px; margin: 0 6px 12px; font: 700 12px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--c); }
+  .tp-hi { width: 30px; height: 30px; border-radius: 8px; background: var(--t); color: var(--c); display: inline-flex; align-items: center; justify-content: center; }
+  .tp ul { list-style: none; margin: 0; padding: 0; }
+  .tp li a, .tp-s { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 7px 8px; border-radius: 10px; text-decoration: none; color: var(--ink); }
+  .tp li a:hover { background: #fff1f3; }
+  .tp-t { font-size: 14px; font-weight: 600; line-height: 1.3; display: flex; flex-direction: column; }
+  .tp-t small { font-size: 12px; font-weight: 400; color: var(--faint); margin-top: 2px; }
+  .tp-s .tp-t { color: var(--muted); }
+  .tp em { flex: 0 0 auto; font: 700 10px var(--sans); font-style: normal; letter-spacing: .04em; text-transform: uppercase; border-radius: 999px; padding: 3px 8px; margin-top: 1px; }
+  .b-live { background: #d1fae5; color: #047857; }
+  .b-new { background: var(--red); color: #fff; }
+  .b-soon { background: #f1f5f9; color: #64748b; }
+  .b-fmt { background: #ede9fe; color: #6d28d9; }
+  .tp-note { margin: 8px 8px 0; font-size: 12px; color: var(--faint); }
+  .tp-feat { background: var(--bench); color: #cbd5e1; padding: 22px 20px; display: flex; flex-direction: column; gap: 10px; }
+  .tp-feat .fk { font: 700 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: #fb7185; }
+  .tp-feat b { color: #fff; font-size: 19px; }
+  .tp-feat .fd { font-size: 13px; line-height: 1.55; color: #94a3b8; }
+  .mini { border: 1px solid #1e293b; border-radius: 10px; padding: 10px 12px; font-family: var(--mono); font-size: 12px; }
+  .mini p { margin: 0 0 6px; color: #fda4af; }
+  .mini table { width: 100%; border-collapse: collapse; text-align: center; }
+  .mini th { color: #64748b; font-weight: 500; padding: 2px; }
+  .mini td { color: #cbd5e1; padding: 2px; }
+  .mini td.o { color: #fb7185; font-weight: 700; }
+  .mini td.dots { color: #475569; line-height: 1; }
+  .fbtn { align-self: flex-start; background: var(--red); color: #fff; font-weight: 600; font-size: 14px; border-radius: 10px; padding: 10px 16px; text-decoration: none; }
+  .fbtn:hover { background: var(--red-dark); color: #fff; }
+  .tp-foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 22px; background: var(--paper); border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .tp-foot b { color: var(--red-dark); }
+  .tp-foot a { color: var(--red-dark); font-weight: 600; text-decoration: none; }
+  @media (max-width: 1100px) { .tp-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tp-col { border-bottom: 1px solid var(--line); } .tp-feat { grid-column: 1 / -1; } }
+  @media (max-width: 560px) { .tp-cols { grid-template-columns: 1fr; } .tp-col { border-right: 0; } .tp-panel { padding: 4px 0 12px; } .mm.open .mm-btn { margin: 0; } }
   .icon { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--ink); }
   @media (max-width: 1100px) { .mm-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  @media (max-width: 900px) { .mm-grid, .mm-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); } .feat { grid-column: 1 / -1; } .start { display: none; } }
+  @media (max-width: 900px) { .mm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .start { display: none; } }
   @media (max-width: 700px) {
     .hdr { position: static; }
     .row { gap: 10px 14px; padding-top: 10px; padding-bottom: 6px; }
@@ -140,7 +181,7 @@ const subHref = (c: string, s: string) => (live.has(`${c}/${s}`) ? `/${c}/${s}/`
     .nav > a, .mm-btn { font-size: 15px; white-space: nowrap; }
     .mm-panel { position: fixed; top: var(--hdr-h, 110px); }
   }
-  @media (max-width: 560px) { .mm-grid, .mm-tools { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { .mm-grid { grid-template-columns: 1fr; } }
 </style>
 <script>
   // Keep the mega menu right under the header, whatever its height.
