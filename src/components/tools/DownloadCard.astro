@@ -4,8 +4,8 @@
 // The page wraps its printable content in an element with the data-print attribute (see scripts/make-pdf.py).
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-interface Props { file: string; title: string; format?: 'PDF' | 'DOCX'; note?: string }
-const { file, title, format = 'PDF', note } = Astro.props;
+interface Props { file: string; title: string; format?: 'PDF' | 'DOCX'; note?: string; paper?: string; includes?: string[] }
+const { file, title, format = 'PDF', note, paper, includes = [] } = Astro.props;
 const path = join(process.cwd(), 'public', file);
 let size = '', pages = 0;
 if (existsSync(path)) {
@@ -14,24 +14,33 @@ if (existsSync(path)) {
   if (format === 'PDF') pages = (readFileSync(path, 'latin1').match(/\/Type\s*\/Page(?![s\w])/g) || []).length;
 }
 const name = file.split('/').pop();
-const facts = [format, size, pages ? `${pages} page${pages === 1 ? '' : 's'}` : '', 'Free, no signup'].filter(Boolean);
+const facts = [format, size, pages ? `${pages} page${pages === 1 ? '' : 's'}` : '', paper].filter(Boolean) as string[];
 ---
 <section class="dlc" data-pagefind-ignore aria-label={`Download ${title}`}>
-  <div class="dlc-ic" aria-hidden="true">
-    <svg width="34" height="40" viewBox="0 0 34 40"><path d="M3 3h19l9 9v25H3z" fill="#fff" stroke="#BE123C" stroke-width="2.4" stroke-linejoin="round"/><path d="M22 3v9h9" fill="none" stroke="#BE123C" stroke-width="2.4" stroke-linejoin="round"/><text x="17" y="30" text-anchor="middle" font-family="Open Sans, sans-serif" font-size="8.5" font-weight="700" fill="#BE123C">{format}</text></svg>
+  <div class="dlc-art" aria-hidden="true">
+    <div class="dlc-sheet s3"></div><div class="dlc-sheet s2"></div>
+    <div class="dlc-sheet s1">
+      <span class="dlc-band"></span>
+      <span class="ln w80"></span><span class="ln w60"></span><span class="ln eq"></span><span class="ln w70"></span><span class="ln eq"></span><span class="ln w50"></span>
+      <span class="dlc-tag">{format}</span>
+    </div>
   </div>
-  <div class="dlc-txt">
-    <b>{title}</b>
-    <span class="dlc-file">{name}</span>
-    <span class="dlc-facts">{facts.join(' · ')}</span>
-    {note && <span class="dlc-note">{note}</span>}
-  </div>
-  <div class="dlc-btns">
-    <a class="dlc-go" href={file} download={name}>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
-      Download {format}
-    </a>
-    <button type="button" class="dlc-pr" data-dlc-print>Print this page</button>
+  <div class="dlc-main">
+    <p class="dlc-kick"><span class="dot"></span>Free {format} download · no signup</p>
+    <p class="dlc-title">{title}</p>
+    {note && <p class="dlc-note">{note}</p>}
+    <ul class="dlc-facts">{facts.map((f) => <li>{f}</li>)}</ul>
+    {includes.length > 0 && <ul class="dlc-inc">{includes.map((x) => <li>{x}</li>)}</ul>}
+    <div class="dlc-btns">
+      <a class="dlc-go" href={file} download={name}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+        <span>Download {format}<small>{name}</small></span>
+      </a>
+      <button type="button" class="dlc-pr" data-dlc-print>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/></svg>
+        Print this page
+      </button>
+    </div>
   </div>
 </section>
 <script>
@@ -49,19 +58,40 @@ const facts = [format, size, pages ? `${pages} page${pages === 1 ? '' : 's'}` : 
   }));
 </script>
 <style>
-  .dlc { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; background: linear-gradient(90deg, #fff1f3, #fff7ed); border: 1px solid #fecdd3; border-radius: 16px; padding: 16px 18px; margin: 6px 0 18px; }
-  .dlc-ic { flex: none; width: 52px; height: 52px; border-radius: 12px; background: #fff; display: flex; align-items: center; justify-content: center; border: 1px solid #fecdd3; }
-  .dlc-txt { flex: 1 1 240px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .dlc-txt b { font-size: 18px; color: var(--ink); }
-  .dlc-file { font: 500 14px var(--mono); color: var(--muted); word-break: break-all; }
-  .dlc-facts { font-size: 14px; color: var(--faint); }
-  .dlc-note { font-size: 14px; color: var(--muted); }
-  .dlc-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-  .dlc-go { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 22px; border-radius: 12px; background: var(--red); color: #fff !important; font: 700 16px var(--sans); text-decoration: none !important; }
-  .dlc-go:hover { background: var(--red-dark); }
-  .dlc-pr { min-height: 48px; padding: 0 16px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; color: var(--ink); font: 600 15px var(--sans); cursor: pointer; }
-  .dlc-pr:hover { border-color: var(--red); }
-  @media (max-width: 560px) { .dlc-btns, .dlc-go, .dlc-pr { width: 100%; justify-content: center; } }
+  .dlc { position: relative; display: flex; gap: 26px; align-items: center; flex-wrap: wrap; overflow: hidden; background: radial-gradient(120% 140% at 100% 0%, #ffe4e6 0%, #fff 45%), #fff; border: 1px solid #fecdd3; border-radius: 20px; padding: 24px 26px; margin: 6px 0 20px; box-shadow: 0 10px 30px -18px rgba(190, 18, 60, 0.45); }
+  .dlc::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 5px; background: linear-gradient(var(--red), #fb7185); }
+  .dlc-art { position: relative; flex: none; width: 118px; height: 140px; }
+  .dlc-sheet { position: absolute; width: 96px; height: 124px; border-radius: 8px; background: #fff; border: 1px solid #e2e8f0; box-shadow: 0 6px 16px -8px rgba(15, 23, 42, 0.35); }
+  .s3 { left: 20px; top: 0; transform: rotate(8deg); background: #fff1f2; }
+  .s2 { left: 12px; top: 4px; transform: rotate(4deg); background: #fff7ed; }
+  .s1 { left: 4px; top: 10px; padding: 0 10px; display: flex; flex-direction: column; gap: 7px; }
+  .dlc-band { display: block; height: 14px; margin: 0 -10px 4px; border-radius: 8px 8px 0 0; background: var(--red); }
+  .ln { display: block; height: 4px; border-radius: 4px; background: #cbd5e1; }
+  .ln.eq { height: 7px; width: 64%; margin-left: 12%; background: #fda4af; }
+  .w80 { width: 80%; } .w70 { width: 70%; } .w60 { width: 60%; } .w50 { width: 50%; }
+  .dlc-tag { position: absolute; right: -12px; bottom: 12px; background: var(--red); color: #fff; font: 800 12px var(--sans); letter-spacing: 0.5px; padding: 4px 8px; border-radius: 6px; box-shadow: 0 4px 10px -4px rgba(190, 18, 60, 0.7); }
+  .dlc-main { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .dlc-main p { margin: 0; }
+  .dlc-kick { display: inline-flex; align-items: center; gap: 8px; font: 700 12px var(--sans); letter-spacing: 0.8px; text-transform: uppercase; color: #047857; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 4px #d1fae5; }
+  .dlc-title { font: 700 22px/1.25 var(--sans); color: var(--ink); }
+  .dlc-note { font-size: 15px; color: var(--muted); }
+  .dlc-facts, .dlc-inc { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .dlc-facts li { font: 600 12px var(--mono); color: #9f1239; background: #fff1f2; border: 1px solid #fecdd3; padding: 4px 10px; border-radius: 999px; }
+  .dlc-inc li { font: 500 13px var(--sans); color: #334155; background: #f1f5f9; padding: 4px 10px; border-radius: 8px; }
+  .dlc-btns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+  .dlc-go { display: inline-flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 24px; border-radius: 14px; background: linear-gradient(135deg, var(--red), #f43f5e); color: #fff !important; text-decoration: none !important; box-shadow: 0 10px 20px -10px rgba(190, 18, 60, 0.8); transition: transform 0.15s, box-shadow 0.15s; }
+  .dlc-go span { display: flex; flex-direction: column; font: 700 17px/1.2 var(--sans); }
+  .dlc-go small { font: 500 12px var(--mono); opacity: 0.85; }
+  .dlc-go:hover { transform: translateY(-1px); box-shadow: 0 14px 24px -12px rgba(190, 18, 60, 0.9); }
+  .dlc-pr { display: inline-flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 18px; border-radius: 14px; border: 1.5px solid var(--line); background: #fff; color: var(--ink); font: 600 15px var(--sans); cursor: pointer; }
+  .dlc-pr:hover { border-color: var(--red); color: var(--red); }
+  @media (max-width: 560px) {
+    .dlc { padding: 20px 18px 20px 22px; gap: 16px; }
+    .dlc-art { width: 92px; height: 110px; transform: scale(0.8); transform-origin: top left; margin: 0 -18px -8px 0; }
+    .dlc-title { font-size: 19px; }
+    .dlc-btns, .dlc-go, .dlc-pr { width: 100%; justify-content: center; }
+  }
   /* Printing from the browser keeps only the printable content, as the PDF does. */
   @media print {
     :global(body *) { visibility: hidden !important; }

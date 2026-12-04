@@ -68,6 +68,11 @@ for (const f of files) {
     if (branded && !svgSrc.includes('data-brand="zentacircuits"')) errors.push(`${rel}: figure ${m[1]}.svg has no ZentaCircuits logo (use brand() from scripts/fig-brand.mjs)`);
   }
   if (branded && !body.includes('<WorkedExample')) errors.push(`${rel}: the worked example must use <WorkedExample> (see docs/WRITING-GUIDE.md)`);
+  // <Mistakes> and <Steps> render empty rows if their items have the wrong shape.
+  const mk = body.match(/<Mistakes items=\{\[([\s\S]*?)\]\} \/>/);
+  if (mk && !/^\s*\{\s*m:/.test(mk[1])) errors.push(`${rel}: <Mistakes> items must be { m: '...', fix: '...' } objects`);
+  const st = body.match(/<Steps items=\{\[([\s\S]*?)\]\} \/>/);
+  if (st && !/^\s*\{\s*t:/.test(st[1])) errors.push(`${rel}: <Steps> items must be { t: '...', d: '...' } objects`);
   if (branded && /type="example"/.test(body)) errors.push(`${rel}: use <WorkedExample>, not <Callout type="example">`);
   console.log(`${rel}: ${n} words`);
 }

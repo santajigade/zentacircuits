@@ -62,7 +62,7 @@ Copy the shape of a recent article, for example `src/content/articles/analog/dio
 8. `## Quick check` with one `<QuickCheck .../>`.
 9. Applications or uses (bullets allowed).
 10. `## Design steps` with `<Steps items={[...]} />` where it fits.
-11. `## Common mistakes` with `<Mistakes items={[...]} />`.
+11. `## Common mistakes` with `<Mistakes items={[{ m, fix }, ...]} />`. Steps take `{ t, d }` objects. Plain strings render empty rows; the content check refuses them.
 
 MDX imports use `'../../../../components/...'`.
 

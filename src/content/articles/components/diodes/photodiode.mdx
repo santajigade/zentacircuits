@@ -117,7 +117,7 @@ You can use a photodiode in two ways, and the choice decides noise, speed and li
 
 **Photoconductive mode** applies a reverse bias. The wider depletion region lowers the capacitance and the diode becomes faster. The current stays flat across a wide voltage range, so the output is linear. The cost is more dark current and more noise.
 
-| | Photovoltaic (zero bias) | Photoconductive (reverse bias) |
+| Property | Photovoltaic (zero bias) | Photoconductive (reverse bias) |
 |---|---|---|
 | Bias | 0 V | Reverse, typically 3 to 15 V |
 | Dark current | Near zero | Nanoamps, rises with bias and heat |
@@ -199,12 +199,12 @@ For very large area diodes and low noise, Analog Devices [Design Note 399](https
 ## Design steps
 
 <Steps items={[
-  'Choose the material from the wavelength: silicon up to 1100 nm, InGaAs from 900 to 1700 nm.',
-  'Find the lowest and highest optical power and convert to current with Iph = R × P.',
-  'Pick the mode: photovoltaic for low light and precision, photoconductive for speed.',
-  'Size the load resistor or Rf so the brightest light gives a full scale output without saturating.',
-  'Check the bandwidth from the junction capacitance and the resistance, and add a feedback capacitor to a TIA.',
-  'Shield the input, keep the node short and check the dark current at the highest temperature.',
+  { t: 'Choose the material', d: 'Silicon up to 1100 nm, InGaAs from 900 to 1700 nm.' },
+  { t: 'Convert light to current', d: 'Find the lowest and highest optical power and use Iph = R × P.' },
+  { t: 'Pick the mode', d: 'Photovoltaic for low light and precision, photoconductive for speed.' },
+  { t: 'Size the resistor', d: 'Choose the load resistor or Rf so the brightest light gives full scale without saturating.' },
+  { t: 'Check the bandwidth', d: 'Use the junction capacitance and the resistance, and add a feedback capacitor to a TIA.' },
+  { t: 'Guard against noise', d: 'Shield the input, keep the node short and check the dark current at the highest temperature.' },
 ]} />
 
 ## Common mistakes

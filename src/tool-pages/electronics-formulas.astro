@@ -2,7 +2,7 @@
 import ToolLayout from '../layouts/ToolLayout.astro';
 import DownloadCard from '../components/tools/DownloadCard.astro';
 import FormulaSheetTool from '../components/tools/FormulaSheetTool.astro';
-import { examples, count } from '../sim/electronics-formulas.js';
+import { examples, count, UNITS } from '../sim/electronics-formulas.js';
 import { fmtSI } from '../sim/format.js';
 const ex = examples();
 const n = count();
@@ -24,7 +24,7 @@ const faq = [
   faq={faq}
 >
   <Fragment slot="tool">
-    <DownloadCard file="/downloads/electronics-formulas.pdf" title="Electronics formula sheet" note="Seven units, A4, prints in black and red." />
+    <DownloadCard file="/downloads/electronics-formulas.pdf" title="Electronics formula sheet" paper="A4" note="62 formulas on one printable sheet, in black and red." includes={UNITS.map((u) => u.name)} />
     <FormulaSheetTool />
   </Fragment>
 

@@ -203,22 +203,22 @@ A reading near zero both ways means a shorted junction, common in rectifiers aft
 ## Design steps
 
 <Steps items={[
-  'Set the job: rectify, protect, clamp, regulate, emit light or sense light.',
-  'Find the peak reverse voltage the diode must block and add at least 25 % margin.',
-  'Find the average and peak forward current and pick a part rated above both.',
-  'Read the forward voltage at your current from the datasheet curve, not the 0.7 V rule.',
-  'Work out the power, VF × I, and check it against the rating at your highest ambient temperature.',
-  'For fast switching, check reverse recovery time; for hot or high voltage use, check leakage.',
+  { t: 'Set the job', d: 'Rectify, protect, clamp, regulate, emit light or sense light.' },
+  { t: 'Find the reverse voltage', d: 'Take the peak reverse voltage the diode must block and add at least 25 % margin.' },
+  { t: 'Find the currents', d: 'Work out the average and peak forward current and pick a part rated above both.' },
+  { t: 'Read the forward voltage', d: 'Read VF at your current from the datasheet curve, not the 0.7 V rule.' },
+  { t: 'Check the power', d: 'Work out VF × I and check it against the rating at your highest ambient temperature.' },
+  { t: 'Check speed and leakage', d: 'For fast switching check reverse recovery time; for hot or high voltage use check leakage.' },
 ]} />
 
 ## Common mistakes
 
 <Mistakes items={[
-  'Fitting the diode backwards. The band marks the cathode, the end the symbol triangle points to.',
-  'Connecting a diode or LED straight across a voltage source with no resistor. The current is then set only by the exponential curve and the source limit.',
-  'Treating 0.7 V as exact. Forward voltage depends on current, temperature and the diode type.',
-  'Using a Schottky where it must block mains voltages. Most Schottkys are rated 40 V or less.',
-  'Ignoring leakage when hot. Reverse current roughly doubles every 10 °C and matters in sample and hold or high impedance circuits.',
+  { m: 'Fitting the diode backwards.', fix: 'The band marks the cathode, the end the symbol triangle points to.' },
+  { m: 'Connecting a diode or LED straight across a voltage source with no resistor.', fix: 'Always set the current with a series resistor or a current source.' },
+  { m: 'Treating 0.7 V as exact.', fix: 'Read VF at your current and temperature from the datasheet curve.' },
+  { m: 'Using a Schottky where it must block mains voltages.', fix: 'Check VRRM first; most Schottkys are rated 40 V or less.' },
+  { m: 'Ignoring leakage when the diode runs hot.', fix: 'Reverse current roughly doubles every 10 °C, so check it in high impedance circuits.' },
 ]} />
 
 From here, follow the cluster: the [Zener diode](/components/zener-diode/) for breakdown, the [smoothing capacitor](/analog/smoothing-capacitor/) after a rectifier, then LEDs and photodiodes. As the [All About Circuits diode chapter](https://www.allaboutcircuits.com/textbook/semiconductors/chpt-3/introduction-to-diodes-and-rectifiers/) and the [Wikipedia diode article](https://en.wikipedia.org/wiki/Diode) both show, nearly every type is the same junction tuned for a different job.
