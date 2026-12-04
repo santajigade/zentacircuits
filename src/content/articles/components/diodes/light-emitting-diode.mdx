@@ -1,0 +1,223 @@
+---
+title: 'Light Emitting Diode: Working, Colours and Series Resistor'
+seoTitle: 'Light Emitting Diode (LED): Working, Forward Voltage, Resistor'
+description: 'How a light emitting diode makes light, why forward voltage depends on colour, and how to size the series resistor, with a live LED simulator.'
+focusKeyword: 'light emitting diode'
+category: components
+subcategory: diodes
+author: santaji-gadepatil
+pubDate: '2026-12-04T00:00:00+05:30'
+readMinutes: 12
+simulator: light-emitting-diode-simulator
+shortAnswer: 'A light emitting diode (LED) is a PN junction diode that gives out light when forward current flows. Electrons and holes recombine at the junction and release their energy as photons, so the colour is set by the bandgap of the semiconductor. An LED must be driven at a controlled current, usually through a series resistor sized as (Vs − VF) / I.'
+featured:
+  kicker: 'Components'
+  line1: 'Light Emitting Diode'
+  line2: 'Colour, forward voltage, resistor'
+  art: led
+image:
+  alt: 'Light emitting diode featured image with the LED symbol, two light arrows and the forward curves of a red and a blue LED'
+prerequisites:
+  - name: 'Diode'
+    href: '/components/diode/'
+  - name: "Ohm's law"
+    href: '/basics/ohms-law/'
+learn:
+  - How recombination at a PN junction turns current into light
+  - Why red LEDs drop about 2 V and blue or white LEDs about 3 V
+  - How to size the series resistor and its power rating
+  - Why an LED needs a set current, not a set voltage, from the simulator
+  - How LEDs are dimmed and driven in real products and control panels
+interview:
+  - q: 'Why does an LED need a series resistor?'
+    a: 'Its current rises exponentially with voltage, so a small change in supply voltage or temperature makes a large change in current. The resistor turns the supply into an approximate current source and limits the current.'
+  - q: 'Why is the forward voltage of a blue LED higher than that of a red LED?'
+    a: 'Blue light has a shorter wavelength and more energy per photon, so it needs a semiconductor with a wider bandgap. A wider bandgap means a higher forward voltage, about 3 V against about 2 V for red.'
+  - q: 'What is the relation between wavelength and bandgap?'
+    a: 'Photon energy in electron volts is about 1240 divided by the wavelength in nanometres. A 625 nm red LED emits photons of about 1.98 eV.'
+  - q: 'Can you connect LEDs in parallel with one resistor?'
+    a: 'It is poor practice. Small differences in forward voltage make one LED take most of the current. Give each LED, or each series string, its own resistor.'
+  - q: 'How is an LED dimmed without changing its colour?'
+    a: 'With PWM. The LED is switched fully on at its rated current and off again faster than the eye can follow, and the duty cycle sets the average brightness.'
+  - q: 'What happens if an LED is connected in reverse?'
+    a: 'It blocks and does not light. Most indicator LEDs are rated for only about 5 V reverse, so a higher reverse voltage needs a protection diode.'
+faq:
+  - q: 'What is the forward voltage of an LED?'
+    a: 'About 1.8 to 2.2 V for red and yellow, and about 2.8 to 3.4 V for green, blue and white at 20 mA. Check the datasheet of the exact part, as it varies by maker and current.'
+  - q: 'What resistor do I need for an LED on 5 V?'
+    a: 'R = (5 − VF) / I. For a red LED at 2.0 V and 20 mA that is 150 Ω. For a blue LED at 3.1 V and 20 mA it is 95 Ω, so use 100 Ω.'
+  - q: 'Can I run an LED without a resistor?'
+    a: 'Only from a proper constant current source or a driver chip. From a voltage source the current is set by the exponential curve and drifts with temperature, so the LED can overheat.'
+  - q: 'How do I find the anode and cathode of an LED?'
+    a: 'The longer lead is the anode (+). The cathode side has a flat on the rim of the plastic body and the larger piece inside. A meter on diode test lights the LED faintly when the red lead is on the anode.'
+references:
+  - text: 'Wikipedia, Light-emitting diode'
+    url: 'https://en.wikipedia.org/wiki/Light-emitting_diode'
+  - text: 'Wikipedia, LED circuit'
+    url: 'https://en.wikipedia.org/wiki/LED_circuit'
+  - text: 'HyperPhysics (Georgia State University), Light Emitting Diode Structure'
+    url: 'https://hyperphysics.gsu.edu/hbase/Electronic/led.html'
+  - text: 'Vishay, TLDR5400 5 mm red indicator LED, product information and datasheet'
+    url: 'https://www.vishay.com/en/product/83003/'
+  - text: 'Wikipedia, Light-emitting diode physics'
+    url: 'https://en.wikipedia.org/wiki/Light-emitting_diode_physics'
+prev:
+  name: 'Diode'
+  href: '/components/diode/'
+next:
+  name: 'Photodiode'
+  href: '/components/photodiode/'
+---
+
+import DiodeSim from '../../../../components/sims/DiodeSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is a light emitting diode?
+
+A light emitting diode, or LED, is a PN junction [diode](/components/diode/) that gives out light when current flows through it in the forward direction. It conducts one way and blocks the other, like any diode. The difference is what happens to the energy at the junction: in an LED it leaves as light instead of heat.
+
+LEDs are everywhere. Power indicators, traffic lights, phone screens, car lamps and room lighting all use them. On a control panel in a plant, the green and red 22 mm pilot lamps that show a pump running or tripped are LED lamps fed from 24 V DC. Whatever the job, the rule is the same: an LED is driven by current, not voltage.
+
+## How an LED works
+
+Figure 1 shows the idea. Forward bias pushes electrons from the N side and holes from the P side towards the junction. When an electron drops into a hole, it loses energy equal to the bandgap Eg of the material. In silicon that energy mostly becomes heat. In direct bandgap materials such as gallium arsenide and indium gallium nitride, it leaves as a photon of light. [HyperPhysics](https://hyperphysics.gsu.edu/hbase/Electronic/led.html) describes the same process for a typical LED structure.
+
+<figure>
+  <img src="/images/figures/light-emitting-diode-how-it-works.webp" alt="A PN junction under forward bias, with holes in the P side and electrons in the N side meeting at the junction and releasing a photon. A table lists LED colours with their material, wavelength and photon energy: infrared GaAs 940 nm 1.32 eV, red AlGaInP 625 nm 1.98 eV, yellow AlGaInP 590 nm 2.10 eV, green InGaN 525 nm 2.36 eV and blue InGaN 470 nm 2.64 eV." width="1720" height="660" loading="lazy" />
+  <figcaption>Figure 1. Recombination at the junction releases a photon. The photon energy, about 1240 / λ in eV, sets the colour.</figcaption>
+</figure>
+
+### Colour and bandgap
+
+The colour depends on the bandgap, not on the plastic lens. Photon energy in electron volts is about 1240 divided by the wavelength in nanometres. A 625 nm red LED emits photons of 1.98 eV, and a 470 nm blue LED needs 2.64 eV. The [Wikipedia article on LEDs](https://en.wikipedia.org/wiki/Light-emitting_diode) lists the common materials: AlGaInP for red, orange and yellow, InGaN for green and blue.
+
+White LEDs are blue LEDs with a yellow phosphor coating. The phosphor turns part of the blue light into yellow, and the mix looks white. That is why a white LED has the same forward voltage as a blue one.
+
+### Forward voltage by colour
+
+A wider bandgap needs a higher voltage before current flows. Figure 2 plots the forward curves from the Diode I-V lab, each fitted to typical datasheet values at 20 mA.
+
+<figure>
+  <img src="/images/figures/light-emitting-diode-iv-curves.webp" alt="Simulated forward current against voltage for red, yellow, green and blue LEDs at 25 °C. At 20 mA the red LED drops 2 V, yellow 2.1 V, green 3 V and blue 3.1 V. Each curve is almost flat until its knee and then rises steeply." width="1440" height="792" loading="lazy" />
+  <figcaption>Figure 2. LED forward curves by colour from the simulator. Red and yellow conduct near 2 V; green, blue and white near 3 V.</figcaption>
+</figure>
+
+| Colour | Typical VF at 20 mA | Current at 5 V with 150 Ω (simulated) |
+| --- | --- | --- |
+| Red | 2.0 V | 20.00 mA |
+| Yellow | 2.1 V | 19.37 mA |
+| Green (InGaN) | 3.0 V | 13.90 mA |
+| Blue and white | 3.1 V | 13.30 mA |
+
+The last column shows why one resistor value does not suit every colour. The same 150 Ω gives a red LED its full 20 mA but a blue LED only two thirds of it.
+
+## Why an LED needs a series resistor
+
+Like any diode, the LED current rises exponentially with voltage. In the simulator, a red LED takes 20 mA at 2.0 V, 34.4 mA at 2.1 V and 50.5 mA at 2.2 V. A 10% change in voltage makes the current two and a half times larger. Tolerance between parts and the supply ripple are both bigger than that.
+
+Temperature makes it worse. The forward voltage falls by about 2 mV for each °C, so a hot LED draws more current at the same voltage, which heats it further. Figure 3 shows the result.
+
+<figure>
+  <img src="/images/figures/light-emitting-diode-temperature.webp" alt="Simulated red LED current against temperature from −40 °C to 85 °C. Fed from a fixed 2.0 V, the current rises from 5.2 mA to 36.8 mA. Fed from 5 V through 150 Ω, it stays between 19.2 mA and 20.8 mA." width="1440" height="792" loading="lazy" />
+  <figcaption>Figure 3. A fixed voltage lets the current run from 5.2 mA to 36.8 mA. A 5 V supply with 150 Ω holds it between 19.2 mA and 20.8 mA.</figcaption>
+</figure>
+
+A series resistor fixes this. Most of the supply voltage sits across the resistor, so by [Ohm's law](/basics/ohms-law/) the current is set mainly by R. The [Wikipedia LED circuit page](https://en.wikipedia.org/wiki/LED_circuit) gives the same design rule:
+
+R = (Vs − VF) / I
+
+Figure 4 shows the circuit with the values from the worked example below.
+
+<figure>
+  <img src="/images/figures/light-emitting-diode-series-resistor.webp" alt="Circuit of a 12 V supply, a 1 kΩ resistor and a red LED in series. The current is 10.08 mA, the resistor drops 10.08 V, the LED drops 1.915 V. The resistor dissipates 101.7 mW and the LED 19.31 mW." width="1200" height="596" loading="lazy" />
+  <figcaption>Figure 4. A red LED on 12 V through 1 kΩ, solved by the simulator: 10.08 mA, with 1.915 V across the LED.</figcaption>
+</figure>
+
+<Callout type="warning">
+Never connect an LED straight across a battery or supply. Even a blue LED placed directly on a 3.3 V rail draws about 36 mA in the simulator, well above a 5 mm LED's 30 mA limit. Most indicator LEDs, such as the [Vishay TLDR5400](https://www.vishay.com/en/product/83003/), also allow only a few volts in reverse, so an AC or reversible supply needs a protection diode in antiparallel.
+</Callout>
+
+## Light emitting diode simulator
+
+The lab opens on a red LED fed from 5 V through 150 Ω, which gives exactly 20 mA. Try the colour buttons and watch the Q point slide along the load line as the forward voltage changes. Then read "R for 20 mA here", change the resistor, and drag the temperature slider to see the dashed 25 °C curve separate from the hot one. The Log scale tab shows the exponential curve as a straight line.
+
+<DiodeSim dev="led" led="red" vs={5} R={150} />
+
+The model is a diode equation fitted to typical datasheet values for each colour, with series resistance and a forward voltage that falls 2 mV per °C. Real parts vary by a few hundred millivolts between batches, so always design with a margin.
+
+## Worked example
+
+A 12 V machine panel needs a red status LED at 10 mA, bright enough indoors and gentle on the LED's life.
+
+<WorkedExample
+  given={[['Supply Vs', '12 V'], ['LED', 'red, 5 mm'], ['Target current', '10 mA'], ['VF at 10 mA (from the lab)', '1.914 V']]}
+  find={['Series resistor', 'Actual current with a standard value', 'Resistor power rating']}
+  steps={[
+    { t: 'Voltage across the resistor', math: 'V_R = 12 - 1.914 = 10.09\\,\\text{V}' },
+    { t: 'Calculate R', math: 'R = \\frac{10.09\\,\\text{V}}{10\\,\\text{mA}} = 1009\\,\\Omega' },
+    { t: 'Pick a standard value', d: 'The nearest E12 value is 1 kΩ.', math: 'R = 1\\,\\text{k}\\Omega' },
+    { t: 'Actual operating point', d: 'Solved by the simulator with 1 kΩ.', math: ['I = 10.08\\,\\text{mA}', 'V_F = 1.915\\,\\text{V}'] },
+    { t: 'Resistor power', math: 'P_R = I^2 R = 101.7\\,\\text{mW}' },
+    { t: 'LED power', math: 'P_{LED} = V_F I = 19.31\\,\\text{mW}' },
+  ]}
+  answer={[['Resistor', '1 kΩ'], ['LED current', '10.08 mA'], ['Resistor power', '101.7 mW'], ['Resistor rating', '0.25 W'], ['LED power', '19.31 mW']]}
+  note="A 0.25 W resistor runs at 41% of its rating here, which keeps it cool inside a closed panel."
+/>
+
+Set Vs to 12 V and R to 1 kΩ in the lab and it shows the same 10.08 mA. On a 24 V panel the same LED needs 2.2 kΩ for 10.04 mA, and the resistor then dissipates 221.7 mW, so choose 0.5 W. The [LED resistor calculator](https://zentacalculator.com/electronics/led-resistor/) does the arithmetic for any supply and colour.
+
+## Testing an LED on the bench
+
+A multimeter on diode test is the quickest check. Put the red lead on the anode, the longer leg, and the black lead on the cathode. Most red, yellow and green LEDs glow faintly and the meter shows about 1.6 to 2 V. Blue and white LEDs may not light at all, because many meters cannot reach 3 V; that does not mean the LED is faulty.
+
+For a firmer test, use a 9 V battery with a 1 kΩ resistor in series. That sets roughly 6 to 7 mA, which lights any colour safely. An LED that stays dark both ways is open, and one that reads near zero both ways is shorted.
+
+## Quick check
+
+<QuickCheck q="A blue LED has VF = 3.1 V at 20 mA. What series resistor gives 20 mA from a 5 V supply?" options={['250 Ω', '155 Ω', '95 Ω', '62 Ω']} answer={2} explain="R = (5 − 3.1) / 0.02 = 95 Ω. The nearest standard value is 100 Ω, which gives a little under 20 mA." />
+
+## Driving LEDs in real circuits
+
+### Dimming with PWM
+
+Reducing the current dims an LED but can shift its colour slightly. Products dim with pulse width modulation instead. The LED runs at its rated current, switching on and off a few hundred times a second or faster, and the duty cycle sets the brightness. The eye averages the flashes.
+
+### Constant current drivers
+
+High power LEDs for lighting run at 350 mA to several amps. A resistor would waste too much power there. Instead a driver chip, usually a [buck converter](/power-electronics/buck-converter/) regulating its output current, holds the current steady. Several LEDs go in series so they all carry the same current.
+
+### Industrial pilot lamps
+
+A 24 V DC pilot lamp on a motor control panel is an LED, a resistor or small current regulator and often a reverse protection diode, all in one housing. When a lamp glows faintly with its switch open, the cause is usually leakage from long cable runs or a PLC output, and a bleed resistor across the lamp fixes it. Switching panel lamps to LEDs also cuts power use sharply; the [LED savings calculator](https://zentacalculator.com/ecology/led-savings/) puts a number on it.
+
+## Applications
+
+- **Indicators.** Power, status and fault lights on every kind of equipment.
+- **Lighting.** Domestic bulbs, street lights and vehicle lamps, all with white LEDs and current drivers.
+- **Displays.** Seven segment displays, dot matrix boards and the backlights of LCD screens.
+- **Infrared links.** TV remotes and optical sensors use 850 to 940 nm infrared LEDs, often paired with a photodiode.
+- **Opto isolators.** An LED and a light sensor in one package pass a signal across an isolation barrier.
+
+## Design steps
+
+<Steps items={[
+  { t: 'Choose the current', d: 'Use 5 to 10 mA for modern indicators and up to the rated 20 mA where brightness matters.' },
+  { t: 'Read VF', d: 'Take the forward voltage at that current from the datasheet or the simulator.' },
+  { t: 'Calculate R', d: 'R = (Vs − VF) / I, then round to the next standard value above.' },
+  { t: 'Check the power', d: 'Make the resistor rating at least twice I² × R.' },
+  { t: 'Protect the LED', d: 'Add a reverse diode where the LED can see more than its reverse rating.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Connecting the LED with no resistor because the supply equals its forward voltage.', fix: 'Always set the current with a resistor or a constant current driver.' },
+  { m: 'Using one resistor for several LEDs in parallel.', fix: 'Give each LED or each series string its own resistor.' },
+  { m: 'Using the same resistor for red and blue LEDs.', fix: 'Recalculate R for each colour, as VF differs by about 1 V.' },
+  { m: 'Fitting the LED backwards on the board.', fix: 'Match the flat edge and the short lead to the cathode mark on the footprint.' },
+  { m: 'Forgetting the resistor power at high supply voltages.', fix: 'On 24 V and above, check I² × R and use a 0.5 W part where needed.' },
+]} />

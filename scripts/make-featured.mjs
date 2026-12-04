@@ -147,6 +147,11 @@ const ART = {
 <g stroke="#1E293B" stroke-width="2"><path d="M720 420H1110M720 520H1110M817 360V540M915 360V540M1012 360V540"/></g>
 <path d="M720 530H800C840 530 850 520 860 500C875 460 880 420 890 380" fill="none" stroke="#34D399" stroke-width="5"/>
 <path d="M720 530H900C940 530 950 520 960 500C975 460 980 420 990 380" fill="none" stroke="#F472B6" stroke-width="4"/>`,
+  led: `<g fill="none" stroke="#FFFFFF" stroke-width="3"><path d="M760 230H880M950 230H1080"/><path d="M880 190V270L950 230Z" fill="#FFFFFF"/><path d="M950 186V274"/></g>
+<g stroke="#FB7185" stroke-width="4" fill="none"><path d="M965 180l40 -36M990 200l40 -36"/></g><g fill="#FB7185"><path d="M1012 136l-4 18 -12 -12z"/><path d="M1037 156l-4 18 -12 -12z"/></g>
+<g stroke="#1E293B" stroke-width="2"><path d="M720 420H1110M720 520H1110M817 360V540M915 360V540M1012 360V540"/></g>
+<path d="M720 530H820C860 530 870 520 880 495C892 460 898 420 905 380" fill="none" stroke="#FB7185" stroke-width="5"/>
+<path d="M720 530H960C1000 530 1010 520 1020 495C1032 460 1038 420 1045 380" fill="none" stroke="#60A5FA" stroke-width="5"/>`,
   generic: `<g stroke="#1E293B" stroke-width="2"><path d="M720 200H1110M720 300H1110M720 400H1110M720 500H1110M817 150V540M915 150V540M1012 150V540"/></g>
 <path d="M720 340C760 200 800 200 840 340S920 480 960 340S1040 200 1080 340L1110 380" fill="none" stroke="#22D3EE" stroke-width="5"/>
 <path d="M720 470H790V420H880V470H960V420H1040V470H1110" fill="none" stroke="#FBBF24" stroke-width="4"/>`,
