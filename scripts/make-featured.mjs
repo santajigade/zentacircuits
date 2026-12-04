@@ -152,6 +152,12 @@ const ART = {
 <g stroke="#1E293B" stroke-width="2"><path d="M720 420H1110M720 520H1110M817 360V540M915 360V540M1012 360V540"/></g>
 <path d="M720 530H820C860 530 870 520 880 495C892 460 898 420 905 380" fill="none" stroke="#FB7185" stroke-width="5"/>
 <path d="M720 530H960C1000 530 1010 520 1020 495C1032 460 1038 420 1045 380" fill="none" stroke="#60A5FA" stroke-width="5"/>`,
+  photodiode: `<g fill="none" stroke="#FFFFFF" stroke-width="3"><path d="M760 250H880M960 250H1080"/><path d="M880 210V290L950 250Z" fill="#FFFFFF"/><path d="M950 206V294"/></g>
+<g stroke="#FBBF24" stroke-width="4"><path d="M1000 130L948 186M1040 150L988 206"/></g><g fill="#FBBF24"><path d="M940 196l6-22 14 12z"/><path d="M980 216l6-22 14 12z"/></g>
+<g stroke="#1E293B" stroke-width="2"><path d="M720 420H1110M720 520H1110M817 360V540M915 360V540M1012 360V540"/></g>
+<path d="M720 380H1040C1060 380 1065 370 1070 340" fill="none" stroke="#94A3B8" stroke-width="3"/>
+<path d="M720 450H1040C1062 450 1068 420 1075 340" fill="none" stroke="#22D3EE" stroke-width="4"/>
+<path d="M720 520H1040C1064 520 1072 470 1080 340" fill="none" stroke="#F472B6" stroke-width="5"/>`,
   generic: `<g stroke="#1E293B" stroke-width="2"><path d="M720 200H1110M720 300H1110M720 400H1110M720 500H1110M817 150V540M915 150V540M1012 150V540"/></g>
 <path d="M720 340C760 200 800 200 840 340S920 480 960 340S1040 200 1080 340L1110 380" fill="none" stroke="#22D3EE" stroke-width="5"/>
 <path d="M720 470H790V420H880V470H960V420H1040V470H1110" fill="none" stroke="#FBBF24" stroke-width="4"/>`,
