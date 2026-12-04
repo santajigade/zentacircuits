@@ -1,0 +1,254 @@
+---
+// Reusable MCQ quiz for every practice page. Questions come in as data (question, 4 options, answer index,
+// explanation, unit, optional SVG figure). Unit filter, set size, seeded shuffle, progress bar, score, review of
+// wrong answers, retry and a share link. Settings live in the URL hash so "Try it" links load a set.
+// A closed "study mode" list below the quiz holds every question with its answer as plain HTML.
+import '../../styles/tool.css';
+import { buildSet } from '../../sim/quiz.js';
+interface Q { id: number; u: string; q: string; o: string[]; a: number; e: string; svg?: string }
+interface Props { questions: Q[]; units: { id: string; name: string }[]; name: string }
+const { questions, units, name } = Astro.props;
+const study = buildSet(questions);
+const unitName = Object.fromEntries(units.map((u) => [u.id, u.name]));
+const data = JSON.stringify({ questions: questions.map(({ id, u, q, o, a, e, svg }) => ({ id, u, q, o, a, e, svg })), units });
+const L = ['A', 'B', 'C', 'D'];
+---
+<section class="tool qz" data-quiz aria-label={name}>
+  <script type="application/json" data-qz-data set:html={data} />
+  <div class="qz-top">
+    <div><p class="qz-kick">Free practice quiz</p><p class="qz-ttl">{name}</p></div>
+    <span class="qz-pill">{questions.length} questions · {units.length} units</span>
+  </div>
+  <p class="qz-shared" data-shared hidden></p>
+  <div class="qz-ctl">
+    <p class="qz-lbl">Unit</p>
+    <div class="qz-chips" data-units>
+      <button type="button" data-u="all">All <span>{questions.length}</span></button>
+      {units.map((u) => <button type="button" data-u={u.id}>{u.name} <span>{questions.filter((q) => q.u === u.id).length}</span></button>)}
+    </div>
+    <div class="qz-row">
+      <div><p class="qz-lbl">Questions</p><div class="qz-seg" data-ns>{[10, 20, 0].map((n) => <button type="button" data-n={n}>{n || 'All'}</button>)}</div></div>
+      <div><p class="qz-lbl">Order</p><div class="qz-seg"><button type="button" data-order="0">In order</button><button type="button" data-order="1">Shuffle</button></div></div>
+    </div>
+  </div>
+  <div class="qz-prog" aria-hidden="true"><div data-bar></div></div>
+  <p class="qz-stat" data-stat aria-live="polite"></p>
+  <div class="qz-card" data-card>
+    <p class="qz-meta" data-meta></p>
+    <p class="qz-q" data-q></p>
+    <div class="qz-fig" data-fig hidden></div>
+    <div class="qz-opts" data-opts role="group" aria-label="Options"></div>
+    <div class="qz-fb" data-fb hidden></div>
+    <div class="qz-nav">
+      <button type="button" class="qz-b" data-prev>Previous</button>
+      <button type="button" class="qz-b go" data-next>Next</button>
+      <button type="button" class="qz-b ghost" data-finish>Finish and see score</button>
+    </div>
+  </div>
+  <div class="qz-dots" data-dots aria-label="Jump to a question"></div>
+  <div class="qz-res" data-res hidden>
+    <p class="qz-big" data-big></p>
+    <p class="qz-verdict" data-verdict></p>
+    <div class="qz-units" data-ubars></div>
+    <div data-wrong></div>
+    <div class="qz-nav">
+      <button type="button" class="qz-b go" data-retry-wrong>Retry the ones I missed</button>
+      <button type="button" class="qz-b" data-retry>Retry this set</button>
+      <button type="button" class="qz-b" data-newset>New shuffled set</button>
+      <button type="button" class="qz-b" data-share>Copy result link</button>
+    </div>
+  </div>
+  <details class="qz-study">
+    <summary>Study mode: all {questions.length} questions with answers</summary>
+    <ol>
+      {study.map((q) => (
+        <li>
+          <p class="sq"><b>{q.q}</b> <span class="su">{unitName[q.u]}</span></p>
+          <ol class="so" type="A">{q.o.map((o, i) => <li class={i === q.a ? 'ok' : ''}>{o}</li>)}</ol>
+          <p class="se"><b>Answer {L[q.a]}.</b> {q.e}</p>
+        </li>
+      ))}
+    </ol>
+  </details>
+</section>
+
+<script>
+  import { buildSet, score } from '../../sim/quiz.js';
+  const L = ['A', 'B', 'C', 'D'];
+  document.querySelectorAll<HTMLElement>('[data-quiz]').forEach((root) => {
+    const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector(s) as T;
+    const { questions, units } = JSON.parse($('[data-qz-data]').textContent || '{}');
+    const uname: Record<string, string> = Object.fromEntries(units.map((u: any) => [u.id, u.name]));
+    const st = { u: 'all', n: 10, s: 0, ids: [] as number[], cur: 0, picks: [] as (number | null)[], set: [] as any[], done: false };
+
+    const hash = () => {
+      const h = new URLSearchParams();
+      if (st.ids.length) h.set('ids', st.ids.join(','));
+      else { if (st.u !== 'all') h.set('u', st.u); h.set('n', String(st.n)); }
+      if (st.s) h.set('s', String(st.s));
+      return h.toString().replace(/%2C/g, ',');
+    };
+    const save = () => { ($('[data-shared]') as HTMLElement).hidden = true; history.replaceState(null, '', '#' + hash()); };
+    const load = () => {
+      const h = new URLSearchParams(location.hash.slice(1));
+      st.u = units.some((u: any) => u.id === h.get('u')) ? h.get('u')! : 'all';
+      const n = Number(h.get('n')); st.n = [0, 10, 20].includes(n) && h.has('n') ? n : 10;
+      st.s = Math.max(0, Math.floor(Number(h.get('s')) || 0)) % 1e9;
+      st.ids = (h.get('ids') || '').split(',').map(Number).filter((x) => questions.some((q: any) => q.id === x));
+      const r = (h.get('r') || '').match(/^(\d+)-(\d+)$/), shared = $('[data-shared]');
+      shared.hidden = !r;
+      if (r) shared.textContent = `A friend scored ${r[1]} out of ${r[2]} on this set. Can you beat it?`;
+      start(Math.max(0, (Number(h.get('q')) || 1) - 1));
+    };
+    const start = (cur = 0) => {
+      st.set = buildSet(questions, { unit: st.u, n: st.n, seed: st.s, ids: st.ids });
+      st.picks = st.set.map(() => null); st.cur = Math.min(cur, Math.max(0, st.set.length - 1)); st.done = false;
+      render();
+    };
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    function render() {
+      root.querySelectorAll<HTMLButtonElement>('[data-u]').forEach((b) => b.classList.toggle('on', !st.ids.length && b.dataset.u === st.u));
+      root.querySelectorAll<HTMLButtonElement>('[data-n]').forEach((b) => { b.classList.toggle('on', !st.ids.length && Number(b.dataset.n) === st.n); });
+      root.querySelectorAll<HTMLButtonElement>('[data-order]').forEach((b) => b.classList.toggle('on', (b.dataset.order === '1') === !!st.s));
+      const sc = score(st.set, st.picks), N = st.set.length;
+      ($('[data-bar]') as HTMLElement).style.width = `${N ? (100 * sc.answered) / N : 0}%`;
+      $('[data-stat]').textContent = `${st.ids.length ? 'Selected questions · ' : ''}Answered ${sc.answered} of ${N} · Correct ${sc.right}`;
+      const q = st.set[st.cur];
+      $('[data-card]').hidden = st.done;
+      $('[data-res]').hidden = !st.done;
+      if (!st.done && q) {
+        $('[data-meta]').textContent = `Question ${st.cur + 1} of ${N} · ${uname[q.u]}`;
+        $('[data-q]').textContent = q.q;
+        const fig = $('[data-fig]'); fig.hidden = !q.svg; fig.innerHTML = q.svg || '';
+        const pick = st.picks[st.cur];
+        $('[data-opts]').innerHTML = q.o.map((o: string, i: number) => {
+          const cls = pick == null ? '' : i === q.a ? 'ok' : i === pick ? 'bad' : 'dim';
+          return `<button type="button" class="qz-opt ${cls}" data-i="${i}" ${pick != null ? 'aria-disabled="true"' : ''}><b>${L[i]}</b><span>${esc(o)}</span></button>`;
+        }).join('');
+        const fb = $('[data-fb]'); fb.hidden = pick == null;
+        if (pick != null) { fb.className = `qz-fb ${pick === q.a ? 'ok' : 'bad'}`; fb.innerHTML = `<b>${pick === q.a ? 'Correct.' : `Not quite. The answer is ${L[q.a]}.`}</b> ${esc(q.e)}`; }
+        ($('[data-prev]') as HTMLButtonElement).disabled = st.cur === 0;
+        $('[data-next]').textContent = st.cur === N - 1 ? 'See my score' : 'Next';
+      }
+      $('[data-dots]').innerHTML = st.set.map((qq: any, i: number) => {
+        const p = st.picks[i], cls = p == null ? '' : p === qq.a ? 'ok' : 'bad';
+        return `<button type="button" class="${cls}${i === st.cur && !st.done ? ' cur' : ''}" data-go="${i}" aria-label="Question ${i + 1}">${i + 1}</button>`;
+      }).join('');
+      if (st.done) results(sc);
+    }
+
+    function results(sc: ReturnType<typeof score>) {
+      const N = st.set.length, pct = Math.round(sc.pct);
+      $('[data-big]').innerHTML = `${sc.right} <small>out of ${N}</small> <em>${pct} %</em>`;
+      $('[data-verdict]').textContent = sc.answered < N ? `You answered ${sc.answered} of ${N}. Unanswered questions count as wrong here.` : pct >= 80 ? 'Strong result. Try a shuffled set or a harder unit next.' : pct >= 50 ? 'A fair start. Review the explanations below, then retry the ones you missed.' : 'Work through the explanations below, then retry the ones you missed.';
+      const by: Record<string, [number, number]> = {};
+      st.set.forEach((q: any, i: number) => { by[q.u] ??= [0, 0]; by[q.u][1]++; if (st.picks[i] === q.a) by[q.u][0]++; });
+      $('[data-ubars]').innerHTML = Object.entries(by).map(([u, [r, t]]) => `<div class="ub"><span>${esc(uname[u])}</span><i><b style="width:${(100 * r) / t}%"></b></i><span>${r}/${t}</span></div>`).join('');
+      const miss = st.set.map((q: any, i: number) => ({ q, i })).filter(({ q, i }: any) => st.picks[i] !== q.a);
+      $('[data-wrong]').innerHTML = miss.length ? `<p class="qz-lbl" style="margin-top:14px">Review: ${miss.length} to look at</p>` + miss.map(({ q, i }: any) => `<div class="wr"><p><b>Q${i + 1}.</b> ${esc(q.q)}</p><p class="ya">${st.picks[i] == null ? 'Not answered' : `Your answer: ${L[st.picks[i]!]}. ${esc(q.o[st.picks[i]!])}`}</p><p class="ca">Correct: ${L[q.a]}. ${esc(q.o[q.a])}</p><p class="ex">${esc(q.e)}</p></div>`).join('') : '<p class="qz-verdict">No mistakes to review.</p>';
+      ($('[data-retry-wrong]') as HTMLButtonElement).hidden = !miss.length;
+    }
+
+    const answer = (i: number) => { if (st.done || st.picks[st.cur] != null) return; st.picks[st.cur] = i; render(); };
+    root.addEventListener('click', (ev) => {
+      const t = (ev.target as HTMLElement).closest('button') as HTMLButtonElement | null;
+      if (!t || !root.contains(t)) return;
+      if (t.dataset.i != null) return answer(Number(t.dataset.i));
+      if (t.dataset.go != null) { st.cur = Number(t.dataset.go); st.done = false; return render(); }
+      if (t.dataset.u != null) { st.u = t.dataset.u; st.ids = []; save(); return start(); }
+      if (t.dataset.n != null) { st.n = Number(t.dataset.n); st.ids = []; save(); return start(); }
+      if (t.dataset.order != null) { st.s = t.dataset.order === '1' ? 1 + Math.floor(Math.random() * 99999) : 0; save(); return start(); }
+      if (t.hasAttribute('data-prev')) { st.cur = Math.max(0, st.cur - 1); return render(); }
+      if (t.hasAttribute('data-next')) { if (st.cur >= st.set.length - 1) st.done = true; else st.cur++; return render(); }
+      if (t.hasAttribute('data-finish')) { st.done = true; render(); return $('[data-res]').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+      if (t.hasAttribute('data-retry')) return start();
+      if (t.hasAttribute('data-retry-wrong')) { st.ids = st.set.filter((q: any, i: number) => st.picks[i] !== q.a).map((q: any) => q.id); st.s = 0; save(); return start(); }
+      if (t.hasAttribute('data-newset')) { st.ids = []; st.s = 1 + Math.floor(Math.random() * 99999); save(); return start(); }
+      if (t.hasAttribute('data-share')) {
+        const sc = score(st.set, st.picks), url = `${location.origin}${location.pathname}#${hash()}&r=${sc.right}-${st.set.length}`;
+        navigator.clipboard?.writeText(url).then(() => { t.textContent = 'Link copied'; setTimeout(() => (t.textContent = 'Copy result link'), 1500); }, () => prompt('Copy this link', url));
+      }
+    });
+    root.addEventListener('keydown', (ev) => {
+      if (st.done || (ev.target as HTMLElement).tagName === 'INPUT') return;
+      const k = ev.key.toUpperCase(), i = ['A', 'B', 'C', 'D', '1', '2', '3', '4'].indexOf(k);
+      if (i >= 0) { answer(i % 4); ev.preventDefault(); }
+    });
+    window.addEventListener('hashchange', load);
+    load();
+  });
+</script>
+
+<style is:global>
+  .tool.qz { background: #fff; color: var(--text); border: 1px solid var(--line); box-shadow: 0 1px 3px rgba(15, 23, 42, .06); font-size: 16px; }
+  .qz-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .qz-kick { margin: 0; font: 600 12px var(--mono); letter-spacing: 1px; text-transform: uppercase; color: var(--red-dark); }
+  .qz-ttl { margin: 2px 0 0; font-size: 22px; font-weight: 700; color: var(--ink); }
+  .qz-pill { font: 600 12px var(--mono); background: #effcf5; color: #047857; border: 1px solid #c4efd8; border-radius: 999px; padding: 3px 10px; }
+  .qz-shared { background: #fffaeb; border: 1px solid #fde8b0; border-radius: 12px; padding: 10px 14px; margin: 0 0 12px; font-weight: 600; color: #92400e; }
+  .qz-lbl { margin: 0 0 6px; font: 600 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+  .qz-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .qz-chips button, .qz-seg button { border: 1px solid var(--line); background: var(--paper); color: var(--muted); border-radius: 999px; padding: 6px 12px; font: 600 14px var(--sans); cursor: pointer; }
+  .qz-chips button span { font: 500 12px var(--mono); color: var(--faint); margin-left: 2px; }
+  .qz-chips button.on, .qz-seg button.on { background: var(--red-tint); border-color: #fecdd3; color: var(--red-dark); }
+  .qz-chips button.on span { color: var(--red-dark); }
+  .qz-row { display: flex; gap: 12px 24px; flex-wrap: wrap; }
+  .qz-seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  .qz-prog { height: 8px; background: var(--paper); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; margin: 16px 0 6px; }
+  .qz-prog div { height: 100%; width: 0; background: linear-gradient(90deg, #fb7185, #be123c); transition: width .25s; }
+  .qz-stat { margin: 0 0 10px; font: 500 13px var(--mono); color: var(--muted); }
+  .qz-card, .qz-res { background: #f8fafc; border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+  .qz-meta { margin: 0 0 6px; font: 600 13px var(--mono); color: var(--red-dark); }
+  .qz-q { margin: 0 0 14px; font-size: 18px; font-weight: 600; color: var(--ink); line-height: 1.45; }
+  .qz-fig { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 6px; margin: 0 0 14px; }
+  .qz-fig svg { display: block; width: 100%; height: auto; }
+  .qz-opts { display: grid; gap: 8px; }
+  .qz-opt { display: flex; gap: 12px; align-items: flex-start; text-align: left; width: 100%; background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 11px 14px; font: 500 16px var(--sans); color: var(--text); cursor: pointer; line-height: 1.45; }
+  .qz-opt b { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--paper); color: var(--muted); display: inline-flex; align-items: center; justify-content: center; font: 700 13px var(--mono); }
+  .qz-opt span { min-width: 0; overflow-wrap: anywhere; }
+  .qz-opt:hover:not([aria-disabled]) { border-color: var(--red); }
+  .qz-opt.ok { border-color: #34d399; background: #effcf5; } .qz-opt.ok b { background: #047857; color: #fff; }
+  .qz-opt.bad { border-color: #fda4af; background: #fff1f3; } .qz-opt.bad b { background: #be123c; color: #fff; }
+  .qz-opt.dim { opacity: .6; }
+  .tool.qz .qz-opt.ok, .tool.qz .qz-opt.bad, .tool.qz .qz-fb { color: var(--text); }
+  .qz-opt[aria-disabled] { cursor: default; }
+  .qz-fb { margin-top: 12px; border-radius: 12px; padding: 12px 14px; font-size: 15px; line-height: 1.55; }
+  .qz-fb.ok { background: #effcf5; border: 1px solid #c4efd8; } .qz-fb.ok b { color: #047857; }
+  .qz-fb.bad { background: #fff1f3; border: 1px solid #fecdd3; } .qz-fb.bad b { color: #be123c; }
+  .qz-nav { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .qz-b { min-height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); font: 600 14px var(--sans); cursor: pointer; }
+  .qz-b:disabled { opacity: .4; cursor: default; }
+  .qz-b.go { background: var(--red); border-color: var(--red); color: #fff; }
+  .qz-b.ghost { margin-left: auto; color: var(--muted); }
+  .qz-dots { display: flex; flex-wrap: wrap; gap: 5px; margin: 12px 0 0; }
+  .qz-dots button { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: #fff; font: 600 12px var(--mono); color: var(--muted); cursor: pointer; }
+  .qz-dots button.ok { background: #d1fae5; border-color: #6ee7b7; color: #065f46; }
+  .qz-dots button.bad { background: #ffe4e6; border-color: #fda4af; color: #9f1239; }
+  .qz-dots button.cur { outline: 2px solid var(--red); outline-offset: 1px; }
+  .qz-big { margin: 0; font: 700 40px var(--sans); color: var(--ink); }
+  .qz-big small { font-size: 18px; color: var(--muted); font-weight: 600; }
+  .qz-big em { font: 700 18px var(--mono); font-style: normal; color: var(--red-dark); background: var(--red-tint); border-radius: 999px; padding: 3px 10px; vertical-align: middle; }
+  .qz-verdict { margin: 6px 0 12px; color: var(--muted); }
+  .qz-units { display: grid; gap: 6px; }
+  .ub { display: grid; grid-template-columns: minmax(0, 190px) 1fr 44px; gap: 10px; align-items: center; font-size: 14px; }
+  .ub i { height: 10px; border-radius: 999px; background: #fff; border: 1px solid var(--line); overflow: hidden; }
+  .ub i b { display: block; height: 100%; background: #34d399; }
+  .ub span:last-child { font: 600 13px var(--mono); color: var(--muted); text-align: right; }
+  .wr { background: #fff; border: 1px solid var(--line); border-left: 4px solid #fb7185; border-radius: 10px; padding: 10px 14px; margin-top: 8px; font-size: 15px; }
+  .wr p { margin: 0 0 4px; } .wr .ya { color: #be123c; } .wr .ca { color: #047857; font-weight: 600; } .wr .ex { color: var(--muted); margin: 0; }
+  .qz-study { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .tool.qz .qz-study summary { cursor: pointer; font-weight: 700; color: var(--red-dark); }
+  .qz-study > ol { padding-left: 22px; margin: 12px 0 0; }
+  .qz-study > ol > li { margin-bottom: 14px; font-size: 15px; }
+  .qz-study .sq { margin: 0 0 4px; } .qz-study .su { font: 500 12px var(--mono); color: var(--faint); }
+  .qz-study .so { margin: 0 0 4px; padding-left: 22px; } .qz-study .so li.ok { color: #047857; font-weight: 600; }
+  .qz-study .se { margin: 0; color: var(--muted); }
+  @media (max-width: 700px) {
+    .qz-card, .qz-res { padding: 14px; }
+    .qz-q { font-size: 17px; }
+    .qz-b.ghost { margin-left: 0; }
+    .ub { grid-template-columns: minmax(0, 1fr) 80px 40px; }
+    .qz-big { font-size: 32px; }
+  }
+</style>

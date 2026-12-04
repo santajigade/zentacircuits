@@ -23,6 +23,9 @@ export const TOOLS: Tool[] = [
   { slug: 'k-map-calculator', name: 'K Map Calculator', short: 'K map calculator', sub: '2 to 5 variables', group: 'solvers', live: '2026-12-03T06:00:00+05:30',
     blurb: 'Click cells or paste minterms for 2 to 5 variables and see every group drawn on the Karnaugh map.',
     icon: 'M4 4h16v16H4zM12 4v16M4 12h16' },
+  { slug: 'control-systems-mcq', name: 'Control Systems MCQ', short: 'Control systems MCQ', sub: 'Scored quiz with explanations', group: 'practice', live: '2026-12-04T00:00:00+05:30',
+    blurb: '49 questions from transfer functions to state space, scored in your browser with the working for every answer.',
+    icon: 'M10 6h10M10 12h10M10 18h10M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live

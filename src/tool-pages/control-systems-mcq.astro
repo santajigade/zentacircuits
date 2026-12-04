@@ -1,0 +1,90 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import Quiz from '../components/tools/Quiz.astro';
+import { QUESTIONS, UNITS } from '../data/practice/control-systems-mcq';
+import { secondOrder, fromCharPoly, stepPlotSvg } from '../sim/control-systems-mcq.js';
+// Questions with a `fig` get a step response drawn by the engine.
+const questions = QUESTIONS.map((q) => ({ ...q, svg: q.fig ? stepPlotSvg(q.fig.zeta, q.fig.wn, { w: 440, h: 210, labels: false }) : undefined }));
+// Worked example: G(s) = 25 / (s² + 6s + 25). Every number below comes from the engine.
+const { zeta, wn } = fromCharPoly(6, 25);
+const P = secondOrder(zeta, wn);
+const r = (v: number, d = 3) => String(Number(v.toFixed(d)));
+const plot = stepPlotSvg(zeta, wn, { w: 640, h: 260 });
+const faq = [
+  { q: 'Are these control systems MCQs enough for GATE or a university exam?', a: 'They cover the core of a first control systems course: transfer functions, block diagrams, time response, error constants, Routh, root locus, frequency response, PID and state space. For GATE, add previous year papers on top, since they mix two or three ideas into one question.' },
+  { q: 'How are the answers checked?', a: 'Every numeric answer is recomputed by the same code that draws the step response, every time the site builds. If a key and the formula ever disagree, the page does not publish. Concept answers follow standard textbooks such as Ogata and Nise.' },
+  { q: 'Can I practise only one topic?', a: 'Yes. Pick a unit chip above the question, such as Root locus, and choose 10, 20 or all questions. The link in your address bar keeps that choice, so you can bookmark it or send it to a friend.' },
+  { q: 'Does the quiz save my score?', a: 'Nothing is stored on a server and there is no signup. Your answers live in the page until you reload. Use Copy result link to share a score; the link reopens the same set so someone else can try it.' },
+];
+---
+<ToolLayout
+  slug="control-systems-mcq"
+  title="Control Systems MCQ Quiz With Answers | ZentaCircuits"
+  description="Free control systems MCQ quiz: 49 questions on time response, Routh, root locus, Bode and PID, scored in your browser with a worked explanation for each."
+  h1="Control Systems MCQ"
+  lead="Answer one question at a time and get the reason straight away. Filter by unit, shuffle a fresh set, then retry only the ones you missed."
+  updated="2026-12-04"
+  faq={faq}
+>
+  <Quiz slot="tool" questions={questions} units={UNITS} name="Control systems MCQ" />
+
+  <p class="g-intro">Most control systems MCQ lists online give a letter and nothing else. Here each answer comes with the working, numeric keys are checked by code, and overshoot questions show the actual step response.</p>
+
+  <h2>How to use the quiz</h2>
+  <ol class="g-steps">
+    <li><b>Pick a unit</b> or leave it on All. Each chip shows how many questions it holds.</li>
+    <li><b>Choose 10, 20 or All</b>, and In order or Shuffle. Shuffle also mixes the option letters.</li>
+    <li><b>Tap an option</b> or press A to D on a keyboard. The explanation opens under it.</li>
+    <li><b>See your score</b> with a bar for each unit, then retry only the questions you missed.</li>
+  </ol>
+
+  <h2>What the 49 questions cover</h2>
+  <div class="g-cards">
+    <div class="g-card c-blue"><b class="h">Modelling</b><p>Transfer functions, type and order, block diagram reduction and Mason's gain formula.</p></div>
+    <div class="g-card c-red"><b class="h">Time domain</b><p>First and second order step response, ζ and ωn, overshoot, rise, peak and settling time, error constants.</p></div>
+    <div class="g-card c-amber"><b class="h">Stability</b><p>Routh array, range of K, rows of zeros, root locus centroid, asymptotes and breakaway points.</p></div>
+    <div class="g-card c-violet"><b class="h">Frequency and design</b><p>Bode slopes, corner frequency, gain and phase margin, Nyquist, lead and lag, PID, state space.</p></div>
+  </div>
+
+  <h2>How to prepare</h2>
+  <div class="g-cards">
+    <div class="g-card c-green"><b class="h">Learn six formulas cold</b><p>Overshoot, peak time, settling time, Kp, Kv and the Routh row rule answer about a third of all numeric MCQs.</p></div>
+    <div class="g-card c-blue"><b class="h">Link each idea to a circuit</b><p>A series <a href="/basics/rlc-circuit/">RLC circuit</a> is the textbook second order system. Its ζ and ωn behave exactly like the ones here.</p></div>
+    <div class="g-card c-amber"><b class="h">Do one unit a day</b><p>Ten questions on one unit, then the retry set, beats fifty random questions read once.</p></div>
+  </div>
+  <p>First order ideas are easiest to picture with an <a href="/basics/rc-circuit/">RC circuit</a>: the time constant there is the T in 1/(Ts + 1). For Bode plots, the corner frequency and the −20 dB per decade slope of a <a href="/analog/low-pass-filter/">low pass filter</a> are the same rules the frequency response questions test.</p>
+
+  <h2>Worked example: a second order step response</h2>
+  <p>Take a closed loop transfer function T(s) = 25 / (s² + 6s + 25) and find how its step response behaves.</p>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">ζ and ωn</button><button type="button" role="tab">Overshoot and peak time</button><button type="button" role="tab">Rise and settling time</button></div>
+    <div class="g-panel" role="tabpanel"><p>Compare the denominator with s² + 2ζωn s + ωn².</p><p class="g-math">ωn = √25 = {r(wn)} rad/s</p><p class="g-math">ζ = 6 / (2 × {r(wn)}) = {r(zeta)}</p><p>Since ζ is below 1, the response is underdamped and will overshoot.</p></div>
+    <div class="g-panel" role="tabpanel"><p class="g-math">ωd = ωn√(1 − ζ²) = {r(P.wd)} rad/s</p><p class="g-math">Mp = e^(−ζπ/√(1 − ζ²)) = {r(100 * P.mp, 2)} %</p><p class="g-math">tp = π / ωd = {r(P.tp)} s</p></div>
+    <div class="g-panel" role="tabpanel"><p class="g-math">tr = (π − cos⁻¹ζ) / ωd = {r(P.tr)} s</p><p class="g-math">ts = 4 / (ζωn) = {r(P.ts2)} s</p><p>The 4/(ζωn) rule uses the 2 % band. The 5 % band uses 3/(ζωn) = {r(P.ts5)} s.</p></div>
+  </div>
+  <figure class="g-card c-slate" style="padding:10px"><Fragment set:html={plot} /><figcaption style="font-size:14px;color:var(--muted);margin-top:6px">Step response of 25 / (s² + 6s + 25), drawn by the same engine that checks the quiz answers. The peak sits at {r(P.tp)} s, {r(100 * P.mp, 2)} % above the final value.</figcaption></figure>
+  <div class="g-try"><span>Practise the same steps on the five time response questions.</span><a class="g-trybtn" data-try href="#ids=13,14,15,16,17">Load 5 questions ↑</a><a class="g-trybtn" data-try href="#u=time&n=0">All time response ↑</a></div>
+
+  <h2>Formulas the quiz leans on</h2>
+  <div class="g-ops">
+    <div class="g-op"><b>Closed loop</b><code>G / (1 + GH)</code></div>
+    <div class="g-op"><b>Overshoot</b><code>e^(−ζπ/√(1 − ζ²))</code></div>
+    <div class="g-op"><b>Step error</b><code>1 / (1 + Kp)</code></div>
+    <div class="g-op"><b>Ramp error</b><code>1 / Kv</code></div>
+    <div class="g-op"><b>Centroid</b><code>(Σp − Σz) / (P − Z)</code></div>
+    <div class="g-op"><b>Phase margin</b><code>180° + ∠GH(jωgc)</code></div>
+  </div>
+  <p>The Routh test and its special cases are set out well in the <a href="https://en.wikipedia.org/wiki/Routh%E2%80%93Hurwitz_stability_criterion">Routh Hurwitz stability criterion</a> article. For full lectures, the <a href="https://onlinecourses.nptel.ac.in/noc25_ee15/preview">NPTEL control engineering course</a> follows the same syllabus as most Indian universities, and MIT's <a href="https://ocw.mit.edu/courses/16-30-feedback-control-systems-fall-2010/">16.30 feedback control systems</a> notes go deeper into root locus and state space.</p>
+
+  <h2>Traps that cost marks</h2>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h">1/Kp for a step</b><p>The step error is 1/(1 + Kp). Writing 1/Kp turns 0.167 into 0.2.</p></div>
+    <div class="g-card c-red"><b class="h">π/ωn for peak time</b><p>Peak time uses the damped frequency ωd, not ωn.</p></div>
+    <div class="g-card c-red"><b class="h">Every breakaway root</b><p>dK/ds = 0 gives candidates. Keep only those on a real axis segment of the locus.</p></div>
+  </div>
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>Two systems have the same ζ but one has twice the ωn. Which one overshoots more?</p>
+    <details><summary>Show answer</summary><p>Neither. Overshoot depends on ζ alone. The faster system reaches its peak in half the time and settles in half the time, but the peak is the same height.</p></details>
+  </div>
+</ToolLayout>
