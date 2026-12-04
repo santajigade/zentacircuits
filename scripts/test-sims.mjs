@@ -484,3 +484,84 @@ import { readFileSync as efRead } from 'node:fs';
   console.log(`${bad ? 'FAIL' : 'PASS'}  electronics-formulas: ${EF.count()} formulas in ${EF.UNITS.length} units, ${n} checks (standard values, worked examples, 400 random round trips, edge cases)`);
   if (bad) { console.error('Electronics formulas tests failed.'); process.exit(1); }
 }
+
+// Control systems MCQ: textbook values, every numeric answer key recomputed, Routh against true roots,
+// shuffle round trips and edge cases.
+import * as CS from '../src/sim/control-systems-mcq.js';
+import { QUESTIONS as CSQ, UNITS as CSU } from '../src/data/practice/control-systems-mcq.ts';
+{
+  let bad = 0;
+  const check = (ok, msg) => { if (!ok) { bad++; console.error('  control-systems-mcq: ' + msg); } };
+  const near = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
+  // Textbook values (Nise, Ogata): ζ = 0.5 gives 16.3 % overshoot; 10 % overshoot needs ζ = 0.591.
+  const p = CS.secondOrder(0.6, 5);
+  check(near(p.mp, 0.0947802248) && near(p.tp, Math.PI / 4) && near(p.ts2, 4 / 3) && near(p.wd, 4), 'second order 0.6, 5 rad/s');
+  check(near(CS.zetaFromOvershoot(CS.secondOrder(0.37, 3).mp), 0.37), 'overshoot to zeta round trip');
+  check(near(CS.step2(0.6, 5, p.tp), 1 + p.mp, 1e-9), 'analytic step peak equals 1 + Mp');
+  for (const z of [0, 0.2, 0.7, 1, 1.5, 4]) for (const t of [0.01, 0.5, 3, 40]) { const y = CS.step2(z, 2, t); check(Number.isFinite(y) && y >= -1e-12 && y <= 2 + 1e-12, `step2 bounded z=${z} t=${t}`); }
+  check(near(CS.step2(1, 2, 1), CS.step2(1 + 1e-7, 2, 1), 1e-5), 'critical and overdamped branches agree');
+  check(near(CS.step1(2, 2), 1 - Math.exp(-1)) && near(CS.settle1(1), Math.log(50)), 'first order');
+  // Error constants
+  const e1 = CS.errorConstants([10], [1, 2, 0]); check(e1.type === 1 && near(e1.Kv, 5) && e1.essStep === 0 && near(e1.essRamp, 0.2) && e1.essParabola === Infinity, 'type 1 constants');
+  const e0 = CS.errorConstants([20], [1, 5, 4]); check(e0.type === 0 && near(e0.essStep, 1 / 6) && e0.essRamp === Infinity, 'type 0 constants');
+  // Routh against the actual roots: known cases plus random polynomials built from chosen roots.
+  const known = [[[1, 2, 3, 10], 2], [[1, 3, 0, 5, 2], 2], [[1, 6, 11, 6], 0], [[1, 1, 2, 8], 2], [[1, 2, 3, 4, 5], 2], [[1, -1], 1], [[2, 5, 3], 0]];
+  for (const [poly, n] of known) check(CS.routh(poly).changes === n && CS.rhpCount(poly) === n, `Routh ${poly} expects ${n}`);
+  check(CS.routh([1, 6, 11, 6]).stable && !CS.routh([1, 2, 3, 10]).stable, 'stable flag');
+  const zr = CS.routh([1, 0, 1]); check(zr.zeroRow && zr.changes === 0 && !zr.stable, 'row of zeros (s² + 1)');
+  check(CS.routh([1, 3, 2, 6]).zeroRow, 'K = 6 gives a row of zeros');
+  let seedR = 7; const rr = () => ((seedR = (seedR * 16807) % 2147483647) / 2147483647);
+  let nr = 0;
+  for (let k = 0; k < 300; k++) {
+    let poly = [1], rhp = 0;
+    const deg = 2 + Math.floor(rr() * 4);
+    while (poly.length - 1 < deg) {
+      const re = (rr() < 0.5 ? -1 : 1) * (0.2 + 3 * rr());
+      if (deg - (poly.length - 1) >= 2 && rr() < 0.5) { const im = 0.3 + 3 * rr(); poly = CS.polyMul(poly, [1, -2 * re, re * re + im * im]); if (re > 0) rhp += 2; }
+      else { poly = CS.polyMul(poly, [1, -re]); if (re > 0) rhp++; }
+    }
+    check(CS.routh(poly).changes === rhp && CS.rhpCount(poly) === rhp, `random Routh ${poly.map((c) => c.toFixed(2))} expects ${rhp}`);
+    nr++;
+  }
+  // Margins: K/(s(s+1)(s+2)) has wpc = √2 and GM = 6/K.
+  for (const K of [0.5, 2, 5]) { const m = CS.margins([K], [1, 3, 2, 0]); check(near(m.wpc, Math.SQRT2, 1e-6) && near(m.gm, 6 / K, 1e-6), `gain margin K=${K}`); }
+  check(near(CS.breakaway([1], [1, 6, 8, 0])[0], -2 + 2 / Math.sqrt(3), 1e-6), 'breakaway s(s+2)(s+4)');
+  check(near(CS.asymptotes([0, -2, -4]).centroid, -2) && CS.asymptotes([0, -2, -4]).angles.join() === '60,180,300', 'asymptotes');
+  // Every question: 4 distinct options, a valid key, known unit, no dashes; numeric keys recomputed.
+  const ids = new Set(); let nn = 0;
+  const nums = (s) => (s.replace(/−/g, '-').match(/-?\d+(\.\d+)?/g) || []).map(Number);
+  const same = (v, txt) => { const d = (txt.split('.')[1] || '').length; return Number(Number(v).toFixed(d)) === Number(txt); };
+  for (const q of CSQ) {
+    check(!ids.has(q.id), `duplicate id ${q.id}`); ids.add(q.id);
+    check(q.o.length === 4 && new Set(q.o).size === 4 && q.a >= 0 && q.a < 4 && q.e.length > 40, `question ${q.id} shape`);
+    check(CSU.some((u) => u.id === q.u), `question ${q.id} unit`);
+    check(!/[–—]/.test(q.q + q.o.join('') + q.e), `question ${q.id} has a dash`);
+    if (!q.calc) continue;
+    const v = CS.calc(q.calc), shown = q.o[q.a].replace(/−/g, '-').match(/-?\d+(\.\d+)?/g) || [];
+    const ok = Array.isArray(v) ? [...nums(q.o[q.a])].sort((a, b) => a - b).join() === v.map((x) => Number(x.toFixed(6))).join() : shown.some((t) => same(v, t));
+    check(ok, `question ${q.id}: engine gives ${v}, key says "${q.o[q.a]}"`);
+    if (!Array.isArray(v)) q.o.forEach((o, i) => { if (i !== q.a && /^\s*[−-]?[\d.]+\s*\S{0,6}\s*$/.test(o)) check(Math.abs(v - Number(o.replace(/−/g, '-').match(/-?\d+(\.\d+)?/)[0])) > 0.005 * Math.max(1, Math.abs(v)),`question ${q.id}: distractor "${o}" also matches`); });
+    nn++;
+  }
+  check(CSQ.length >= 30, 'at least 30 questions');
+  // Shuffle round trips: same options, the key follows the right text, sets are deterministic.
+  let ns = 0;
+  for (const seed of [1, 2, 99, 4096, 123456789]) {
+    const set = CS.buildSet(CSQ, { seed });
+    check(set.length === CSQ.length && new Set(set.map((q) => q.id)).size === CSQ.length, `set seed ${seed} is a permutation`);
+    for (const q of set) { const o = CSQ.find((x) => x.id === q.id); check(q.o[q.a] === o.o[o.a] && [...q.o].sort().join('|') === [...o.o].sort().join('|'), `options round trip ${q.id}`); ns++; }
+    check(JSON.stringify(CS.buildSet(CSQ, { seed })) === JSON.stringify(set), `seed ${seed} deterministic`);
+  }
+  const pos = [0, 0, 0, 0]; CS.buildSet(CSQ).forEach((q) => pos[q.a]++); check(pos.every((c) => c >= 6), `default order spreads keys: ${pos}`);
+  const ut = CS.buildSet(CSQ, { unit: 'routh', n: 3, seed: 5 }); check(ut.length === 3 && ut.every((q) => q.u === 'routh'), 'unit filter and count');
+  check(CS.buildSet(CSQ, { ids: [14, 27] }).map((q) => q.id).join() === '14,27', 'ids subset');
+  check(CS.buildSet(CSQ, { unit: 'none' }).length === 0 && CS.score([], []).pct === 0, 'empty set');
+  const sset = CS.buildSet(CSQ, { n: 4 }), sc = CS.score(sset, [sset[0].a, (sset[1].a + 1) % 4, null, sset[3].a]);
+  check(sc.right === 2 && sc.answered === 3 && sc.wrong.join() === '1' && sc.pct === 50, 'scoring');
+  let threw = 0; for (const f of [() => CS.secondOrder(0.5, 0), () => CS.zetaFromOvershoot(1.2), () => CS.routh([0, 1]), () => CS.fromCharPoly(1, -4)]) { try { f(); } catch { threw++; } }
+  check(threw === 4, 'invalid inputs throw');
+  const svgs = CS.stepPlotSvg(0.5, 10) + CS.stepPlotSvg(1, 2) + CS.stepPlotSvg(0, 3) + CS.stepPlotSvg(2, 0.5);
+  check(/^<svg/.test(svgs) && !/NaN|Infinity|undefined/.test(svgs), 'step plot SVG has no bad numbers');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  control-systems-mcq: ${CSQ.length} questions, ${nn} numeric keys recomputed, ${known.length + nr} Routh cases against true roots, ${ns} shuffle round trips`);
+  if (bad) { console.error('Control systems MCQ tests failed.'); process.exit(1); }
+}

@@ -26,6 +26,9 @@ export const TOOLS: Tool[] = [
   { slug: 'electronics-formulas', name: 'Electronics Formula Sheet', short: 'Electronics formula sheet', sub: 'Basics to power electronics', group: 'downloads', live: '2026-12-04T00:00:00+05:30', fmt: 'PDF',
     blurb: 'Over 60 formulas in seven units, searchable and typeset, with worked examples, calculator links and a free PDF.',
     icon: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h6M9 16h4' },
+  { slug: 'control-systems-mcq', name: 'Control Systems MCQ', short: 'Control systems MCQ', sub: 'Scored quiz with explanations', group: 'practice', live: '2026-12-04T00:00:00+05:30',
+    blurb: '49 questions from transfer functions to state space, scored in your browser with the working for every answer.',
+    icon: 'M10 6h10M10 12h10M10 18h10M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live
