@@ -565,3 +565,63 @@ import { QUESTIONS as CSQ, UNITS as CSU } from '../src/data/practice/control-sys
   console.log(`${bad ? 'FAIL' : 'PASS'}  control-systems-mcq: ${CSQ.length} questions, ${nn} numeric keys recomputed, ${known.length + nr} Routh cases against true roots, ${ns} shuffle round trips`);
   if (bad) { console.error('Control systems MCQ tests failed.'); process.exit(1); }
 }
+
+// Diode I-V lab (src/sim/diode.js): exact Lambert W solution, small signal resistance, decade slope, photodiode Isc and Voc,
+// datasheet values at typical, small and large currents, temperature coefficients, and a corner sweep over every control.
+import * as DI from '../src/sim/diode.js';
+{
+  let bad = 0, n = 0, rowsChecked = 0;
+  const check = (ok, msg) => { n++; if (!ok) { bad++; console.error('  FAIL diode lab: ' + msg); } };
+  const B = DI.DEFAULTS, within = (x, lo, hi) => Number.isFinite(x) && x >= lo && x <= hi;
+  const rowsPass = (p, tag) => { const a = DI.accuracy(p); a.rows.forEach((r) => { rowsChecked++; check(r.pass, `${tag} ${r.name}: theory ${r.theory}, sim ${r.sim}, error ${r.err}%`); }); return a; };
+  // Datasheet anchors (typical values at 25 °C).
+  check(within(DI.vf({ ...B, dev: 'si' }, 10e-3), 0.6, 1.0), '1N4148 VF at 10 mA within datasheet 1.0 V max');
+  check(within(DI.vf({ ...B, dev: 'rect' }, 1), 0.8, 1.1), '1N4007 VF at 1 A within datasheet 1.1 V max');
+  check(within(DI.vf({ ...B, dev: 'schottky' }, 1), 0.3, 0.6), '1N5819 VF at 1 A within datasheet 0.6 V max');
+  const zt = DI.model({ ...B, dev: 'zener' });
+  check(Math.abs(DI.vAt(zt, -49e-3) + 5.1) < 0.005, '1N4733A VZ 5.1 V at IZT 49 mA');
+  check(Math.abs(DI.rdTheory(zt, DI.vAt(zt, -49e-3) + 49e-3 * zt.Rs) - 7) < 0.1, '1N4733A ZZT 7 Ω at IZT');
+  for (const [k, c] of Object.entries(DI.LEDS)) check(Math.abs(DI.vf({ ...B, dev: 'led', led: k }, 20e-3) - c.vNom) < 1e-9, `${c.name} LED VF ${c.vNom} V at 20 mA`);
+  const pd = DI.operate({ ...B, dev: 'pd', vs: -5, R: 10e3, ee: 1e-3 });
+  check(Math.abs(pd.isc - 47e-6) < 0.1e-6 && Math.abs(pd.voc - 0.35) < 1e-3, 'BPW34 Isc 47 µA and Voc 350 mV at 1 mW/cm²');
+  check(Math.abs(pd.vr + 0.47) < 1e-3, 'BPW34 photoconductive output 470 mV across 10 kΩ');
+  check(Math.abs(pd.resp - 0.6267) < 1e-3, 'BPW34 responsivity 0.627 A/W from 47 µA on 7.5 mm²');
+  // Temperature coefficients at the fitted current: silicon near −1.7 mV/°C, LED −2 mV/°C, photodiode Voc −2.6 mV/°C.
+  const tc = (p, i) => (DI.vf({ ...p, T: 26 }, i) - DI.vf({ ...p, T: 24 }, i)) / 2;
+  check(within(tc({ ...B, dev: 'si' }, 10e-3), -2.2e-3, -1.4e-3), 'silicon dVF/dT');
+  check(Math.abs(tc({ ...B, dev: 'led' }, 20e-3) + 2e-3) < 1e-4, 'LED dVF/dT −2 mV/°C');
+  check(Math.abs((DI.operate({ ...B, dev: 'pd', T: 26 }).voc - DI.operate({ ...B, dev: 'pd', T: 24 }).voc) / 2 + 2.6e-3) < 1e-4, 'photodiode dVoc/dT −2.6 mV/°C');
+  check(Math.abs(DI.model({ ...B, T: 25 }).vt - 0.025693) < 1e-5, 'thermal voltage 25.69 mV at 25 °C');
+  check(Math.abs(DI.wexp(Math.log(Math.E)) - 1) < 1e-14 && Math.abs(DI.wexp(800) + Math.log(DI.wexp(800)) - 800) < 1e-9, 'Lambert W reference values');
+  // Typical, small and large settings for every device.
+  const devs = [['si'], ['rect'], ['schottky'], ['zener'], ...Object.keys(DI.LEDS).map((k) => ['led', k]), ['pd']];
+  const cases = [{ vs: 5, R: 1000 }, { vs: 0.3, R: 100e3 }, { vs: 15, R: 10 }, { vs: -5, R: 1000 }, { vs: -15, R: 10 }, { vs: 0, R: 1000 }];
+  for (const [dev, led] of devs) for (const c of cases) rowsPass({ ...B, dev, led: led ?? 'red', ...c }, `${dev}${led ? ' ' + led : ''} Vs ${c.vs} V R ${c.R} Ω`);
+  // Corner sweep over every control's extremes: outputs finite and physically bounded, theory rows pass.
+  const Rs = [10, 100e3], Vs = [-15, -0.1, 0, 0.1, 15], Ts = [-40, 25, 125], Ee = [0, 1e-3, 20e-3];
+  let corners = 0;
+  for (const [dev, led] of devs) for (const R of Rs) for (const vs of Vs) for (const T of Ts) for (const ee of dev === 'pd' ? Ee : [0]) {
+    const p = { ...B, dev, led: led ?? 'red', R, vs, T, ee }, a = rowsPass(p, `corner ${JSON.stringify(p)}`), q = a.q; corners++;
+    const iph = q.m.iph;
+    check([q.i, q.vd, q.vj, q.pd, q.pr, q.rd].every((x) => Number.isFinite(x) || x === Infinity), `finite outputs ${JSON.stringify(p)}`);
+    check(Math.abs(q.i) <= Math.abs(vs) / R + iph * 1.0001 + 1e-15, `current bounded by Vs/R + Iph ${JSON.stringify(p)}`);
+    if (iph === 0) check(q.i * vs >= 0 && q.vd * vs >= -1e-18, `passive diode: current and voltage follow the source sign ${JSON.stringify(p)}`);
+    check(Math.abs(q.i * R + q.vd - vs) <= 1e-9 * Math.max(1, Math.abs(vs)), `KVL holds ${JSON.stringify(p)}`);
+    const ax = DI.axes(p, q);
+    check([ax.vF, ax.vR, ax.iF, ax.iR].every((x) => Number.isFinite(x) && x > 0), `plot axes finite ${JSON.stringify(p)}`);
+  }
+  // Random settings: Lambert W closed form against the bisection solver, curve monotonic.
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  let nr = 0;
+  for (let k = 0; k < 400; k++) {
+    const [dev, led] = devs[Math.floor(rnd() * devs.length)];
+    const p = { ...B, dev, led: led ?? 'red', vs: -15 + 30 * rnd(), R: Math.pow(10, 1 + 4 * rnd()), T: -40 + 165 * rnd(), ee: 20e-3 * rnd() };
+    rowsPass(p, `random ${JSON.stringify(p)}`); nr++;
+  }
+  const curve = DI.ivCurve(DI.model({ ...B, dev: 'zener' }), -16, 1, 400);
+  check(curve.i.every((x, i) => i === 0 || x >= curve.i[i - 1]), 'Zener I-V curve is monotonic from −16 V to 1 V');
+  const tr = DI.transfer({ ...B, dev: 'zener', R: 470 });
+  check(Math.min(...tr.vd) > -5.3 && Math.min(...tr.vd) < -4.6, 'Zener clamps the reverse diode voltage below its 5.1 V rating at −15 V through 470 Ω');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  diode I-V lab: ${devs.length} devices, ${corners} corner settings, ${nr} random settings, ${rowsChecked} theory rows, ${n} checks`);
+  if (bad) { console.error('Diode lab tests failed.'); process.exit(1); }
+}

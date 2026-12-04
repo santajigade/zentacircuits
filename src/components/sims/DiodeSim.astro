@@ -1,0 +1,373 @@
+---
+// Live diode I-V lab: silicon, rectifier, Schottky, Zener, LED and photodiode in a source and resistor circuit.
+// Runs in the browser (src/sim/diode.js), no server.
+const { dev = 'si', led = 'red', vs = 5, R = 1000, T = 25, ee = 1e-3 } = Astro.props as { dev?: 'si' | 'rect' | 'schottky' | 'zener' | 'led' | 'pd'; led?: string; vs?: number; R?: number; T?: number; ee?: number };
+const res = [10, 22, 47, 100, 150, 220, 330, 470, 680, 1000, 2200, 4700, 10000, 22000, 47000, 100000];
+const ees = [0, 0.01e-3, 0.02e-3, 0.05e-3, 0.1e-3, 0.2e-3, 0.5e-3, 1e-3, 2e-3, 5e-3, 10e-3, 20e-3];
+const near = (list: number[], v: number) => list.reduce((b, x, i) => (Math.abs(Math.log(x || 1e-9) - Math.log(v || 1e-9)) < Math.abs(Math.log(list[b] || 1e-9) - Math.log(v || 1e-9)) ? i : b), 0);
+const devs = [['si', 'Silicon'], ['rect', 'Rectifier'], ['schottky', 'Schottky'], ['zener', 'Zener'], ['led', 'LED'], ['pd', 'Photodiode']];
+const leds = [['red', 'Red'], ['yellow', 'Yellow'], ['green', 'Green'], ['blue', 'Blue'], ['white', 'White']];
+---
+<section class="sim" data-diode-sim data-dev={dev} data-led={led} data-pagefind-ignore aria-label="Diode I-V lab simulator">
+  <div class="top">
+    <div><p class="kick">Simulator</p><p class="ttl">Diode I-V lab</p></div>
+    <div class="topr"><span class="badge" data-mode>Forward</span><button type="button" class="tb" data-fs>Full screen</button></div>
+  </div>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" class="tb on" data-tab="iv" aria-selected="true">I-V curve</button>
+    <button type="button" role="tab" class="tb" data-tab="log" aria-selected="false">Log scale</button>
+    <button type="button" role="tab" class="tb" data-tab="tr" aria-selected="false">Sweep the supply</button>
+  </div>
+  <div class="body">
+    <div class="panel">
+      <p class="grp">Device</p>
+      <div class="seg">{devs.map(([k, n]) => <button type="button" class="tb" data-dev={k}>{n}</button>)}</div>
+      <p class="grp" data-ledlab>LED colour</p>
+      <div class="seg" data-ledseg>{leds.map(([k, n]) => <button type="button" class="tb" data-led={k}>{n}</button>)}</div>
+      <p class="grp">Circuit</p>
+      <label class="ctl">
+        <span class="row"><span>Supply voltage Vs</span><output data-out="vs"></output></span>
+        <input type="range" data-k="vs" data-scale="lin" data-unit="V" data-def={vs} min="-15" max="15" step="0.1" value={vs} />
+      </label>
+      <label class="ctl">
+        <span class="row"><span>Series resistor R</span><output data-out="R"></output></span>
+        <input type="range" data-k="R" data-scale="list" data-list={JSON.stringify(res)} data-unit="Ω" data-def={near(res, R)} min="0" max={res.length - 1} step="1" value={near(res, R)} />
+      </label>
+      <label class="ctl">
+        <span class="row"><span>Temperature</span><output data-out="T"></output></span>
+        <input type="range" data-k="T" data-scale="lin" data-unit="°C" data-def={T} min="-40" max="125" step="1" value={T} />
+      </label>
+      <label class="ctl" data-eectl>
+        <span class="row"><span>Light on photodiode Ee</span><output data-out="ee"></output></span>
+        <input type="range" data-k="ee" data-scale="list" data-list={JSON.stringify(ees)} data-unit="W/cm²" data-def={near(ees, ee)} min="0" max={ees.length - 1} step="1" value={near(ees, ee)} />
+      </label>
+      <label class="chk"><input type="checkbox" data-k="ref" checked data-def="1" /> 25 °C reference curve</label>
+      <label class="chk"><input type="checkbox" data-k="load" checked data-def="1" /> Load line and Q point</label>
+      <svg class="sch" viewBox="0 0 300 150" role="img" aria-label="Circuit: source Vs, series resistor R and the diode">
+        <path d="M40 100V30H110M150 30H230V52M230 98V125H40V100" fill="none" stroke="#94A3B8" stroke-width="2" />
+        <circle cx="40" cy="78" r="18" fill="#16233A" stroke="#94A3B8" stroke-width="2" />
+        <text x="40" y="74" text-anchor="middle" fill="#E2E8F0" font-size="13">+</text><text x="40" y="91" text-anchor="middle" fill="#E2E8F0" font-size="13">−</text>
+        <rect x="110" y="22" width="40" height="16" rx="2" fill="#16233A" stroke="#94A3B8" stroke-width="2" />
+        <g data-sym>
+          <path d="M218 54H242L230 76Z" fill="#16233A" stroke="#E2E8F0" stroke-width="2" stroke-linejoin="round" />
+          <path d="M216 76H244" stroke="#E2E8F0" stroke-width="2.5" data-bar />
+          <path d="M216 76H244M216 76v-5M244 76v5" stroke="#E2E8F0" stroke-width="2.5" fill="none" data-zbar />
+          <g data-ledarr><path d="M250 58l14 -8M256 70l14 -8" stroke="currentColor" stroke-width="2" /><path d="M264 50l-6 0 3 5zM270 62l-6 0 3 5z" fill="currentColor" /></g>
+          <g data-pdarr><path d="M276 46l-16 9M282 58l-16 9" stroke="#FBBF24" stroke-width="2" /><path d="M260 55l6 -1 -2 -5zM266 67l6 -1 -2 -5z" fill="#FBBF24" /></g>
+          <circle cx="230" cy="64" r="22" fill="currentColor" opacity="0" data-glow />
+        </g>
+        <path d="M230 76V98" stroke="#E2E8F0" stroke-width="2" />
+        <text x="66" y="83" fill="#E2E8F0" font-size="12" data-s="vs">Vs</text>
+        <text x="130" y="15" text-anchor="middle" fill="#E2E8F0" font-size="12" data-s="R">R</text>
+        <text x="188" y="22" fill="#FBBF24" font-size="12" data-s="i">I</text>
+        <text x="186" y="70" text-anchor="end" fill="#F472B6" font-size="12" data-s="vd">Vd</text>
+        <text x="150" y="143" text-anchor="middle" fill="#64748B" font-size="11">I flows from anode to cathode when positive</text>
+      </svg>
+      <div class="btns"><button type="button" class="tb" data-reset>Reset</button><button type="button" class="tb" data-share>Copy link</button><button type="button" class="tb" data-csv>Export CSV</button></div>
+    </div>
+    <div class="scopewrap">
+      <canvas class="scope" aria-label="Plot of the diode current against voltage with the load line" role="img"></canvas>
+      <p class="hint" data-hint>Drag the orange cursor to read the curve.</p>
+      <div class="reads" data-reads></div>
+    </div>
+  </div>
+  <div class="lower">
+    <div class="card2">
+      <p class="grp">Theory vs simulated · exact equations at the Q point</p>
+      <div class="tblw"><table><thead><tr><th>Quantity</th><th>Theory</th><th>Simulated</th><th>Error</th><th>Test</th></tr></thead><tbody data-acc></tbody></table></div>
+    </div>
+    <div class="card2">
+      <p class="grp">Device model and ratings</p>
+      <div class="loss" data-model></div>
+    </div>
+  </div>
+  <p class="note">Model: SPICE style diode with saturation current Is, ideality factor n, series resistance Rs, temperature dependence of Is, a soft reverse breakdown for the Zener and a photocurrent plus shunt leakage for the photodiode. Parameters follow the common SPICE models of the 1N4148, 1N4007 and 1N5819 and typical datasheet values for the 1N4733A, 5 mm LEDs and the BPW34. The operating point is found by bisection, which always converges, and checked against the exact Lambert W solution. Self heating and breakdown drift with temperature are not modelled.</p>
+</section>
+
+<script>
+  import { fmtSI } from '../../sim/format.js';
+  import { model, operate, accuracy, axes, ivCurve, iAt, vAt, transfer, solve, DEVICES, LEDS } from '../../sim/diode.js';
+
+  const Z: Record<string, number> = { A: 1e-15, V: 1e-12, W: 1e-18 };
+  const fmt = (v: number, u = '') => fmtSI(v, u, Z[u] ?? 0);
+  const fmtR = (v: number) => (v > 1e12 ? 'above 1 TΩ' : fmt(v, 'Ω'));
+  const dec = (v: number, u: string) => fmtSI(v, u).replace(/\.0+ /, ' ');
+  const NOTE: Record<string, [string, string]> = { knee: ['no closed form', 'at the knee'], fwd: ['needs forward I', 'not forward'], rd: ['above 1 TΩ', 'not resolvable'] };
+
+  document.querySelectorAll<HTMLElement>('[data-diode-sim]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const $$ = <T extends Element>(s: string) => [...root.querySelectorAll<T>(s)];
+    const inputs = $$<HTMLInputElement>('input[data-k]');
+    const canvas = $<HTMLCanvasElement>('canvas'), ctx = canvas.getContext('2d')!;
+    const defDev = root.dataset.dev!, defLed = root.dataset.led!;
+    let dev = defDev, led = defLed, tab: 'iv' | 'log' | 'tr' = 'iv', cur = 0.75;
+    let q: any = null, P: any = null, ax: any = null, tr: any = null, cache: any = {};
+
+    const valOf = (el: HTMLInputElement) => (el.type === 'checkbox' ? el.checked : el.dataset.scale === 'list' ? JSON.parse(el.dataset.list!)[+el.value] : +el.value);
+    const params = () => { const p: any = { dev, led }; inputs.forEach((el) => (p[el.dataset.k!] = valOf(el))); return p; };
+    const eeIn = $<HTMLInputElement>('input[data-k="ee"]');
+
+    function modeControls() {
+      const isLed = dev === 'led', isPd = dev === 'pd';
+      $$<HTMLButtonElement>('[data-led]').forEach((b) => { b.disabled = !isLed; b.title = isLed ? '' : 'Choose the LED device to pick a colour'; b.classList.toggle('on', isLed && b.dataset.led === led); });
+      $('[data-ledseg]').classList.toggle('off', !isLed); $('[data-ledlab]').classList.toggle('off', !isLed);
+      eeIn.disabled = !isPd; $('[data-eectl]').title = isPd ? '' : 'Light only acts on the photodiode'; $('[data-eectl]').classList.toggle('off', !isPd);
+      $$<HTMLButtonElement>('[data-dev]').forEach((b) => b.classList.toggle('on', b.dataset.dev === dev));
+    }
+    const showVals = (p: any) => inputs.forEach((el) => {
+      const o = root.querySelector(`[data-out="${el.dataset.k}"]`); if (!o) return;
+      const k = el.dataset.k!;
+      o.textContent = k === 'T' ? `${p.T} °C` : k === 'vs' ? `${p.vs.toFixed(1)} V` : k === 'ee' ? (p.ee === 0 ? 'Dark' : fmtSI(p.ee, 'W/cm²')) : fmt(p[k], el.dataset.unit);
+    });
+    const fromHash = () => {
+      const m = location.hash.match(/diode=([^&]+)/); if (!m) return;
+      const qq = new URLSearchParams(decodeURIComponent(m[1]));
+      if (qq.get('dev') && (DEVICES as any)[qq.get('dev')!]) dev = qq.get('dev')!;
+      if (qq.get('led') && (LEDS as any)[qq.get('led')!]) led = qq.get('led')!;
+      if (['iv', 'log', 'tr'].includes(qq.get('tab') || '')) setTab(qq.get('tab') as any);
+      inputs.forEach((el) => { const v = qq.get(el.dataset.k!); if (v == null) return; if (el.type === 'checkbox') el.checked = v === '1'; else el.value = v; });
+    };
+
+    // Plot geometry shared by draw() and the cursor.
+    const G = () => { const W = canvas.clientWidth, H = canvas.clientHeight, left = 64, right = 14, top = 12, bottom = 28; return { W, H, left, right, top, bottom, pw: W - left - right, ph: H - top - bottom }; };
+    const ledCol = () => (dev === 'led' ? (LEDS as any)[led].color : '#F472B6');
+
+    function grid(g: any) { ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1; ctx.strokeRect(g.left, g.top, g.pw, g.ph); }
+    function line(pts: [number, number][], col: string, w = 2, dash: number[] = []) {
+      ctx.save(); ctx.beginPath(); ctx.rect(G().left, G().top, G().pw, G().ph); ctx.clip();
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash); ctx.beginPath();
+      pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); ctx.restore();
+    }
+    const label = (s: string, x: number, y: number, col = '#94A3B8', al: CanvasTextAlign = 'left') => { ctx.fillStyle = col; ctx.textAlign = al; ctx.fillText(s, x, y); };
+
+    function draw() {
+      const dpr = Math.min(2, devicePixelRatio || 1), g = G();
+      canvas.width = g.W * dpr; canvas.height = g.H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = '#0E1828'; ctx.fillRect(0, 0, g.W, g.H);
+      if (!q) return;
+      ctx.font = '11px "IBM Plex Mono", monospace';
+      const p = P, m = q.m, col = ledCol(), show = (k: string) => !!p[k];
+      let cursorTxt: [string, string][] = [];
+      if (tab === 'iv') {
+        const x0 = g.left + 0.38 * g.pw, y0 = g.top + 0.62 * g.ph, xr = g.left + g.pw, yb = g.top + g.ph;
+        const X = (v: number) => (v >= 0 ? x0 + (v / ax.vF) * (xr - x0) : x0 + (v / ax.vR) * (x0 - g.left));
+        const Y = (i: number) => (i >= 0 ? y0 - Math.min(1.05, i / ax.iF) * (y0 - g.top) : y0 + Math.min(1.05, -i / ax.iR) * (yb - y0));
+        grid(g);
+        ctx.strokeStyle = '#1E293B'; ctx.beginPath();
+        [0.25, 0.5, 0.75, 1].forEach((f) => { ctx.moveTo(X(f * ax.vF), g.top); ctx.lineTo(X(f * ax.vF), yb); ctx.moveTo(X(-f * ax.vR), g.top); ctx.lineTo(X(-f * ax.vR), yb); });
+        [0.5, 1].forEach((f) => { ctx.moveTo(g.left, Y(f * ax.iF)); ctx.lineTo(xr, Y(f * ax.iF)); ctx.moveTo(g.left, Y(-f * ax.iR)); ctx.lineTo(xr, Y(-f * ax.iR)); });
+        ctx.stroke();
+        ctx.strokeStyle = '#475569'; ctx.beginPath(); ctx.moveTo(g.left, y0); ctx.lineTo(xr, y0); ctx.moveTo(x0, g.top); ctx.lineTo(x0, yb); ctx.stroke();
+        [0.5, 1].forEach((f) => { label(dec(f * ax.vF, 'V'), X(f * ax.vF), g.H - 10, '#94A3B8', f === 1 ? 'right' : 'center'); label(dec(-f * ax.vR, 'V'), X(-f * ax.vR), g.H - 10, '#94A3B8', f === 1 ? 'left' : 'center'); });
+        [0.5, 1].forEach((f) => { label(dec(f * ax.iF, 'A'), g.left - 6, Y(f * ax.iF) + 4, '#94A3B8', 'right'); label(dec(-f * ax.iR, 'A'), g.left - 6, Y(-f * ax.iR) + 4, '#94A3B8', 'right'); });
+        label('0', x0 - 4, g.H - 10, '#94A3B8', 'right');
+        label('forward', xr - 6, y0 + 16, '#64748B', 'right'); label('reverse', g.left + 6, y0 - 8, '#64748B');
+        label(`forward scale ${dec(ax.iF / 2, 'A')} per line`, g.left + 6, g.top + 14, '#64748B');
+        const toPts = (c: any) => c.v.map((v: number, k: number) => [X(v), Y(c.i[k])] as [number, number]);
+        if (show('ref') && cache.ref) line(toPts(cache.ref), '#94A3B8', 1.5, [6, 5]);
+        line(toPts(cache.cur), col, 2.4);
+        if (show('load')) {
+          const pts: [number, number][] = []; for (let k = 0; k <= 400; k++) { const v = -ax.vR + ((ax.vF + ax.vR) * k) / 400; pts.push([X(v), Y((p.vs - v) / p.R)]); }
+          line(pts, '#22D3EE', 1.5, [4, 4]);
+          const qx = X(q.vd), qy = Y(q.i);
+          if (qx >= g.left && qx <= xr && qy >= g.top && qy <= yb) { ctx.fillStyle = '#FBBF24'; ctx.beginPath(); ctx.arc(qx, qy, 5, 0, 7); ctx.fill(); label('Q', qx + 8, qy - 6, '#FBBF24'); }
+        }
+        const xc = g.left + cur * g.pw, vC = xc >= x0 ? ((xc - x0) / (xr - x0)) * ax.vF : -((x0 - xc) / (x0 - g.left)) * ax.vR;
+        const iC = iAt(m, vC); cursorTxt = [['Cursor V / I', `${fmt(vC, 'V')} / ${fmt(iC, 'A')}`]];
+        cursorLine(g, xc);
+      } else if (tab === 'log') {
+        const v0 = dev === 'pd' ? -0.2 : 0, v1 = ax.vF, lo = -13, hi = 1;
+        const X = (v: number) => g.left + ((v - v0) / (v1 - v0)) * g.pw, Y = (i: number) => g.top + ((hi - Math.log10(Math.max(Math.abs(i), 1e-14))) / (hi - lo)) * g.ph;
+        grid(g); ctx.strokeStyle = '#1E293B'; ctx.beginPath();
+        for (let d = lo; d <= hi; d++) { ctx.moveTo(g.left, Y(10 ** d)); ctx.lineTo(g.left + g.pw, Y(10 ** d)); }
+        for (let k = 1; k < 4; k++) { const v = v0 + ((v1 - v0) * k) / 4; ctx.moveTo(X(v), g.top); ctx.lineTo(X(v), g.top + g.ph); }
+        ctx.stroke();
+        for (let d = lo + 1; d <= hi; d += 2) label(dec(10 ** d, 'A'), g.left - 6, Y(10 ** d) + 4, '#94A3B8', 'right');
+        for (let k = 0; k <= 4; k++) { const v = v0 + ((v1 - v0) * k) / 4; label(dec(v, 'V').replace('0.000 V', '0'), X(v), g.H - 10, '#94A3B8', k === 0 ? 'left' : k === 4 ? 'right' : 'center'); }
+        const toPts = (c: any) => c.v.map((v: number, k: number) => [X(v), Y(c.i[k])] as [number, number]);
+        if (show('ref') && cache.lref) line(toPts(cache.lref), '#94A3B8', 1.5, [6, 5]);
+        line(toPts(cache.lcur), col, 2.4);
+        label('|I| on a log scale: a straight line means exponential growth', g.left + 8, g.top + 14, '#64748B');
+        if (show('load') && q.vd >= v0 && q.vd <= v1 && Math.abs(q.i) > 1e-14) { ctx.fillStyle = '#FBBF24'; ctx.beginPath(); ctx.arc(X(q.vd), Y(q.i), 5, 0, 7); ctx.fill(); label('Q', X(q.vd) + 8, Y(q.i) - 6, '#FBBF24'); }
+        const vC = v0 + cur * (v1 - v0), iC = iAt(m, vC); cursorTxt = [['Cursor V / |I|', `${fmt(vC, 'V')} / ${fmt(Math.abs(iC), 'A')}`]];
+        cursorLine(g, g.left + cur * g.pw);
+      } else {
+        const bandH = g.ph / 2, X = (v: number) => g.left + ((v + 15) / 30) * g.pw;
+        const band = (y0: number, ys: number[], refYs: number[] | null, unit: string, c: string, name: string) => {
+          const mx = Math.max(...ys, refYs ? Math.max(...refYs) : -Infinity), mn = Math.min(...ys, refYs ? Math.min(...refYs) : Infinity);
+          const hiV = mx > 0 ? step(mx) : 0, loV = mn < 0 ? -step(-mn) : 0, hh = hiV - loV || 1;
+          const Y = (v: number) => y0 + 16 + (1 - (v - loV) / hh) * (bandH - 32);
+          ctx.strokeStyle = '#1E293B'; ctx.beginPath(); for (let k = 0; k <= 6; k++) { const x = g.left + (k * g.pw) / 6; ctx.moveTo(x, y0); ctx.lineTo(x, y0 + bandH); } ctx.moveTo(g.left, y0 + bandH); ctx.lineTo(g.left + g.pw, y0 + bandH); ctx.stroke();
+          ctx.strokeStyle = '#475569'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(g.left, Y(0)); ctx.lineTo(g.left + g.pw, Y(0)); ctx.stroke(); ctx.setLineDash([]);
+          if (refYs) line(tr.vs.map((v: number, k: number) => [X(v), Y(refYs[k])]), '#94A3B8', 1.5, [6, 5]);
+          line(tr.vs.map((v: number, k: number) => [X(v), Y(ys[k])]), c, 2.4);
+          if (hiV) label(dec(hiV, unit), g.left - 6, Y(hiV) + 4, '#94A3B8', 'right');
+          if (loV) label(dec(loV, unit), g.left - 6, Y(loV) + 4, '#94A3B8', 'right');
+          if ((!hiV || Y(0) - Y(hiV) > 14) && (!loV || Y(loV) - Y(0) > 14)) label('0', g.left - 6, Y(0) + 4, '#94A3B8', 'right');
+          label(name, g.left + 8, y0 + 14, c);
+          return Y;
+        };
+        grid(g);
+        const Yv = band(g.top, tr.vd, show('ref') ? cache.tref.vd : null, 'V', '#F472B6', 'Diode voltage Vd');
+        const Yi = band(g.top + bandH, tr.id, show('ref') ? cache.tref.id : null, 'A', '#FBBF24', 'Diode current I');
+        for (let k = 0; k <= 6; k += g.pw < 420 ? 2 : 1) { const v = -15 + 5 * k; label(`${v} V`, X(v), g.H - 10, '#94A3B8', k === 0 ? 'left' : k === 6 ? 'right' : 'center'); }
+        if (show('load')) { ctx.fillStyle = '#FBBF24'; [[Yv(q.vd)], [Yi(q.i)]].forEach(([y]) => { ctx.beginPath(); ctx.arc(X(p.vs), y, 5, 0, 7); ctx.fill(); }); }
+        const vC = -15 + cur * 30, sC = solve(m, vC, p.R); cursorTxt = [['Cursor Vs', fmt(vC, 'V')], ['Vd / I at cursor', `${fmt(sC.vd, 'V')} / ${fmt(sC.i, 'A')}`]];
+        cursorLine(g, g.left + cur * g.pw);
+      }
+      reads(cursorTxt);
+    }
+    const step = (x: number) => { const e = 10 ** Math.floor(Math.log10(x)), f = x / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * e; };
+    function cursorLine(g: any, x: number) { ctx.strokeStyle = '#FB923C'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, g.top); ctx.lineTo(x, g.top + g.ph); ctx.stroke(); ctx.setLineDash([]); label('C1', x + (cur > 0.9 ? -8 : 8), g.top + g.ph - 8, '#FDBA74', cur > 0.9 ? 'right' : 'left'); }
+
+    function reads(extra: [string, string][]) {
+      const p = P, items: [string, string, string?][] = [
+        ['Diode voltage Vd', fmt(q.vd, 'V'), '#F472B6'], ['Diode current I', fmt(q.i, 'A'), '#FBBF24'], ['Power in diode', fmt(q.pd, 'W')],
+        ['Voltage across R', fmt(q.vr, 'V')], ['Power in R', fmt(q.pr, 'W')], ['Small signal rd', fmtR(q.rd)],
+      ];
+      if (dev === 'led') items.push(['Brightness vs 20 mA', `${Math.round(q.bright * 100)} %`, (LEDS as any)[led].color], ['VF at 20 mA', fmt(q.vf20, 'V')], ['R for 20 mA here', Number.isFinite(q.rFor20) ? fmt(q.rFor20, 'Ω') : 'Vs too low']);
+      if (dev === 'pd') items.push(['Photocurrent Iph', fmt(q.m.iph, 'A'), '#FBBF24'], ['Short circuit Isc', fmt(q.isc, 'A')], ['Open circuit Voc', fmt(q.voc, 'V')], ['Responsivity', `${q.resp.toFixed(3)} A/W`], ['Dark current here', fmt(q.dark, 'A')]);
+      if (dev === 'zener' && q.vd < -1) items.push(['Zener voltage', fmt(-q.vd, 'V'), '#34D399']);
+      if (tab === 'log' && q.i > 0) { const d = vAt(q.m, q.i * 10) - q.vd; items.push(['ΔV for 10 × current', fmt(d, 'V')]); }
+      extra.forEach(([a, b]) => items.push([a, b, '#FDBA74']));
+      $('[data-reads]').innerHTML = items.map(([a, b, c]) => `<div><span>${a}</span><b style="color:${c ?? '#fff'}">${b}</b></div>`).join('');
+    }
+
+    function setTab(t: 'iv' | 'log' | 'tr') {
+      tab = t; $$<HTMLButtonElement>('[data-tab]').forEach((x) => { const on = x.dataset.tab === t; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); });
+    }
+
+    function run() {
+      modeControls();
+      const p = params(); P = p; showVals(p);
+      q = operate(p); ax = axes(p, q);
+      const m = q.m, mRef = model({ ...p, T: 25 });
+      cache = {
+        cur: { v: [...ivCurve(m, -ax.vR, 0, 160).v, ...ivCurve(m, 0, ax.vF, 320).v], i: [...ivCurve(m, -ax.vR, 0, 160).i, ...ivCurve(m, 0, ax.vF, 320).i] },
+        ref: p.ref ? { v: [...ivCurve(mRef, -ax.vR, 0, 160).v, ...ivCurve(mRef, 0, ax.vF, 320).v], i: [...ivCurve(mRef, -ax.vR, 0, 160).i, ...ivCurve(mRef, 0, ax.vF, 320).i] } : null,
+      };
+      const v0 = dev === 'pd' ? -0.2 : 0;
+      if (tab === 'log') { cache.lcur = ivCurve(m, v0, ax.vF, 300); cache.lref = p.ref ? ivCurve(mRef, v0, ax.vF, 300) : null; }
+      if (tab === 'tr') { tr = transfer(p, 240); cache.tref = transfer({ ...p, T: 25 }, 240); }
+      // Badge: region and ratings.
+      const badge = $('[data-mode]'), w = q.warn;
+      let region = q.i > 1e-6 * (m.Is + 1e-12) + 0 && q.vd > 0 ? 'Forward' : 'Reverse';
+      if (dev === 'zener' && q.vd < -3 && Math.abs(q.i) > 1e-4) region = 'Breakdown';
+      if (dev === 'pd') region = q.vd < 0 ? 'Photoconductive' : 'Photovoltaic';
+      if (Math.abs(q.i) < 1e-15 && dev !== 'pd') region = 'Off';
+      badge.textContent = w.length ? `Over ${w[0] === 'reverse' ? 'reverse rating' : w[0] + ' rating'}` : `${(DEVICES as any)[dev].part} · ${region}`;
+      badge.classList.toggle('warn', !!w.length);
+      // Schematic.
+      const sym = $('[data-sym]') as SVGGElement; (sym as any).style.color = dev === 'led' ? (LEDS as any)[led].color : '#E2E8F0';
+      ($('[data-bar]') as SVGElement).style.display = dev === 'zener' ? 'none' : '';
+      ($('[data-zbar]') as SVGElement).style.display = dev === 'zener' ? '' : 'none';
+      ($('[data-ledarr]') as SVGElement).style.display = dev === 'led' ? '' : 'none';
+      ($('[data-pdarr]') as SVGElement).style.display = dev === 'pd' && p.ee > 0 ? '' : 'none';
+      ($('[data-glow]') as SVGElement).setAttribute('opacity', dev === 'led' ? String(Math.min(0.55, 0.55 * q.bright)) : '0');
+      $('[data-s="vs"]').textContent = `${p.vs.toFixed(1)} V`; $('[data-s="R"]').textContent = fmt(p.R, 'Ω');
+      $('[data-s="i"]').textContent = `I = ${fmt(q.i, 'A')}`; $('[data-s="vd"]').textContent = `Vd = ${fmt(q.vd, 'V')}`;
+      // Theory table.
+      const acc = accuracy(p);
+      $('[data-acc]').innerHTML = acc.rows.map((r: any) => r.note
+        ? `<tr><td>${r.name}</td><td>${NOTE[r.note][0]}</td><td>${NOTE[r.note][1]}</td><td>·</td><td class="sim-warn">Outside formula range</td></tr>`
+        : `<tr><td>${r.name}</td><td>${r.unit === 'Ω' ? fmtR(r.theory) : fmt(r.theory, r.unit)}</td><td>${r.unit === 'Ω' ? fmtR(r.sim) : fmt(r.sim, r.unit)}</td><td>${r.err < 0.0005 ? '0.000' : r.err.toFixed(3)}%</td><td class="${r.pass ? 'sim-ok' : 'sim-bad'}">${r.pass ? '✓ Pass' : '✗ Fail'}</td></tr>`).join('');
+      // Model card.
+      const d = (DEVICES as any)[dev], rows: [string, string, string?][] = [
+        ['Part modelled', dev === 'led' ? `${(LEDS as any)[led].name} ${d.part}` : d.part], ['Is at this temperature', fmt(m.Is, 'A')], ['Ideality factor n', m.n.toFixed(3)],
+        ['Thermal voltage Vt', fmt(m.vt, 'V')], ['Series resistance Rs', fmt(m.Rs, 'Ω')],
+      ];
+      if (Number.isFinite(m.BV) && dev === 'zener') rows.push(['Zener voltage at 49 mA', '5.100 V']);
+      if (dev === 'led' && (LEDS as any)[led].nm) rows.push(['Peak wavelength', `${(LEDS as any)[led].nm} nm`]);
+      if (dev === 'pd') rows.push(['Shunt resistance', fmt(m.Rsh, 'Ω')], ['Sensitive area', '7.500 mm²']);
+      rows.push(['Current rating', fmt(d.iMax, 'A'), w.includes('current') ? 'sim-bad' : 'sim-ok'], ['Power rating', fmt(d.pMax, 'W'), w.includes('power') ? 'sim-bad' : 'sim-ok']);
+      if (Number.isFinite(d.vrMax)) rows.push(['Reverse voltage rating', fmt(d.vrMax, 'V'), w.includes('reverse') ? 'sim-bad' : 'sim-ok']);
+      $('[data-model]').innerHTML = rows.map(([a, b, c]) => `<span>${a}</span><b class="${c ?? ''}">${b}${c === 'sim-bad' ? ' · exceeded' : ''}</b>`).join('');
+      $('[data-hint]').textContent = tab === 'iv' ? 'Forward and reverse use their own scales, as in a datasheet. The dashed cyan load line meets the curve at the Q point. Drag the cursor C1.'
+        : tab === 'log' ? 'On a log current scale the forward curve is a straight line. Its slope gives the ideality factor n. Drag the cursor C1.'
+        : 'The supply is swept from −15 V to +15 V with R in series. The dots mark the present supply. Drag the cursor C1.';
+      draw();
+      const qs = new URLSearchParams({ dev, led, tab, ...Object.fromEntries(inputs.map((el) => [el.dataset.k!, el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value])) });
+      history.replaceState(null, '', `#diode=${encodeURIComponent(qs.toString())}`);
+    }
+
+    let pending = 0;
+    const schedule = () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(run); };
+    inputs.forEach((el) => el.addEventListener('input', schedule));
+    $$<HTMLButtonElement>('[data-dev]').forEach((b) => b.addEventListener('click', () => { dev = b.dataset.dev!; schedule(); }));
+    $$<HTMLButtonElement>('[data-led]').forEach((b) => b.addEventListener('click', () => { led = b.dataset.led!; schedule(); }));
+    $$<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { setTab(b.dataset.tab as any); cur = tab === 'tr' ? 0.8 : 0.75; schedule(); }));
+    $('[data-reset]').addEventListener('click', () => {
+      dev = defDev; led = defLed;
+      inputs.forEach((el) => { if (el.type === 'checkbox') el.checked = el.dataset.def === '1'; else el.value = el.dataset.def!; });
+      schedule();
+    });
+    $('[data-share]').addEventListener('click', async (e) => { const b = e.currentTarget as HTMLButtonElement; try { await navigator.clipboard.writeText(location.href); b.textContent = 'Link copied'; } catch { b.textContent = 'Copy failed'; } setTimeout(() => (b.textContent = 'Copy link'), 2000); });
+    $('[data-csv]').addEventListener('click', () => {
+      let rows: string[];
+      if (tab === 'tr') rows = ['supply_V,diode_V,diode_A', ...tr.vs.map((v: number, i: number) => [v, tr.vd[i], tr.id[i]].map((x) => x.toPrecision(6)).join(','))];
+      else { const c = tab === 'log' ? cache.lcur : cache.cur; rows = [`diode_V,diode_A_at_${P.T}C`, ...c.v.map((v: number, i: number) => [v, c.i[i]].map((x) => x.toPrecision(6)).join(','))]; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })); a.download = `diode-${dev}-${tab}.csv`; a.click();
+    });
+    $('[data-fs]').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.()));
+    root.addEventListener('fullscreenchange', () => setTimeout(draw, 50));
+
+    let drag = false;
+    const posOf = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left - 64) / (r.width - 78))); };
+    canvas.addEventListener('pointerdown', (e) => { drag = true; cur = posOf(e); canvas.setPointerCapture(e.pointerId); draw(); });
+    canvas.addEventListener('pointermove', (e) => { if (!drag) return; cur = posOf(e); draw(); });
+    canvas.addEventListener('pointerup', () => (drag = false));
+
+    new ResizeObserver(() => draw()).observe(canvas);
+    fromHash();
+    const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); run(); } }, { rootMargin: '200px' });
+    io.observe(root);
+  });
+</script>
+
+<style>
+  .sim { background: var(--bench); color: #e2e8f0; border-radius: 20px; padding: 22px; margin: 24px 0 16px; font-size: 15px; line-height: 1.5; }
+  .sim:fullscreen { overflow-y: auto; border-radius: 0; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kick { margin: 0; font-family: var(--mono); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: #fda4af; }
+  .ttl { margin: 2px 0 0; font-size: 22px; font-weight: 600; color: #fff; }
+  .topr { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .badge { background: #064e3b; color: #6ee7b7; padding: 6px 10px; border-radius: 999px; font-family: var(--mono); font-size: 12px; }
+  .badge.warn { background: #78350f; color: #fcd34d; }
+  .tb { min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334155; background: var(--bench-2); color: #e2e8f0; font: 500 13px var(--sans); cursor: pointer; }
+  .tb.on { background: var(--red); border-color: var(--red); color: #fff; }
+  .tb:disabled { cursor: not-allowed; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .body { display: flex; flex-wrap: wrap; gap: 16px; }
+  .panel { flex: 1 1 250px; min-width: 0; background: var(--bench-2); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .grp { margin: 4px 0 0; font-family: var(--mono); font-size: 12px; color: #94a3b8; text-transform: uppercase; }
+  .ctl { display: flex; flex-direction: column; gap: 2px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+  output { font-family: var(--mono); color: #fff; white-space: nowrap; }
+  input[type='range'] { width: 100%; accent-color: var(--red); height: 24px; }
+  .chk { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+  .chk input { width: 18px; height: 18px; accent-color: var(--red); }
+  .seg { display: flex; gap: 4px; flex-wrap: wrap; }
+  .seg .tb { flex: 1 1 auto; padding: 0 9px; }
+  .off { opacity: 0.45; }
+  .sch { width: 100%; max-width: 320px; height: auto; font-family: var(--mono); }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .scopewrap { flex: 3 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .scope { width: 100%; height: 460px; border-radius: 12px; touch-action: none; cursor: ew-resize; display: block; }
+  .hint { margin: 0; font-size: 12px; color: #64748b; }
+  .reads { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; font-family: var(--mono); font-size: 13px; }
+  .reads :global(div) { background: var(--bench-2); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; }
+  .reads :global(span) { color: #94a3b8; font-size: 12px; }
+  .lower { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
+  .card2 { flex: 1 1 300px; min-width: 0; background: var(--bench-2); border-radius: 12px; padding: 14px 16px; }
+  .card2:first-child { flex: 3 1 440px; }
+  .tblw { overflow-x: auto; }
+  .sim :global(table) { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 13px; margin-top: 8px; }
+  .sim :global(th) { text-align: left; color: #94a3b8; font-weight: 400; padding: 6px 8px; background: none; }
+  .sim :global(td) { padding: 6px 8px; border-top: 1px solid var(--bench-line); color: #e2e8f0; white-space: nowrap; }
+  .sim :global(.sim-ok) { color: #34d399; }
+  .sim :global(.sim-bad) { color: #f87171; }
+  .sim :global(.sim-warn) { color: #fbbf24; }
+  .loss { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-family: var(--mono); font-size: 13px; margin-top: 8px; }
+  .note { margin: 12px 0 0; font-size: 12px; color: #64748b; }
+  @media (max-width: 700px) { .scopewrap { order: -1; } .scope { height: 380px; } .sim { padding: 14px; margin-left: -8px; margin-right: -8px; } }
+</style>
