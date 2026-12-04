@@ -17,9 +17,9 @@ date,focus_keyword,url,category,subcategory,simulator,lab,notes,status
 2026-12-03,bridge rectifier,/analog/bridge-rectifier/,analog,diode-circuits,Rectifier lab,Ready,Trim the bridge part of the full wave article and cross-link both ways,published
 2026-12-03,voltage multiplier,/analog/voltage-multiplier/,analog,diode-circuits,Rectifier lab,Extend,Add voltage doubler mode to the rectifier engine,published
 2026-12-03,schottky diode,/components/schottky-diode/,components,diodes,Rectifier lab,Ready,Compare 0.3 V vs 0.7 V diode losses,published
-2026-12-04,diode,/components/diode/,components,diodes,Diode I-V lab,New,Pillar page linking all diode articles. Build the diode I-V lab in this run,planned
-2026-12-04,light emitting diode,/components/light-emitting-diode/,components,diodes,Diode I-V lab,New,Link the LED resistor calculator,planned
-2026-12-04,photodiode,/components/photodiode/,components,diodes,Diode I-V lab,New,Industrial sensing angle,planned
+2026-12-04,diode,/components/diode/,components,diodes,Diode I-V lab,New,Pillar page linking all diode articles. Build the diode I-V lab in this run,published
+2026-12-04,light emitting diode,/components/light-emitting-diode/,components,diodes,Diode I-V lab,New,Link the LED resistor calculator,published
+2026-12-04,photodiode,/components/photodiode/,components,diodes,Diode I-V lab,New,Industrial sensing angle,published
 2026-12-05,op amp,/analog/op-amp/,analog,op-amp-circuits,Op amp lab,New,Pillar page. Build the op amp lab in this run,planned
 2026-12-05,inverting amplifier,/analog/inverting-amplifier/,analog,op-amp-circuits,Op amp lab,New,,planned
 2026-12-05,non inverting amplifier,/analog/non-inverting-amplifier/,analog,op-amp-circuits,Op amp lab,New,,planned

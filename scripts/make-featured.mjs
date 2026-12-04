@@ -143,6 +143,10 @@ const ART = {
 <g stroke="#1E293B" stroke-width="2"><path d="M720 420H1110M720 520H1110M817 360V540M915 360V540M1012 360V540"/></g>
 <path d="M720 470C744 420 768 420 793 470S841 520 866 470S914 420 939 470S987 520 1012 470S1060 420 1085 470" fill="none" stroke="#A78BFA" stroke-width="3" stroke-opacity="0.7"/>
 <path d="M720 530L760 530L770 500L815 500L825 460L870 460L880 430L925 430L935 410L1110 410" fill="none" stroke="#F472B6" stroke-width="5"/>`,
+  diode: `<g fill="none" stroke="#FFFFFF" stroke-width="3"><path d="M760 230H880M950 230H1080"/><path d="M880 190V270L950 230Z" fill="#FFFFFF"/><path d="M950 186V274"/></g>
+<g stroke="#1E293B" stroke-width="2"><path d="M720 450H1110M900 340V560"/></g>
+<path d="M900 450H960C990 450 1000 440 1010 410C1020 380 1025 360 1030 340" fill="none" stroke="#F472B6" stroke-width="5"/>
+<path d="M752 560C758 510 764 466 790 462H900" fill="none" stroke="#FBBF24" stroke-width="4"/>`,
   schottky: `<g fill="none" stroke="#FFFFFF" stroke-width="3"><path d="M760 230H880M960 230H1080"/><path d="M880 190V270L950 230Z" fill="#FFFFFF"/><path d="M938 184V190H950V270H962V276"/></g>
 <g stroke="#1E293B" stroke-width="2"><path d="M720 420H1110M720 520H1110M817 360V540M915 360V540M1012 360V540"/></g>
 <path d="M720 530H800C840 530 850 520 860 500C875 460 880 420 890 380" fill="none" stroke="#34D399" stroke-width="5"/>

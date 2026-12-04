@@ -1,0 +1,224 @@
+---
+title: 'Diode: Working, I-V Characteristic and Types'
+seoTitle: 'Diode: PN Junction Working, I-V Curve, Diode Equation and Types'
+description: 'What a diode is, how a PN junction conducts one way, the diode I-V curve and equation, the main diode types, and a live lab to find the Q point.'
+focusKeyword: 'diode'
+category: components
+subcategory: diodes
+author: santaji-gadepatil
+pubDate: '2026-12-04T00:00:00+05:30'
+readMinutes: 12
+simulator: diode-simulator
+shortAnswer: 'A diode is a two terminal semiconductor device that lets current flow from anode to cathode and blocks it the other way. A silicon diode starts to conduct at about 0.6 to 0.7 V, and its current then rises exponentially with voltage. In reverse it passes only a tiny leakage current until it breaks down.'
+featured:
+  kicker: 'Components'
+  line1: 'Diode'
+  line2: 'One way valve for current'
+  art: diode
+image:
+  alt: 'Diode featured image with the diode symbol and an I-V curve that stays flat in reverse and rises steeply in forward bias'
+prerequisites:
+  - name: "Ohm's law"
+    href: '/basics/ohms-law/'
+learn:
+  - What a diode is and how a PN junction blocks current one way
+  - How to read the diode I-V curve in forward, reverse and breakdown
+  - How the Shockley diode equation sets the 60 to 110 mV per decade slope
+  - How to find the Q point of a diode and resistor, from the simulator
+  - Which diode type to choose, from rectifier to LED and photodiode
+interview:
+  - q: 'What is the cut in voltage of a silicon diode?'
+    a: 'About 0.6 to 0.7 V at currents of a few milliamps. It is not a sharp threshold. The current rises exponentially, roughly ten times for every 60 to 110 mV more forward voltage.'
+  - q: 'Why does the forward voltage of a diode fall when it gets hot?'
+    a: 'The saturation current Is rises steeply with temperature, so the same current needs less forward voltage. For a silicon diode the drop is about 2 mV per °C.'
+  - q: 'What is the dynamic resistance of a diode?'
+    a: 'The slope of the I-V curve at the operating point, rd = nVt / I + Rs. At 1 mA and room temperature it is a few tens of ohms; at 100 mA it is under an ohm.'
+  - q: 'What is the difference between a PN diode and a Schottky diode?'
+    a: 'A Schottky diode uses a metal to semiconductor junction. It drops about half the voltage of a silicon PN diode and switches faster, but it leaks more and blocks lower voltages.'
+  - q: 'What does the ideality factor n tell you?'
+    a: 'How closely the diode follows the ideal Shockley equation. n = 1 is ideal; real silicon diodes sit between 1 and 2, and LEDs often above 2. It sets the slope of the log I against V line.'
+  - q: 'Why do we need a series resistor with a diode?'
+    a: 'Because the current grows exponentially with voltage. A small rise in a fixed voltage across the diode makes a large rise in current. The resistor sets the current and absorbs the difference.'
+faq:
+  - q: 'Which way does current flow in a diode?'
+    a: 'From anode to cathode, the way the triangle in the symbol points. The cathode is the end with the bar, marked by a band on the diode body.'
+  - q: 'How do I test a diode with a multimeter?'
+    a: 'Use the diode test range. With red on the anode a good silicon diode reads about 0.5 to 0.7 V. Reversed it reads OL. A reading near 0 both ways means it is shorted; OL both ways means it is open.'
+  - q: 'Is a diode the same as a rectifier?'
+    a: 'A rectifier diode is one type of diode, built to carry large currents at mains frequency, such as the 1N4007. Signal diodes, Zeners, Schottkys, LEDs and photodiodes are other types.'
+  - q: 'Why is the diode voltage 0.7 V and not 0.6 V?'
+    a: 'Both are rough figures. A 1N4148 sits near 0.58 V at 1 mA and 0.69 V at 10 mA. The 0.7 V rule is a convenient middle value for hand calculations.'
+references:
+  - text: 'Wikipedia, Diode'
+    url: 'https://en.wikipedia.org/wiki/Diode'
+  - text: 'All About Circuits, Introduction to Diodes and Rectifiers'
+    url: 'https://www.allaboutcircuits.com/textbook/semiconductors/chpt-3/introduction-to-diodes-and-rectifiers/'
+  - text: 'Vishay, 1N4001 to 1N4007 General Purpose Plastic Rectifier datasheet'
+    url: 'https://www.vishay.com/docs/88503/1n4001.pdf'
+  - text: 'onsemi, 1N5817, 1N5818, 1N5819 Schottky Barrier Rectifiers datasheet'
+    url: 'https://www.onsemi.com/pdf/datasheet/1n5817-d.pdf'
+prev:
+  name: 'Schottky diode'
+  href: '/components/schottky-diode/'
+next:
+  name: 'Light emitting diode'
+  href: '/components/light-emitting-diode/'
+---
+
+import DiodeSim from '../../../../components/sims/DiodeSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is a diode?
+
+A diode is a two terminal semiconductor device that passes current in one direction and blocks it in the other. Current flows from the anode to the cathode, the way the triangle in the symbol points. The cathode end carries a band on the body.
+
+That one way action is behind almost every power supply. Four diodes turn AC into DC in a [bridge rectifier](/analog/bridge-rectifier/), one diode does it in a [half wave rectifier](/analog/half-wave-rectifier/), and the same junction lights up as an LED or senses light as a photodiode. This page is the starting point for every diode article on the site, with a lab that runs all six types.
+
+## How a PN junction works
+
+Most diodes are a PN junction: a piece of P type silicon, rich in holes, joined to N type silicon, rich in free electrons. Near the joint the carriers cross over and cancel each other. That leaves a thin depletion region with no free carriers and a built in barrier of a few tenths of a volt.
+
+<figure>
+  <img src="/images/figures/diode-pn-junction.webp" alt="A PN junction with a P type anode side full of holes, an N type cathode side full of electrons and a depletion region between them, next to the diode symbol with anode A and cathode K." width="1400" height="552" loading="lazy" />
+  <figcaption>Figure 1. The PN junction and the diode symbol. The triangle points from anode to cathode, the direction of conventional current.</figcaption>
+</figure>
+
+### Forward bias
+
+Make the anode more positive than the cathode and the external voltage pushes against the barrier. Above roughly 0.6 V in silicon, carriers flood across and the current rises very fast. Every extra 60 to 110 mV multiplies the current about ten times.
+
+### Reverse bias
+
+Make the cathode more positive and the depletion region widens. Only a tiny leakage current flows, nanoamps in a small silicon diode at room temperature. If the reverse voltage keeps rising, the junction finally breaks down and conducts hard. A [Zener diode](/components/zener-diode/) is built to use that breakdown on purpose.
+
+## The diode I-V characteristic
+
+The I-V curve shows diode current against diode voltage. Datasheets draw forward and reverse on different scales, because forward current is in milliamps and reverse leakage in nanoamps. The lab below does the same.
+
+The forward part follows the Shockley diode equation:
+
+| Quantity | Formula | Typical value |
+|---|---|---|
+| Diode current | I = Is (e^(V / nVt) − 1) | Is about 2.5 nA for a 1N4148 |
+| Thermal voltage | Vt = kT / q | 25.69 mV at 25 °C |
+| Voltage per decade of current | ΔV = 2.303 n Vt | 103.6 mV for n = 1.752 |
+| Dynamic resistance | rd = n Vt / I + Rs | 10.91 Ω at 4.351 mA |
+| Temperature drift of V | about −2 mV per °C | −1.83 mV/°C in the lab, 25 to 125 °C |
+
+Is is the saturation current, n the ideality factor (1 to 2 for silicon) and Rs the bulk series resistance. Because Is is so small, the curve looks flat until about half a volt and then turns almost vertical. That apparent "knee" is why we quote 0.7 V, even though no sharp threshold exists.
+
+<figure>
+  <img src="/images/figures/diode-forward-curves.webp" alt="Simulated forward I-V curves at 25 °C. At 10 mA the 1N5819 Schottky drops 203.6 mV, the 1N4007 rectifier 658.5 mV, the 1N4148 silicon diode 689.6 mV and a red LED 1.914 V." width="1440" height="792" loading="lazy" />
+  <figcaption>Figure 2. Forward curves from the lab models. Each diode type has its own knee, set by its material and junction.</figcaption>
+</figure>
+
+## Types of diodes
+
+The same idea comes in many forms. The forward voltages below are computed by the lab models at 25 °C.
+
+| Type | Lab part | V at 1 mA | V at 10 mA | V at 100 mA | Used for |
+|---|---|---|---|---|---|
+| Signal diode | 1N4148 | 580.8 mV | 689.6 mV | 844.4 mV | Logic, clamps, detectors |
+| Rectifier | 1N4007 | 551.2 mV | 658.5 mV | 768.5 mV | Mains rectifiers, up to 1 A |
+| Schottky | 1N5819 | 122.9 mV | 203.6 mV | 289.3 mV | Low drop rectifiers, converters |
+| Zener | 1N4733A | 581.3 mV | 693.9 mV | 887.6 mV | 5.1 V reference in reverse |
+
+The [Schottky diode](/components/schottky-diode/) trades higher leakage for a much lower drop. The [light emitting diode](/components/light-emitting-diode/) uses a wider bandgap material, so it drops 2 to 3 V and gives off light. The [photodiode](/components/photodiode/) runs the other way, turning light into current. Rectifier diodes such as the 1N4007 block up to 1000 V, as the [Vishay 1N4007 datasheet](https://www.vishay.com/docs/88503/1n4001.pdf) lists, while a 1N5819 blocks only 40 V.
+
+## Load line and the Q point
+
+A diode almost never sits alone. It has a source and a resistor, and the current depends on both. Draw the resistor's load line, I = (Vs − V) / R, on top of the diode curve. Where they cross is the operating point, or Q point.
+
+<figure>
+  <img src="/images/figures/diode-load-line.webp" alt="Simulated 1N4148 curves at −40 °C, 25 °C and 125 °C with the load line of 5 V through 1 kΩ. The Q point moves from 763.8 mV and 4.236 mA at −40 °C to 648.9 mV and 4.351 mA at 25 °C and 466.3 mV and 4.534 mA at 125 °C." width="1440" height="792" loading="lazy" />
+  <figcaption>Figure 3. The load line of 5 V through 1 kΩ crosses the 1N4148 curve at the Q point. Heat moves the curve left and the current rises slightly.</figcaption>
+</figure>
+
+<Callout type="insight">
+The current barely changes with temperature here: 4.236 mA at −40 °C and 4.534 mA at 125 °C. The resistor sets the current, and the diode only adjusts its voltage. That is why you always feed a diode or LED through a resistor or a current source.
+</Callout>
+
+## Diode models for hand calculations
+
+You rarely need the full exponential on paper. Engineers pick the simplest model that is good enough for the job.
+
+1. **Ideal diode:** a perfect switch, 0 V forward and an open circuit in reverse. For the example below it predicts 5.000 mA, 15 % too high.
+2. **Constant voltage drop:** a fixed 0.7 V when on. It predicts 4.300 mA, only 1.2 % low. This is the model most exam questions use.
+3. **Piecewise linear:** a 0.7 V source plus the dynamic resistance rd in series. It helps when the current swings over a range.
+4. **Exponential model:** the Shockley equation with Is, n and Rs. Circuit simulators such as SPICE use it, and so does the lab on this page.
+
+The bigger the supply voltage compared with 0.7 V, the less the choice matters. At a 1.5 V supply the simple models can be off by a factor of two, so solve it properly there.
+
+## Diode simulator
+
+Pick a device, set the supply and resistor, and watch the Q point slide along the curve. Turn Vs negative to see leakage, or choose Zener and go below −6 V to see breakdown. Open the Log scale tab to see the exponential as a straight line, and try 125 °C to watch the curve shift.
+
+<DiodeSim dev="si" vs={5} R={1000} />
+
+## Worked example
+
+<WorkedExample
+  given={[['Supply Vs', '5 V'], ['Series resistor R', '1 kΩ'], ['Diode', '1N4148 at 25 °C'], ['Saturation current Is', '2.52 nA'], ['Ideality factor n', '1.752'], ['Series resistance Rs', '0.568 Ω']]}
+  find={['Diode current and voltage at the Q point', 'Dynamic resistance rd', 'Power in the diode and the resistor']}
+  steps={[
+    { t: 'Quick estimate', d: 'Assume a constant 0.7 V drop.', math: ['I \\approx \\frac{5 - 0.7}{1000}', 'I \\approx 4.300\\,\\text{mA}'] },
+    { t: 'Solve the exact Q point', d: 'The lab solves KVL with the Shockley equation.', math: ['V_s = I R + V_D', 'I = 4.351\\,\\text{mA}', 'V_D = 648.9\\,\\text{mV}'] },
+    { t: 'Check the estimate', d: 'The 0.7 V guess was close.', math: ['\\text{error} = 1.2\\,\\%'] },
+    { t: 'Find the thermal voltage', math: ['nV_t = 1.752 \\times 25.69\\,\\text{mV}', 'nV_t = 45.01\\,\\text{mV}'] },
+    { t: 'Dynamic resistance', math: ['r_d = \\frac{nV_t}{I} + R_s', 'r_d = 10.35 + 0.568', 'r_d = 10.91\\,\\Omega'] },
+    { t: 'Power', math: ['P_D = 648.9\\,\\text{mV} \\times 4.351\\,\\text{mA}', 'P_D = 2.824\\,\\text{mW}', 'P_R = 18.93\\,\\text{mW}'] },
+  ]}
+  answer={[['Diode current', '4.351 mA'], ['Diode voltage', '648.9 mV'], ['rd', '10.91 Ω'], ['Diode power', '2.824 mW'], ['Resistor power', '18.93 mW']]}
+  note="The theory table in the lab shows the same numbers from the exact Lambert W solution."
+/>
+
+If you want these formulas on one page, the [electronics formula sheet](/tools/electronics-formulas/) collects them with the other units.
+
+## Quick check
+
+<QuickCheck q="A silicon diode passes 1 mA at 0.58 V. With n Vt = 45 mV, about what voltage does it need for 10 mA, ignoring Rs?" options={['0.62 V', '0.68 V', '0.75 V', '1.16 V']} answer={1} explain="Each decade of current needs 2.303 × 45 mV = 104 mV more. So 0.58 + 0.10 is about 0.68 V. The lab gives 689.6 mV for a 1N4148, a few millivolts higher because of Rs." />
+
+## Applications
+
+- **Rectifiers:** turn AC into DC in chargers, adapters and every mains power supply.
+- **Reverse polarity protection:** a series diode stops a battery fitted backwards from damaging a circuit.
+- **Freewheeling or flyback diode:** across a relay coil or solenoid valve, it absorbs the inductive kick when the drive turns off.
+- **Clamps and ESD protection:** diodes to the supply rails keep an input pin within its safe range.
+- **Voltage references:** Zener diodes hold a steady voltage, sized with a [Zener resistor calculator](https://zentacalculator.com/electronics/zener-resistor/).
+- **Light:** LEDs for indicators and lighting, set by a series resistor such as the one an [LED resistor calculator](https://zentacalculator.com/electronics/led-resistor/) gives.
+- **Sensing:** photodiodes in smoke detectors, encoders and light curtains.
+
+In industrial control panels you meet diodes every day. Each 24 V DC relay or solenoid coil has a freewheeling diode, and PLC input cards use diodes and optocouplers for protection. A failed flyback diode is a common cause of relay contacts and driver transistors failing early.
+
+## Testing a diode on the bench
+
+Set a multimeter to the diode test range. It pushes a small current, about 1 mA on most meters, and shows the voltage. With the red lead on the anode, a good silicon diode reads about 0.5 to 0.7 V and a Schottky about 0.15 to 0.3 V. Reverse the leads and the meter should show OL.
+
+A reading near zero both ways means a shorted junction, common in rectifiers after a surge. OL both ways means the diode is open. Test in circuit only with the power off, and lift one leg if the reading looks odd, because parallel parts can fool the meter.
+
+## Design steps
+
+<Steps items={[
+  'Set the job: rectify, protect, clamp, regulate, emit light or sense light.',
+  'Find the peak reverse voltage the diode must block and add at least 25 % margin.',
+  'Find the average and peak forward current and pick a part rated above both.',
+  'Read the forward voltage at your current from the datasheet curve, not the 0.7 V rule.',
+  'Work out the power, VF × I, and check it against the rating at your highest ambient temperature.',
+  'For fast switching, check reverse recovery time; for hot or high voltage use, check leakage.',
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  'Fitting the diode backwards. The band marks the cathode, the end the symbol triangle points to.',
+  'Connecting a diode or LED straight across a voltage source with no resistor. The current is then set only by the exponential curve and the source limit.',
+  'Treating 0.7 V as exact. Forward voltage depends on current, temperature and the diode type.',
+  'Using a Schottky where it must block mains voltages. Most Schottkys are rated 40 V or less.',
+  'Ignoring leakage when hot. Reverse current roughly doubles every 10 °C and matters in sample and hold or high impedance circuits.',
+]} />
+
+From here, follow the cluster: the [Zener diode](/components/zener-diode/) for breakdown, the [smoothing capacitor](/analog/smoothing-capacitor/) after a rectifier, then LEDs and photodiodes. As the [All About Circuits diode chapter](https://www.allaboutcircuits.com/textbook/semiconductors/chpt-3/introduction-to-diodes-and-rectifiers/) and the [Wikipedia diode article](https://en.wikipedia.org/wiki/Diode) both show, nearly every type is the same junction tuned for a different job.
