@@ -1,0 +1,218 @@
+---
+title: 'Photodiode: Working, Modes and Light Sensing Circuits'
+seoTitle: 'Photodiode: Working, Modes, Responsivity, Circuits and Uses'
+description: 'How a photodiode turns light into current, photovoltaic vs photoconductive mode, responsivity, dark current and speed, with a live BPW34 simulator.'
+focusKeyword: 'photodiode'
+category: components
+subcategory: diodes
+author: santaji-gadepatil
+pubDate: '2026-12-04T00:00:00+05:30'
+readMinutes: 12
+simulator: photodiode-simulator
+shortAnswer: 'A photodiode is a PN or PIN junction diode that produces a current proportional to the light falling on it. Used in reverse bias (photoconductive mode) it is fast and linear; used with no bias (photovoltaic mode) it has almost no dark current and suits precise low light measurement. A typical silicon photodiode gives about 0.6 A of current per watt of near infrared light.'
+featured:
+  kicker: 'Components'
+  line1: 'Photodiode'
+  line2: 'Light in, current out'
+  art: photodiode
+image:
+  alt: 'Photodiode featured image with the diode symbol, two incoming light arrows and three I-V curves shifted down by increasing light'
+prerequisites:
+  - name: 'Diode'
+    href: '/components/diode/'
+learn:
+  - How light makes a current in a reverse biased junction
+  - The difference between photovoltaic and photoconductive mode
+  - How to work out photocurrent from responsivity and irradiance
+  - Why a load resistor saturates and how a transimpedance amplifier fixes it
+  - Where photodiodes are used in industrial sensing
+interview:
+  - q: 'What is the working principle of a photodiode?'
+    a: 'Photons with enough energy create electron hole pairs in and near the depletion region. The junction field sweeps them apart, so a current flows from cathode to anode inside the diode that is proportional to the light power.'
+  - q: 'What is the difference between photovoltaic and photoconductive mode?'
+    a: 'In photovoltaic mode the diode has no bias and is kept at 0 V, which gives almost zero dark current and low noise. In photoconductive mode it is reverse biased, which lowers the junction capacitance and makes it faster and more linear, at the cost of more dark current.'
+  - q: 'What is dark current?'
+    a: 'The small reverse current that flows with no light at all. It comes from thermally generated carriers and surface leakage, roughly doubles every 10 °C, and sets the lowest light level you can measure.'
+  - q: 'Why is a PIN photodiode faster than a PN photodiode?'
+    a: 'The wide intrinsic layer gives a wide depletion region, so the junction capacitance is smaller and most carriers are created inside the field, where they move by fast drift instead of slow diffusion.'
+  - q: 'Why use a transimpedance amplifier with a photodiode?'
+    a: 'The op amp holds the diode at a constant voltage, so the output is Iph × Rf with no saturation from the load resistor, and the diode capacitance no longer slows the response as much.'
+  - q: 'What is responsivity?'
+    a: 'The photocurrent per watt of optical power, in A/W. Silicon peaks at about 0.5 to 0.65 A/W in the near infrared.'
+faq:
+  - q: 'Is a photodiode forward or reverse biased?'
+    a: 'Reverse biased or unbiased. In forward bias the normal diode current swamps the photocurrent, so a photodiode is never used that way.'
+  - q: 'What is the difference between a photodiode and an LED?'
+    a: 'An LED turns current into light and a photodiode turns light into current. Both are junctions, and an LED can even work as a weak, colour selective photodiode.'
+  - q: 'What is the difference between a photodiode and a phototransistor?'
+    a: 'A phototransistor amplifies its own photocurrent by the transistor gain, so it gives more current but is slower, less linear and varies more from part to part.'
+  - q: 'Can a photodiode measure visible light?'
+    a: 'Yes. Silicon responds from about 400 to 1100 nm. For a lux meter, choose a part with a filter that matches the eye, or the reading will be dominated by infrared.'
+references:
+  - text: 'Vishay, BPW34, BPW34S Silicon PIN Photodiode datasheet'
+    url: 'https://www.vishay.com/docs/81521/bpw34.pdf'
+  - text: 'Wikipedia, Photodiode'
+    url: 'https://en.wikipedia.org/wiki/Photodiode'
+  - text: 'Texas Instruments, TIDU535: 1 MHz, Single Supply, Photodiode Amplifier Reference Design'
+    url: 'https://www.ti.com/lit/ug/tidu535/tidu535.pdf'
+  - text: 'Analog Devices, Design Note 399: Low Noise Amplifiers for Small and Large Area Photodiodes'
+    url: 'https://www.analog.com/media/en/reference-design-documentation/design-notes/dn399f.pdf'
+prev:
+  name: 'Light emitting diode'
+  href: '/components/light-emitting-diode/'
+next:
+  name: 'Op amp'
+  href: '/analog/op-amp/'
+---
+
+import DiodeSim from '../../../../components/sims/DiodeSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is a photodiode?
+
+A photodiode is a [diode](/components/diode/) built so that light can reach its junction. When light falls on it, it produces a current that rises in step with the light power. That makes it the most direct light sensor in electronics: no moving parts, no warm up, and a response that is linear over many decades.
+
+It is the reverse of a [light emitting diode](/components/light-emitting-diode/). An LED turns current into light; a photodiode turns light into current. You will find photodiodes in TV remote receivers, smoke detectors, barcode scanners, pulse oximeters and every fibre optic receiver.
+
+## How a photodiode works
+
+A photon with enough energy can knock an electron free in the silicon, leaving a hole behind. If this electron hole pair is created inside the depletion region, the built in electric field pushes the electron to the N side and the hole to the P side. That flow is the photocurrent, Iph.
+
+Inside the diode the photocurrent flows from cathode to anode, which is the reverse direction. So the photodiode equation is the normal diode equation with a light term subtracted:
+
+I = Is(e^(V/nVt) − 1) − Iph
+
+Photons need enough energy to free an electron. Silicon stops responding beyond about 1100 nm, so near infrared at 850 to 950 nm is ideal for it. InGaAs photodiodes cover about 900 to 1700 nm, which is why fibre links at 1310 and 1550 nm use them.
+
+### Responsivity and quantum efficiency
+
+Responsivity R tells you how much current you get per watt of light, so Iph = R × P. The [Wikipedia photodiode page](https://en.wikipedia.org/wiki/Photodiode) gives typical silicon values near 0.5 to 0.65 A/W. Quantum efficiency is the fraction of photons that produce an electron, η = R × 1240 / λ, with λ in nm.
+
+### Dark current and junction capacitance
+
+Even in total darkness a small reverse current flows. This dark current comes from thermally generated carriers and leakage, and it roughly doubles every 10 °C. It sets the weakest light you can detect.
+
+The junction also has capacitance, which together with the load resistance forms an RC low pass filter. That is what limits speed.
+
+<figure>
+  <img src="/images/figures/photodiode-iv-curves.webp" alt="Simulated I-V curves of a BPW34 photodiode in the dark and at 250 µW/cm², 500 µW/cm² and 1 mW/cm². Each extra step of light shifts the flat reverse part of the curve down by a fixed current. A dashed load line from −5 V through 10 kΩ meets the 1 mW/cm² curve at −4.53 V and −47 µA. The open circuit voltage at 1 mW/cm² is 350 mV." width="1440" height="792" loading="lazy" />
+  <figcaption>Figure 1. Light moves the whole I-V curve down. In reverse bias the current is flat and equals the photocurrent, so the diode acts as a current source set by the light.</figcaption>
+</figure>
+
+### PN, PIN and avalanche photodiodes
+
+A plain PN photodiode has a thin depletion region. Many photons are absorbed outside it, and those carriers drift in slowly by diffusion. A PIN photodiode puts a wide, lightly doped intrinsic layer between P and N. The depletion region becomes wide, capacitance drops, and most carriers are collected fast. The BPW34 is a PIN part.
+
+An avalanche photodiode (APD) runs close to breakdown, much like a [Zener diode](/components/zener-diode/) does. Each photo carrier gains enough energy to free more carriers, so one photon can give tens or hundreds of electrons. APDs need a high, temperature compensated bias and are used where light is very weak, such as long fibre links and laser rangefinders.
+
+## Photovoltaic vs photoconductive mode
+
+You can use a photodiode in two ways, and the choice decides noise, speed and linearity.
+
+**Photovoltaic mode** keeps the diode at 0 V. With no bias there is almost no dark current, so this mode suits precise low light work such as lux meters and lab instruments. Left open, the diode generates a voltage Voc that grows only with the log of the light, about 59 mV per decade at 25 °C. That is how a solar cell works.
+
+**Photoconductive mode** applies a reverse bias. The wider depletion region lowers the capacitance and the diode becomes faster. The current stays flat across a wide voltage range, so the output is linear. The cost is more dark current and more noise.
+
+| | Photovoltaic (zero bias) | Photoconductive (reverse bias) |
+|---|---|---|
+| Bias | 0 V | Reverse, typically 3 to 15 V |
+| Dark current | Near zero | Nanoamps, rises with bias and heat |
+| Speed | Slower, full junction capacitance | Faster, lower capacitance |
+| Linearity | Good with a TIA, log if left open | Good up to saturation |
+| Typical use | Lux meters, photometry | Encoders, data links, pulse detection |
+
+<figure>
+  <img src="/images/figures/photodiode-circuits.webp" alt="Two photodiode circuits. Left: a 5 V supply reverse biases the photodiode, and its photocurrent flows through a 10 kΩ resistor to ground, giving Vout = Iph × R. Right: a transimpedance amplifier, with the photodiode between the inverting input and ground, the non inverting input grounded and a feedback resistor Rf from output to inverting input, giving Vout = Iph × Rf." width="1760" height="752" loading="lazy" />
+  <figcaption>Figure 2. The two standard circuits. A load resistor is simple; a transimpedance amplifier holds the diode at a fixed voltage and gives a larger, faster and more linear output.</figcaption>
+</figure>
+
+### Load resistor or transimpedance amplifier
+
+The simplest circuit is the photodiode in series with a resistor. The voltage across R is Iph × R, as [Ohm's law](/basics/ohms-law/) says. A bigger R gives more signal, but it also slows the circuit and lets the diode run out of bias.
+
+A transimpedance amplifier (TIA) solves both problems. The op amp holds the diode at its own input voltage, so the output is simply Iph × Rf. The TI [1 MHz photodiode amplifier reference design](https://www.ti.com/lit/ug/tidu535/tidu535.pdf) shows how to choose Rf and the feedback capacitor for a stable response. You can size Rf and its capacitor with the [transimpedance amplifier calculator](https://zentacalculator.com/electronics/transimpedance-amplifier/).
+
+<Callout type="warning">
+A load resistor only works while Iph × R stays below the bias voltage. Beyond that the diode becomes forward biased, the output flattens at about the bias plus the open circuit voltage, and more light gives no more signal. Check the brightest light the sensor will see, not the typical level.
+</Callout>
+
+<figure>
+  <img src="/images/figures/photodiode-output-vs-light.webp" alt="Simulated output voltage across the load resistor against irradiance for a BPW34 at −5 V bias. With 10 kΩ the output rises linearly to 940 mV at 2 mW/cm². With 47 kΩ it rises to about 4.4 V. With 100 kΩ it rises steeply and then goes flat at 5.346 V just above 1 mW/cm², because the diode runs out of bias." width="1440" height="792" loading="lazy" />
+  <figcaption>Figure 3. A large load resistor gives more signal, but with 100 kΩ the output stops rising at 5.346 V. That is saturation.</figcaption>
+</figure>
+
+## Photodiode simulator
+
+The lab below models a Vishay BPW34 silicon PIN photodiode, the part many student projects use. Change the light Ee and watch the current and the output across R follow it. Raise R to 220 kΩ and the output stops at about 5.3 V, the saturation of Figure 3. Set Vs to 0 V to see photovoltaic mode, and read Voc and Isc in the readouts. Warm it to 75 °C and see Voc fall by about 2.6 mV per °C.
+
+<DiodeSim dev="pd" vs={-5} R={10000} ee={0.001} />
+
+<figure>
+  <img src="/images/figures/photodiode-voc-isc.webp" alt="Simulated open circuit voltage of a BPW34 against irradiance on a log scale from 10 µW/cm² to 10 mW/cm². Voc rises in a straight line from 232 mV to 409 mV, about 59 mV per decade, while the short circuit current at each decade is 470 nA, 4.7 µA, 47 µA and 470 µA." width="1440" height="792" loading="lazy" />
+  <figcaption>Figure 4. Short circuit current is ten times larger for ten times the light. Open circuit voltage only adds about 59 mV per decade, so measure current, not voltage.</figcaption>
+</figure>
+
+## Worked example
+
+A BPW34 has a sensitive area of 7.5 mm² and gives 47 µA at 1 mW/cm², according to the [Vishay BPW34 datasheet](https://www.vishay.com/docs/81521/bpw34.pdf). It is reverse biased at 5 V with a 10 kΩ load and lit at 0.5 mW/cm².
+
+<WorkedExample
+  given={[['Irradiance Ee', '0.5 mW/cm²'], ['Sensitive area A', '0.075 cm²'], ['Responsivity R (950 nm)', '0.6267 A/W'], ['Bias Vs', '−5 V'], ['Load resistor', '10 kΩ']]}
+  find={['Optical power and photocurrent', 'Output voltage across R', 'Largest R before saturation', 'Quantum efficiency']}
+  steps={[
+    { t: 'Optical power on the diode', math: ['P = E_e \\times A', 'P = 0.5 \\times 0.075 = 37.5\\,\\mu\\text{W}'] },
+    { t: 'Photocurrent', math: ['I_{ph} = R \\times P', 'I_{ph} = 0.6267 \\times 37.5\\,\\mu\\text{W}', 'I_{ph} = 23.50\\,\\mu\\text{A}'] },
+    { t: 'Output across the load', math: ['V_{out} = I_{ph} \\times R_L', 'V_{out} = 23.50\\,\\mu\\text{A} \\times 10\\,\\text{k}\\Omega', 'V_{out} = 235.0\\,\\text{mV}'] },
+    { t: 'Diode voltage', d: 'The rest of the bias stays across the diode.', math: ['V_d = -5 + 0.235 = -4.765\\,\\text{V}'] },
+    { t: 'Saturation limit', d: 'The output cannot exceed the bias voltage.', math: ['R_{max} \\approx 5 / 23.50\\,\\mu\\text{A}', 'R_{max} \\approx 212.8\\,\\text{k}\\Omega'] },
+    { t: 'Quantum efficiency', math: ['\\eta = R \\times 1240 / \\lambda', '\\eta = 0.6267 \\times 1240 / 950', '\\eta = 0.818'] },
+  ]}
+  answer={[['Optical power', '37.5 µW'], ['Photocurrent', '23.50 µA'], ['Output', '235.0 mV'], ['Diode voltage', '−4.765 V'], ['Largest R', 'about 212.8 kΩ'], ['Quantum efficiency', '81.8 %']]}
+  note="The simulator gives the same 23.50 µA and −4.765 V, plus about 1 nA of dark current."
+/>
+
+The speed limit follows from the capacitance. With about 70 pF at 0 V and 10 kΩ, the RC cutoff is 1 / (2π × 10 kΩ × 70 pF) = 227.4 kHz. The [electronics formula sheet](/tools/electronics-formulas/) has the RC cutoff formula, and the [RC circuit](/basics/rc-circuit/) article explains the time constant behind it.
+
+## Testing a photodiode on the bench
+
+A multimeter on the diode range shows a normal forward drop of about 0.4 to 0.7 V one way and an open circuit the other way. Then switch to the microamp range, connect the meter straight across the diode and point it at a lamp. The meter now reads the short circuit current, and it should rise and fall with the light. On the millivolt range the same diode shows its open circuit voltage, a few hundred millivolts in room light.
+
+## Quick check
+
+<QuickCheck q="A photodiode with 50 µA of photocurrent is reverse biased at 5 V through 220 kΩ. What output do you expect?" options={['11 V across the resistor', 'About 5.3 V, because the output saturates', '0 V', '50 mV']} answer={1} explain="50 µA × 220 kΩ would be 11 V, but the output cannot exceed the 5 V bias plus the diode's open circuit voltage. The diode becomes forward biased and the output flattens near 5.3 V." />
+
+## Applications in industrial sensing
+
+- **Photoelectric sensors.** Through beam, retro reflective and diffuse sensors on conveyors use a pulsed infrared LED and a photodiode receiver to detect objects.
+- **Smoke detectors.** In an optical chamber, smoke scatters an LED beam onto a photodiode that normally sees no light.
+- **Optical encoders.** A slotted disc between an LED and photodiodes gives the position and speed of motors and valves.
+- **Flame detectors.** Burner management systems watch the flame with UV or infrared photodiodes and trip the fuel valve if it goes out.
+- **Lux meters and light control.** Photovoltaic mode with a TIA gives a linear reading over several decades of light.
+- **Fibre receivers.** InGaAs PIN and avalanche photodiodes recover data at gigabit rates. An avalanche photodiode adds internal gain from a high reverse bias.
+
+For very large area diodes and low noise, Analog Devices [Design Note 399](https://www.analog.com/media/en/reference-design-documentation/design-notes/dn399f.pdf) compares amplifier choices.
+
+## Design steps
+
+<Steps items={[
+  'Choose the material from the wavelength: silicon up to 1100 nm, InGaAs from 900 to 1700 nm.',
+  'Find the lowest and highest optical power and convert to current with Iph = R × P.',
+  'Pick the mode: photovoltaic for low light and precision, photoconductive for speed.',
+  'Size the load resistor or Rf so the brightest light gives a full scale output without saturating.',
+  'Check the bandwidth from the junction capacitance and the resistance, and add a feedback capacitor to a TIA.',
+  'Shield the input, keep the node short and check the dark current at the highest temperature.',
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Connecting the photodiode forward biased like an LED.', fix: 'The cathode goes to the positive side, or to the op amp input in a TIA.' },
+  { m: 'Measuring the open circuit voltage as a light reading.', fix: 'Voc is logarithmic. Measure the current for a linear reading.' },
+  { m: 'Using a large load resistor for more signal.', fix: 'Check Iph × R against the bias, or use a transimpedance amplifier.' },
+  { m: 'Ignoring dark current at high temperature.', fix: 'Read the dark current curve at the hottest operating point; it doubles about every 10 °C.' },
+  { m: 'Leaving a TIA without a feedback capacitor.', fix: 'The diode capacitance can make it oscillate. Add Cf across Rf.' },
+]} />
