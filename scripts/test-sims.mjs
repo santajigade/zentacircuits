@@ -398,3 +398,89 @@ console.log('\nSimulator tests: all passed.');
   console.log(`${bad ? 'FAIL' : 'PASS'}  Boolean engine: ${ref.length} parser cases, ${nf} random functions, ${nm} minimality checks, ${nk} K map groups`);
   if (bad) { console.error('Boolean engine tests failed.'); process.exit(1); }
 }
+// Electronics formula sheet (/tools/electronics-formulas/): standard values, worked examples, round trips, edge cases.
+import * as EF from '../src/sim/electronics-formulas.js';
+import { readFileSync as efRead } from 'node:fs';
+{
+  let bad = 0, n = 0;
+  const near = (a, b, tol, msg) => { n++; const ok = Number.isFinite(a) && Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)); if (!ok) { bad++; console.error(`  FAIL ${msg}: got ${a}, want ${b}`); } };
+  const is = (c, msg) => { n++; if (!c) { bad++; console.error(`  FAIL ${msg}`); } };
+  // Standard values from textbooks.
+  near(EF.ohmV(2e-3, 4.7e3), 9.4, 1e-12, 'Ohm 2 mA through 4.7 kΩ');
+  near(EF.parallel(1e3, 1e3), 500, 1e-12, 'two 1 kΩ in parallel');
+  near(EF.parallel(10e3, 10e3, 10e3), 10e3 / 3, 1e-12, 'three 10 kΩ in parallel');
+  near(EF.xc(50, 100e-6), 31.830988618, 1e-9, 'XC of 100 µF at 50 Hz');
+  near(EF.xl(1e3, 10e-3), 62.831853072, 1e-9, 'XL of 10 mH at 1 kHz');
+  near(EF.f0(10e-3, 100e-9), 5032.921210449, 1e-9, 'f0 of 10 mH and 100 nF');
+  near(EF.fc(1e3, 159.155e-9), 1000.0, 1e-5, 'fc 1 kΩ, 159.155 nF is 1 kHz');
+  near(EF.rcCharge(1, 1, 1), 0.6321205588, 1e-9, '63.2 % at one time constant');
+  near(EF.rcCharge(1, 5, 1), 0.9932620530, 1e-9, '99.3 % at five time constants');
+  near(EF.db(Math.SQRT1_2), -3.0103, 1e-4, '0.707 is −3 dB');
+  near(EF.rms(325.27), 230.0, 1e-3, '325 V peak is 230 V rms');
+  near(EF.hwDC(10), 3.18309886, 1e-8, 'half wave Vdc = Vm/π');
+  near(EF.fwDC(10), 6.36619772, 1e-8, 'full wave Vdc = 2Vm/π');
+  near(EF.VT300, 0.025852, 1e-4, 'thermal voltage at 300 K');
+  near(EF.alphaOf(99), 0.99, 1e-12, 'alpha for beta 99');
+  near(EF.ledR(5, 2, 20e-3), 150, 1e-12, 'LED resistor 5 V, 2 V, 20 mA');
+  near(EF.zenerRs(12, 5.1, 5e-3, 20e-3), 276, 1e-12, 'Zener series resistor');
+  near(EF.nonInvGain(9e3, 1e3), 10, 1e-12, 'non inverting gain 10');
+  near(EF.invGain(47e3, 4.7e3), -10, 1e-12, 'inverting gain −10');
+  near(EF.summing(10e3, [[1, 10e3], [2, 10e3]]), -3, 1e-12, 'summing 1 V and 2 V');
+  near(EF.ne555(1e3, 10e3, 10e-9).f, 6857.142857, 1e-8, '555 astable 1 kΩ, 10 kΩ, 10 nF');
+  near(EF.adcLsb(5, 10), 4.8828125e-3, 1e-12, '10 bit ADC with 5 V reference');
+  near(EF.boostVout(12, 0.5), 24, 1e-12, 'boost D = 0.5 doubles');
+  near(EF.buckBoostVout(12, 0.5), -12, 1e-12, 'buck boost D = 0.5 inverts');
+  near(EF.lm317(240, 720, 0), 5, 1e-12, 'LM317 240 Ω and 720 Ω give 5 V');
+  // Worked examples on the page.
+  const ex = EF.examples();
+  near(ex.div.Vout, 3.836734694, 1e-9, 'example divider Vout');
+  near(ex.div.I, 0.816326531e-3, 1e-9, 'example divider current');
+  near(ex.div.P1, 6.663890046e-3, 1e-9, 'example R1 power');
+  near(ex.rc.fc, 1591.549431, 1e-9, 'example RC cutoff');
+  near(ex.rc.v1, 3.160602794, 1e-9, 'example RC at one τ');
+  near(ex.bk.Dideal, 0.416666667, 1e-9, 'example buck D ideal');
+  near(ex.bk.Deta, 0.462962963, 1e-9, 'example buck D with η');
+  near(ex.bk.ripple, 0.583333333, 1e-9, 'example buck ripple');
+  // Random round trips.
+  let seed = 4242; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  for (let k = 0; k < 400; k++) {
+    const R1 = 10 ** (1 + 5 * rnd()), R2 = 10 ** (1 + 5 * rnd()), Vin = 1 + 47 * rnd();
+    const Vout = EF.divider(Vin, R1, R2);
+    near(EF.dividerR1(Vin, Vout, R2), R1, 1e-9, 'divider inverse');
+    near(EF.currentDivider(1, R1, R2) + EF.currentDivider(1, R2, R1), 1, 1e-12, 'current divider sums to total');
+    near(EF.parallel(R1, R2), (R1 * R2) / (R1 + R2), 1e-12, 'product over sum');
+    is(EF.parallel(R1, R2) < Math.min(R1, R2) && EF.series(R1, R2) > Math.max(R1, R2), 'parallel below smallest, series above largest');
+    const L = 10 ** (-6 + 4 * rnd()), C = 10 ** (-12 + 8 * rnd()), f = EF.f0(L, C);
+    near(EF.xl(f, L), EF.xc(f, C), 1e-9, 'XL = XC at f0');
+    near(EF.zSeries(R1, EF.xl(f, L), EF.xc(f, C)), R1, 1e-6, 'Z = R at resonance');
+    const beta = 20 + 500 * rnd();
+    near(EF.betaOf(EF.alphaOf(beta)), beta, 1e-9, 'alpha beta round trip');
+    const D = 0.05 + 0.9 * rnd();
+    near(EF.boostD(Vin, EF.boostVout(Vin, D)), D, 1e-9, 'boost duty round trip');
+    near(EF.buckD(Vin, D * Vin), D, 1e-12, 'buck duty round trip');
+  }
+  // Edge cases: zero, negative and invalid input give NaN or Infinity, never a wrong finite number.
+  is(Number.isNaN(EF.parallel(0, 1e3)) && Number.isNaN(EF.parallel(-1, 1e3)), 'parallel with zero or negative is invalid');
+  is(EF.xc(0, 1e-6) === Infinity, 'XC at DC is infinite');
+  is(Number.isNaN(EF.dividerR1(5, 6, 1e3)) && Number.isNaN(EF.dividerR1(5, 0, 1e3)), 'divider inverse out of range');
+  is(Number.isNaN(EF.ledR(3, 3.2, 0.02)) && Number.isNaN(EF.zenerRs(4, 5.1, 5e-3, 1e-3)), 'supply below forward or Zener voltage');
+  is(EF.boostVout(12, 1) === Infinity && EF.db(0) === -Infinity, 'boost at D = 1 and dB of zero');
+  is(Number.isNaN(EF.f0(0, 1e-6)) && Number.isNaN(EF.fc(1e3, 0)), 'zero L or C');
+  // Data: every formula has a unique id, KaTeX source, a search hit and only known calculator paths.
+  const zc = new Set(efRead('docs/zentacalculator-urls.txt', 'utf8').split(/\s+/));
+  const ids = new Set();
+  for (const u of EF.UNITS) for (const f of u.formulas) {
+    is(!ids.has(f.id), `duplicate id ${f.id}`); ids.add(f.id);
+    is(f.tex && f.name && f.where, `formula ${f.id} complete`);
+    is(!/[–—]/.test(f.name + f.where + (f.tags || '')), `formula ${f.id} has no dash`);
+    if (f.calc) is(zc.has(EF.calcUrl(f)), `calculator URL for ${f.id} is in docs/zentacalculator-urls.txt`);
+    is(EF.search(f.name).some((h) => h.id === f.id), `search finds ${f.id}`);
+  }
+  is(EF.search('zzqx').length === 0 && EF.search('').length === EF.count(), 'empty and nonsense search');
+  const h = EF.parseHash('#' + EF.makeHash({ unit: 'ac', q: 'cut off', f: 'fc' }));
+  is(h.unit === 'ac' && h.q === 'cut off' && h.f === 'fc' && EF.parseHash('#u=bogus').unit === 'all', 'hash round trip');
+  const cc = EF.chargeCurve(101);
+  is(cc.length === 101 && cc.every(([, v], i) => v >= 0 && v < 1 && (i === 0 || v > cc[i - 1][1])), 'charge curve monotonic and bounded');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  electronics-formulas: ${EF.count()} formulas in ${EF.UNITS.length} units, ${n} checks (standard values, worked examples, 400 random round trips, edge cases)`);
+  if (bad) { console.error('Electronics formulas tests failed.'); process.exit(1); }
+}

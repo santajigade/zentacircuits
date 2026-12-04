@@ -1,0 +1,76 @@
+---
+// Reusable download card for every download page: file name, format, size and page count read from the real file
+// in public/downloads/ at build time, a big Download button and a "Print this page" button.
+// The page wraps its printable content in an element with the data-print attribute (see scripts/make-pdf.py).
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+interface Props { file: string; title: string; format?: 'PDF' | 'DOCX'; note?: string }
+const { file, title, format = 'PDF', note } = Astro.props;
+const path = join(process.cwd(), 'public', file);
+let size = '', pages = 0;
+if (existsSync(path)) {
+  const b = statSync(path).size;
+  size = b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`;
+  if (format === 'PDF') pages = (readFileSync(path, 'latin1').match(/\/Type\s*\/Page(?![s\w])/g) || []).length;
+}
+const name = file.split('/').pop();
+const facts = [format, size, pages ? `${pages} page${pages === 1 ? '' : 's'}` : '', 'Free, no signup'].filter(Boolean);
+---
+<section class="dlc" data-pagefind-ignore aria-label={`Download ${title}`}>
+  <div class="dlc-ic" aria-hidden="true">
+    <svg width="34" height="40" viewBox="0 0 34 40"><path d="M3 3h19l9 9v25H3z" fill="#fff" stroke="#BE123C" stroke-width="2.4" stroke-linejoin="round"/><path d="M22 3v9h9" fill="none" stroke="#BE123C" stroke-width="2.4" stroke-linejoin="round"/><text x="17" y="30" text-anchor="middle" font-family="Open Sans, sans-serif" font-size="8.5" font-weight="700" fill="#BE123C">{format}</text></svg>
+  </div>
+  <div class="dlc-txt">
+    <b>{title}</b>
+    <span class="dlc-file">{name}</span>
+    <span class="dlc-facts">{facts.join(' · ')}</span>
+    {note && <span class="dlc-note">{note}</span>}
+  </div>
+  <div class="dlc-btns">
+    <a class="dlc-go" href={file} download={name}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+      Download {format}
+    </a>
+    <button type="button" class="dlc-pr" data-dlc-print>Print this page</button>
+  </div>
+</section>
+<script>
+  // Print a clean copy of the printable content only, so the rest of the page adds no blank pages.
+  document.querySelectorAll<HTMLButtonElement>('[data-dlc-print]').forEach((b) => b.addEventListener('click', () => {
+    const src = document.querySelector('[data-print]');
+    if (!src) { window.print(); return; }
+    const copy = src.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll('[hidden]').forEach((el) => el.removeAttribute('hidden'));
+    copy.classList.add('dlc-only'); copy.removeAttribute('data-print');
+    document.body.appendChild(copy); document.documentElement.classList.add('dlc-printing');
+    const done = () => { copy.remove(); document.documentElement.classList.remove('dlc-printing'); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    window.print();
+  }));
+</script>
+<style>
+  .dlc { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; background: linear-gradient(90deg, #fff1f3, #fff7ed); border: 1px solid #fecdd3; border-radius: 16px; padding: 16px 18px; margin: 6px 0 18px; }
+  .dlc-ic { flex: none; width: 52px; height: 52px; border-radius: 12px; background: #fff; display: flex; align-items: center; justify-content: center; border: 1px solid #fecdd3; }
+  .dlc-txt { flex: 1 1 240px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .dlc-txt b { font-size: 18px; color: var(--ink); }
+  .dlc-file { font: 500 14px var(--mono); color: var(--muted); word-break: break-all; }
+  .dlc-facts { font-size: 14px; color: var(--faint); }
+  .dlc-note { font-size: 14px; color: var(--muted); }
+  .dlc-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .dlc-go { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 22px; border-radius: 12px; background: var(--red); color: #fff !important; font: 700 16px var(--sans); text-decoration: none !important; }
+  .dlc-go:hover { background: var(--red-dark); }
+  .dlc-pr { min-height: 48px; padding: 0 16px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; color: var(--ink); font: 600 15px var(--sans); cursor: pointer; }
+  .dlc-pr:hover { border-color: var(--red); }
+  @media (max-width: 560px) { .dlc-btns, .dlc-go, .dlc-pr { width: 100%; justify-content: center; } }
+  /* Printing from the browser keeps only the printable content, as the PDF does. */
+  @media print {
+    :global(body *) { visibility: hidden !important; }
+    :global([data-print]), :global([data-print] *) { visibility: visible !important; }
+    :global([data-print]) { position: absolute; left: 0; top: 0; width: 100%; margin: 0 !important; }
+    :global(header), :global(footer) { display: none !important; }
+    :global(html.dlc-printing body > *:not(.dlc-only)) { display: none !important; }
+    :global(html.dlc-printing .dlc-only), :global(html.dlc-printing .dlc-only *) { visibility: visible !important; }
+  }
+  :global(.dlc-only) { display: none; }
+  @media print { :global(html.dlc-printing .dlc-only) { display: block; } }
+</style>

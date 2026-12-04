@@ -1,0 +1,104 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import DownloadCard from '../components/tools/DownloadCard.astro';
+import FormulaSheetTool from '../components/tools/FormulaSheetTool.astro';
+import { examples, count } from '../sim/electronics-formulas.js';
+import { fmtSI } from '../sim/format.js';
+const ex = examples();
+const n = count();
+const v = (x: number, u: string) => fmtSI(x, u);
+const faq = [
+  { q: 'Is the PDF really free to share?', a: 'Yes. Print it, put it on a class notice board or send it to your study group. Please keep the ZentaCircuits line at the bottom of each page so others can find the updated version.' },
+  { q: 'Which formulas should I learn first?', a: "Start with Ohm's law, the power formula, series and parallel resistance and the voltage divider. Almost every other formula on the sheet is built from these four." },
+  { q: 'Are these formulas exact?', a: 'Most assume ideal parts: zero diode drop, an ideal op amp, a lossless converter. The notes under each formula say when that matters, and the buck and boost entries include an efficiency term for real designs.' },
+  { q: 'Why does my answer differ from the calculator by a few percent?', a: 'Usually rounding or a different assumption. For example, 1.44 in the 555 formula is itself a rounded value of 1 / ln 2. Use standard resistor values and the difference becomes small next to part tolerance.' },
+];
+---
+<ToolLayout
+  slug="electronics-formulas"
+  title="Electronics Formulas Sheet: Free PDF by Unit | ZentaCircuits"
+  description="Electronics formulas from Ohm's law to buck converters, grouped by unit, searchable, with worked examples, calculator links and a free printable PDF sheet."
+  h1="Electronics Formulas"
+  lead={`${n} essential electronics formulas in seven units, typeset and searchable, with a free PDF to print and keep on your bench.`}
+  updated="2026-12-04"
+  faq={faq}
+>
+  <Fragment slot="tool">
+    <DownloadCard file="/downloads/electronics-formulas.pdf" title="Electronics formula sheet" note="Seven units, A4, prints in black and red." />
+    <FormulaSheetTool />
+  </Fragment>
+
+  <h2>How to use this sheet</h2>
+  <ol class="g-steps">
+    <li><b>Search or pick a unit.</b> Type a word such as cutoff, zener or buck. The sheet narrows to matching formulas as you type.</li>
+    <li><b>Read the note under each formula.</b> It names the units and the assumption behind the result, which is where most exam marks are lost.</li>
+    <li><b>Open the calculator or lesson.</b> Each card links to a calculator for quick numbers, or to a lesson with a live simulator.</li>
+    <li><b>Share or print.</b> Copy a link to one formula or a filtered view, or download the PDF for revision.</li>
+  </ol>
+
+  <h2>What each unit covers</h2>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h">DC circuits</b><p>Ohm's law, power, series and parallel, dividers and Kirchhoff's two laws.</p></div>
+    <div class="g-card c-blue"><b class="h">AC and transients</b><p>Reactance, impedance, resonance, time constants, filters and decibels.</p></div>
+    <div class="g-card c-amber"><b class="h">Diodes and rectifiers</b><p>The diode equation, rectifier outputs, ripple, PIV, Zener and LED resistors.</p></div>
+    <div class="g-card c-green"><b class="h">Transistors</b><p>BJT current relations, the load line, base resistor sizing and small signal gain.</p></div>
+    <div class="g-card c-violet"><b class="h">Op amps</b><p>Inverting, non inverting, summing, difference, integrator and bandwidth.</p></div>
+    <div class="g-card c-slate"><b class="h">Digital and power</b><p>Boolean laws, ADC steps, the 555 timer, converter duty cycles and regulator heat.</p></div>
+  </div>
+
+  <h2>Worked examples</h2>
+  <p>Three problems that use several formulas from the sheet together. Each number below is computed by the same code that drives the sheet, and the tests check them on every build.</p>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">Voltage divider</button><button type="button" role="tab">RC filter</button><button type="button" role="tab">Buck converter</button></div>
+    <div class="g-panel" role="tabpanel">
+      <p>A 12 V supply feeds R1 = 10 kΩ in series with R2 = 4.7 kΩ. Find the output across R2, the current and the power in R1.</p>
+      <p class="g-math">Vout = 12 × 4.7k / 14.7k = {v(ex.div.Vout, 'V')}</p>
+      <p class="g-math">I = 12 / 14.7k = {v(ex.div.I, 'A')}</p>
+      <p class="g-math">P(R1) = I² × 10k = {v(ex.div.P1, 'W')}</p>
+      <p>A quarter watt resistor runs cool here. Try the same values in the <a href="/basics/voltage-divider/">voltage divider lesson</a> and watch the output drop when you add a load.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>An RC low pass filter uses R = 10 kΩ and C = 10 nF. Find the time constant, the cutoff and the capacitor voltage one τ after a 5 V step.</p>
+      <p class="g-math">τ = RC = {v(ex.rc.tau, 's')}</p>
+      <p class="g-math">fc = 1 / (2πRC) = {v(ex.rc.fc, 'Hz')}</p>
+      <p class="g-math">vC(τ) = 5 × (1 − e⁻¹) = {v(ex.rc.v1, 'V')}</p>
+      <p>The output settles within 1 % after 5τ, which is {v(ex.rc.t5, 's')}. The <a href="/analog/low-pass-filter/">low pass filter lesson</a> plots the full Bode curve for these values.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>A buck converter steps 12 V down to 5 V at 500 kHz with a 10 µH inductor. Find the ideal duty cycle, the duty cycle at 90 % efficiency and the inductor ripple.</p>
+      <p class="g-math">D = 5 / 12 = {ex.bk.Dideal.toFixed(4)}</p>
+      <p class="g-math">D(η = 0.9) = 5 / (12 × 0.9) = {ex.bk.Deta.toFixed(4)}</p>
+      <p class="g-math">ΔIL = (12 − 5) × D / (fs L) = {v(ex.bk.ripple, 'A')}</p>
+      <p>The controller loop adds the extra duty for losses on its own. Compare the ripple with the scope in the <a href="/power-electronics/buck-converter/">buck converter lab</a>.</p>
+    </div>
+  </div>
+  <div class="g-try"><span>Load the formulas for each example into the sheet above.</span><a class="g-trybtn" data-try href="#q=divider">Divider ↑</a><a class="g-trybtn" data-try href="#u=ac&q=cutoff">RC cutoff ↑</a><a class="g-trybtn" data-try href="#u=power&q=buck">Buck ↑</a></div>
+
+  <h2>Search tips</h2>
+  <div class="g-ops">
+    <div class="g-op"><b>By name</b><code>ohm</code><code>zener</code><code>555</code></div>
+    <div class="g-op"><b>By idea</b><code>cutoff</code><code>ripple</code><code>saturation</code></div>
+    <div class="g-op"><b>By part</b><code>led</code><code>lm317</code><code>adc</code></div>
+    <div class="g-op"><b>Combine</b><code>buck ripple</code><code>de morgan</code></div>
+  </div>
+
+  <h2>Where the formulas come from</h2>
+  <div class="g-cards">
+    <div class="g-card c-blue"><b class="h">Circuit basics</b><p>The DC rules follow <a href="https://openstax.org/books/university-physics-volume-2/pages/10-2-resistors-in-series-and-parallel">OpenStax University Physics, resistors in series and parallel</a>, a free peer reviewed textbook.</p></div>
+    <div class="g-card c-violet"><b class="h">Op amps</b><p>The ideal gain equations match Texas Instruments' note <a href="https://ti.com/lit/pdf/SLAA068">Understanding Basic Analog: Ideal Op Amps</a>.</p></div>
+    <div class="g-card c-amber"><b class="h">Converters</b><p>The duty cycle with efficiency and the ripple formula come from TI's <a href="https://ti.com/lit/pdf/SLVA477">Basic Calculation of a Buck Converter's Power Stage</a>.</p></div>
+  </div>
+
+  <h2>Mistakes that cost marks</h2>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h">Mixed prefixes</b><p>Put kΩ, µF and mH into base units before you divide. Most wrong answers are off by a power of ten.</p></div>
+    <div class="g-card c-red"><b class="h">Peak or RMS</b><p>Mains is quoted in RMS. Rectifier formulas use the peak Vm, which is RMS × √2.</p></div>
+    <div class="g-card c-red"><b class="h">Loaded dividers</b><p>The divider formula holds only with no load. A load in parallel with R2 pulls the output down.</p></div>
+  </div>
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>Two 1 kΩ resistors in parallel feed from 10 V through a third 1 kΩ in series. What is the current from the supply?</p>
+    <details><summary>Show answer</summary><p>The pair is 500 Ω, so the total is 1.5 kΩ and I = 10 / 1.5k = 6.667 mA. Check it by building the circuit in the <a href="/basics/series-and-parallel-circuits/">series and parallel lab</a>.</p></details>
+  </div>
+  <p>For digital work the sheet lists the Boolean laws, but you can check any simplification step by step in the <a href="/tools/boolean-algebra-calculator/">Boolean algebra calculator</a>.</p>
+</ToolLayout>

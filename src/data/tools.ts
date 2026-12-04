@@ -23,6 +23,9 @@ export const TOOLS: Tool[] = [
   { slug: 'k-map-calculator', name: 'K Map Calculator', short: 'K map calculator', sub: '2 to 5 variables', group: 'solvers', live: '2026-12-03T06:00:00+05:30',
     blurb: 'Click cells or paste minterms for 2 to 5 variables and see every group drawn on the Karnaugh map.',
     icon: 'M4 4h16v16H4zM12 4v16M4 12h16' },
+  { slug: 'electronics-formulas', name: 'Electronics Formula Sheet', short: 'Electronics formula sheet', sub: 'Basics to power electronics', group: 'downloads', live: '2026-12-04T00:00:00+05:30', fmt: 'PDF',
+    blurb: 'Over 60 formulas in seven units, searchable and typeset, with worked examples, calculator links and a free PDF.',
+    icon: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h6M9 16h4' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live

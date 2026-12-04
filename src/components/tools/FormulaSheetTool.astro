@@ -1,0 +1,163 @@
+---
+// Electronics formula sheet: a dark finder bar (search, unit filter, share link) over the light printable sheet.
+// Formulas come from src/sim/electronics-formulas.js and are typeset with KaTeX at build time.
+import '../../styles/tool.css';
+import 'katex/dist/katex.min.css';
+import katex from 'katex';
+import { UNITS, calcUrl, count, chargeCurve } from '../../sim/electronics-formulas.js';
+const tex = (s: string) => katex.renderToString(s, { displayMode: false, throwOnError: true, output: 'html' });
+const total = count();
+// RC charging figure (points from the engine).
+const W = 300, H = 170, L = 34, R = 288, T = 14, B = 138;
+const X = (t: number) => L + (t / 5) * (R - L), Y = (v: number) => B - v * (B - T);
+const curve = chargeCurve(101).map(([t, v], i) => `${i ? 'L' : 'M'}${X(t).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
+const marks = [1, 2, 3, 4, 5].map((k) => ({ k, x: X(k), y: Y(1 - Math.exp(-k)), p: (100 * (1 - Math.exp(-k))).toFixed(1) }));
+---
+<section class="tool" data-ef-tool data-pagefind-ignore aria-label="Electronics formula finder">
+  <div class="t-top"><div><p class="t-kick">Free download</p><p class="t-ttl">Formula finder</p></div><span class="pill" data-ef-badge>{total} formulas</span></div>
+  <label class="grp" for="ef-q">Search the sheet</label>
+  <div class="inrow">
+    <input id="ef-q" class="inp sm" data-ef-q type="search" placeholder="Try cutoff, zener, buck, de morgan" autocomplete="off" spellcheck="false" />
+  </div>
+  <div class="seg" style="margin-top:10px" data-ef-units>
+    <button type="button" class="tb on" data-u="all">All units</button>
+    {UNITS.map((u) => <button type="button" class="tb" data-u={u.id}>{u.name}</button>)}
+  </div>
+  <p class="meta" data-ef-count aria-live="polite"></p>
+  <div class="btns">
+    <button type="button" class="tb" data-ef-share>Copy link to this view</button>
+    <a class="tb" href="/downloads/electronics-formulas.pdf" download>Download PDF</a>
+    <button type="button" class="tb" data-ef-clear>Show everything</button>
+  </div>
+  <p class="note">Search matches names, symbols and keywords. A link copied from a formula card opens the sheet with that formula highlighted.</p>
+</section>
+
+<div class="efs" data-print>
+  <div class="efs-head">
+    <p class="efs-brand">ZentaCircuits · Electronics formula sheet</p>
+    <p class="efs-sub">{total} formulas in {UNITS.length} units. Ideal components unless a note says otherwise. SI units throughout.</p>
+  </div>
+  {UNITS.map((u, i) => (
+    <section class="efs-unit" data-unit={u.id} id={`unit-${u.id}`}>
+      <h2 class="efs-h"><span>{i + 1}</span>{u.name}</h2>
+      <p class="efs-blurb">{u.blurb}</p>
+      <div class="efs-grid">
+        {u.formulas.map((f) => (
+          <article class="efs-f" id={`f-${f.id}`} data-f={f.id}>
+            <b class="efs-n">{f.name}</b>
+            <div class="efs-m" set:html={tex(f.tex)} />
+            <p class="efs-w">{f.where}</p>
+            <p class="efs-l">
+              {f.calc && <a href={calcUrl(f)} rel="noopener">Calculator</a>}
+              {f.learn && <a href={f.learn}>{f.learn.startsWith('/tools/') ? 'Tool' : 'Lesson'}</a>}
+              <button type="button" data-ef-link={f.id}>Copy link</button>
+            </p>
+          </article>
+        ))}
+      </div>
+      {u.id === 'ac' && (
+        <figure class="efs-fig">
+          <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="RC charging curve: 63.2 percent at one time constant, 99.3 percent at five">
+            <rect width={W} height={H} fill="#fff" />
+            {[0, 0.25, 0.5, 0.75, 1].map((v) => <path d={`M${L} ${Y(v)}H${R}`} stroke="#E2E8F0" />)}
+            <path d={`M${L} ${T - 4}V${B}H${R + 4}`} stroke="#0F172A" stroke-width="1.5" fill="none" />
+            <path d={curve} stroke="#BE123C" stroke-width="2.5" fill="none" />
+            {marks.map((m) => <g><circle cx={m.x} cy={m.y} r="3.5" fill="#BE123C" /><text x={m.x} y={B + 14} text-anchor="middle" font-size="10" fill="#475569">{m.k}τ</text><text x={m.k < 5 ? m.x + 5 : m.x - 5} y={m.k < 5 ? m.y + 14 : m.y - 7} text-anchor={m.k < 5 ? 'start' : 'end'} font-size="9.5" fill="#0F172A">{m.p}%</text></g>)}
+            <text x={L - 6} y={Y(1) + 4} text-anchor="end" font-size="10" fill="#475569">Vs</text>
+            <text x={L - 6} y={B + 4} text-anchor="end" font-size="10" fill="#475569">0</text>
+            <text x={L + 6} y={T + 6} font-size="10.5" fill="#0F172A" font-weight="600">vC(t) while charging</text>
+            <text x={(L + R) / 2} y={H - 6} text-anchor="middle" font-size="10" fill="#475569">time in time constants</text>
+          </svg>
+          <figcaption>Capacitor voltage after 1 to 5 time constants, computed from vC = Vs(1 − e^(−t/τ)).</figcaption>
+        </figure>
+      )}
+    </section>
+  ))}
+  <p class="efs-empty" data-ef-empty hidden>No formula matches that search. Try a shorter word.</p>
+  <p class="efs-foot">ZentaCircuits.com · Free to print and share</p>
+</div>
+
+<script>
+  import { search, parseHash, makeHash } from '../../sim/electronics-formulas.js';
+  document.querySelectorAll<HTMLElement>('[data-ef-tool]').forEach((root) => {
+    const sheet = root.nextElementSibling as HTMLElement;
+    const q = root.querySelector<HTMLInputElement>('[data-ef-q]')!, cnt = root.querySelector<HTMLElement>('[data-ef-count]')!;
+    const ubtns = [...root.querySelectorAll<HTMLButtonElement>('[data-u]')];
+    const cards = [...sheet.querySelectorAll<HTMLElement>('[data-f]')], units = [...sheet.querySelectorAll<HTMLElement>('[data-unit]')];
+    const empty = sheet.querySelector<HTMLElement>('[data-ef-empty]')!;
+    let state = parseHash(location.hash);
+
+    function apply(scroll = false) {
+      q.value = state.q;
+      ubtns.forEach((b) => b.classList.toggle('on', b.dataset.u === state.unit));
+      const hits = new Set(search(state.q, state.unit).map((h) => h.id));
+      cards.forEach((c) => { c.hidden = !hits.has(c.dataset.f!); c.classList.toggle('hl', c.dataset.f === state.f); });
+      units.forEach((u) => (u.hidden = !u.querySelector('[data-f]:not([hidden])')));
+      empty.hidden = hits.size > 0;
+      const shown = units.filter((u) => !u.hidden).length;
+      cnt.textContent = hits.size ? `Showing ${hits.size} formula${hits.size === 1 ? '' : 's'} in ${shown} unit${shown === 1 ? '' : 's'}` : 'No matches';
+      if (scroll && state.f) sheet.querySelector(`#f-${CSS.escape(state.f)}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    function save() {
+      const h = makeHash(state);
+      history.replaceState(null, '', h ? '#' + h : location.pathname + location.search);
+    }
+    q.addEventListener('input', () => { state = { ...state, q: q.value.slice(0, 60), f: '' }; apply(); save(); });
+    ubtns.forEach((b) => b.addEventListener('click', () => { state = { ...state, unit: b.dataset.u!, f: '' }; apply(); save(); }));
+    root.querySelector('[data-ef-clear]')!.addEventListener('click', () => { state = { unit: 'all', q: '', f: '' }; apply(); save(); });
+    const copy = async (text: string, btn: HTMLElement) => {
+      const old = btn.textContent;
+      try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; } catch { btn.textContent = 'Copy failed'; }
+      setTimeout(() => (btn.textContent = old), 1400);
+    };
+    root.querySelector<HTMLButtonElement>('[data-ef-share]')!.addEventListener('click', (e) => {
+      const h = makeHash(state);
+      copy(location.origin + location.pathname + (h ? '#' + h : ''), e.currentTarget as HTMLElement);
+    });
+    sheet.querySelectorAll<HTMLButtonElement>('[data-ef-link]').forEach((b) => b.addEventListener('click', () => {
+      copy(location.origin + location.pathname + '#' + makeHash({ f: b.dataset.efLink }), b);
+    }));
+    window.addEventListener('hashchange', () => { state = parseHash(location.hash); apply(true); });
+    apply(true);
+  });
+</script>
+
+<style>
+  .efs { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin: 0 0 30px; color: var(--ink); }
+  .efs-head { border-bottom: 2px solid var(--red); padding-bottom: 10px; margin-bottom: 8px; }
+  .efs-brand { margin: 0; font: 700 18px var(--sans); color: var(--red-dark); }
+  .efs-sub { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+  .efs-unit { margin-top: 18px; }
+  .efs-unit[hidden], .efs-f[hidden], .efs-empty[hidden] { display: none; }
+  .efs-h { display: flex; align-items: center; gap: 10px; font-size: 21px; margin: 0 0 2px; }
+  .efs-h span { width: 28px; height: 28px; border-radius: 50%; background: var(--red-tint); color: var(--red-dark); font-size: 15px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .efs-blurb { margin: 0 0 10px; font-size: 14px; color: var(--muted); }
+  .efs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .efs-f { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--paper); min-width: 0; break-inside: avoid; }
+  .efs-f.hl { border-color: var(--red); box-shadow: 0 0 0 3px #fecdd3; background: #fff; }
+  .efs-n { display: block; font-size: 15px; color: var(--ink); }
+  .efs-m { font-size: 17px; margin: 6px 0 4px; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+  .efs-w { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.45; }
+  .efs-l { margin: 6px 0 0; display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; }
+  .efs-l a { color: var(--red-dark); font-weight: 600; }
+  .efs-l button { background: none; border: 0; padding: 0; color: var(--muted); font: 600 13px var(--sans); cursor: pointer; text-decoration: underline; }
+  .efs-fig { margin: 14px 0 0; max-width: 460px; }
+  .efs-fig svg { width: 100%; height: auto; display: block; font-family: 'Open Sans', sans-serif; border: 1px solid var(--line); border-radius: 12px; }
+  .efs-fig figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .efs-empty { color: var(--muted); }
+  .efs-foot { margin: 22px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-align: center; }
+  @media (max-width: 700px) { .efs { padding: 14px; margin-left: -8px; margin-right: -8px; } .efs-grid { grid-template-columns: 1fr; } .efs-m { font-size: 16px; } }
+  @media print {
+    .efs { border: 0; padding: 0; border-radius: 0; }
+    .efs-l, .efs-empty { display: none !important; }
+    .efs-unit { break-inside: avoid; margin-top: 12px; }
+    .efs-h { font-size: 18px; }
+    .efs-blurb { margin-bottom: 6px; font-size: 12.5px; }
+    .efs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+    .efs-f { padding: 5px 9px; }
+    .efs-n { font-size: 13px; }
+    .efs-m { font-size: 14px; margin: 3px 0 2px; overflow: visible; }
+    .efs-w { font-size: 11.5px; }
+    .efs-fig { max-width: 360px; break-inside: avoid; }
+  }
+</style>
