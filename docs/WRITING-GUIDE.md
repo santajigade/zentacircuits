@@ -97,6 +97,8 @@ Rules:
 ## Writing style
 
 - Humanized, plain English. Short sentences (under 25 words), short paragraphs (2 or 3 sentences).
+- Conversational and student friendly (from 4 Dec 2026, owner's request): write the way a good lab teacher explains at the bench. Talk to the reader as "you", use everyday words before technical ones, define every term the first time it appears, and keep one idea per sentence. Engineers should still find it precise; nobody should need a dictionary.
+- After drafting, run the humanize-writing skill (`humanize-writing:humanize-writing`) over the body, FAQ, interview answers and tool guide text, without changing facts, numbers, links or component props. Remove stock AI phrasing ("delve", "crucial", "in today's world", "it is important to note", "plays a vital role").
 - Explain from the reader's point of view: what they see, measure or calculate.
 - SI units with a space (12 V, 470 µF, 1.59 kHz). Use × for multiplication in prose.
 - No emoji, no hype words, no "In this article we will".
