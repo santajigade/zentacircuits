@@ -10,8 +10,8 @@ const nLogicDiff = SYMBOLS.filter((s) => s.unit === 'logic' && differs(s)).lengt
 const fig = (id: string, std = 'iec') => svg(byId(id), std);
 const faq = [
   { q: 'Which symbol style should I use in my college journal?', a: 'Use the style your lab manual or textbook uses. If it does not say, IEC 60617 is the international standard, so the rectangle resistor is a safe choice. Whichever you pick, keep it the same across the whole drawing.' },
-  { q: 'Can I use these symbol drawings in my report or slides?', a: 'Yes. Click a symbol, then copy or download its SVG. SVG stays sharp at any size and pastes into Word, PowerPoint, Google Slides and most drawing tools. The PDF is free to print and share as well.' },
-  { q: 'Why does a dot matter where two wires cross?', a: 'A dot means the wires are joined. Without a dot, crossing wires are not connected. A missing or extra dot changes the circuit, so check every crossing when you copy a schematic.' },
+  { q: 'Can I use these symbol drawings in my report or slides?', a: 'Yes. Click a symbol, then copy or download its SVG. An SVG stays sharp at any size and pastes into Word, PowerPoint, Google Slides and most drawing tools. You can also print and share the PDF for free.' },
+  { q: 'Why does a dot matter where two wires cross?', a: 'A dot means the wires are joined; crossing wires with no dot are not connected. A missing or extra dot changes the circuit, so check every crossing when you copy a schematic.' },
   { q: 'Why is there no ANSI drawing for some symbols?', a: `Of the ${n} symbols here, ${n - nd} are drawn the same way in both standards, so the chart shows one drawing marked IEC and ANSI. Only the ${nd} that really differ get two drawings.` },
 ];
 ---
@@ -31,27 +31,27 @@ const faq = [
 
   <h2>How to use the chart</h2>
   <ol class="g-steps">
-    <li><b>Search or pick a unit.</b> Type a part name, a family such as mosfet, or a part number such as 7400 or BC547. The chart narrows as you type.</li>
-    <li><b>Choose a drawing style.</b> Keep both styles side by side, or show only IEC or only ANSI to match your textbook.</li>
-    <li><b>Click a drawing to enlarge it.</b> The large view explains the symbol and lets you copy or download it as an SVG file.</li>
+    <li><b>Search or pick a unit.</b> Type a part name, a family such as mosfet, or a part number such as 7400 or BC547, and the chart narrows as you type.</li>
+    <li><b>Choose a drawing style.</b> Keep both styles side by side, or show only the IEC or only the ANSI drawings to match your textbook.</li>
+    <li><b>Click a drawing to enlarge it.</b> The large view explains the symbol, and you can copy it or download it as an SVG file.</li>
     <li><b>Share or print.</b> Copy a link to the view you are on, or download the PDF and keep it in your lab file.</li>
   </ol>
 
   <h2>IEC or ANSI: two ways to draw the same part</h2>
-  <p>A schematic symbol is a small drawing that stands for one component in a circuit diagram. Two standards set most of these drawings, and the chart shows both.</p>
+  <p>A schematic symbol is a small drawing that stands for one component in a circuit diagram. Most of these drawings come from two standards, and the chart shows both.</p>
   <div class="g-cards">
     <div class="g-card c-blue"><b class="h">IEC 60617</b><p>The international standard, used across Europe and in many other countries. The <a href="https://webstore.iec.ch/en/publication/2723">IEC 60617 database</a> holds over 1,500 symbols. Its style uses rectangles: a box for a resistor, a box marked &amp; for an AND gate.</p></div>
     <div class="g-card c-amber"><b class="h">ANSI/IEEE 315</b><p>The American style, set by <a href="https://standards.ieee.org/ieee/315/515/">IEEE 315</a>. IEEE has since made the standard inactive, but US datasheets and textbooks still draw this way: a zigzag resistor and the curved shapes for logic gates.</p></div>
   </div>
-  <p>Of the {n} symbols on this page, only {nd} look different in the two styles. The rest are the same everywhere, so a diode or a transistor reads the same in any book.</p>
+  <p>Of the {n} symbols on this page, only {nd} look different in the two styles. The rest are drawn the same in both, so a diode or a transistor looks the same whichever style your book uses.</p>
 
   <h2>The symbols that differ most</h2>
   <div class="g-tabs" data-gtabs>
     <div class="g-tabbar" role="tablist"><button type="button" role="tab">Resistor and fuse</button><button type="button" role="tab">Logic gates</button><button type="button" role="tab">Sources and lamp</button></div>
     <div class="g-panel" role="tabpanel">
       <div class="g-pair"><span set:html={fig('resistor')} /><span set:html={fig('resistor', 'ansi')} /></div>
-      <p>The IEC resistor is a plain rectangle. The ANSI one is a zigzag. Both mean the same fixed resistor, and every resistor variant on the chart follows the same rule: the potentiometer, the LDR and the thermistor all keep their arrows or marks and only change the body.</p>
-      <p>The fuse catches people out. IEC draws it as a box with a line running through. ANSI draws it as an S shaped curve.</p>
+      <p>The IEC resistor is a plain rectangle. The ANSI one is a zigzag. Both mean the same fixed resistor. The other resistors on the chart, such as the potentiometer, the LDR and the thermistor, keep their arrows or marks in both styles; only the body changes.</p>
+      <p>The fuse changes too. IEC draws it as a box with a line running through, and ANSI as an S shaped curve.</p>
     </div>
     <div class="g-panel" role="tabpanel">
       <div class="g-pair"><span set:html={fig('nand')} /><span set:html={fig('nand', 'ansi')} /></div>
@@ -67,7 +67,7 @@ const faq = [
   <div class="g-try"><span>Load each comparison into the chart above.</span><a class="g-trybtn" data-try href="#q=resistor">Resistors ↑</a><a class="g-trybtn" data-try href="#unit=logic">Logic gates ↑</a><a class="g-trybtn" data-try href="#unit=sources">Sources ↑</a><a class="g-trybtn" data-try href="#s=fuse">Fuse ↑</a></div>
 
   <h2>How to read the arrows and marks</h2>
-  <p>Most of the meaning in a symbol sits in a few small marks. Learn these and you can read symbols you have never seen.</p>
+  <p>Much of what a symbol tells you sits in a few small marks: arrows, bars and bends.</p>
   <div class="g-cards">
     <div class="g-card c-red"><b class="h">Diode arrow</b><p>The triangle points the way conventional current flows, from anode to cathode. The bar is the cathode, the same end as the band on the part. See the <a href="/components/diode/">diode lesson</a> for why.</p></div>
     <div class="g-card c-green"><b class="h">Light arrows</b><p>Arrows pointing away mean the part gives out light, as on an LED. Arrows pointing in mean it senses light, as on a photodiode or LDR.</p></div>
@@ -94,7 +94,7 @@ const faq = [
     <p>A diode symbol has two arrows pointing away from it. What is the part, and which way does the triangle point when it lights?</p>
     <details><summary>Show answer</summary><p>It is an LED. It lights when forward biased, with current flowing from anode to cathode in the direction the triangle points. The <a href="/components/light-emitting-diode/">LED lesson</a> shows how to pick its series resistor.</p></details>
   </div>
-  <p>Once you can read the symbols, the next step is the numbers behind them. The <a href="/tools/electronics-formulas/">electronics formula sheet</a> lists the formulas for most of the parts on this chart.</p>
+  <p>For the numbers behind these parts, the <a href="/tools/electronics-formulas/">electronics formula sheet</a> lists the formulas for most of them.</p>
 </ToolLayout>
 
 <style>
