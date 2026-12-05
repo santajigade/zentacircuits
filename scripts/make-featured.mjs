@@ -162,6 +162,15 @@ const ART = {
 <path d="M720 380H1040C1060 380 1065 370 1070 340" fill="none" stroke="#94A3B8" stroke-width="3"/>
 <path d="M720 450H1040C1062 450 1068 420 1075 340" fill="none" stroke="#22D3EE" stroke-width="4"/>
 <path d="M720 520H1040C1064 520 1072 470 1080 340" fill="none" stroke="#F472B6" stroke-width="5"/>`,
+  opamp: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><path d="M850 150V330L1010 240Z"/><path d="M760 190H850M760 290H850M1010 240H1090"/></g>
+<g fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-size="40" font-weight="700"><text x="866" y="204">−</text><text x="866" y="304">+</text></g>
+<path d="M720 470C760 400 800 400 840 470S920 540 960 470S1040 400 1080 470" fill="none" stroke="#22D3EE" stroke-width="5"/>`,
+  inverting: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><path d="M900 170V330L1040 250Z"/><path d="M730 210H780M840 210H900M870 210V130H930M990 130H1060V250M1040 250H1100M900 290H870V340"/><rect x="780" y="196" width="60" height="28" rx="4"/><rect x="930" y="116" width="60" height="28" rx="4"/><path d="M850 340H890M858 352H882M866 364H874"/></g>
+<g fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-size="34" font-weight="700"><text x="912" y="222">−</text><text x="912" y="304">+</text></g>
+<path d="M720 470C760 420 800 420 840 470S920 520 960 470" fill="none" stroke="#FBBF24" stroke-width="4"/><path d="M840 470C880 560 920 560 960 470S1040 380 1080 470" fill="none" stroke="#22D3EE" stroke-width="5"/>`,
+  noninverting: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><path d="M900 170V330L1040 250Z"/><path d="M730 210H900M900 290H800V450H900M960 450H1070V250M1040 250H1100M860 290V320M860 376V392M840 392H880M848 404H872M856 416H864"/><rect x="846" y="320" width="28" height="56" rx="4"/><rect x="900" y="436" width="60" height="28" rx="4"/></g>
+<g fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-size="34" font-weight="700"><text x="912" y="222">+</text><text x="912" y="304">−</text></g>
+<path d="M720 540C760 515 800 515 840 540S920 565 960 540" fill="none" stroke="#FBBF24" stroke-width="4"/><path d="M840 540C880 480 920 480 960 540S1040 600 1080 540" fill="none" stroke="#22D3EE" stroke-width="5"/>`,
   generic: `<g stroke="#1E293B" stroke-width="2"><path d="M720 200H1110M720 300H1110M720 400H1110M720 500H1110M817 150V540M915 150V540M1012 150V540"/></g>
 <path d="M720 340C760 200 800 200 840 340S920 480 960 340S1040 200 1080 340L1110 380" fill="none" stroke="#22D3EE" stroke-width="5"/>
 <path d="M720 470H790V420H880V470H960V420H1040V470H1110" fill="none" stroke="#FBBF24" stroke-width="4"/>`,

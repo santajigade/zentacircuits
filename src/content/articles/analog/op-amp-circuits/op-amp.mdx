@@ -1,0 +1,239 @@
+---
+title: 'Op Amp: Working, Characteristics and Basic Circuits'
+seoTitle: 'Op Amp (Operational Amplifier): Working, Pins and Characteristics'
+description: 'How an op amp works: pins, ideal vs real characteristics, gain bandwidth, slew rate and output swing, with a live simulator of LM741 and TL071 circuits.'
+focusKeyword: 'op amp'
+category: analog
+subcategory: op-amp-circuits
+author: santaji-gadepatil
+pubDate: '2026-12-05T00:00:00+05:30'
+readMinutes: 14
+simulator: op-amp-simulator
+shortAnswer: 'An op amp (operational amplifier) is a high gain amplifier with two inputs and one output. It amplifies the difference between its non-inverting (+) and inverting (−) inputs by a huge open loop gain, about 200,000 for an LM741. In real circuits you add negative feedback with two resistors, and then the gain is set by those resistors, not by the op amp.'
+featured:
+  kicker: 'Analog Electronics'
+  line1: 'Op Amp'
+  line2: 'Working, characteristics, circuits'
+  art: opamp
+image:
+  alt: 'Op amp featured image with the triangle symbol, its inverting and non-inverting inputs and an output sine wave'
+prerequisites:
+  - name: 'Voltage divider'
+    href: '/basics/voltage-divider/'
+  - name: "Ohm's law"
+    href: '/basics/ohms-law/'
+learn:
+  - What the five terminals of an op amp do and how the LM741 is pinned out
+  - Why the open loop gain is huge and why you almost never use it directly
+  - The two golden rules that let you solve any op amp circuit with negative feedback
+  - How gain bandwidth product, slew rate and output swing limit a real op amp
+  - How to check a design on the bench and in the live simulator
+interview:
+  - q: 'What is an op amp?'
+    a: 'A DC coupled differential amplifier with very high open loop gain, very high input impedance and low output impedance. Its output is A0 times the voltage difference between the + and − inputs, and external feedback sets the working gain.'
+  - q: 'What are the characteristics of an ideal op amp?'
+    a: 'Infinite open loop gain, infinite input impedance, zero output impedance, infinite bandwidth, infinite slew rate and zero offset. Real parts get close on gain and input impedance and fall short on bandwidth, slew rate and output swing.'
+  - q: 'What is a virtual short?'
+    a: 'With negative feedback and a large open loop gain, the op amp drives its output until the two inputs are at almost the same voltage. The inputs act as if shorted, though no current flows between them.'
+  - q: 'What is the gain bandwidth product?'
+    a: 'For a voltage feedback op amp with one dominant pole, gain times bandwidth is roughly constant. An LM741 has about 1 MHz, so a stage with a noise gain of 10 has about 100 kHz of bandwidth.'
+  - q: 'What is slew rate and why does it matter?'
+    a: 'The fastest rate the output can change, in V/µs. A large sine wave needs a slope of 2πf × Vpeak. If that is above the slew rate, the output turns into a triangle. The LM741 manages 0.5 V/µs.'
+  - q: 'Why do op amps need dual supplies?'
+    a: 'Classic op amps like the 741 need the output to swing above and below ground. Single supply and rail to rail parts work from one supply, with the signal biased to mid supply.'
+faq:
+  - q: 'What does an op amp do in simple words?'
+    a: 'It compares two voltages and multiplies the difference by a very large number. With feedback resistors, it becomes an amplifier whose gain you choose, such as 10 or 100, along with buffers, filters, adders and comparators.'
+  - q: 'What is the difference between the LM741 and the TL071?'
+    a: 'Both are general purpose op amps with the same pinout. The TL071 has JFET inputs, 3 MHz of gain bandwidth and a 13 V/µs slew rate. The LM741 has bipolar inputs, about 1 MHz and 0.5 V/µs, so the TL071 is the better choice for audio and fast signals.'
+  - q: 'Why is it called an operational amplifier?'
+    a: 'The first op amps were built for analog computers, where they carried out mathematical operations such as adding, subtracting, integrating and differentiating voltages.'
+  - q: 'Can an op amp output reach the supply voltage?'
+    a: 'Not for most classic parts. An LM741 at ±15 V swings to about ±14 V into 10 kΩ, and a TL071 to about ±13.5 V. Rail to rail output op amps get within a few tens of millivolts.'
+references:
+  - text: 'Texas Instruments, LM741 Operational Amplifier datasheet (SNOSC25D)'
+    url: 'https://www.ti.com/lit/gpn/LM741'
+  - text: 'Texas Instruments, TL07xx Low Noise JFET Input Operational Amplifiers datasheet (SLOS080)'
+    url: 'https://www.ti.com/product/TL071'
+  - text: 'Analog Devices, MT-033 Tutorial: Voltage Feedback Op Amp Gain and Bandwidth'
+    url: 'https://www-cce.cldnet.analog.com/media/en/training-seminars/tutorials/MT-033.pdf'
+  - text: 'Texas Instruments, Handbook of Operational Amplifier Applications (SBOA092B)'
+    url: 'https://ti.com/lit/pdf/sboa092'
+prev:
+  name: 'Photodiode'
+  href: '/components/photodiode/'
+next:
+  name: 'Inverting amplifier'
+  href: '/analog/inverting-amplifier/'
+---
+
+import OpAmpSim from '../../../../components/sims/OpAmpSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is an op amp?
+
+An op amp, short for operational amplifier, is an amplifier on a chip with two inputs and one output. One input is marked + and is called the non-inverting input. The other is marked − and is called the inverting input. The op amp looks at the voltage difference between the two inputs and multiplies it by a very large number.
+
+That large number is the open loop gain, A0. For an LM741 it is typically 200,000, or 200 V/mV in datasheet language. So a difference of just 50 µV between the inputs would ask for 10 V at the output.
+
+Used on its own, that much gain is almost useless, because the smallest bit of noise would slam the output into a supply rail. The trick is to feed part of the output back to the − input with resistors. This is called negative feedback, and it turns the op amp into a stable amplifier whose gain you set with two resistor values. You will find op amps in sensor front ends, audio stages, active filters such as the [low pass filter](/analog/low-pass-filter/), and the light meter circuit in the [photodiode](/components/photodiode/) article.
+
+## Op amp symbol and pin diagram
+
+The symbol is a triangle pointing toward the output. The two inputs enter on the flat side, and two supply pins, +Vcc and −Vee, enter from the top and bottom. Schematics often leave the supply pins off to keep the drawing clean, but they are always there.
+
+<figure>
+  <img src="/images/figures/op-amp-symbol-pinout.webp" alt="Left: op amp symbol with the inverting input, the non-inverting input, the output and the +Vcc and −Vee supply pins, with Vout = A0 × (V+ − V−). Right: LM741 8 pin DIP top view. Pin 1 offset null, 2 inverting input, 3 non-inverting input, 4 V−, 5 offset null, 6 output, 7 V+, 8 not connected." width="1800" height="652" loading="lazy" />
+  <figcaption>Figure 1. The op amp symbol and the LM741 pinout. Most single op amps in an 8 pin package, such as the TL071 and OP07, use the same pins 2, 3, 4, 6 and 7.</figcaption>
+</figure>
+
+On the 741, pin 2 is the inverting input, pin 3 the non-inverting input and pin 6 the output. Pin 7 goes to the positive supply and pin 4 to the negative supply. Pins 1 and 5 are for offset nulling with a 10 kΩ trimmer, and pin 8 is not connected. Because so many parts share this layout, you can often swap a 741 for a faster op amp without changing the board.
+
+## How an op amp works
+
+Inside, an op amp has three stages. A differential input stage turns the voltage difference into a current. A high gain stage turns that current into a large voltage. An output stage, usually a push pull pair of transistors, drives the load with low output resistance.
+
+The output follows one simple rule: Vout = A0 × (V+ − V−). If V+ is a little higher than V−, the output swings positive. If V− is higher, it swings negative. Without feedback, the output sits at one supply limit or the other, which is how a comparator works.
+
+### The golden rules with negative feedback
+
+Now connect the output back to the − input through a resistor network. If the output goes too high, V− rises, the difference V+ − V− shrinks, and the output comes back down. The loop settles where the two inputs are almost equal. With A0 at 200,000 and 10 V at the output, the inputs differ by only 50 µV.
+
+That leads to two rules you can use on almost any linear op amp circuit:
+
+- **Rule 1:** with negative feedback, the output does whatever it takes to make V+ equal V−. This is the virtual short.
+- **Rule 2:** no current flows into either input. The input impedance is very high, about 2 MΩ for a 741 and far higher for a JFET input part like the TL071.
+
+These two rules give you the [inverting amplifier](/analog/inverting-amplifier/) gain of −Rf/R1 and the [non-inverting amplifier](/analog/non-inverting-amplifier/) gain of 1 + Rf/R1 in two lines of algebra each.
+
+## Ideal op amp vs real op amp
+
+The golden rules come from an ideal op amp. Real parts get close on some numbers and fall well short on others. This table compares the ideal model with typical datasheet values at ±15 V.
+
+| Parameter | Ideal op amp | LM741 (typical) | TL071 (typical) |
+| --- | --- | --- | --- |
+| Open loop gain A0 | Infinite | 200 V/mV (106 dB) | 200 V/mV (106 dB) |
+| Input resistance | Infinite | 2 MΩ | about 1 TΩ (JFET input) |
+| Gain bandwidth product | Infinite | 1 MHz | 3 MHz |
+| Slew rate | Infinite | 0.5 V/µs | 13 V/µs |
+| Output swing at ±15 V | ±15 V | ±14 V into 10 kΩ | ±13.5 V into 10 kΩ |
+| Input offset voltage | 0 | 1 mV | 3 mV |
+
+The values come from the [TI LM741 datasheet](https://www.ti.com/lit/gpn/LM741) and the [TL071 product page](https://www.ti.com/product/TL071). Three limits shape almost every real design: gain bandwidth, slew rate and output swing.
+
+### Gain bandwidth product
+
+The open loop gain of a general purpose op amp is not flat. It starts at A0 and falls by 20 dB per decade from a very low corner, about 5 Hz on a 741. The point where it crosses 1, or 0 dB, is the gain bandwidth product, GBW.
+
+When you close the loop, your gain stays flat until it meets that falling line. The corner frequency is roughly GBW divided by the noise gain, 1 + Rf/R1. The [Analog Devices MT-033 tutorial](https://www-cce.cldnet.analog.com/media/en/training-seminars/tutorials/MT-033.pdf) shows the same construction on a Bode plot.
+
+<figure>
+  <img src="/images/figures/op-amp-bode.webp" alt="Simulated Bode plot of an LM741. The open loop gain starts at 106 dB, has a pole at 5 Hz and falls 20 dB per decade, crossing 0 dB near 1 MHz. Closed loop gains of 100, 10 and 1 are flat at 40, 20 and 0 dB and roll off at 10.01 kHz, 100 kHz and 1 MHz." width="1440" height="792" loading="lazy" />
+  <figcaption>Figure 2. Each closed loop gain runs flat until it meets the open loop line. Gain × bandwidth stays near 1 MHz for the LM741.</figcaption>
+</figure>
+
+### Slew rate
+
+Slew rate is the fastest the output can move, in volts per microsecond. A sine wave of peak Vp at frequency f needs a top slope of 2πf × Vp. If that is above the slew rate, the output cannot keep up and the sine turns into a triangle.
+
+The largest frequency at which you still get a clean sine of a given size is the full power bandwidth: fFP = SR / (2π × Vp). For an LM741 at 5 V peak, that is 0.5 V/µs / (2π × 5 V) = 15.92 kHz.
+
+<figure>
+  <img src="/images/figures/op-amp-slew-rate.webp" alt="Simulated LM741 voltage follower driven by a 5 V peak sine at 50 kHz. The output is a triangle with a slope of 0.5 V/µs and a peak of 2.479 V, lagging the input. The full power bandwidth for 5 V peak is 15.92 kHz." width="1440" height="792" loading="lazy" />
+  <figcaption>Figure 3. At 50 kHz the LM741 cannot follow a 5 V peak sine. The output becomes a 2.479 V peak triangle, rising and falling at exactly 0.5 V/µs.</figcaption>
+</figure>
+
+### Output swing and clipping
+
+The output cannot reach the supply rails on a classic op amp. Transistors in the output stage need some headroom. An LM741 at ±15 V reaches about ±14 V into 10 kΩ. Ask for more and the tops of the waveform are cut flat. This is clipping, and it is the first thing to check when a waveform looks wrong on a scope.
+
+<Callout type="insight">
+Gain bandwidth limits small signals at high frequency. Slew rate limits large signals at high frequency. Output swing limits large signals at any frequency. When an op amp stage misbehaves, ask which of the three you hit.
+</Callout>
+
+## Basic op amp circuits
+
+Almost everything in the op amp chapter of your syllabus is built from these few blocks:
+
+- **Inverting amplifier:** gain −Rf/R1, output upside down, input resistance equal to R1.
+- **Non-inverting amplifier:** gain 1 + Rf/R1, output in phase, very high input resistance.
+- **Voltage follower:** gain 1, used as a buffer between a weak source and a heavy load.
+- **Summing and difference amplifiers:** add or subtract several voltages.
+- **Integrator and differentiator:** a capacitor in the feedback or input path.
+- **Comparator and Schmitt trigger:** no negative feedback, the output switches between its limits.
+
+For quick gain numbers, the [op amp gain calculator](https://zentacalculator.com/electronics/op-amp-gain/) on ZentaCalculator handles both inverting and non-inverting stages.
+
+## Op amp simulator
+
+The lab opens on a TL071 non-inverting stage with a gain of 23. Push the frequency up to 200 kHz and watch the gain drop past the bandwidth. Then switch to the LM741 and set 50 kHz to see slew rate bend the sine toward a triangle. Open the Frequency response tab to see the open loop line that every closed loop gain runs into.
+
+<OpAmpSim cfg="non" amp="tl071" R1={1000} Rf={22000} vin={0.2} f={10000} />
+
+## Worked example
+
+You need a gain of about 23 for a 0.2 V peak, 10 kHz signal, and you have a TL071 on ±15 V. Will it pass the signal cleanly?
+
+<WorkedExample
+  given={[['Op amp', 'TL071 at ±15 V'], ['GBW', '3 MHz'], ['Slew rate SR', '13 V/µs'], ['R1 (to ground)', '1 kΩ'], ['Rf (feedback)', '22 kΩ'], ['Input', '0.2 V peak, 10 kHz']]}
+  find={['Gain and bandwidth', 'Output peak at 10 kHz', 'Slope needed against slew rate', 'Full power bandwidth']}
+  steps={[
+    { t: 'Ideal gain', math: ['A = 1 + R_f / R_1', 'A = 1 + 22 / 1 = 23'] },
+    { t: 'Closed loop bandwidth', d: 'Divide the gain bandwidth by the noise gain.', math: ['f_c \\approx GBW / 23', 'f_c \\approx 130.4\\,\\text{kHz}'] },
+    { t: 'Gain at 10 kHz', math: ['|A| = 23 / \\sqrt{1 + (10 / 130.4)^2}', '|A| = 22.93'] },
+    { t: 'Output peak', math: ['V_p = 22.93 \\times 0.2', 'V_p = 4.586\\,\\text{V}'] },
+    { t: 'Slope needed', d: 'Compare the steepest part of the sine with the slew rate.', math: ['2\\pi f V_p = 0.2881\\,\\text{V}/\\mu\\text{s}', '0.2881 \\ll 13\\,\\text{V}/\\mu\\text{s}'] },
+    { t: 'Full power bandwidth', d: 'At the full 13.5 V swing.', math: ['f_{FP} = SR / (2\\pi \\times 13.5)', 'f_{FP} = 153.3\\,\\text{kHz}'] },
+  ]}
+  answer={[['Gain', '23 (22.93 at 10 kHz)'], ['Bandwidth', '130.4 kHz'], ['Output', '4.586 V peak'], ['Slope needed', '0.2881 V/µs'], ['Full power bandwidth', '153.3 kHz']]}
+  note="The simulator measures the same 22.93 gain and 4.586 V peak, so the TL071 handles this signal with room to spare."
+/>
+
+Try the same numbers on an LM741. The bandwidth falls to about 43.5 kHz, and 2π × 10 kHz × 4.6 V is still under 0.5 V/µs, so it works. Push the input to 0.5 V and the 741 starts to slew while the TL071 does not.
+
+## Quick check
+
+<QuickCheck q="An LM741 has a gain bandwidth product of 1 MHz. You build a non-inverting stage with a gain of 50. What bandwidth do you expect?" options={['1 MHz', 'About 20 kHz', 'About 50 kHz', '50 MHz']} answer={1} explain="Bandwidth is about GBW divided by the noise gain: 1 MHz / 50 = 20 kHz. Above that, the gain falls 20 dB per decade." />
+
+## Where op amps are used
+
+- **Sensor signal conditioning:** amplifying a thermocouple, strain gauge or 4 to 20 mA loop signal before an ADC.
+- **Active filters:** low pass, high pass and band pass filters with gain and no inductors.
+- **Audio:** microphone preamps, tone controls and headphone drivers, where low noise parts like the TL071 and NE5532 are common.
+- **Buffers:** a follower in front of an ADC or after a voltage reference.
+- **Comparators and oscillators:** level detectors, Schmitt triggers and simple waveform generators.
+
+In plant instrumentation, an op amp stage turns a 4 to 20 mA loop current into a voltage for a controller input. Those analog input cards usually run from the plant 24 V supply, and InstrumentationBlog explains why in [24 volts in PLC systems](https://instrumentationblog.in/24-volts-in-plc-systems/).
+
+## Op amp on the bench
+
+When you test a new op amp circuit, check the supplies first. Measure +Vcc at pin 7 and −Vee at pin 4 with the meter on the pin itself, not at the power supply terminals. Then ground the input and measure the output. It should sit within a few millivolts of zero times the gain, which tells you the offset is sane.
+
+Next, feed a small sine from a function generator and watch input and output on a two channel scope. Raise the amplitude until the peaks flatten; that is your output swing. Then raise the frequency until the gain drops by 3 dB; that is your bandwidth. Both numbers should match what you calculated. If the output is a triangle instead of a sine, you are slew limited.
+
+## Design steps
+
+<Steps items={[
+  { t: 'Write down the signal', d: 'Note the input range, frequency range, source resistance and the output range you need.' },
+  { t: 'Pick the configuration', d: 'Inverting if you need low input resistance or sign inversion, non-inverting for high input resistance.' },
+  { t: 'Choose the resistors', d: 'Keep them between 1 kΩ and 100 kΩ so input current and noise stay small.' },
+  { t: 'Check bandwidth', d: 'GBW divided by the noise gain must be well above your highest frequency.' },
+  { t: 'Check slew rate', d: 'SR must exceed 2πf × Vpeak at your largest signal and highest frequency.' },
+  { t: 'Check output swing', d: 'The largest output must stay inside the swing for your supply and load.' },
+  { t: 'Decouple the supplies', d: 'Put 100 nF ceramic capacitors from each supply pin to ground, close to the chip.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Feeding the output back to the + input.', fix: 'That is positive feedback. Linear amplifiers always feed back to the − input.' },
+  { m: 'Expecting the full gain at every frequency.', fix: 'Divide GBW by the noise gain to find the real bandwidth.' },
+  { m: 'Assuming the output reaches the supply rails.', fix: 'Check the output swing in the datasheet, or pick a rail to rail part.' },
+  { m: 'Using the 741 for fast, large signals.', fix: 'Check 2πf × Vpeak against 0.5 V/µs, or move to a TL071 or faster part.' },
+  { m: 'Leaving out decoupling capacitors.', fix: 'Fit 100 nF from each supply pin to ground to stop oscillation.' },
+  { m: 'Leaving unused op amps in a quad package floating.', fix: 'Wire each unused one as a follower with its + input tied to a fixed voltage.' },
+]} />

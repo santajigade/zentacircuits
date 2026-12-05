@@ -1,0 +1,225 @@
+---
+title: 'Inverting Amplifier: Gain Formula, Virtual Ground and Design'
+seoTitle: 'Inverting Amplifier: Gain Formula, Virtual Ground and Bandwidth'
+description: 'How an inverting amplifier works: the −Rf/R1 gain formula, virtual ground, input resistance, bandwidth and slew rate, with a live op amp simulator.'
+focusKeyword: 'inverting amplifier'
+category: analog
+subcategory: op-amp-circuits
+author: santaji-gadepatil
+pubDate: '2026-12-05T00:00:00+05:30'
+readMinutes: 11
+simulator: inverting-amplifier-simulator
+shortAnswer: 'An inverting amplifier is an op amp circuit where the input signal goes through a resistor R1 into the inverting (−) input, and a feedback resistor Rf runs from the output back to that same input. Its gain is −Rf/R1: the output is larger by Rf/R1 and turned upside down, a 180° phase shift. The + input is grounded, so the − input sits at 0 V, the virtual ground.'
+featured:
+  kicker: 'Analog Electronics'
+  line1: 'Inverting Amplifier'
+  line2: 'Gain, virtual ground, design'
+  art: inverting
+image:
+  alt: 'Inverting amplifier featured image with an op amp, input resistor, feedback resistor and an inverted output sine wave'
+prerequisites:
+  - name: 'Op amp'
+    href: '/analog/op-amp/'
+  - name: "Kirchhoff's law"
+    href: '/basics/kirchhoffs-law/'
+learn:
+  - How to derive the inverting amplifier gain −Rf/R1 from the virtual ground
+  - Why the input resistance is R1 and what that means for your signal source
+  - How finite open loop gain and gain bandwidth change the real gain
+  - Why the bandwidth is GBW / (1 + Rf/R1) and not GBW / gain
+  - How to pick R1 and Rf, and check slew rate and output swing
+interview:
+  - q: 'What is the gain of an inverting amplifier?'
+    a: 'Av = −Rf/R1. The minus sign means the output is inverted, a 180° phase shift for a sine wave.'
+  - q: 'What is virtual ground?'
+    a: 'In an inverting amplifier the + input is grounded. Negative feedback forces the − input to the same voltage, so it sits at 0 V without being connected to ground. It is called virtual because no current flows into it.'
+  - q: 'What is the input impedance of an inverting amplifier?'
+    a: 'Equal to R1, because the far end of R1 is held at virtual ground. That makes the input resistance low compared with a non-inverting stage.'
+  - q: 'What is the bandwidth of an inverting amplifier?'
+    a: 'About GBW divided by the noise gain, 1 + Rf/R1. A gain of −1 on a 1 MHz op amp gives about 500 kHz, not 1 MHz.'
+  - q: 'Why is a resistor equal to R1 parallel Rf sometimes placed at the + input?'
+    a: 'To cancel the offset caused by input bias current on bipolar op amps. Both inputs then see the same resistance, so equal bias currents give equal voltage drops.'
+  - q: 'Can an inverting amplifier have a gain less than 1?'
+    a: 'Yes. With Rf smaller than R1 it attenuates, for example Rf = 1 kΩ and R1 = 10 kΩ gives −0.1. A non-inverting stage cannot go below 1.'
+faq:
+  - q: 'Why is it called an inverting amplifier?'
+    a: 'Because the output is the input turned upside down. A positive input gives a negative output, and a sine wave comes out shifted by 180°.'
+  - q: 'What is the formula for an inverting amplifier?'
+    a: 'Vout = −(Rf/R1) × Vin. For Rf = 100 kΩ and R1 = 10 kΩ, the gain is −10, so 0.5 V in gives −5 V out.'
+  - q: 'What is the difference between inverting and non-inverting amplifiers?'
+    a: 'An inverting amplifier has gain −Rf/R1, inverts the signal and has input resistance R1. A non-inverting amplifier has gain 1 + Rf/R1, keeps the phase and has a very high input resistance.'
+  - q: 'What happens if R1 is zero in an inverting amplifier?'
+    a: 'The source drives the virtual ground directly and the gain formula asks for infinite gain. In practice the source is shorted to the op amp input and the output clips. Always keep a real R1.'
+references:
+  - text: 'Analog Devices, Inverting Op Amp (glossary)'
+    url: 'https://www.analog.com/en/resources/glossary/inverting-op-amp.html'
+  - text: 'Texas Instruments, Understanding Basic Analog: Ideal Op Amps (SLAA068)'
+    url: 'https://ti.com/lit/pdf/SLAA068'
+  - text: 'MIT OpenCourseWare 6.101, Inverting amplifier gain derivation and virtual ground'
+    url: 'https://ocw.mit.edu/courses/6-101-introductory-analog-electronics-laboratory-spring-2007/27c0ef0f6bb3cccf34f76b73527bceaf_inv_amp.pdf'
+  - text: 'Texas Instruments, LM741 Operational Amplifier datasheet (SNOSC25D)'
+    url: 'https://www.ti.com/lit/gpn/LM741'
+prev:
+  name: 'Op amp'
+  href: '/analog/op-amp/'
+next:
+  name: 'Non-inverting amplifier'
+  href: '/analog/non-inverting-amplifier/'
+---
+
+import OpAmpSim from '../../../../components/sims/OpAmpSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is an inverting amplifier?
+
+An inverting amplifier is the most common circuit you can build with an [op amp](/analog/op-amp/). It uses two resistors. The input resistor R1 carries your signal into the inverting (−) input. The feedback resistor Rf connects the output back to that same input. The non-inverting (+) input goes to ground.
+
+The output is a bigger copy of the input, turned upside down. Feed in +1 V and you might get −10 V. Feed in a sine wave and the output peaks exactly when the input dips. That flip is a 180° phase shift, and it is where the name comes from. The [Analog Devices glossary entry](https://www.analog.com/en/resources/glossary/inverting-op-amp.html) puts it the same way: gain −R2/R1, output 180° out of phase.
+
+The gain depends only on the two resistors: Av = −Rf/R1. With 1 % resistors the gain is good to about 2 %, whatever op amp you plug in.
+
+## How the inverting amplifier works
+
+Everything in this circuit follows from the virtual ground. Once you have it, the gain formula takes two lines.
+
+<figure>
+  <img src="/images/figures/inverting-amplifier-circuit.webp" alt="Inverting amplifier circuit. Vin connects through R1 to the inverting input, which is marked V− = 0 V, virtual ground. Rf runs from the output back to the inverting input. The non-inverting input is grounded. The current Iin = Vin / R1 flows through R1 and the same current If flows through Rf. Vout = −(Rf / R1) × Vin." width="1120" height="692" loading="lazy" />
+  <figcaption>Figure 1. The inverting amplifier. The − input is held at 0 V by feedback, so the current through R1 is set by Vin alone and has to flow on through Rf.</figcaption>
+</figure>
+
+### Virtual ground
+
+The + input is tied to ground, so it is at 0 V. With negative feedback, the op amp drives its output until the − input matches the + input. So the − input also sits at 0 V. It is not wired to ground, yet it behaves like ground. That is the virtual ground.
+
+The [LM741 datasheet](https://www.ti.com/lit/gpn/LM741) gives a typical open loop gain of 200,000. With that gain, a 5 V output needs only 25 µV between the inputs. You will not see that on a normal multimeter.
+
+### Deriving the gain
+
+Now apply [Kirchhoff's current law](/basics/kirchhoffs-law/) at the − input. The input current through R1 is the voltage across it divided by R1. One end is at Vin and the other is at 0 V, so Iin = Vin / R1.
+
+No current goes into the op amp input. So all of Iin flows on through Rf. The left end of Rf is at 0 V, so the output must be Vout = 0 − Iin × Rf. Put the two together and you get:
+
+**Vout = −(Rf / R1) × Vin**
+
+With Rf = 100 kΩ and R1 = 10 kΩ, the gain is −10. A 0.5 V peak sine comes out as a 5 V peak sine, inverted.
+
+<figure>
+  <img src="/images/figures/inverting-amplifier-waveforms.webp" alt="Simulated scope view of an LM741 inverting amplifier with gain −10 at 1 kHz. The input is a 0.5 V peak sine. The output is a 4.999 V peak sine, upside down relative to the input, with a phase of −180.63°." width="1440" height="792" loading="lazy" />
+  <figcaption>Figure 2. Gain −10 on an LM741 at 1 kHz. The output is ten times larger and upside down. The extra 0.63° of lag comes from the op amp's limited bandwidth.</figcaption>
+</figure>
+
+### Input resistance
+
+Your signal source sees R1 and then the virtual ground. So the input resistance of an inverting amplifier is simply R1. With R1 = 10 kΩ, a 0.5 V input draws 50 µA from the source.
+
+That is fine for a function generator or another op amp output. It is not fine for a sensor with high output resistance, such as a pH electrode or a piezo pickup. The sensor's own resistance adds to R1 and changes the gain. For those sources, use a [non-inverting amplifier](/analog/non-inverting-amplifier/) or a buffer first.
+
+### Choosing R1 and Rf
+
+Many pairs give the same ratio. Rf = 10 kΩ with R1 = 1 kΩ gives −10, and so does 1 MΩ with 100 kΩ. To pick a pair, start from the source. R1 is the input resistance, so it should be at least ten times the source resistance. Then look at the output. Rf hangs from the output to a 0 V node, so it is part of the load the op amp has to drive.
+
+Very large values bring their own trouble. Resistor noise grows with resistance, and bias current flowing through a 1 MΩ resistor makes a visible offset. Values from a few kilohms to about 100 kΩ suit most general purpose op amps.
+
+## Inverting amplifier formulas
+
+| Quantity | Formula | LM741, R1 = 10 kΩ, Rf = 100 kΩ |
+| --- | --- | --- |
+| Ideal gain | Av = −Rf / R1 | −10 |
+| Gain in dB | 20 log10(Rf / R1) | 20 dB |
+| Input resistance | Rin = R1 | 10 kΩ |
+| Noise gain | 1 + Rf / R1 | 11 |
+| Gain with finite A0 | −(Rf/R1) / (1 + (1 + Rf/R1) / A0) | −9.99945 |
+| Bandwidth | GBW / (1 + Rf / R1) | 90.91 kHz |
+| Full power bandwidth | SR / (2π × Vpeak) | 15.92 kHz at 5 V peak |
+| Bias current resistor | R1 ‖ Rf at the + input | 9.091 kΩ |
+
+The ideal formula and the finite gain formula differ by only 0.0055 % here. The [TI note on ideal op amps](https://ti.com/lit/pdf/SLAA068) derives the same result with the full open loop gain in the equations.
+
+## Bandwidth of an inverting amplifier
+
+This point is easy to miss: the bandwidth of an inverting amplifier is not GBW divided by the gain. It is GBW divided by the noise gain, 1 + Rf/R1.
+
+The reason is that the op amp only sees the fraction of the output that comes back to its − input. That fraction is β = R1 / (R1 + Rf), the same as in a non-inverting stage with the same resistors. The loop sets the bandwidth, and the loop does not care which input your signal enters.
+
+For a gain of −10 the difference is small: 11 instead of 10. For a gain of −1 it doubles. A unity gain inverter on a 1 MHz op amp has 500 kHz of bandwidth, half that of a follower.
+
+<figure>
+  <img src="/images/figures/inverting-amplifier-bandwidth.webp" alt="Simulated frequency response of LM741 inverting amplifiers with gains −1, −10 and −100. Their noise gains are 2, 11 and 101 and their −3 dB bandwidths are 500 kHz, 90.91 kHz and 9.906 kHz. All three roll off at 20 dB per decade above their corner." width="1440" height="792" loading="lazy" />
+  <figcaption>Figure 3. The −3 dB point of each gain on an LM741 equals 1 MHz divided by the noise gain: 500 kHz for −1, 90.91 kHz for −10 and 9.906 kHz for −100.</figcaption>
+</figure>
+
+<Callout type="warning">
+Do not judge an inverting stage by its small signal bandwidth alone. Large outputs hit the slew rate first. An LM741 giving 5 V peak runs out of slew rate at 15.92 kHz, long before its 90.91 kHz bandwidth.
+</Callout>
+
+## Inverting amplifier simulator
+
+The lab opens on an LM741 with R1 = 10 kΩ and Rf = 100 kΩ, so the gain is −10. Raise the input amplitude to 2 V and watch the output clip at ±14 V. Then set 0.5 V and slide the frequency up to 20 kHz: the badge turns to slew limited. On the Frequency response tab, change Rf and watch the corner move along the open loop line.
+
+<OpAmpSim cfg="inv" amp="741" R1={10000} Rf={100000} vin={0.5} f={1000} />
+
+## Worked example
+
+An LM741 on ±15 V has R1 = 10 kΩ and Rf = 100 kΩ. The input is a 0.5 V peak sine at 1 kHz. Find what the output really does.
+
+<WorkedExample
+  given={[['Op amp', 'LM741 at ±15 V'], ['A0', '200 V/mV'], ['GBW', '1 MHz'], ['Slew rate', '0.5 V/µs'], ['R1', '10 kΩ'], ['Rf', '100 kΩ'], ['Input', '0.5 V peak, 1 kHz']]}
+  find={['Ideal and real gain', 'Bandwidth', 'Output peak and phase', 'Slew rate check']}
+  steps={[
+    { t: 'Ideal gain', math: ['A_v = -R_f / R_1', 'A_v = -100 / 10 = -10'] },
+    { t: 'Gain with finite A0', d: 'The noise gain 1 + Rf/R1 is 11.', math: ['A = -10 / (1 + 11 / 200000)', 'A = -9.99945'] },
+    { t: 'Bandwidth', math: ['f_c = GBW / 11', 'f_c = 90.91\\,\\text{kHz}'] },
+    { t: 'Gain and phase at 1 kHz', math: ['|A| = 9.99945 / \\sqrt{1 + (1 / 90.91)^2}', '|A| = 9.9988', '\\phi = -180^\\circ - \\arctan(1 / 90.91)', '\\phi = -180.63^\\circ'] },
+    { t: 'Output peak', math: ['V_p = 9.9988 \\times 0.5', 'V_p = 4.999\\,\\text{V}'] },
+    { t: 'Slew rate check', math: ['2\\pi f V_p = 0.0314\\,\\text{V}/\\mu\\text{s}', 'f_{FP} = 0.5 / (2\\pi \\times 5) = 15.92\\,\\text{kHz}'] },
+  ]}
+  answer={[['Gain', '−9.9988 at 1 kHz'], ['Bandwidth', '90.91 kHz'], ['Output', '4.999 V peak, −180.63°'], ['Input resistance', '10 kΩ'], ['Slew limit for 5 V peak', '15.92 kHz']]}
+  note="The simulator measures the same 9.9988 gain and −180.63° phase, and its Theory vs simulated table shows the bandwidth within 0.005 %."
+/>
+
+So at 1 kHz the 741 behaves almost like the ideal formula. The output needs only 0.0314 V/µs, far below 0.5 V/µs. But the same 5 V peak at 20 kHz would need 0.628 V/µs, and the output would start to bend into a triangle.
+
+## Quick check
+
+<QuickCheck q="An inverting amplifier uses R1 = 4.7 kΩ and Rf = 47 kΩ. The input is −0.3 V DC. What is the output?" options={['−3 V', '+3 V', '+3.3 V', '−3.3 V']} answer={1} explain="The gain is −47/4.7 = −10. Multiplying −0.3 V by −10 gives +3 V. Two minus signs make a plus." />
+
+## Applications of the inverting amplifier
+
+- **Summing amplifier and audio mixer:** several input resistors into the same virtual ground add their currents, so the output is the weighted sum of the inputs.
+- **Current to voltage converter:** with R1 removed, a sensor current flows straight into the virtual ground and out through Rf. The [photodiode](/components/photodiode/) transimpedance amplifier works this way.
+- **Integrator and active filters:** a capacitor in place of Rf, or across it, makes an integrator or a low pass stage.
+- **Level shifting and sign inversion:** turning a negative sensor output into a positive one for an ADC.
+- **Attenuator with buffering:** gains below 1, such as −0.5, which a non-inverting stage cannot give.
+
+If you need different gains on the bench, the [op amp gain calculator](https://zentacalculator.com/electronics/op-amp-gain/) on ZentaCalculator checks resistor pairs quickly. For background on resistor ratios, the [voltage divider](/basics/voltage-divider/) article uses the same arithmetic.
+
+## Testing an inverting amplifier on the bench
+
+Build the stage on a breadboard with 100 nF decoupling capacitors on both supply pins. Set the function generator to 1 kHz and a small amplitude. Put channel 1 on the input and channel 2 on the output, and trigger on channel 1.
+
+You should see the output peak when the input dips. Measure both peak to peak values with the scope cursors and divide; the ratio should match Rf/R1 within your resistor tolerance. Then probe the − input. A good stage shows almost nothing there, just a few millivolts of noise. If you see a copy of the signal at the − input, the op amp is clipping, slewing or not powered.
+
+## Design steps
+
+<Steps items={[
+  { t: 'Set the gain', d: 'Choose Rf/R1 equal to the gain you need, ignoring the sign.' },
+  { t: 'Choose R1 from the source', d: 'R1 is the input resistance, so make it at least 10 times the source resistance.' },
+  { t: 'Keep resistors in range', d: 'Use 1 kΩ to 1 MΩ. Below that the op amp has to supply too much current; above that noise and bias errors grow.' },
+  { t: 'Check bandwidth', d: 'GBW divided by 1 + Rf/R1 must sit well above your highest frequency.' },
+  { t: 'Check slew rate and swing', d: 'The largest output must stay under the swing limit and under SR / (2πf).' },
+  { t: 'Add bias compensation', d: 'On bipolar op amps, put R1 parallel Rf from the + input to ground.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Using GBW divided by the gain for bandwidth.', fix: 'Divide by the noise gain, 1 + Rf/R1. A gain of −1 has half the bandwidth of a follower.' },
+  { m: 'Driving the stage from a high resistance sensor.', fix: 'The source resistance adds to R1. Buffer it first or use a non-inverting stage.' },
+  { m: 'Swapping the op amp inputs.', fix: 'R1 and Rf go to the − input. Feedback to the + input latches the output at a rail.' },
+  { m: 'Forgetting the sign when chaining stages.', fix: 'Two inverting stages in a row give a positive overall gain.' },
+  { m: 'Very small resistors such as R1 = 100 Ω and Rf = 1 kΩ.', fix: 'The output then drives about 1 kΩ to ground. Scale both up by 10.' },
+]} />

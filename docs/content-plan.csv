@@ -20,9 +20,9 @@ date,focus_keyword,url,category,subcategory,simulator,lab,notes,status
 2026-12-04,diode,/components/diode/,components,diodes,Diode I-V lab,New,Pillar page linking all diode articles. Build the diode I-V lab in this run,published
 2026-12-04,light emitting diode,/components/light-emitting-diode/,components,diodes,Diode I-V lab,New,Link the LED resistor calculator,published
 2026-12-04,photodiode,/components/photodiode/,components,diodes,Diode I-V lab,New,Industrial sensing angle,published
-2026-12-05,op amp,/analog/op-amp/,analog,op-amp-circuits,Op amp lab,New,Pillar page. Build the op amp lab in this run,planned
-2026-12-05,inverting amplifier,/analog/inverting-amplifier/,analog,op-amp-circuits,Op amp lab,New,,planned
-2026-12-05,non inverting amplifier,/analog/non-inverting-amplifier/,analog,op-amp-circuits,Op amp lab,New,,planned
+2026-12-05,op amp,/analog/op-amp/,analog,op-amp-circuits,Op amp lab,New,Pillar page. Build the op amp lab in this run,published
+2026-12-05,inverting amplifier,/analog/inverting-amplifier/,analog,op-amp-circuits,Op amp lab,New,,published
+2026-12-05,non inverting amplifier,/analog/non-inverting-amplifier/,analog,op-amp-circuits,Op amp lab,New,,published
 2026-12-06,voltage follower,/analog/voltage-follower/,analog,op-amp-circuits,Op amp lab,Ready,,planned
 2026-12-06,summing amplifier,/analog/summing-amplifier/,analog,op-amp-circuits,Op amp lab,Ready,,planned
 2026-12-06,differential amplifier,/analog/differential-amplifier/,analog,op-amp-circuits,Op amp lab,Ready,"Link instrumentation, 4 to 20 mA",planned

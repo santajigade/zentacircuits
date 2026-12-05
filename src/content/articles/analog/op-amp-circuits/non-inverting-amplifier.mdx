@@ -1,0 +1,222 @@
+---
+title: 'Non Inverting Amplifier: Gain Formula, Circuit and Design'
+seoTitle: 'Non Inverting Amplifier: Gain Formula, Circuit, Bandwidth, Design'
+description: 'How a non inverting amplifier works: the 1 + Rf/R1 gain formula, high input resistance, voltage follower, bandwidth and clipping, with a live simulator.'
+focusKeyword: 'non inverting amplifier'
+category: analog
+subcategory: op-amp-circuits
+author: santaji-gadepatil
+pubDate: '2026-12-05T00:00:00+05:30'
+readMinutes: 12
+simulator: non-inverting-amplifier-simulator
+shortAnswer: 'A non inverting amplifier is an op amp circuit where the signal goes straight into the non-inverting (+) input, and a resistor divider (Rf from the output, R1 to ground) feeds part of the output back to the inverting (−) input. Its gain is 1 + Rf/R1, the output stays in phase with the input, and the input resistance is very high. With Rf = 0 it becomes a voltage follower with a gain of 1.'
+featured:
+  kicker: 'Analog Electronics'
+  line1: 'Non Inverting Amplifier'
+  line2: 'Gain, circuit and design'
+  art: noninverting
+image:
+  alt: 'Non inverting amplifier featured image with an op amp, a feedback divider and an in phase output sine wave'
+prerequisites:
+  - name: 'Op amp'
+    href: '/analog/op-amp/'
+  - name: 'Voltage divider'
+    href: '/basics/voltage-divider/'
+learn:
+  - How to derive the gain 1 + Rf/R1 from the feedback divider
+  - Why the input resistance is so high, and when that matters
+  - How the voltage follower falls out as a special case
+  - How bandwidth, output swing and slew rate limit a real stage
+  - How to choose R1 and Rf and test the stage on the bench
+interview:
+  - q: 'What is the gain of a non inverting amplifier?'
+    a: 'Av = 1 + Rf/R1. The output is in phase with the input, and the gain can never be less than 1.'
+  - q: 'Why is the input impedance of a non inverting amplifier high?'
+    a: 'The signal drives the op amp + input directly, which draws almost no current. Feedback raises it further, to roughly the op amp input resistance times the loop gain.'
+  - q: 'What is a voltage follower?'
+    a: 'A non inverting amplifier with Rf = 0 and R1 removed. The output connects straight to the − input, the gain is 1, and it is used as a buffer between a high resistance source and a load.'
+  - q: 'Why can a non inverting amplifier not have a gain below 1?'
+    a: 'Because the gain is 1 + Rf/R1 and Rf/R1 cannot be negative. To attenuate, put a divider before the stage or use an inverting amplifier.'
+  - q: 'How does the bandwidth of a non inverting amplifier depend on gain?'
+    a: 'The bandwidth is GBW divided by the gain 1 + Rf/R1, because here the signal gain and the noise gain are the same. A gain of 11 on a 3 MHz TL071 gives about 272.7 kHz.'
+  - q: 'What is the phase difference between input and output?'
+    a: 'Zero at low frequency. Near the bandwidth the output starts to lag, by 45° at the −3 dB frequency.'
+faq:
+  - q: 'What is the formula of a non inverting amplifier?'
+    a: 'Vout = (1 + Rf/R1) × Vin. With Rf = 47 kΩ and R1 = 4.7 kΩ, the gain is 11, so 0.5 V in gives 5.5 V out.'
+  - q: 'Which is better, inverting or non inverting amplifier?'
+    a: 'Neither is better in general. Use non inverting when the source has high resistance or you need the phase kept. Use inverting when you need gains below 1, summing, or a fixed input resistance.'
+  - q: 'Why is a voltage follower used if its gain is 1?'
+    a: 'It gives current gain, not voltage gain. A weak source sees an almost infinite load, and the op amp output supplies the current the next stage needs.'
+  - q: 'What happens if R1 is open in a non inverting amplifier?'
+    a: 'Rf/R1 goes to zero, so the gain becomes 1 and the circuit acts as a follower. If instead Rf opens, the feedback is lost and the output swings to a supply rail.'
+references:
+  - text: 'Analog Devices, Non-Inverting Op Amp (glossary)'
+    url: 'https://www.analog.com/en/design-center/glossary/non-inverting-op-amp.html'
+  - text: 'Texas Instruments, Non-Inverting Amplifier Circuit, Analog Engineer’s Circuit (SBOA271A)'
+    url: 'https://ti.com/lit/SBOA271'
+  - text: 'All About Circuits, Non-inverting Configuration of an Operational Amplifier'
+    url: 'https://www.allaboutcircuits.com/technical-articles/noninverting-configuration-of-an-operational-amplifier/'
+  - text: 'Texas Instruments, TL07xx JFET input operational amplifiers'
+    url: 'https://www.ti.com/product/TL071'
+prev:
+  name: 'Inverting amplifier'
+  href: '/analog/inverting-amplifier/'
+next:
+  name: 'Voltage follower'
+  href: '/analog/voltage-follower/'
+---
+
+import OpAmpSim from '../../../../components/sims/OpAmpSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is a non inverting amplifier?
+
+A non inverting amplifier is an [op amp](/analog/op-amp/) circuit that makes a signal bigger without flipping it. Your signal goes straight into the non-inverting (+) input. Two resistors, Rf from the output and R1 to ground, form a divider. The middle of that divider feeds the inverting (−) input.
+
+The gain is Av = 1 + Rf/R1. The output rises when the input rises and falls when it falls, so a sine wave comes out in phase. The input draws almost no current, which makes this the stage to use after a sensor with high output resistance.
+
+You can see it as the partner of the [inverting amplifier](/analog/inverting-amplifier/). Both use the same two resistors. They differ in where the signal enters, and that changes the sign, the input resistance and the smallest gain you can get.
+
+## How the non inverting amplifier works
+
+<figure>
+  <img src="/images/figures/non-inverting-amplifier-circuit.webp" alt="Left: non inverting amplifier. Vin goes to the + input. Rf runs from the output to the − input and R1 from the − input to ground, so V− = Vout × R1/(R1 + Rf). Vout = (1 + Rf/R1) × Vin. Right: voltage follower with the output wired straight to the − input, Vout = Vin." width="1600" height="792" loading="lazy" />
+  <figcaption>Figure 1. Left, the non inverting amplifier with its feedback divider. Right, the voltage follower, which is the same circuit with Rf shorted and R1 removed.</figcaption>
+</figure>
+
+### Deriving the gain
+
+Start at the − input. Rf and R1 form a [voltage divider](/basics/voltage-divider/) from the output to ground. No current flows into the op amp input, so the divider is unloaded and the − input sits at:
+
+V− = Vout × R1 / (R1 + Rf)
+
+Negative feedback makes the op amp drive its output until V− equals V+. And V+ is simply Vin. Set the two equal and solve for Vout:
+
+**Vout = (1 + Rf / R1) × Vin**
+
+With Rf = 47 kΩ and R1 = 4.7 kΩ, the gain is 1 + 10 = 11. A 0.5 V peak sine becomes 5.5 V peak, in phase. The [Analog Devices glossary](https://www.analog.com/en/design-center/glossary/non-inverting-op-amp.html) gives the same 1 + R2/R1 result with the resistors named differently.
+
+Notice the "1 +". Even with a tiny Rf, the gain never falls below 1. If you need to make a signal smaller, use a divider in front of the stage or an inverting stage.
+
+### Input resistance
+
+The signal sees only the + input of the op amp. That input draws a tiny bias current: about 80 nA for an LM741 and only tens of picoamps for a JFET input TL071. Feedback raises the effective input resistance even further, to roughly the op amp's own input resistance times the loop gain.
+
+In practice, the input resistance is set by whatever you put on the + input. If the input must be AC coupled, the bias resistor from + to ground, often 100 kΩ to 1 MΩ, becomes the input resistance. That is why the non inverting stage suits pH probes, piezo sensors and microphones.
+
+### The voltage follower
+
+Short Rf and remove R1. The gain becomes 1 + 0 = 1, and the output wires straight to the − input. This is the voltage follower, or unity gain buffer. It gives no voltage gain, but it isolates a weak source from a heavy load. The output can supply milliamps while the source supplies almost nothing.
+
+## Non inverting amplifier formulas
+
+| Quantity | Formula | TL071, R1 = 4.7 kΩ, Rf = 47 kΩ |
+| --- | --- | --- |
+| Ideal gain | Av = 1 + Rf / R1 | 11 |
+| Gain in dB | 20 log10(1 + Rf / R1) | 20.83 dB |
+| Phase at low frequency | 0° | 0° |
+| Gain with finite A0 | (1 + Rf/R1) / (1 + (1 + Rf/R1) / A0) | 10.99940 |
+| Bandwidth | GBW / (1 + Rf / R1) | 272.7 kHz |
+| Largest input before clipping | Vsat / Av | 1.227 V at ±15 V |
+| Full power bandwidth | SR / (2π × Vpeak) | 153.3 kHz at 13.5 V |
+| Input resistance | very high, set by the + input bias resistor | about 1 TΩ op amp input |
+
+## Non inverting vs inverting amplifier
+
+Both circuits use one op amp and two resistors, so students often mix them up. The quickest way to tell them apart is to follow the signal. If it enters the + input directly, the stage is non inverting. If it enters through a resistor into the − input, it is inverting.
+
+Three things decide the choice. The first is your source: a sensor with a high output resistance needs the near infinite input of the non inverting stage. The second is the sign: a non inverting stage keeps it and an inverting stage flips it. The third is the smallest gain you need, because only the inverting stage can go below 1.
+
+There is one more difference that shows up on the bench. In an inverting stage both inputs stay at 0 V. In a non inverting stage both inputs move up and down with the signal. That is called the common mode voltage. Every op amp has a limit on it, so a large input on a single supply part can run past the input range before the output clips.
+
+## Output swing and clipping
+
+The output of a TL071 at ±15 V reaches about ±13.5 V into 10 kΩ. With a gain of 11, that limits the input to 13.5 / 11 = 1.227 V peak. Push 2 V into the stage and the ideal output of 22 V peak is cut flat at ±13.5 V.
+
+<figure>
+  <img src="/images/figures/non-inverting-amplifier-clipping.webp" alt="Simulated TL071 non inverting amplifier with gain 11 at ±15 V and 1 kHz. A 0.5 V peak input gives a clean 5.5 V peak output in phase. A 2 V peak input would ideally give 22 V peak, shown dashed, but the output clips flat at ±13.5 V." width="1440" height="792" loading="lazy" />
+  <figcaption>Figure 2. Gain 11 on a TL071. The 0.5 V input passes cleanly at 5.5 V peak. The 2 V input clips at ±13.5 V, well short of the ideal 22 V peak.</figcaption>
+</figure>
+
+The DC transfer curve shows the same limit as a graph of output against input. The straight part has a slope equal to the gain. Where it meets the swing limit, it goes flat. Lower the supply and the flat part moves in.
+
+<figure>
+  <img src="/images/figures/non-inverting-amplifier-transfer.webp" alt="Simulated DC transfer curve of a TL071 non inverting amplifier with gain 11. At ±15 V supply the output is linear up to ±13.5 V, reached at ±1.227 V input. At ±9 V supply it goes flat at ±7.5 V, reached at ±681.9 mV input." width="1440" height="792" loading="lazy" />
+  <figcaption>Figure 3. Output against input for the gain 11 stage. At ±9 V the clean input range shrinks to ±681.9 mV.</figcaption>
+</figure>
+
+<Callout type="insight">
+In a non inverting stage the signal gain and the noise gain are the same number, 1 + Rf/R1. So the bandwidth rule is easy: GBW divided by your gain. An inverting stage with the same gain magnitude has slightly less bandwidth.
+</Callout>
+
+## Non inverting amplifier simulator
+
+The lab opens on a TL071 with R1 = 4.7 kΩ and Rf = 47 kΩ, a gain of 11. Raise the input amplitude to 2 V and watch the output flatten at ±13.5 V. Lower the supply to ±9 V and see the clipping start sooner. Then pick Follower and compare its bandwidth on the Frequency response tab with the gain 11 setting.
+
+<OpAmpSim cfg="non" amp="tl071" R1={4700} Rf={47000} vin={0.5} f={1000} />
+
+## Worked example
+
+A sensor gives up to 0.5 V peak at 1 kHz. You amplify it with a TL071 on ±15 V, using R1 = 4.7 kΩ and Rf = 47 kΩ. Check the gain, the bandwidth and the headroom.
+
+<WorkedExample
+  given={[['Op amp', 'TL071 at ±15 V'], ['A0', '200 V/mV'], ['GBW', '3 MHz'], ['Output swing', '±13.5 V'], ['R1 (to ground)', '4.7 kΩ'], ['Rf (feedback)', '47 kΩ'], ['Input', '0.5 V peak, 1 kHz']]}
+  find={['Ideal and real gain', 'Bandwidth', 'Output peak', 'Largest input before clipping']}
+  steps={[
+    { t: 'Ideal gain', math: ['A_v = 1 + R_f / R_1', 'A_v = 1 + 47 / 4.7 = 11'] },
+    { t: 'Gain with finite A0', math: ['A = 11 / (1 + 11 / 200000)', 'A = 10.9994'] },
+    { t: 'Bandwidth', d: 'Here the noise gain equals the signal gain.', math: ['f_c = 3\\,\\text{MHz} / 11', 'f_c = 272.7\\,\\text{kHz}'] },
+    { t: 'Output peak', d: 'At 1 kHz the gain is still 10.9993.', math: ['V_p = 10.9993 \\times 0.5', 'V_p = 5.500\\,\\text{V}'] },
+    { t: 'Headroom', math: ['V_{in,max} = 13.5 / 10.9994', 'V_{in,max} = 1.227\\,\\text{V}'] },
+  ]}
+  answer={[['Gain', '10.9994'], ['Bandwidth', '272.7 kHz'], ['Output', '5.500 V peak, in phase'], ['Largest clean input', '1.227 V peak'], ['Headroom', '2.45 times the 0.5 V input']]}
+  note="The simulator measures a gain of 10.9991, a phase of −0.21° and a peak of 5.4995 V, matching theory within 0.004 %."
+/>
+
+The design has plenty of margin. The output needs 2π × 1 kHz × 5.5 V = 0.0346 V/µs, far below the TL071's 13 V/µs. TI's [non-inverting amplifier circuit note](https://ti.com/lit/SBOA271) runs the same checks for a gain of 10 design.
+
+## Quick check
+
+<QuickCheck q="You need a gain of 21 from a non inverting amplifier and you have R1 = 1 kΩ. What Rf do you need?" options={['21 kΩ', '20 kΩ', '22 kΩ', '1.05 kΩ']} answer={1} explain="Gain = 1 + Rf/R1, so Rf/R1 = 20 and Rf = 20 kΩ. Using 21 kΩ would give a gain of 22." />
+
+## Applications of the non inverting amplifier
+
+- **Sensor preamplifier:** pH electrodes, piezo sensors, thermocouples after cold junction compensation and strain bridges after an instrumentation stage.
+- **Microphone and audio preamp:** gain without inverting the signal and without loading the source.
+- **ADC driver:** scaling a 0 to 0.5 V signal up to 0 to 3.3 V for a microcontroller input.
+- **Buffer:** the follower in front of a filter, a reference or a long cable.
+- **Active filters:** the Sallen Key low pass and high pass filters use a non inverting stage.
+
+The same gain arithmetic is on the [op amp gain calculator](https://zentacalculator.com/electronics/op-amp-gain/) at ZentaCalculator. For a quick check of the dB figure, the [decibel calculator](https://zentacalculator.com/physics/decibel/) converts gain to dB.
+
+## Testing a non inverting amplifier on the bench
+
+Power the op amp first and check both supply pins with a meter. Then feed a 1 kHz sine at about a tenth of the clipping input. Look at input and output on a two channel scope. They should rise and fall together.
+
+Divide the output peak to peak by the input peak to peak and compare it with 1 + Rf/R1. Then raise the input slowly until the peaks flatten. Note that input: it tells you the real output swing of your op amp with your load. If the output sits stuck at one rail, check Rf first. An open feedback resistor is the most common fault in this circuit.
+
+## Design steps
+
+<Steps items={[
+  { t: 'Set the gain', d: 'Choose Rf/R1 equal to the gain minus 1.' },
+  { t: 'Pick resistor values', d: 'Keep R1 and Rf between 1 kΩ and 100 kΩ. Their parallel value should be small next to any bias resistor at the + input.' },
+  { t: 'Bias the + input', d: 'With AC coupling, add a resistor from the + input to ground so bias current has a path.' },
+  { t: 'Check bandwidth', d: 'GBW divided by the gain must be well above your highest frequency.' },
+  { t: 'Check headroom', d: 'The largest input times the gain must stay inside the output swing.' },
+  { t: 'Check slew rate', d: 'SR must exceed 2πf × Vpeak at the largest, fastest signal.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Using Rf/R1 as the gain.', fix: 'The gain is 1 + Rf/R1. Rf = 10 kΩ and R1 = 1 kΩ give 11, not 10.' },
+  { m: 'Expecting a gain below 1.', fix: 'Attenuate with a divider first, or use an inverting stage.' },
+  { m: 'AC coupling the input with no bias resistor.', fix: 'Add a resistor from the + input to ground, or the output drifts to a rail.' },
+  { m: 'Ignoring the input common mode range.', fix: 'Check that the + input stays inside the range in the datasheet, especially on single supply.' },
+  { m: 'Driving a long cable straight from a follower.', fix: 'Add a small series resistor at the output to keep the op amp stable with the cable capacitance.' },
+]} />

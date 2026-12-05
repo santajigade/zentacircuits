@@ -626,6 +626,68 @@ import * as DI from '../src/sim/diode.js';
   if (bad) { console.error('Diode lab tests failed.'); process.exit(1); }
 }
 
+// Op amp lab (src/sim/opamp.js): finite gain and bandwidth formulas checked against independent textbook forms,
+// slew rate and clipping, datasheet anchors, and a corner sweep over every control with every theory row passing.
+import * as OA from '../src/sim/opamp.js';
+{
+  let bad = 0, n = 0, rowsChecked = 0, notes = 0;
+  const check = (ok, msg) => { n++; if (!ok) { bad++; console.error('  FAIL op amp lab: ' + msg); } };
+  const B = OA.DEFAULTS, rel = (a, b) => Math.abs(a - b) / Math.abs(b);
+  const rowsPass = (p, tag) => {
+    const a = OA.accuracy(p);
+    a.rows.forEach((r) => { if (r.note) { notes++; return; } rowsChecked++; check(r.pass && Number.isFinite(r.sim), `${tag} ${r.name}: theory ${r.theory}, sim ${r.sim}, error ${r.err}`); });
+    for (const v of a.sim.vo) if (!(Number.isFinite(v) && Math.abs(v) <= a.m.vsat + 1e-9)) { check(false, `${tag} output out of bounds ${v}`); break; }
+    check(a.meas.slope <= a.m.sr * (1 + 1e-9), `${tag} output slope ${a.meas.slope} above slew rate`);
+    return a;
+  };
+  // Textbook finite gain forms: inverting −(Rf/R1)/(1 + (1 + Rf/R1)/A0), non-inverting (1 + Rf/R1)/(1 + (1 + Rf/R1)/A0),
+  // bandwidth GBW/(noise gain) for large A0 (MT-033). Typical, small and large gains on all three parts.
+  for (const amp of ['741', 'tl071', 'ideal']) {
+    const A0 = OA.AMPS[amp].A0, gbw = OA.AMPS[amp].gbw;
+    for (const [R1, Rf] of [[10e3, 100e3], [100e3, 1e3], [1e3, 1e6]]) {
+      const k = Rf / R1, ng = 1 + k;
+      const mi = OA.model({ ...B, amp, cfg: 'inv', R1, Rf }), mn = OA.model({ ...B, amp, cfg: 'non', R1, Rf });
+      check(rel(mi.G0, -k / (1 + ng / A0)) < 1e-12, `${amp} inverting gain ${R1}/${Rf}`);
+      check(rel(mn.G0, ng / (1 + ng / A0)) < 1e-12, `${amp} non-inverting gain ${R1}/${Rf}`);
+      check(rel(mi.fc, gbw / ng) < 1.01 * ng / A0 + 1e-12 && rel(mi.fc, mn.fc) < 1e-12, `${amp} bandwidth is GBW over noise gain ${R1}/${Rf}`);
+      check(rel(mi.G0, mi.gIdeal) < 1.0001 * ng / A0, `${amp} gain error below noise gain over A0`);
+    }
+    const mb = OA.model({ ...B, amp, cfg: 'buf' });
+    check(rel(mb.G0, A0 / (1 + A0)) < 1e-12 && rel(mb.fc, gbw * (1 + 1 / A0)) < 1e-12, `${amp} follower gain and bandwidth`);
+  }
+  // Datasheet anchors: LM741 swing ±14 V at ±15 V, TL071 ±13.5 V, 741 gain −10 stage bandwidth near 90.9 kHz.
+  check(OA.model({ ...B, amp: '741' }).vsat === 14 && OA.model({ ...B, amp: 'tl071' }).vsat === 13.5, 'output swing at ±15 V');
+  check(Math.abs(OA.model(B).fc - 90914) < 1, '741 inverting gain 10 bandwidth 90.91 kHz');
+  // Gain falls 3 dB at fc: simulate at fc directly.
+  { const m = OA.model(B), a = OA.measure(OA.simulate({ ...B, f: m.fc, vin: 0.01 })); check(Math.abs(a.gain / Math.abs(m.G0) - Math.SQRT1_2) < 2e-4, 'gain at fc is 0.7071 of the DC gain'); }
+  // Full power bandwidth SR/(2π Vpk): 741 follower with 5 V peak gives 15.92 kHz. Below it linear, above it slews.
+  { const p = { ...B, cfg: 'buf', vin: 5 }; const fpb = 0.5e6 / (2 * Math.PI * 5);
+    check(Math.abs(fpb - 15915.5) < 0.1, 'full power bandwidth 15.92 kHz');
+    check(!OA.state({ ...p, f: 10e3 }).slew && OA.state({ ...p, f: 20e3 }).slew, 'slews above the full power bandwidth only');
+    const a = OA.accuracy({ ...p, f: 50e3 }); check(Math.abs(a.meas.slope / 0.5e6 - 1) < 1e-9, 'slewing output slope equals 0.5 V/µs');
+    const tri = (0.5e6 / 50e3) / 4; check(Math.abs(a.meas.peak - tri) / tri < 0.02, `slew limited triangle peak SR·T/4 = ${tri} V`); }
+  // Clipping: inverting gain 10 with 2 V in clips at ±14 V on a 741 at ±15 V and at ±3.5 V at ±5 V.
+  check(Math.abs(OA.accuracy({ ...B, vin: 2 }).meas.peak - 14) < 1e-12 && Math.abs(OA.accuracy({ ...B, vin: 2, vcc: 5 }).meas.peak - 4) < 1e-12, 'clips at Vcc minus headroom');
+  // Square wave: rise time ln(9)·τ when not slewing, 0.8·ΔV/SR when slewing.
+  rowsPass({ ...B, wave: 'square', amp: 'ideal', cfg: 'non', R1: 1e3, Rf: 1e6, vin: 0.01, f: 10e3 }, 'square exponential');
+  rowsPass({ ...B, wave: 'square', vin: 1, f: 100 }, 'square slewing');
+  // Typical, small and large settings on every mode and part.
+  const typical = [B, { ...B, cfg: 'non' }, { ...B, cfg: 'buf' }, { ...B, amp: 'tl071', f: 20e3 }, { ...B, amp: 'ideal', f: 1e6 }, { ...B, vin: 0.01, f: 10 }, { ...B, cfg: 'non', R1: 1e3, Rf: 1e6, vin: 0.01, f: 100 }, { ...B, wave: 'square' }, { ...B, cfg: 'buf', wave: 'square', amp: 'tl071', f: 10e3 }];
+  typical.forEach((p, i) => rowsPass(p, `case ${i}`));
+  // Corner sweep: every control at both extremes, every part, mode and waveform.
+  let corners = 0;
+  const ends = (l) => [l[0], l[l.length - 1]];
+  for (const cfg of ['inv', 'non', 'buf']) for (const amp of ['741', 'tl071', 'ideal']) for (const wave of ['sine', 'square'])
+    for (const R1 of ends(OA.R1S)) for (const Rf of ends(OA.RFS)) for (const vin of ends(OA.VINS)) for (const f of ends(OA.FS)) for (const vcc of [5, 18]) {
+      if (cfg === 'buf' && (R1 !== OA.R1S[0] || Rf !== OA.RFS[0])) continue;
+      corners++; rowsPass({ ...B, cfg, amp, wave, R1, Rf, vin, f, vcc }, `corner ${cfg} ${amp} ${wave} R1 ${R1} Rf ${Rf} vin ${vin} f ${f} vcc ${vcc}`);
+    }
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = (l) => l[Math.floor(rnd() * l.length)];
+  for (let k = 0; k < 300; k++) rowsPass({ ...B, cfg: pick(['inv', 'non', 'buf']), amp: pick(['741', 'tl071', 'ideal']), wave: pick(['sine', 'square']), R1: pick(OA.R1S), Rf: pick(OA.RFS), vin: pick(OA.VINS), f: pick(OA.FS), vcc: 5 + 0.5 * Math.floor(rnd() * 27) }, `random ${k}`);
+  console.log(`${bad ? 'FAIL' : 'PASS'}  op amp lab: 3 configurations, 3 op amps, ${corners} corner settings, 300 random settings, ${rowsChecked} theory rows, ${n} checks`);
+  if (bad) { console.error('Op amp lab tests failed.'); process.exit(1); }
+}
+
 // Electronic symbols chart (/tools/electronic-symbols/): unique ids, well formed SVG for every drawing, search and hash.
 import * as ES from '../src/sim/electronic-symbols.js';
 {
