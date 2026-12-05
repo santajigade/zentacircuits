@@ -1,0 +1,79 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import ProjectList from '../components/tools/ProjectList.astro';
+import { PROJECTS, LEVELS, DOMAINS } from '../data/practice/final-year-projects-for-ece';
+import { benchSupply, usPerCm, fmtINR } from '../sim/final-year-projects-for-ece.js';
+// Worked example: the LM317 bench supply. Every number below comes from the engine.
+const B = benchSupply({ vrms: 18, vf: 1, fMains: 50, C: 2200e-6, iLoad: 1, vout: 5, headroom: 3, r1: 240, r2max: 5000 });
+const r = (v: number, d = 2) => v.toFixed(d);
+const costs = PROJECTS.filter((p) => p.cost).map((p) => p.cost!);
+const lo = Math.min(...costs.map((c) => c[0])), hi = Math.max(...costs.map((c) => c[1]));
+const echo = 1050, dist = echo / usPerCm();
+const faq = [
+  { q: 'Which final year project is best for ECE students?', a: 'The one your team can finish, measure and explain. Pick something one step harder than anything you have built before, in the area you want to work in after college. Embedded and IoT projects fit a wide range of jobs. Power electronics and FPGA projects stand out in core electronics interviews.' },
+  { q: 'How much does a final year ECE project cost?', a: `The projects here need roughly ${fmtINR(lo)} to ${fmtINR(hi)} of parts, and each card shows its own range. Power and robotics builds cost more because of motors, batteries and inductors. The FPGA projects use your college board. Keep about 20 % extra for parts that fail or arrive wrong.` },
+  { q: 'Can I turn these into IEEE projects?', a: 'An IEEE project usually means one built on a recent paper from IEEE Xplore. Search your topic there, for example "MPPT perturb and observe", read two or three recent papers and pick one as your base paper. Then add your own measurement or improvement from the "Take it further" list on the card.' },
+  { q: 'How do I write the project report?', a: 'Follow your university format. Most use introduction, literature survey, design, implementation, testing and results, and a conclusion with future scope. The block diagram, parts list and steps on each card make a good skeleton for the design chapter. Add your own photos, readings and graphs.' },
+];
+---
+<ToolLayout
+  slug="final-year-projects-for-ece"
+  title="25 Final Year Projects for ECE With Parts | ZentaCircuits"
+  description="25 final year projects for ECE with block diagrams, real parts lists, rough costs and how each one works. Filter by difficulty and domain, then share or export."
+  h1="Final Year Projects for ECE"
+  lead="25 buildable projects in 8 domains, each with a block diagram, a parts list of real modules, a rough cost and the working in plain steps."
+  updated="2026-12-05"
+  faq={faq}
+>
+  <ProjectList slot="tool" projects={PROJECTS} levels={LEVELS} domains={DOMAINS} name="Browse 25 final year projects" file="final-year-projects-for-ece" />
+
+  <p class="g-intro">Most lists of final year projects for ECE stop at a title. Here every project has a block diagram, real parts you can buy, the working in plain steps, the skills it teaches and ideas to take it further.</p>
+
+  <h2>How to use the list</h2>
+  <ol class="g-steps">
+    <li><b>Pick a difficulty</b> that fits your team. Beginner projects need basic soldering and Arduino code. Advanced ones need months of work and some maths.</li>
+    <li><b>Pick a domain</b>, or type a part you already own, such as ESP32 or LM317, into the search box.</li>
+    <li><b>Open a card</b> to see its block diagram, parts list, steps and ideas to extend it.</li>
+    <li><b>Share or save.</b> Copy share link keeps your filters in the link. Download CSV gives you a sheet to take to your guide.</li>
+  </ol>
+
+  <h2>How to pick your project</h2>
+  <div class="g-cards">
+    <div class="g-card c-blue"><b class="h">Be honest about time</b><p>Between lectures, labs and exams, you get fewer build weeks than the calendar shows. Leave a month for testing and the report.</p></div>
+    <div class="g-card c-green"><b class="h">Check every part first</b><p>Make sure each module is in stock, and that your lab has the tools, such as an oscilloscope for power or radio work.</p></div>
+    <div class="g-card c-amber"><b class="h">Agree a core and extras</b><p>Fix a core you can finish and demonstrate. Treat each "Take it further" idea as a bonus, not a promise.</p></div>
+    <div class="g-card c-violet"><b class="h">Pick something you can measure</b><p>Efficiency, range, or error against a reference meter gives your results chapter real numbers to show, not just "it works".</p></div>
+  </div>
+  <p>If you choose the solar charger, the <a href="https://en.wikipedia.org/wiki/Maximum_power_point_tracking">maximum power point tracking</a> article explains perturb and observe and the other tracking methods well. For the ECG monitor, read the <a href="https://www.analog.com/en/products/ad8232.html">AD8232 product page</a> from Analog Devices before you buy a module. It lists the supply range and the filters built into the chip.</p>
+
+  <h2>How to prepare: abstract, diagram, report and viva</h2>
+  <div class="g-cards">
+    <div class="g-card c-blue"><b class="h">Abstract</b><p>One paragraph of 150 to 250 words: the problem, your method, the main parts and the result you expect. Rewrite it once you have real measurements.</p></div>
+    <div class="g-card c-red"><b class="h">Block diagram</b><p>Draw it before you buy anything. Each box should match a module or a section of your report, and each arrow a signal you can probe.</p></div>
+    <div class="g-card c-green"><b class="h">Report</b><p>Put every circuit calculation in the design chapter, with the datasheet values you used. Show results as tables and graphs, not just photos.</p></div>
+    <div class="g-card c-violet"><b class="h">Viva</b><p>Expect "why this part?", "what if it fails?" and "how did you test it?". Practise explaining each block in two sentences.</p></div>
+  </div>
+
+  <h2>Worked example: sizing the LM317 bench supply</h2>
+  <p>The bench supply in the Analog domain looks simple, but working out its numbers gets you ready for the usual power supply questions in a viva. Take an 18 V transformer, a bridge of 1N5408 diodes, a 2200 µF capacitor, R1 = 240 Ω, a 5 kΩ pot for R2 and a 1 A load on 50 Hz mains.</p>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">Output range</button><button type="button" role="tab">Input after the bridge</button><button type="button" role="tab">Heat in the regulator</button></div>
+    <div class="g-panel" role="tabpanel"><p>The <a href="https://www.ti.com/lit/ds/symlink/lm317.pdf">LM317 datasheet</a> gives Vout = 1.25 V × (1 + R2/R1) + Iadj × R2, where Iadj, the ADJ pin current, is about 50 µA.</p><p class="g-math">1.25 × (1 + 5000/240) = {r(B.voutIdeal)} V</p><p class="g-math">+ 50 µA × 5 kΩ = {r(B.voutPot)} V</p><p>With R2 at zero the output is {r(B.voutMin)} V. So on paper the pot covers {r(B.voutMin)} V to {r(B.voutPot)} V. The next tab shows why you will not get the top of that range.</p></div>
+    <div class="g-panel" role="tabpanel"><p>A <a href="/analog/bridge-rectifier/">bridge rectifier</a> loses two diode drops. Take 1 V each, a safe figure for a 1N5408 at 1 A.</p><p class="g-math">Vpeak = 18 × √2 − 2 = {r(B.vpk)} V</p><p class="g-math">Ripple = I / (2fC) = {r(B.vr)} V</p><p class="g-math">Valley = {r(B.vpk)} − {r(B.vr)} = {r(B.vmin)} V</p><p>The <a href="/analog/smoothing-capacitor/">smoothing capacitor</a> sets that ripple. The LM317 needs up to 3 V of headroom, so at 1 A the output stops near {r(B.vregMaxLoad)} V, and near {r(B.vregMaxLight)} V at light load.</p></div>
+    <div class="g-panel" role="tabpanel"><p>Every volt between input and output turns into heat. At 5 V out and 1 A, the average input is {r(B.vavg)} V.</p><p class="g-math">P = ({r(B.vavg)} − 5) × 1 A = {r(B.pdiss)} W</p><p>That needs a large heatsink, or a transformer with a lower tap for low voltages. It is also why high current supplies use a <a href="/power-electronics/buck-converter/">buck converter</a> instead.</p></div>
+  </div>
+  <p>A real transformer gives a little more than 18 V at light load and a little less at full load, so measure yours and redo the sums. Put your calculated and measured values side by side in the results table.</p>
+  <div class="g-try"><span>Open this project in the list, or load a ready filter.</span><a class="g-trybtn" data-try href="#p=lm317-bench-supply">Bench supply project ↑</a><a class="g-trybtn" data-try href="#d=beginner">Beginner projects ↑</a><a class="g-trybtn" data-try href="#domain=power">Power electronics ↑</a><a class="g-trybtn" data-try href="#d=advanced&domain=robotics">Advanced robotics ↑</a><a class="g-trybtn" data-try href="#q=esp32">Projects with an ESP32 ↑</a></div>
+
+  <h2>Mistakes that cost marks</h2>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h">Buying before a power budget</b><p>Add up the current of every module first. A SIM800L alone can pull bursts of 2 A and reset a weak supply.</p></div>
+    <div class="g-card c-red"><b class="h">5 V into 3.3 V pins</b><p>The HC-05 and SIM800L RX pins want lower logic levels. A two resistor <a href="/basics/voltage-divider/">voltage divider</a> is enough for slow serial lines.</p></div>
+    <div class="g-card c-red"><b class="h">No reference to test against</b><p>Decide what you will measure, and against which meter, before you build. Results with no reference are hard to defend.</p></div>
+  </div>
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>In the Bluetooth robot, the HC-SR04 echo lasts {echo} µs. How far away is the wall?</p>
+    <details><summary>Show answer</summary><p>Sound covers the distance twice, so each centimetre adds about {r(usPerCm(), 1)} µs. {echo} ÷ {r(usPerCm(), 1)} ≈ {r(dist, 1)} cm. That is below the 20 cm limit, so the robot stops and ignores forward commands.</p></details>
+  </div>
+</ToolLayout>

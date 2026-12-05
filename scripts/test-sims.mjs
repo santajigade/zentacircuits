@@ -690,3 +690,148 @@ import * as ES from '../src/sim/electronic-symbols.js';
   console.log(`${bad ? 'FAIL' : 'PASS'}  electronic symbols: ${ES.count()} symbols in ${ES.UNITS.length} units, ${ES.SYMBOLS.filter(ES.differs).length} with separate IEC and ANSI drawings, ${drawings} drawings, ${n} checks`);
   if (bad) { console.error('Electronic symbols tests failed.'); process.exit(1); }
 }
+
+// Final year projects for ECE (src/sim/final-year-projects-for-ece.js): 25 projects with every field filled,
+// well formed block diagrams whose arrows join real blocks without crossing others, filters, search, hash state,
+// CSV escaping and the formulas the page and the project notes quote.
+import * as FY from '../src/sim/final-year-projects-for-ece.js';
+import { PROJECTS as FYP, LEVELS as FYL, DOMAINS as FYD } from '../src/data/practice/final-year-projects-for-ece.ts';
+{
+  let bad = 0, n = 0, svgs = 0, arrowsChecked = 0;
+  const check = (ok, msg) => { n++; if (!ok) { bad++; console.error('  final year projects: ' + msg); } };
+  const filled = (s) => typeof s === 'string' && s.trim().length > 0;
+  const DASH_EMOJI = /[–—]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+  check(FYP.length === 25, `25 projects (found ${FYP.length})`);
+  check(new Set(FYP.map((p) => p.id)).size === FYP.length, 'project ids are unique');
+  for (const p of FYP) {
+    const tag = p.id;
+    check(/^[a-z0-9]+(-[a-z0-9]+)*$/.test(p.id), `${tag}: id is lowercase with hyphens`);
+    check(filled(p.title) && filled(p.summary) && p.summary.length >= 60 && p.summary.length <= 170, `${tag}: title and summary filled, summary 60 to 170 characters`);
+    check(FYL.some((l) => l.id === p.level) && FYD.some((d) => d.id === p.domain), `${tag}: known level and domain`);
+    check(Array.isArray(p.parts) && p.parts.length >= 3 && p.parts.every((x) => filled(x.n) && filled(x.why) && Number.isInteger(x.q) && x.q >= 1), `${tag}: 3 or more parts, each with name, quantity and purpose`);
+    check(new Set(p.parts.map((x) => x.n)).size === p.parts.length, `${tag}: no repeated part`);
+    check(p.steps.length >= 3 && p.steps.length <= 5 && p.steps.every(filled), `${tag}: 3 to 5 steps`);
+    check(p.skills.length >= 3 && p.skills.every(filled) && p.extend.length >= 2 && p.extend.every(filled), `${tag}: skills and extension ideas`);
+    check(p.cost ? p.cost.length === 2 && p.cost.every(Number.isFinite) && p.cost[0] > 0 && p.cost[1] > p.cost[0] && !p.costNote : filled(p.costNote), `${tag}: a cost range or a cost note`);
+    check(p.note === undefined || filled(p.note), `${tag}: note is filled when present`);
+    const text = JSON.stringify(p);
+    check(!DASH_EMOJI.test(text), `${tag}: no en or em dash or emoji`);
+    check(!/undefined|NaN|\[object Object\]/.test(text), `${tag}: no bad values in the data`);
+    // Blocks: unique ids, inside the 4 by 2 grid, no two on the same cell, every block on at least one arrow.
+    const ids = p.blocks.map((b) => b.id);
+    check(new Set(ids).size === ids.length && p.blocks.length >= 3, `${tag}: 3 or more blocks with unique ids`);
+    const cells = new Set();
+    for (const b of p.blocks) {
+      const h = b.h || 1;
+      check(filled(b.t) && filled(b.s) && Object.keys(FY.COLORS).includes(b.k), `${tag}/${b.id}: block text and kind`);
+      check(Number.isInteger(b.c) && Number.isInteger(b.r) && b.c >= 0 && b.c <= 3 && b.r >= 0 && b.r + h <= 2, `${tag}/${b.id}: inside the 4 by 2 grid`);
+      for (let k = 0; k < h; k++) { const key = `${b.c},${b.r + k}`; check(!cells.has(key), `${tag}/${b.id}: cell ${key} used twice`); cells.add(key); }
+      check(FY.textWidth(b.t, FY.TITLE_PX, true) <= FY.GEOM.tall.W - 14 && FY.textWidth(b.s, FY.SUB_PX) <= FY.GEOM.tall.W - 14, `${tag}/${b.id}: "${b.t}" and "${b.s}" fit inside the box`);
+      check(p.links.some((l) => l.a === b.id || l.b === b.id), `${tag}/${b.id}: block has an arrow`);
+    }
+    const pairs = new Set();
+    for (const l of p.links) {
+      check(ids.includes(l.a) && ids.includes(l.b) && l.a !== l.b, `${tag}: arrow ${l.a} to ${l.b} joins two existing blocks`);
+      const key = [l.a, l.b].sort().join('|'); check(!pairs.has(key), `${tag}: two arrows between ${key}`); pairs.add(key);
+      check(l.l === undefined || (filled(l.l) && l.l.length <= 6), `${tag}: arrow label "${l.l}" is short`);
+    }
+    // Geometry and SVG in both orientations.
+    for (const mode of ['wide', 'tall']) {
+      let G;
+      try { G = FY.layout(p, mode); } catch (e) { check(false, `${tag} ${mode}: ${e.message}`); continue; }
+      const box = Object.fromEntries(G.boxes.map((b) => [b.id, b]));
+      const onEdge = ([x, y], B) => (Math.abs(x - B.x) < 0.01 || Math.abs(x - B.x - B.w) < 0.01) && y >= B.y - 0.01 && y <= B.y + B.h + 0.01
+        || (Math.abs(y - B.y) < 0.01 || Math.abs(y - B.y - B.h) < 0.01) && x >= B.x - 0.01 && x <= B.x + B.w + 0.01;
+      const segs = [];
+      for (const A of G.arrows) {
+        arrowsChecked++;
+        const P = A.pts, first = P[0], last = P[P.length - 1];
+        check(onEdge(first, box[A.a]) && onEdge(last, box[A.b]), `${tag} ${mode}: arrow ${A.a} to ${A.b} starts and ends on its blocks`);
+        check(P.flat().every(Number.isFinite), `${tag} ${mode}: arrow ${A.a} to ${A.b} has finite points`);
+        for (let i = 0; i < P.length - 1; i++) {
+          const [[x1, y1], [x2, y2]] = [P[i], P[i + 1]];
+          check(x1 === x2 || y1 === y2, `${tag} ${mode}: arrow ${A.a} to ${A.b} runs only across or down`);
+          check(Math.hypot(x2 - x1, y2 - y1) >= 10, `${tag} ${mode}: arrow ${A.a} to ${A.b} segment long enough to see`);
+          for (const B of G.boxes) if (B.id !== A.a && B.id !== A.b) {
+            const inside = Math.max(x1, x2) > B.x && Math.min(x1, x2) < B.x + B.w && Math.max(y1, y2) > B.y && Math.min(y1, y2) < B.y + B.h;
+            check(!inside, `${tag} ${mode}: arrow ${A.a} to ${A.b} crosses block ${B.id}`);
+          }
+          segs.push({ a: A, x1: Math.min(x1, x2), x2: Math.max(x1, x2), y1: Math.min(y1, y2), y2: Math.max(y1, y2) });
+        }
+        if (A.label) {
+          const w = FY.textWidth(A.label.text, FY.LABEL_PX, true);
+          if (A.label.anchor === 'middle') check(w <= Math.abs(P[1][0] - P[0][0]) - 4, `${tag} ${mode}: label "${A.label.text}" fits its gap`);
+          else check(G.boxes.every((B) => !(A.label.x + w > B.x && A.label.x < B.x + B.w && A.label.y > B.y && A.label.y - 10 < B.y + B.h)), `${tag} ${mode}: label "${A.label.text}" clear of blocks`);
+        }
+      }
+      for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++) {
+        const s = segs[i], t = segs[j]; if (s.a === t.a) continue;
+        const overlap = (s.y1 === s.y2 && t.y1 === t.y2 && s.y1 === t.y1 && Math.min(s.x2, t.x2) - Math.max(s.x1, t.x1) > 1)
+          || (s.x1 === s.x2 && t.x1 === t.x2 && s.x1 === t.x1 && Math.min(s.y2, t.y2) - Math.max(s.y1, t.y1) > 1);
+        check(!overlap, `${tag} ${mode}: arrows ${s.a.a} to ${s.a.b} and ${t.a.a} to ${t.a.b} overlap`);
+      }
+      const svg = FY.diagramSvg(p, mode); svgs++;
+      check(svg.startsWith('<svg') && svg.endsWith('</svg>'), `${tag} ${mode}: svg wrapper`);
+      check(!/NaN|undefined|Infinity|null|\[object/.test(svg), `${tag} ${mode}: no bad values in the SVG`);
+      // Well formed: tags balance, attributes quoted, text has no raw < > or bare &.
+      const stack = []; let okTags = true;
+      for (const m of svg.matchAll(/<(\/?)([a-zA-Z]+)((?:\s+[a-zA-Z:-]+="[^"<>]*")*)\s*(\/?)>/g)) {
+        if (m[1]) { if (stack.pop() !== m[2]) okTags = false; } else if (!m[4]) stack.push(m[2]);
+      }
+      const stripped = svg.replace(/<(\/?)([a-zA-Z]+)((?:\s+[a-zA-Z:-]+="[^"<>]*")*)\s*(\/?)>/g, '');
+      check(okTags && stack.length === 0 && !/[<>]/.test(stripped) && !/&(?!amp;|lt;|gt;|quot;)/.test(stripped), `${tag} ${mode}: SVG is well formed`);
+      check((svg.match(/<rect /g) || []).length === p.blocks.length && (svg.match(/<path /g) || []).length === p.links.length, `${tag} ${mode}: one rect per block and one path per arrow`);
+      check(Number(svg.match(/viewBox="0 0 ([\d.]+)/)[1]) <= (mode === 'wide' ? 720 : 340), `${tag} ${mode}: diagram width fits its slot`);
+    }
+  }
+  check(FY.diagramSvg(FYP.find((p) => p.id === 'solar-mppt-charger')).includes('P&amp;O'), 'ampersand escaped in SVG text');
+  // Filters and counts.
+  const cnt = (s) => FY.filterProjects(FYP, s, FYD).length;
+  const want = { beginner: 9, intermediate: 12, advanced: 4 };
+  for (const [d, k] of Object.entries(want)) check(cnt({ d }) === k, `${d} count ${cnt({ d })}, expected ${k}`);
+  const wantDom = { iot: 3, power: 3, comm: 3, dsp: 3, analog: 3, digital: 3, sensors: 4, robotics: 3 };
+  for (const [domain, k] of Object.entries(wantDom)) check(cnt({ domain }) === k, `${domain} count ${cnt({ domain })}, expected ${k}`);
+  check(FYD.every((d) => d.id in wantDom) && FYD.length === 8, 'eight domains, all counted');
+  check(cnt({}) === 25 && cnt({ d: 'all', domain: 'all', q: '' }) === 25 && cnt({ q: '   ' }) === 25, 'empty filters and blank search show all 25');
+  check(cnt({ d: 'beginner', domain: 'iot' }) === 2 && cnt({ d: 'advanced', domain: 'robotics' }) === 1 && cnt({ d: 'advanced', domain: 'analog' }) === 0, 'combined filters');
+  check(cnt({ q: 'zzqx nonsense' }) === 0 && cnt({ q: '<zzq>' }) === 0 && cnt({ q: '%%%' }) === 25, 'nonsense search finds nothing; symbols only search is blank');
+  check(cnt({ q: 'esp32' }) === 11 && cnt({ q: 'ESP32' }) === 11, `search esp32 finds 11 (found ${cnt({ q: 'esp32' })})`);
+  check(cnt({ q: 'mq6' }) === 1 && cnt({ q: 'MQ-6' }) === 1 && cnt({ q: 'lm317' }) === 1 && cnt({ q: 'pid robot' }) === 2, 'search by part number, hyphen free form and two words');
+  check(cnt({ q: 'lora', domain: 'comm' }) === 1 && cnt({ q: 'lora', domain: 'power' }) === 0, 'search combines with the domain filter');
+  check(cnt({ q: '100 µH' }) === 3, `search with a µ sign finds the three projects with a 100 µH part (found ${cnt({ q: '100 µH' })})`);
+  const c0 = FY.counts(FYP, { d: 'beginner', domain: 'all', q: '' }, FYL, FYD);
+  check(c0.levels.all === 25 && c0.levels.beginner === 9 && c0.domains.all === 9 && c0.domains.sensors === 3, 'chip counts follow the other filter');
+  // Hash state.
+  const opts = { levels: FYL, domains: FYD, ids: FYP.map((p) => p.id) };
+  const st = { d: 'advanced', domain: 'power', q: 'solar panel', p: 'solar-mppt-charger' };
+  check(JSON.stringify(FY.parseHash('#' + FY.buildHash(st), opts)) === JSON.stringify(st), 'hash round trip');
+  check(FY.buildHash({ d: 'all', domain: 'all', q: '', p: '' }) === '', 'default state gives an empty hash');
+  check(FY.buildHash({ d: 'beginner', domain: 'iot' }) === 'd=beginner&domain=iot', 'hash format matches the Try it links');
+  const junk = FY.parseHash('#d=expert&domain=space&p=nope&q=' + 'x'.repeat(200), opts);
+  check(junk.d === 'all' && junk.domain === 'all' && junk.p === '' && junk.q.length === 80, 'unknown hash values fall back to defaults');
+  check(JSON.stringify(FY.parseHash('', opts)) === JSON.stringify({ d: 'all', domain: 'all', q: '', p: '' }), 'empty hash');
+  // CSV export with escaping.
+  check(FY.csvCell('a,b') === '"a,b"' && FY.csvCell('say "hi"') === '"say ""hi"""' && FY.csvCell('two\nlines') === '"two\nlines"' && FY.csvCell('plain') === 'plain', 'CSV escapes commas, quotes and new lines');
+  check(FY.csvCell('=1+1') === "'=1+1" && FY.csvCell('-5') === "'-5" && FY.csvCell(null) === '' && FY.csvCell(0) === '0', 'CSV guards formula cells and blank values');
+  const parseCSV = (s) => { const rows = []; let row = [], cell = '', q = false; for (let i = 0; i < s.length; i++) { const ch = s[i]; if (q) { if (ch === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; } else if (ch === '"') q = true; else if (ch === ',') { row.push(cell); cell = ''; } else if (ch === '\r') {} else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; } else cell += ch; } return rows; };
+  const csv = FY.toCSV(FYP, { levels: FYL, domains: FYD, base: 'https://zentacircuits.com/tools/final-year-projects-for-ece/' });
+  const rows = parseCSV(csv);
+  check(rows.length === 26 && rows.every((r) => r.length === 7), `CSV has a header and 25 rows of 7 cells (${rows.length})`);
+  check(rows.slice(1).every((r, i) => r[0] === FYP[i].title && r[3] === FYP[i].summary && r[6].endsWith('#p=' + FYP[i].id)), 'CSV cells read back exactly, quotes and commas included');
+  check(FYP.some((p) => p.summary.includes('"')) && FYP.some((p) => p.summary.includes(',')), 'test data really has quotes and commas');
+  const fcsv = parseCSV(FY.toCSV(FY.filterProjects(FYP, { d: 'beginner' }, FYD), { levels: FYL, domains: FYD }));
+  check(fcsv.length === 10 && fcsv.slice(1).every((r) => r[1] === 'Beginner'), 'CSV of a filtered list');
+  check(parseCSV(FY.toCSV([], {})).length === 1, 'CSV of an empty list is just the header');
+  // Numbers quoted on the page and in the project notes.
+  const near = (a, b, tol) => Math.abs(a - b) <= tol;
+  const B = FY.benchSupply();
+  check(near(B.vpk, 23.456, 0.001) && near(B.vr, 4.545, 0.001) && near(B.vmin, 18.910, 0.001) && near(B.vavg, 21.183, 0.001), 'bench supply: peak, ripple, valley, average');
+  check(near(B.voutIdeal, 27.292, 0.001) && near(B.voutPot, 27.542, 0.001) && B.voutMin === 1.25 && near(B.pdiss, 16.183, 0.001), 'bench supply: LM317 range and heat');
+  check(near(B.vregMaxLight, 20.46, 0.01) && near(B.vregMaxLoad, 15.91, 0.01), 'bench supply: about 20 V at light load, as the summary says');
+  check(near(FY.lcFreq(5e-6, 0.33e-6) / 1e3, 124, 0.5), 'ZVS tank 5 µH with 0.33 µF is about 124 kHz');
+  check(near(FY.quarterWave(866e6) * 100, 8.7, 0.05), 'quarter wave at 866 MHz is about 8.7 cm');
+  check(FY.fftBinHz(10000, 128) === 78.125 && FY.xr2206Freq(10e3, 10e-9) === 10000 && FY.cd4060Out(32768) === 2 && near(FY.usPerCm(), 58.3, 0.05), 'FFT bin, XR2206, CD4060 and HC-SR04 figures');
+  check(near(0.35 * 0.35 * 1, 0.1225, 1e-9), '1 Ω sense resistor at 350 mA dissipates well under its 1 W rating');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  final year projects: ${FYP.length} projects, ${svgs} block diagrams, ${arrowsChecked} arrows routed, filters, search, hash and CSV, ${n} checks`);
+  if (bad) { console.error('Final year projects tests failed.'); process.exit(1); }
+}

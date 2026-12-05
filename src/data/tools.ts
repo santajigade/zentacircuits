@@ -32,6 +32,9 @@ export const TOOLS: Tool[] = [
   { slug: 'electronic-symbols', name: 'Electronic Symbols Chart', short: 'Electronic symbols chart', sub: '104 symbols, IEC and ANSI', group: 'downloads', live: '2026-12-05T00:00:00+05:30', fmt: 'PDF',
     blurb: '104 schematic symbols, searchable, with IEC and ANSI drawings side by side, SVG downloads and a free PDF chart.',
     icon: 'M2 12h4l1.5-4 3 8 3-8 3 8 1.5-4h4' },
+  { slug: 'final-year-projects-for-ece', name: 'Final Year Projects for ECE', short: 'Final year projects for ECE', sub: 'With block diagrams and parts', group: 'practice', live: '2026-12-05T00:00:00+05:30',
+    blurb: '25 buildable projects with block diagrams, real parts lists, rough costs and the working, filtered by difficulty and domain.',
+    icon: 'M8 8h8v8H8zM10 4v4M14 4v4M10 16v4M14 16v4M4 10h4M4 14h4M16 10h4M16 14h4' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live
