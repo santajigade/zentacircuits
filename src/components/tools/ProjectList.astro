@@ -1,0 +1,267 @@
+---
+// Reusable project list for every project page (final year, mini projects, Arduino projects).
+// Projects come in as data: title, difficulty, domain, summary, block diagram (blocks and arrows), parts, steps,
+// skills, ideas to extend, rough cost. Difficulty and domain chips, a search box, a share link and a CSV export.
+// State lives in the URL hash (#d=beginner&domain=iot&q=esp32&p=<id>) and is read back on hashchange, so
+// "Try it" links work. Every card holds its full content as HTML, so all of it is indexable.
+import '../../styles/tool.css';
+import { diagramSvg, costText } from '../../sim/final-year-projects-for-ece.js';
+interface Part { n: string; q: number; why: string }
+interface P {
+  id: string; title: string; level: string; domain: string; summary: string; blocks: any[]; links: any[];
+  parts: Part[]; steps: string[]; skills: string[]; extend: string[]; cost?: [number, number]; costNote?: string; note?: string;
+}
+interface Props { projects: P[]; levels: { id: string; name: string }[]; domains: { id: string; name: string }[]; name: string; file: string }
+const { projects, levels, domains, name, file } = Astro.props;
+const lname = Object.fromEntries(levels.map((l) => [l.id, l.name]));
+const dname = Object.fromEntries(domains.map((d) => [d.id, d.name]));
+const data = JSON.stringify({
+  projects: projects.map(({ id, title, level, domain, summary, parts, skills, blocks, cost, costNote }) => ({ id, title, level, domain, summary, parts, skills, blocks: blocks.map((b) => ({ t: b.t })), cost, costNote })),
+  levels, domains, file,
+});
+---
+<section class="tool pl" data-plist aria-label={name}>
+  <script type="application/json" data-pl-data set:html={data} />
+  <div class="pl-top">
+    <div><p class="pl-kick">Free project finder</p><h2 class="pl-ttl">{name}</h2></div>
+    <span class="pl-pill">{projects.length} projects · {domains.length} domains</span>
+  </div>
+  <div class="pl-ctl">
+    <label class="pl-search"><span class="pl-sr">Search projects</span>
+      <input type="search" data-q placeholder="Search a part or idea, such as ESP32, LoRa or PID" autocomplete="off" maxlength="80" />
+    </label>
+    <p class="pl-lbl">Difficulty</p>
+    <div class="pl-chips" data-levels>
+      <button type="button" data-d="all" aria-pressed="true">All <span data-n>{projects.length}</span></button>
+      {levels.map((l) => <button type="button" data-d={l.id} aria-pressed="false">{l.name} <span data-n>{projects.filter((p) => p.level === l.id).length}</span></button>)}
+    </div>
+    <p class="pl-lbl">Domain</p>
+    <div class="pl-chips" data-domains>
+      <button type="button" data-dom="all" aria-pressed="true">All <span data-n>{projects.length}</span></button>
+      {domains.map((d) => <button type="button" data-dom={d.id} aria-pressed="false">{d.name} <span data-n>{projects.filter((p) => p.domain === d.id).length}</span></button>)}
+    </div>
+  </div>
+  <div class="pl-bar">
+    <p class="pl-stat" data-stat aria-live="polite">Showing all {projects.length} projects</p>
+    <div class="pl-acts">
+      <button type="button" class="pl-b" data-share>Copy share link</button>
+      <button type="button" class="pl-b" data-csv>Download CSV</button>
+      <button type="button" class="pl-b ghost" data-reset>Clear filters</button>
+    </div>
+  </div>
+  <div class="pl-empty" data-empty hidden>
+    <p>No project matches these filters. Try a shorter search word or another domain.</p>
+    <button type="button" class="pl-b" data-reset>Show all projects</button>
+  </div>
+  <div class="pl-grid" data-grid>
+    {projects.map((p) => (
+      <article class="pl-card" data-id={p.id} data-level={p.level} data-domain={p.domain} id={`project-${p.id}`}>
+        <div class="pl-head">
+          <h3>{p.title}</h3>
+          <p class="pl-tags"><span class={`lv lv-${p.level}`}>{lname[p.level]}</span><span class="dm">{dname[p.domain]}</span></p>
+        </div>
+        <p class="pl-sum">{p.summary}</p>
+        <p class="pl-meta"><span>{p.cost ? `Rough parts cost ${costText(p)}` : costText(p)}</span><span>{p.parts.length} parts · {p.steps.length} steps</span></p>
+        <button type="button" class="pl-b go pl-open" data-open aria-expanded="false" aria-controls={`more-${p.id}`}>Show diagram, parts and steps</button>
+        <div class="pl-more" id={`more-${p.id}`} hidden>
+          <figure class="pl-bd">
+            <div class="pl-bdw"><Fragment set:html={diagramSvg(p, 'wide', { cls: 'bd-wide' })} /><Fragment set:html={diagramSvg(p, 'tall', { cls: 'bd-tall' })} /></div>
+            <figcaption>Block diagram. Arrows show the flow of power, signals or data.</figcaption>
+          </figure>
+          {p.note && <p class="pl-note"><b>Before you start.</b> {p.note}</p>}
+          <div class="pl-cols">
+            <div>
+              <h4>Parts list</h4>
+              <ul class="pl-parts">
+                {p.parts.map((x) => <li><b>{x.n}</b><span class="q">× {x.q}</span><span class="w">{x.why}</span></li>)}
+              </ul>
+              <p class="pl-cost">{p.cost ? `Rough parts cost: ${costText(p)}. Prices vary by shop and city, so check before you order.` : `${costText(p)}, so you only buy the small parts.`}</p>
+            </div>
+            <div>
+              <h4>How it works</h4>
+              <ol class="pl-steps">{p.steps.map((s) => <li>{s}</li>)}</ol>
+            </div>
+          </div>
+          <div class="pl-cols">
+            <div>
+              <h4>Skills you learn</h4>
+              <ul class="pl-skills">{p.skills.map((s) => <li>{s}</li>)}</ul>
+            </div>
+            <div>
+              <h4>Take it further</h4>
+              <ul class="pl-ext">{p.extend.map((s) => <li>{s}</li>)}</ul>
+            </div>
+          </div>
+          <div class="pl-acts">
+            <button type="button" class="pl-b" data-link={p.id}>Copy link to this project</button>
+            <button type="button" class="pl-b ghost" data-close>Close</button>
+          </div>
+        </div>
+      </article>
+    ))}
+  </div>
+</section>
+
+<script>
+  import { filterProjects, counts, parseHash, buildHash, toCSV } from '../../sim/final-year-projects-for-ece.js';
+  document.querySelectorAll<HTMLElement>('[data-plist]').forEach((root) => {
+    const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector(s) as T;
+    const { projects, levels, domains, file } = JSON.parse($('[data-pl-data]').textContent || '{}');
+    const ids: string[] = projects.map((p: any) => p.id);
+    const cards = new Map<string, HTMLElement>([...root.querySelectorAll<HTMLElement>('.pl-card')].map((c) => [c.dataset.id!, c]));
+    const input = $('[data-q]') as HTMLInputElement;
+    const st = { d: 'all', domain: 'all', q: '', p: '' };
+    const base = () => location.origin + location.pathname;
+    const save = () => { const h = buildHash(st); history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); };
+    const visible = () => filterProjects(projects, st, domains);
+
+    function render() {
+      const vis = visible(), show = new Set(vis.map((p: any) => p.id));
+      cards.forEach((c, id) => {
+        c.hidden = !show.has(id);
+        const open = st.p === id;
+        c.classList.toggle('open', open);
+        (c.querySelector('.pl-more') as HTMLElement).hidden = !open;
+        const b = c.querySelector('[data-open]') as HTMLButtonElement;
+        b.setAttribute('aria-expanded', String(open));
+        b.textContent = open ? 'Hide details' : 'Show diagram, parts and steps';
+      });
+      const n = counts(projects, st, levels, domains);
+      root.querySelectorAll<HTMLButtonElement>('[data-d]').forEach((b) => {
+        const on = b.dataset.d === st.d; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+        const c = n.levels[b.dataset.d!]; (b.querySelector('[data-n]') as HTMLElement).textContent = String(c); b.classList.toggle('zero', !c);
+      });
+      root.querySelectorAll<HTMLButtonElement>('[data-dom]').forEach((b) => {
+        const on = b.dataset.dom === st.domain; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+        const c = n.domains[b.dataset.dom!]; (b.querySelector('[data-n]') as HTMLElement).textContent = String(c); b.classList.toggle('zero', !c);
+      });
+      if (input.value !== st.q) input.value = st.q;
+      const all = vis.length === projects.length;
+      $('[data-stat]').textContent = all ? `Showing all ${projects.length} projects` : `Showing ${vis.length} of ${projects.length} projects`;
+      $('[data-empty]').hidden = vis.length > 0;
+      ($('[data-csv]') as HTMLButtonElement).disabled = !vis.length;
+    }
+
+    function load(scroll: boolean) {
+      Object.assign(st, parseHash(location.hash, { levels, domains, ids }));
+      // A shared project link must always show its project, even if the filters would hide it.
+      if (st.p && !visible().some((p: any) => p.id === st.p)) { st.d = 'all'; st.domain = 'all'; st.q = ''; }
+      render();
+      if (scroll && st.p) setTimeout(() => cards.get(st.p)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+    }
+
+    const flash = (b: HTMLButtonElement, text: string) => { const old = b.textContent; b.textContent = text; setTimeout(() => (b.textContent = old), 1500); };
+    const copy = (b: HTMLButtonElement, url: string) => {
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(() => flash(b, 'Link copied'), () => prompt('Copy this link', url));
+      else prompt('Copy this link', url);
+    };
+
+    root.addEventListener('click', (ev) => {
+      const t = (ev.target as HTMLElement).closest('button') as HTMLButtonElement | null;
+      if (!t || !root.contains(t)) return;
+      if (t.dataset.d != null) { st.d = t.dataset.d; if (st.p && !visible().some((p: any) => p.id === st.p)) st.p = ''; save(); return render(); }
+      if (t.dataset.dom != null) { st.domain = t.dataset.dom; if (st.p && !visible().some((p: any) => p.id === st.p)) st.p = ''; save(); return render(); }
+      if (t.hasAttribute('data-reset')) { Object.assign(st, { d: 'all', domain: 'all', q: '', p: '' }); save(); return render(); }
+      if (t.hasAttribute('data-open')) {
+        const id = t.closest<HTMLElement>('.pl-card')!.dataset.id!;
+        st.p = st.p === id ? '' : id; save(); render();
+        if (st.p) cards.get(id)!.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        return;
+      }
+      if (t.hasAttribute('data-close')) { const c = t.closest<HTMLElement>('.pl-card')!; st.p = ''; save(); render(); c.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return; }
+      if (t.dataset.link) return copy(t, `${base()}#p=${t.dataset.link}`);
+      if (t.hasAttribute('data-share')) { const h = buildHash(st); return copy(t, base() + (h ? '#' + h : '')); }
+      if (t.hasAttribute('data-csv')) {
+        const csv = toCSV(visible(), { levels, domains, base: base() });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+        a.download = `${file}.csv`;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        flash(t, 'CSV saved');
+      }
+    });
+    let timer = 0;
+    input.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(() => { st.q = input.value.slice(0, 80); if (st.p && !visible().some((p: any) => p.id === st.p)) st.p = ''; save(); render(); }, 150);
+    });
+    window.addEventListener('hashchange', () => load(true));
+    load(true);
+  });
+</script>
+
+<style is:global>
+  .tool.pl { background: #fff; color: var(--text); border: 1px solid var(--line); box-shadow: 0 1px 3px rgba(15, 23, 42, .06); font-size: 16px; }
+  .pl-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .pl-kick { margin: 0; font: 600 12px var(--mono); letter-spacing: 1px; text-transform: uppercase; color: var(--red-dark); }
+  .tool.pl .pl-ttl { margin: 2px 0 0; font-size: 22px; line-height: 1.3; font-weight: 700; color: var(--ink); }
+  .pl-pill { font: 600 12px var(--mono); background: #effcf5; color: #047857; border: 1px solid #c4efd8; border-radius: 999px; padding: 3px 10px; }
+  .pl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .pl-search { display: block; margin-bottom: 12px; }
+  .pl-search input { width: 100%; min-height: 46px; border: 1.5px solid var(--line); border-radius: 12px; padding: 0 14px; font: 500 16px var(--sans); color: var(--ink); background: var(--paper); box-sizing: border-box; }
+  .pl-search input:focus { outline: 2px solid var(--red); outline-offset: 1px; background: #fff; }
+  .pl-lbl { margin: 0 0 6px; font: 600 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+  .pl-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .pl-chips button { border: 1px solid var(--line); background: var(--paper); color: var(--muted); border-radius: 999px; padding: 6px 12px; font: 600 14px var(--sans); cursor: pointer; }
+  .pl-chips button span { font: 500 12px var(--mono); color: var(--faint); margin-left: 2px; }
+  .pl-chips button.on { background: var(--red-tint); border-color: #fecdd3; color: var(--red-dark); }
+  .pl-chips button.on span { color: var(--red-dark); }
+  .pl-chips button.zero:not(.on) { opacity: .5; }
+  .pl-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px 14px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 12px; margin-bottom: 12px; }
+  .pl-stat { margin: 0; font: 500 13px var(--mono); color: var(--muted); }
+  .pl-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pl-b { min-height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); font: 600 14px var(--sans); cursor: pointer; }
+  .pl-b:hover { border-color: var(--red); }
+  .pl-b:disabled { opacity: .4; cursor: default; }
+  .pl-b.go { background: var(--red); border-color: var(--red); color: #fff; }
+  .pl-b.ghost { color: var(--muted); }
+  .pl-empty { background: #fffaeb; border: 1px solid #fde8b0; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+  .pl-empty p { margin: 0 0 8px; color: #92400e; font-weight: 600; }
+  .pl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .pl-card { background: #f8fafc; border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; scroll-margin-top: 80px; }
+  .pl-card[hidden] { display: none; }
+  .pl-card.open { grid-column: 1 / -1; background: #fff; border-color: #fecdd3; box-shadow: 0 2px 10px rgba(190, 18, 60, .08); }
+  .tool.pl .pl-head h3 { margin: 0 0 6px; font-size: 18px; line-height: 1.35; color: var(--ink); }
+  .pl-tags { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .pl-tags span { font: 600 12px var(--mono); border-radius: 999px; padding: 2px 9px; border: 1px solid; }
+  .lv-beginner { background: #effcf5; color: #047857; border-color: #c4efd8 !important; }
+  .lv-intermediate { background: #fffaeb; color: #92400e; border-color: #fde8b0 !important; }
+  .lv-advanced { background: #fff1f3; color: #be123c; border-color: #fecdd3 !important; }
+  .pl-tags .dm { background: #eff8ff; color: #1d4ed8; border-color: #cfe7fb; }
+  .pl-sum { margin: 0; font-size: 15.5px; line-height: 1.55; color: var(--text); }
+  .pl-meta { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font: 500 13px var(--mono); color: var(--muted); }
+  .pl-open { align-self: flex-start; margin-top: auto; }
+  .pl-card.open .pl-open { margin-top: 0; }
+  .pl-more { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 12px; }
+  .pl-more[hidden] { display: none; }
+  .pl-bd { margin: 0 0 12px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+  .pl-bdw svg { display: block; width: 100%; height: auto; margin: 0 auto; }
+  .pl-bdw .bd-wide { max-width: 720px; }
+  .pl-bdw .bd-tall { display: none; max-width: 340px; }
+  .pl-bd figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; text-align: center; }
+  .pl-note { margin: 0 0 12px; background: #fffaeb; border: 1px solid #fde8b0; border-radius: 12px; padding: 10px 14px; font-size: 15px; line-height: 1.55; color: #78350f; }
+  .pl-note b { color: #92400e; }
+  .pl-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 22px; margin-bottom: 10px; }
+  .tool.pl .pl-cols h4 { margin: 4px 0 8px; font: 700 13px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--red-dark); }
+  .pl-parts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .pl-parts li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 14.5px; line-height: 1.45; }
+  .pl-parts li b { color: var(--ink); overflow-wrap: anywhere; }
+  .pl-parts li .q { font: 600 13px var(--mono); color: var(--red-dark); white-space: nowrap; }
+  .pl-parts li .w { grid-column: 1 / -1; color: var(--muted); font-size: 14px; }
+  .pl-cost { margin: 8px 0 0; font-size: 13.5px; color: var(--muted); }
+  .pl-steps { margin: 0; padding-left: 22px; display: grid; gap: 8px; font-size: 15px; line-height: 1.55; }
+  .pl-skills { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .pl-skills li { background: #f6f3ff; border: 1px solid #e0d8fd; color: #5b21b6; border-radius: 999px; padding: 3px 10px; font-size: 13.5px; font-weight: 600; }
+  .pl-ext { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 15px; line-height: 1.5; }
+  @media (max-width: 760px) {
+    .pl-grid, .pl-cols { grid-template-columns: 1fr; }
+    .tool.pl { padding: 16px 14px; }
+    .pl-card { padding: 14px 12px; }
+  }
+  @media (max-width: 640px) {
+    .pl-bdw .bd-wide { display: none; }
+    .pl-bdw .bd-tall { display: block; }
+    .pl-bd { padding: 8px 4px; }
+  }
+</style>

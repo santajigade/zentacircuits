@@ -29,6 +29,9 @@ export const TOOLS: Tool[] = [
   { slug: 'control-systems-mcq', name: 'Control Systems MCQ', short: 'Control systems MCQ', sub: 'Scored quiz with explanations', group: 'practice', live: '2026-12-04T00:00:00+05:30',
     blurb: '49 questions from transfer functions to state space, scored in your browser with the working for every answer.',
     icon: 'M10 6h10M10 12h10M10 18h10M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17' },
+  { slug: 'final-year-projects-for-ece', name: 'Final Year Projects for ECE', short: 'Final year projects for ECE', sub: 'With block diagrams and parts', group: 'practice', live: '2026-12-05T00:00:00+05:30',
+    blurb: '25 buildable projects with block diagrams, real parts lists, rough costs and the working, filtered by difficulty and domain.',
+    icon: 'M8 8h8v8H8zM10 4v4M14 4v4M10 16v4M14 16v4M4 10h4M4 14h4M16 10h4M16 14h4' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live
