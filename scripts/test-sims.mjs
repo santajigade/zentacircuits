@@ -625,3 +625,68 @@ import * as DI from '../src/sim/diode.js';
   console.log(`${bad ? 'FAIL' : 'PASS'}  diode I-V lab: ${devs.length} devices, ${corners} corner settings, ${nr} random settings, ${rowsChecked} theory rows, ${n} checks`);
   if (bad) { console.error('Diode lab tests failed.'); process.exit(1); }
 }
+
+// Electronic symbols chart (/tools/electronic-symbols/): unique ids, well formed SVG for every drawing, search and hash.
+import * as ES from '../src/sim/electronic-symbols.js';
+{
+  let bad = 0, n = 0, drawings = 0;
+  const is = (c, msg) => { n++; if (!c) { bad++; console.error(`  FAIL electronic symbols: ${msg}`); } };
+  // Balanced tags: every opening tag closes in order; self closing tags stand alone.
+  const balanced = (s) => {
+    const stack = [];
+    for (const m of s.matchAll(/<(\/?)([a-zA-Z]+)\b[^>]*?(\/?)>/g)) {
+      if (m[3]) continue;
+      if (!m[1]) stack.push(m[2]); else if (stack.pop() !== m[2]) return false;
+    }
+    return stack.length === 0;
+  };
+  const ids = new Set(), units = new Set(ES.UNITS.map((u) => u.id));
+  is(units.size === ES.UNITS.length, 'unit ids are unique');
+  for (const s of ES.SYMBOLS) {
+    is(!ids.has(s.id), `duplicate id ${s.id}`); ids.add(s.id);
+    is(/^[a-z0-9]+$/.test(s.id), `${s.id}: id is lower case letters and digits`);
+    is(units.has(s.unit), `${s.id}: unit ${s.unit} exists`);
+    is(s.name && s.desc && s.alias && s.desc.length >= 30, `${s.id}: name, description and search words present`);
+    is(!/[–—]/.test(s.name + s.desc + s.alias), `${s.id}: no en or em dash`);
+    is(Number.isFinite(s.w) && Number.isFinite(s.h) && s.w > 0 && s.h > 0, `${s.id}: viewBox size`);
+    is(typeof s.iec === 'string' && s.iec.length > 10 && (s.ansi === 'same' || (typeof s.ansi === 'string' && s.ansi !== s.iec)), `${s.id}: IEC drawing, and an ANSI drawing that differs or 'same'`);
+    for (const std of ES.differs(s) ? ['iec', 'ansi'] : ['iec']) {
+      const svg = ES.svg(s, std), file = ES.svgFile(s, std); drawings++;
+      is(svg.startsWith('<svg ') && svg.endsWith('</svg>') && svg.includes(`viewBox="0 0 ${s.w} ${s.h}"`), `${s.id} ${std}: svg wrapper and viewBox`);
+      is(balanced(svg) && balanced(file.replace(/<\?xml[^>]*\?>/, '')), `${s.id} ${std}: balanced tags`);
+      is(!/NaN|undefined|null|Infinity|\[object/.test(svg + file), `${s.id} ${std}: no NaN, undefined or null in the drawing`);
+      is(/<(path|circle|rect|ellipse)\b/.test(svg), `${s.id} ${std}: draws something`);
+      // Every coordinate pair in the path data parses as a finite number.
+      const coords = [...svg.matchAll(/ d="([^"]*)"/g)].flatMap((m) => m[1].split(/[A-Za-z\s,]+/).filter(Boolean));
+      is(coords.length > 0 && coords.every((v) => Number.isFinite(+v)), `${s.id} ${std}: path numbers parse`);
+      is(file.includes(`width="${s.w * 2}"`) && !file.includes('currentColor') && file.includes('<title>'), `${s.id} ${std}: download file has a size, a dark stroke and a title`);
+      is(!/&(?!(amp|lt|gt);)/.test(svg), `${s.id} ${std}: ampersands escaped`);
+      is(/^[a-z0-9-]+\.svg$/.test(ES.fileName(s, std)), `${s.id} ${std}: file name`);
+    }
+    is(ES.search(s.name).includes(s.id), `search by name finds ${s.id}`);
+  }
+  // Drawings that are easy to get wrong.
+  for (const id of ['nand', 'nor', 'xnor', 'not']) for (const std of ['iec', 'ansi']) is(ES.svg(ES.byId(id), std).includes('<circle'), `${id} ${std} has an output bubble`);
+  for (const id of ['and', 'or', 'xor', 'buffer']) for (const std of ['iec', 'ansi']) is(!ES.svg(ES.byId(id), std).includes('<circle'), `${id} ${std} has no bubble`);
+  is(ES.byId('resistor').iec.includes('<rect') && !ES.byId('resistor').ansi.includes('<rect'), 'IEC resistor is a rectangle, ANSI a zigzag');
+  is(ES.byId('ecap').iec.includes('>+<') && ES.byId('ecap').ansi.includes('>+<'), 'polarised capacitor marked + in both styles');
+  // Search.
+  const has = (q, id) => ES.search(q).includes(id);
+  is(has('resistor', 'resistor') && has('RESISTOR', 'resistor') && has('Resistor', 'resistor'), 'search resistor, case insensitive');
+  is(has('npn', 'npn') && has('npn', 'phototransistor') && !has('npn', 'pnp'), 'search npn');
+  is(has('ground', 'earth') && has('ground', 'chassis') && has('ground', 'sgnd'), 'search ground');
+  is(has('led', 'led') && !has('led', 'diode') && ES.search('led').length <= 3, 'search led matches word starts only');
+  is(has('bc547', 'npn') && has('7400', 'nand') && has('mosfet', 'nmos'), 'search part numbers and families');
+  is(ES.search('').length === ES.count() && ES.search('   ').length === ES.count(), 'empty query returns every symbol');
+  is(ES.search('zzqxw').length === 0 && ES.search('resistor zzqxw').length === 0, 'nonsense returns nothing');
+  const logic = ES.search('', 'logic');
+  is(logic.length > 0 && logic.every((id) => ES.byId(id).unit === 'logic') && logic.length === ES.SYMBOLS.filter((s) => s.unit === 'logic').length, 'unit filter');
+  is(ES.search('resistor', 'logic').length === 0, 'search inside a unit');
+  // Hash state.
+  const h = ES.parseHash('#' + ES.makeHash({ q: 'zener diode', unit: 'diodes', std: 'ansi', s: 'zener' }));
+  is(h.q === 'zener diode' && h.unit === 'diodes' && h.std === 'ansi' && h.s === 'zener', 'hash round trip');
+  const d = ES.parseHash('#unit=bogus&std=x&s=nothing');
+  is(d.unit === 'all' && d.std === 'both' && d.s === '' && ES.parseHash('#u=logic').unit === 'logic' && ES.makeHash({}) === '', 'hash defaults and bad values');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  electronic symbols: ${ES.count()} symbols in ${ES.UNITS.length} units, ${ES.SYMBOLS.filter(ES.differs).length} with separate IEC and ANSI drawings, ${drawings} drawings, ${n} checks`);
+  if (bad) { console.error('Electronic symbols tests failed.'); process.exit(1); }
+}

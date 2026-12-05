@@ -1,0 +1,225 @@
+---
+// Electronic symbols chart: a dark finder bar (search, unit filter, IEC or ANSI view, share link) over the light
+// printable chart. Every drawing comes from src/sim/electronic-symbols.js. Clicking a drawing opens a large view
+// with Copy SVG and Download SVG for each standard.
+import '../../styles/tool.css';
+import { UNITS, SYMBOLS, svg, differs, count } from '../../sim/electronic-symbols.js';
+const total = count();
+const both = SYMBOLS.filter(differs).length;
+const byUnit = UNITS.map((u) => ({ ...u, list: SYMBOLS.filter((s) => s.unit === u.id) }));
+---
+<section class="tool" data-es-tool data-pagefind-ignore aria-label="Electronic symbol finder">
+  <div class="t-top"><div><p class="t-kick">Free download</p><p class="t-ttl">Symbol finder</p></div><span class="pill">{total} symbols</span></div>
+  <label class="grp" for="es-q">Search the chart</label>
+  <div class="inrow">
+    <input id="es-q" class="inp sm" data-es-q type="search" placeholder="Try zener, npn, ground, nand, relay" autocomplete="off" spellcheck="false" />
+  </div>
+  <p class="grp">Unit</p>
+  <div class="seg" data-es-units>
+    <button type="button" class="tb on" data-u="all">All units</button>
+    {UNITS.map((u) => <button type="button" class="tb" data-u={u.id}>{u.name}</button>)}
+  </div>
+  <p class="grp">Drawing style</p>
+  <div class="seg" data-es-stds>
+    <button type="button" class="tb on" data-std="both">IEC and ANSI side by side</button>
+    <button type="button" class="tb" data-std="iec">IEC only</button>
+    <button type="button" class="tb" data-std="ansi">ANSI only</button>
+  </div>
+  <p class="meta" data-es-count aria-live="polite">Showing all {total} symbols</p>
+  <div class="btns">
+    <button type="button" class="tb" data-es-share>Copy link to this view</button>
+    <a class="tb" href="/downloads/electronic-symbols.pdf" download>Download PDF</a>
+    <button type="button" class="tb" data-es-clear>Show everything</button>
+  </div>
+  <p class="note">Click any drawing to enlarge it, then copy or download it as SVG for your report or slides.</p>
+</section>
+
+<div class="ess" data-print>
+  <div class="ess-head">
+    <p class="ess-brand">ZentaCircuits · Electronic symbols chart</p>
+    <p class="ess-sub">{total} schematic symbols in {UNITS.length} units. {both} of them are drawn differently in the two main standards, shown side by side: IEC 60617 (the international standard) and ANSI/IEEE 315 (the American style).</p>
+  </div>
+  {byUnit.map((u, i) => (
+    <section class="ess-unit" data-unit={u.id} id={`unit-${u.id}`}>
+      <h2 class="ess-h"><span>{i + 1}</span>{u.name}</h2>
+      <p class="ess-blurb">{u.blurb}</p>
+      <div class="ess-grid">
+        {u.list.map((s) => (
+          <article class="ess-c" id={`s-${s.id}`} data-s={s.id} data-two={differs(s) ? '1' : undefined}>
+            <button type="button" class="ess-figs" data-es-open={s.id}>
+              <span class="sr-only">Enlarge the {s.name} symbol</span>
+              {differs(s) ? (
+                <>
+                  <span class="ess-fig" data-std="iec"><Fragment set:html={svg(s, 'iec')} /><span class="ess-tag">IEC</span></span>
+                  <span class="ess-fig" data-std="ansi"><Fragment set:html={svg(s, 'ansi')} /><span class="ess-tag a">ANSI</span></span>
+                </>
+              ) : (
+                <span class="ess-fig" data-std="same"><Fragment set:html={svg(s, 'iec')} /><span class="ess-tag s">IEC and ANSI</span></span>
+              )}
+            </button>
+            <b class="ess-n">{s.name}</b>
+            <p class="ess-d">{s.desc}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+  ))}
+  <p class="ess-empty" data-es-empty hidden>No symbol matches that search. Try a shorter word such as diode or switch.</p>
+  <p class="ess-foot">ZentaCircuits.com · Free to print and share</p>
+</div>
+
+<script>
+  import { SYMBOLS, UNITS, byId, svg, svgFile, fileName, differs, search, parseHash, makeHash } from '../../sim/electronic-symbols.js';
+  document.querySelectorAll<HTMLElement>('[data-es-tool]').forEach((root) => {
+    const chart = root.nextElementSibling as HTMLElement;
+    const q = root.querySelector<HTMLInputElement>('[data-es-q]')!, cnt = root.querySelector<HTMLElement>('[data-es-count]')!;
+    const ubtns = [...root.querySelectorAll<HTMLButtonElement>('[data-u]')], sbtns = [...root.querySelectorAll<HTMLButtonElement>('[data-std]')];
+    const cards = [...chart.querySelectorAll<HTMLElement>('[data-s]')], units = [...chart.querySelectorAll<HTMLElement>('[data-unit]')];
+    const empty = chart.querySelector<HTMLElement>('[data-es-empty]')!;
+    let state = parseHash(location.hash);
+
+    // The enlarge dialog lives outside the page content and is built on first use.
+    let dlg: HTMLDialogElement | null = null;
+    const copy = async (text: string, btn: HTMLElement) => {
+      const old = btn.textContent;
+      try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; } catch { btn.textContent = 'Copy failed'; }
+      setTimeout(() => (btn.textContent = old), 1400);
+    };
+    function openDialog(id: string) {
+      const s = byId(id);
+      if (!s) return;
+      if (!dlg) {
+        dlg = document.createElement('dialog');
+        dlg.className = 'es-dlg';
+        dlg.setAttribute('aria-labelledby', 'es-dlg-t');
+        document.body.appendChild(dlg);
+        dlg.addEventListener('close', () => { if (state.s) { state = { ...state, s: '' }; save(); mark(); } });
+        dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg!.close(); });
+      }
+      const unit = UNITS.find((u) => u.id === s.unit)!;
+      const stds = differs(s) ? (state.std === 'both' ? ['iec', 'ansi'] : [state.std]) : ['iec'];
+      const label = (st: string) => (differs(s) ? (st === 'iec' ? 'IEC 60617 style' : 'ANSI/IEEE 315 style') : 'Same in IEC and ANSI');
+      dlg.innerHTML = `<div class="es-dh"><div><p class="es-du"></p><h2 id="es-dlg-t"></h2></div><button type="button" class="es-x" aria-label="Close">×</button></div>
+        <div class="es-dfigs">${stds.map((st) => `<figure data-st="${st}">${svg(s, st, s.name + ', ' + label(st))}<figcaption>${label(st)}</figcaption>
+        <div class="es-dbtns"><button type="button" data-copy="${st}">Copy SVG</button><button type="button" data-dl="${st}">Download SVG</button></div></figure>`).join('')}</div>
+        <p class="es-dd"></p><p class="es-da"></p><div class="es-dbtns"><button type="button" data-link>Copy link to this symbol</button></div>`;
+      dlg.querySelector('.es-du')!.textContent = unit.name;
+      dlg.querySelector('h2')!.textContent = s.name;
+      dlg.querySelector('.es-dd')!.textContent = s.desc;
+      dlg.querySelector('.es-da')!.textContent = 'Also found by: ' + s.alias;
+      dlg.querySelector('.es-x')!.addEventListener('click', () => dlg!.close());
+      dlg.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', () => copy(svgFile(s, b.dataset.copy), b)));
+      dlg.querySelectorAll<HTMLButtonElement>('[data-dl]').forEach((b) => b.addEventListener('click', () => {
+        const url = URL.createObjectURL(new Blob([svgFile(s, b.dataset.dl)], { type: 'image/svg+xml' }));
+        const a = document.createElement('a'); a.href = url; a.download = fileName(s, b.dataset.dl); document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }));
+      dlg.querySelector<HTMLButtonElement>('[data-link]')!.addEventListener('click', (e) => copy(location.origin + location.pathname + '#' + makeHash({ s: s.id }), e.currentTarget as HTMLElement));
+      if (!dlg.open) dlg.showModal();
+    }
+
+    function mark() { cards.forEach((c) => c.classList.toggle('hl', c.dataset.s === state.s)); }
+    function apply(fromHash = false) {
+      q.value = state.q;
+      ubtns.forEach((b) => b.classList.toggle('on', b.dataset.u === state.unit));
+      sbtns.forEach((b) => b.classList.toggle('on', b.dataset.std === state.std));
+      chart.dataset.std = state.std;
+      const hits = new Set(search(state.q, state.unit));
+      cards.forEach((c) => (c.hidden = !hits.has(c.dataset.s!)));
+      units.forEach((u) => (u.hidden = !u.querySelector('[data-s]:not([hidden])')));
+      empty.hidden = hits.size > 0;
+      const shown = units.filter((u) => !u.hidden).length;
+      cnt.textContent = hits.size === SYMBOLS.length ? `Showing all ${hits.size} symbols` : hits.size ? `Showing ${hits.size} symbol${hits.size === 1 ? '' : 's'} in ${shown} unit${shown === 1 ? '' : 's'}` : 'No matches';
+      mark();
+      if (fromHash && state.s) openDialog(state.s);
+      else if (fromHash && dlg?.open) dlg.close();
+    }
+    function save() {
+      const h = makeHash(state);
+      history.replaceState(null, '', h ? '#' + h : location.pathname + location.search);
+    }
+    q.addEventListener('input', () => { state = { ...state, q: q.value.slice(0, 60), s: '' }; apply(); save(); });
+    ubtns.forEach((b) => b.addEventListener('click', () => { state = { ...state, unit: b.dataset.u!, s: '' }; apply(); save(); }));
+    sbtns.forEach((b) => b.addEventListener('click', () => { state = { ...state, std: b.dataset.std as 'both' | 'iec' | 'ansi' }; apply(); save(); }));
+    root.querySelector('[data-es-clear]')!.addEventListener('click', () => { state = { q: '', unit: 'all', std: 'both', s: '' }; apply(); save(); });
+    root.querySelector<HTMLButtonElement>('[data-es-share]')!.addEventListener('click', (e) => {
+      const h = makeHash({ ...state, s: '' });
+      copy(location.origin + location.pathname + (h ? '#' + h : ''), e.currentTarget as HTMLElement);
+    });
+    chart.querySelectorAll<HTMLButtonElement>('[data-es-open]').forEach((b) => b.addEventListener('click', () => {
+      state = { ...state, s: b.dataset.esOpen! }; save(); mark(); openDialog(state.s);
+    }));
+    window.addEventListener('hashchange', () => { state = parseHash(location.hash); apply(true); });
+    apply(true);
+  });
+</script>
+
+<style>
+  .ess { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin: 0 0 30px; color: var(--ink); }
+  .ess-head { border-bottom: 2px solid var(--red); padding-bottom: 10px; margin-bottom: 8px; }
+  .ess-brand { margin: 0; font: 700 18px var(--sans); color: var(--red-dark); }
+  .ess-sub { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+  .ess-unit { margin-top: 18px; }
+  .ess-unit[hidden], .ess-c[hidden], .ess-empty[hidden] { display: none; }
+  .ess-h { display: flex; align-items: center; gap: 10px; font-size: 21px; margin: 0 0 2px; }
+  .ess-h span { width: 28px; height: 28px; border-radius: 50%; background: var(--red-tint); color: var(--red-dark); font-size: 15px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .ess-blurb { margin: 0 0 10px; font-size: 14px; color: var(--muted); }
+  .ess-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .ess-c { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px 10px; background: var(--paper); min-width: 0; break-inside: avoid; display: flex; flex-direction: column; }
+  .ess-c.hl { border-color: var(--red); box-shadow: 0 0 0 3px #fecdd3; background: #fff; }
+  .ess-figs { display: flex; gap: 6px; width: 100%; padding: 0; margin: 0 0 6px; border: 0; background: none; cursor: zoom-in; color: var(--ink); font: inherit; text-align: center; }
+  .ess-figs:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; border-radius: 8px; }
+  .ess-fig { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px 4px 3px; }
+  .ess-figs:hover .ess-fig { border-color: #fda4af; }
+  .ess-fig :global(svg) { width: 100%; height: 72px; display: block; }
+  .ess-tag { font: 600 10.5px var(--mono); letter-spacing: 0.5px; color: #1d4ed8; margin-top: 2px; }
+  .ess-tag.a { color: #b45309; }
+  .ess-tag.s { color: var(--faint); }
+  .ess[data-std='iec'] .ess-fig[data-std='ansi'], .ess[data-std='ansi'] .ess-fig[data-std='iec'] { display: none; }
+  .ess-n { display: block; font-size: 14.5px; line-height: 1.3; color: var(--ink); }
+  .ess-d { margin: 3px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .ess-empty { color: var(--muted); }
+  .ess-foot { margin: 22px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-align: center; }
+  @media (max-width: 860px) { .ess-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .ess { padding: 12px; margin-left: -8px; margin-right: -8px; } .ess-grid { gap: 8px; } .ess-c { padding: 6px 7px 8px; } .ess-figs { gap: 4px; } .ess-fig { padding: 4px 2px 2px; } .ess-fig :global(svg) { height: 52px; } .ess-tag { font-size: 9.5px; } .ess-n { font-size: 13.5px; } .ess-d { font-size: 12.5px; } }
+  /* Enlarge dialog (added to body by the script). */
+  :global(.es-dlg) { width: min(720px, calc(100vw - 24px)); max-height: calc(100vh - 32px); border: 0; border-radius: 18px; padding: 18px 20px 20px; box-shadow: 0 24px 60px -20px rgba(15, 23, 42, 0.55); color: var(--ink); }
+  :global(.es-dlg::backdrop) { background: rgba(11, 19, 32, 0.6); }
+  :global(.es-dlg h2) { margin: 0; font-size: 22px; line-height: 1.25; }
+  :global(.es-dh) { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+  :global(.es-du) { margin: 0; font: 600 12px var(--mono); letter-spacing: 1px; text-transform: uppercase; color: var(--red-dark); }
+  :global(.es-x) { flex: none; width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: #fff; font-size: 24px; line-height: 1; cursor: pointer; color: var(--ink); }
+  :global(.es-dfigs) { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 14px 0 10px; }
+  :global(.es-dfigs figure) { margin: 0; border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--paper); text-align: center; }
+  :global(.es-dfigs svg) { width: 100%; height: 170px; display: block; background: #fff; border-radius: 8px; }
+  :global(.es-dfigs figcaption) { font: 600 12px var(--mono); color: var(--muted); margin: 8px 0 6px; }
+  :global(.es-dbtns) { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  :global(.es-dbtns button) { min-height: 38px; padding: 0 14px; border-radius: 10px; border: 1.5px solid var(--red); background: #fff; color: var(--red-dark); font: 600 13.5px var(--sans); cursor: pointer; }
+  :global(.es-dbtns button:hover) { background: var(--red); color: #fff; }
+  :global(.es-dd) { margin: 4px 0 6px; font-size: 16px; line-height: 1.55; }
+  :global(.es-da) { margin: 0 0 12px; font-size: 13.5px; color: var(--faint); }
+  @media (max-width: 560px) { :global(.es-dfigs svg) { height: 130px; } :global(.es-dlg) { padding: 14px; } }
+  @media print {
+    .ess { border: 0; padding: 0; border-radius: 0; }
+    .ess-empty { display: none !important; }
+    .ess-fig[data-std] { display: flex !important; }
+    .ess-c[hidden], .ess-unit[hidden] { display: flex !important; }
+    .ess-unit[hidden] { display: block !important; }
+    .ess-head { padding-bottom: 6px; }
+    .ess-brand { font-size: 16px; }
+    .ess-sub { font-size: 11.5px; }
+    .ess-unit { margin-top: 10px; }
+    .ess-h { font-size: 15px; break-after: avoid; }
+    .ess-blurb { break-after: avoid; }
+    .ess-h span { width: 22px; height: 22px; font-size: 12px; }
+    .ess-blurb { font-size: 11px; margin-bottom: 5px; }
+    .ess-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+    .ess-c { padding: 4px 5px 5px; border-radius: 8px; background: #fff; }
+    .ess-figs { margin-bottom: 3px; gap: 3px; }
+    .ess-fig { padding: 3px 2px 1px; border-radius: 6px; }
+    .ess-fig :global(svg) { height: 44px; }
+    .ess-tag { font-size: 8px; }
+    .ess-n { font-size: 10.5px; }
+    .ess-d { font-size: 8.5px; line-height: 1.3; }
+  }
+</style>

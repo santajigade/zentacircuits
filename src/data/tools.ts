@@ -29,6 +29,9 @@ export const TOOLS: Tool[] = [
   { slug: 'control-systems-mcq', name: 'Control Systems MCQ', short: 'Control systems MCQ', sub: 'Scored quiz with explanations', group: 'practice', live: '2026-12-04T00:00:00+05:30',
     blurb: '49 questions from transfer functions to state space, scored in your browser with the working for every answer.',
     icon: 'M10 6h10M10 12h10M10 18h10M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17' },
+  { slug: 'electronic-symbols', name: 'Electronic Symbols Chart', short: 'Electronic symbols chart', sub: '104 symbols, IEC and ANSI', group: 'downloads', live: '2026-12-05T00:00:00+05:30', fmt: 'PDF',
+    blurb: '104 schematic symbols, searchable, with IEC and ANSI drawings side by side, SVG downloads and a free PDF chart.',
+    icon: 'M2 12h4l1.5-4 3 8 3-8 3 8 1.5-4h4' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live
@@ -50,7 +53,7 @@ export const LABS = [
 export const PLANNED: { slug: string; name: string; sub: string; group: Group; fmt?: 'PDF' | 'DOCX' }[] = [
   { slug: 'electronics-formulas', name: 'Electronics formula sheet', sub: 'Basics to power electronics', group: 'downloads', fmt: 'PDF' },
   { slug: 'control-systems-mcq', name: 'Control systems MCQ', sub: 'Scored quiz with explanations', group: 'practice' },
-  { slug: 'electronic-symbols', name: 'Electronic symbols chart', sub: '200+ schematic symbols', group: 'downloads', fmt: 'PDF' },
+  { slug: 'electronic-symbols', name: 'Electronic symbols chart', sub: '104 symbols, IEC and ANSI', group: 'downloads', fmt: 'PDF' },
   { slug: 'final-year-projects-for-ece', name: 'Final year projects for ECE', sub: 'With block diagrams and parts', group: 'practice' },
   { slug: 'resistor-color-code-chart', name: 'Resistor colour code chart', sub: 'Printable 4, 5, 6 band', group: 'downloads', fmt: 'PDF' },
   { slug: 'basic-electronics-interview-questions', name: 'Electronics interview questions', sub: 'For freshers and engineers', group: 'practice' },

@@ -1,0 +1,104 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import DownloadCard from '../components/tools/DownloadCard.astro';
+import ElectronicSymbolsTool from '../components/tools/ElectronicSymbolsTool.astro';
+import { UNITS, SYMBOLS, differs, count, byId, svg } from '../sim/electronic-symbols.js';
+const n = count();
+const nd = SYMBOLS.filter(differs).length;
+const nLogic = SYMBOLS.filter((s) => s.unit === 'logic').length;
+const nLogicDiff = SYMBOLS.filter((s) => s.unit === 'logic' && differs(s)).length;
+const fig = (id: string, std = 'iec') => svg(byId(id), std);
+const faq = [
+  { q: 'Which symbol style should I use in my college journal?', a: 'Use the style your lab manual or textbook uses. If it does not say, IEC 60617 is the international standard, so the rectangle resistor is a safe choice. Whichever you pick, keep it the same across the whole drawing.' },
+  { q: 'Can I use these symbol drawings in my report or slides?', a: 'Yes. Click a symbol, then copy or download its SVG. SVG stays sharp at any size and pastes into Word, PowerPoint, Google Slides and most drawing tools. The PDF is free to print and share as well.' },
+  { q: 'Why does a dot matter where two wires cross?', a: 'A dot means the wires are joined. Without a dot, crossing wires are not connected. A missing or extra dot changes the circuit, so check every crossing when you copy a schematic.' },
+  { q: 'Why is there no ANSI drawing for some symbols?', a: `Of the ${n} symbols here, ${n - nd} are drawn the same way in both standards, so the chart shows one drawing marked IEC and ANSI. Only the ${nd} that really differ get two drawings.` },
+];
+---
+<ToolLayout
+  slug="electronic-symbols"
+  title="Electronic Symbols: IEC vs ANSI, Free PDF | ZentaCircuits"
+  description={`Electronic symbols for ${n} parts, from resistors to logic gates, with IEC and ANSI styles side by side, SVG downloads and a printable PDF chart.`}
+  h1="Electronic Symbols Chart"
+  lead={`${n} schematic symbols in ${UNITS.length} units, with the IEC and ANSI versions side by side. Search the chart, enlarge any symbol, copy it as SVG, or download the PDF.`}
+  updated="2026-12-05"
+  faq={faq}
+>
+  <Fragment slot="tool">
+    <DownloadCard file="/downloads/electronic-symbols.pdf" title="Electronic symbols chart" paper="A4 landscape" note={`${n} symbols with a one line meaning each, IEC and ANSI side by side.`} includes={UNITS.map((u) => u.name)} />
+    <ElectronicSymbolsTool />
+  </Fragment>
+
+  <h2>How to use the chart</h2>
+  <ol class="g-steps">
+    <li><b>Search or pick a unit.</b> Type a part name, a family such as mosfet, or a part number such as 7400 or BC547. The chart narrows as you type.</li>
+    <li><b>Choose a drawing style.</b> Keep both styles side by side, or show only IEC or only ANSI to match your textbook.</li>
+    <li><b>Click a drawing to enlarge it.</b> The large view explains the symbol and lets you copy or download it as an SVG file.</li>
+    <li><b>Share or print.</b> Copy a link to the view you are on, or download the PDF and keep it in your lab file.</li>
+  </ol>
+
+  <h2>IEC or ANSI: two ways to draw the same part</h2>
+  <p>A schematic symbol is a small drawing that stands for one component in a circuit diagram. Two standards set most of these drawings, and the chart shows both.</p>
+  <div class="g-cards">
+    <div class="g-card c-blue"><b class="h">IEC 60617</b><p>The international standard, used across Europe and in many other countries. The <a href="https://webstore.iec.ch/en/publication/2723">IEC 60617 database</a> holds over 1,500 symbols. Its style uses rectangles: a box for a resistor, a box marked &amp; for an AND gate.</p></div>
+    <div class="g-card c-amber"><b class="h">ANSI/IEEE 315</b><p>The American style, set by <a href="https://standards.ieee.org/ieee/315/515/">IEEE 315</a>. IEEE has since made the standard inactive, but US datasheets and textbooks still draw this way: a zigzag resistor and the curved shapes for logic gates.</p></div>
+  </div>
+  <p>Of the {n} symbols on this page, only {nd} look different in the two styles. The rest are the same everywhere, so a diode or a transistor reads the same in any book.</p>
+
+  <h2>The symbols that differ most</h2>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">Resistor and fuse</button><button type="button" role="tab">Logic gates</button><button type="button" role="tab">Sources and lamp</button></div>
+    <div class="g-panel" role="tabpanel">
+      <div class="g-pair"><span set:html={fig('resistor')} /><span set:html={fig('resistor', 'ansi')} /></div>
+      <p>The IEC resistor is a plain rectangle. The ANSI one is a zigzag. Both mean the same fixed resistor, and every resistor variant on the chart follows the same rule: the potentiometer, the LDR and the thermistor all keep their arrows or marks and only change the body.</p>
+      <p>The fuse catches people out. IEC draws it as a box with a line running through. ANSI draws it as an S shaped curve.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <div class="g-pair"><span set:html={fig('nand')} /><span set:html={fig('nand', 'ansi')} /></div>
+      <p>{nLogicDiff} of the {nLogic} logic symbols change between styles. ANSI gives each gate its own shape. IEC uses one box for every gate and writes the rule inside it: &amp; for AND, ≥1 for OR (at least one input high) and =1 for XOR (exactly one input high).</p>
+      <p>The small circle on the output, called a bubble, means the output is inverted. It turns AND into NAND in both styles. The <a href="/digital/logic-gates/">logic gates lesson</a> lets you try each gate in a live simulator.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <div class="g-pair"><span set:html={fig('vsource')} /><span set:html={fig('vsource', 'ansi')} /></div>
+      <p>An IEC voltage source is a circle with the wire drawn straight through it. ANSI marks + and − inside the circle. For a current source, IEC draws the line across the circle and ANSI uses an arrow.</p>
+      <p>Lamps differ too. IEC uses a cross inside a circle, and US drawings often show the filament loop.</p>
+    </div>
+  </div>
+  <div class="g-try"><span>Load each comparison into the chart above.</span><a class="g-trybtn" data-try href="#q=resistor">Resistors ↑</a><a class="g-trybtn" data-try href="#unit=logic">Logic gates ↑</a><a class="g-trybtn" data-try href="#unit=sources">Sources ↑</a><a class="g-trybtn" data-try href="#s=fuse">Fuse ↑</a></div>
+
+  <h2>How to read the arrows and marks</h2>
+  <p>Most of the meaning in a symbol sits in a few small marks. Learn these and you can read symbols you have never seen.</p>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h">Diode arrow</b><p>The triangle points the way conventional current flows, from anode to cathode. The bar is the cathode, the same end as the band on the part. See the <a href="/components/diode/">diode lesson</a> for why.</p></div>
+    <div class="g-card c-green"><b class="h">Light arrows</b><p>Arrows pointing away mean the part gives out light, as on an LED. Arrows pointing in mean it senses light, as on a photodiode or LDR.</p></div>
+    <div class="g-card c-violet"><b class="h">Transistor arrow</b><p>The arrow sits on the emitter and shows current direction. NPN points out, PNP points in. On a MOSFET it points in for N channel and out for P channel.</p></div>
+    <div class="g-card c-amber"><b class="h">Bars and bends</b><p>A Zener has bent ends on its bar, a Schottky has hooks that form an S, and a varactor adds a capacitor plate. The <a href="/components/zener-diode/">Zener diode lesson</a> shows the Zener at work.</p></div>
+  </div>
+
+  <h2>Search tips</h2>
+  <div class="g-ops">
+    <div class="g-op"><b>By name</b><code>zener</code><code>relay</code><code>xnor</code></div>
+    <div class="g-op"><b>By family</b><code>mosfet</code><code>ground</code><code>meter</code></div>
+    <div class="g-op"><b>By part</b><code>bc547</code><code>7400</code><code>lm317</code></div>
+    <div class="g-op"><b>Combine</b><code>push button</code><code>iron core</code></div>
+  </div>
+
+  <h2>Mistakes students make</h2>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h">Mixing styles</b><p>A zigzag resistor next to an IEC box gate looks careless in a journal. Pick one style and use it for the whole drawing.</p></div>
+    <div class="g-card c-red"><b class="h">Missing junction dots</b><p>Crossing wires are only joined where there is a dot. Leave one out and the circuit changes.</p></div>
+    <div class="g-card c-red"><b class="h">Reversed polarity</b><p>Mark the + plate on electrolytic capacitors. A curved plate shows the negative side, but <a href="https://www.allaboutcircuits.com/technical-articles/schematic-symbols-electronic-components-passives-resistors-capacitors/">All About Circuits recommends</a> adding the + sign too.</p></div>
+  </div>
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>A diode symbol has two arrows pointing away from it. What is the part, and which way does the triangle point when it lights?</p>
+    <details><summary>Show answer</summary><p>It is an LED. It lights when forward biased, with current flowing from anode to cathode in the direction the triangle points. The <a href="/components/light-emitting-diode/">LED lesson</a> shows how to pick its series resistor.</p></details>
+  </div>
+  <p>Once you can read the symbols, the next step is the numbers behind them. The <a href="/tools/electronics-formulas/">electronics formula sheet</a> lists the formulas for most of the parts on this chart.</p>
+</ToolLayout>
+
+<style>
+  .g-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 12px; }
+  .g-pair span { display: block; background: var(--paper); border-radius: 10px; padding: 8px; color: var(--ink); }
+  .g-pair :global(svg) { width: 100%; height: 90px; display: block; }
+</style>
