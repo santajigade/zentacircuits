@@ -932,3 +932,100 @@ import { PROJECTS as FYP, LEVELS as FYL, DOMAINS as FYD } from '../src/data/prac
   console.log(`${bad ? 'FAIL' : 'PASS'}  final year projects: ${FYP.length} projects, ${svgs} block diagrams, ${arrowsChecked} arrows routed, filters, search, hash and CSV, ${n} checks`);
   if (bad) { console.error('Final year projects tests failed.'); process.exit(1); }
 }
+
+// Resistor colour code chart (/tools/resistor-color-code-chart/): IEC 60062 colour table, textbook band vectors,
+// every E24 value from 1 Ω to 10 MΩ round tripped through 4, 5 and 6 band codes, E series lists, parsing, search,
+// hash state, formatting and invalid inputs.
+import * as RC from '../src/sim/resistor-color-code-chart.js';
+{
+  let bad = 0, n = 0;
+  const is = (c, msg) => { n++; if (!c) { bad++; console.error(`  FAIL resistor colour code chart: ${msg}`); } };
+  const val = (b) => RC.decode(b)?.ohms;
+  const eq = (a, b) => a === b || (Number.isFinite(a) && Math.abs(a - b) <= Math.abs(b) * 1e-12);
+  // IEC 60062:2016 Table 1.
+  const T = { black: [0, 0, null, 250], brown: [1, 1, 1, 100], red: [2, 2, 2, 50], orange: [3, 3, 0.05, 15], yellow: [4, 4, 0.02, 25], green: [5, 5, 0.5, 20],
+    blue: [6, 6, 0.25, 10], violet: [7, 7, 0.1, 5], grey: [8, 8, 0.01, 1], white: [9, 9, null, null], gold: [null, -1, 5, null], silver: [null, -2, 10, null], pink: [null, -3, null, null] };
+  is(RC.COLORS.length === 13, '13 colours');
+  for (const [id, [d, e, t, tc]] of Object.entries(T)) { const c = RC.color(id); is(c && c.digit === d && c.exp === e && c.tol === t && c.tc === tc, `${id} row matches IEC 60062`); }
+  is(RC.NONE_TOL === 20 && RC.color('gray').id === 'grey' && RC.color('PURPLE').id === 'violet', 'no band is ±20%, gray and purple aliases');
+  // Known vectors.
+  const v = (b, ohms, tol, tc = null) => { const d = RC.decode(b); is(d && eq(d.ohms, ohms) && d.tol === tol && d.tc === tc, `${b.join(' ')} = ${ohms} Ω ±${tol}%${tc ? ' ' + tc + ' ppm/K' : ''} (got ${JSON.stringify(d)})`); };
+  v(['yellow', 'violet', 'red', 'gold'], 4700, 5);
+  v(['brown', 'black', 'black', 'red', 'brown'], 10000, 1);
+  v(['brown', 'black', 'black'], 10, 20);
+  v(['green', 'blue', 'gold', 'gold'], 5.6, 5);
+  v(['yellow', 'violet', 'silver', 'gold'], 0.47, 5);
+  v(['red', 'red', 'orange', 'silver'], 22000, 10);
+  v(['brown', 'green', 'red', 'gold'], 1500, 5);
+  v(['red', 'violet', 'black', 'orange', 'brown'], 270000, 1);
+  v(['brown', 'black', 'black', 'red', 'brown', 'red'], 10000, 1, 50);
+  v(['yellow', 'violet', 'black', 'brown', 'brown', 'brown'], 4700, 1, 100);
+  v(['red', 'yellow', 'white', 'brown', 'brown', 'red'], 2490, 1, 50);
+  v(['orange', 'orange', 'black', 'black', 'violet', 'black'], 330, 0.1, 250);
+  v(['yellow', 'violet', 'pink', 'gold'], 0.047, 5);
+  is(val(['black']) === 0 && RC.decode(['black']).zero, 'single black band is 0 Ω');
+  is(RC.explain(['yellow', 'violet', 'red', 'gold'])?.math === '47 × 100 = 4.7 kΩ' && RC.explain(['yellow', 'violet', 'red', 'gold']).range === '4.465 kΩ to 4.935 kΩ', 'explain 4.7 kΩ');
+  is(RC.explain(['green', 'blue', 'gold', 'gold'])?.math === '56 × 0.1 = 5.6 Ω' && RC.explain(['brown', 'black', 'black', 'red', 'brown']).range === '9.9 kΩ to 10.1 kΩ', 'explain gold multiplier and 10 kΩ range');
+  is(RC.fmtOhm(RC.drift(4700, 50, 25)) === '5.875 Ω', '4.7 kΩ at 50 ppm/K drifts 5.875 Ω over 25 K');
+  // Encoding known values.
+  const b = (ohms, nb, tol, tc) => RC.encode(ohms, nb, tol, tc)?.bands.join(' ');
+  is(b(4700, 4) === 'yellow violet red gold' && b(4700, 5) === 'yellow violet black brown brown' && b(4700, 6, 1, 50) === 'yellow violet black brown brown red', '4.7 kΩ in 4, 5, 6 bands');
+  is(b(5.6, 4) === 'green blue gold gold' && b(0.47, 4) === 'yellow violet silver gold' && b(1, 4) === 'brown black gold gold' && b(1e6, 4) === 'brown black green gold', '5.6 Ω, 0.47 Ω, 1 Ω, 1 MΩ');
+  is(b(10000, 5) === 'brown black black red brown' && b(100, 4, 10) === 'brown black brown silver' && b(0, 4) === 'black', '10 kΩ 5 band, 100 Ω silver, 0 Ω');
+  // E series against the published IEC 60063 lists.
+  is(RC.SERIES.E6.list.join() === '1,1.5,2.2,3.3,4.7,6.8', 'E6 list');
+  is(RC.SERIES.E12.list.join() === '1,1.2,1.5,1.8,2.2,2.7,3.3,3.9,4.7,5.6,6.8,8.2', 'E12 list');
+  is(RC.SERIES.E24.list.join() === '1,1.1,1.2,1.3,1.5,1.6,1.8,2,2.2,2.4,2.7,3,3.3,3.6,3.9,4.3,4.7,5.1,5.6,6.2,6.8,7.5,8.2,9.1', 'E24 list with the historical values');
+  is(RC.SERIES.E96.list.length === 96 && RC.SERIES.E96.list.every((x, i) => x === Number((10 ** (i / 96)).toFixed(2))), 'E96 list equals 10^(i/96) rounded to 3 figures');
+  is(RC.SERIES.E6.tol === 20 && RC.SERIES.E12.tol === 10 && RC.SERIES.E24.tol === 5 && RC.SERIES.E96.tol === 1, 'series tolerances');
+  // Round trips: every E24 value from 1 Ω to 10 MΩ, and every E96 value from 1 Ω to 10 MΩ in 5 and 6 bands.
+  const e24 = RC.seriesValues('E24', 1, 1e7), e96 = RC.seriesValues('E96', 1, 1e7);
+  is(e24.length === 24 * 7 + 1 && e24[0] === 1 && e24[e24.length - 1] === 1e7, `E24 1 Ω to 10 MΩ has 169 values (got ${e24.length})`);
+  let trips = 0;
+  for (const x of e24) for (const [nb, tol] of [[4, 5], [4, 10], [5, 1], [6, 0.1]]) {
+    const e = RC.encode(x, nb, tol, 50); trips++;
+    const d = e && RC.decode(e.bands);
+    is(d && d.ohms === x && d.tol === tol && (nb !== 6 || d.tc === 50) && e.bands.length === nb, `E24 ${x} Ω round trip ${nb} band`);
+    is(d && !/e|NaN|undefined/.test(RC.fmtOhm(d.ohms)) && !/\d{4} /.test(RC.fmtOhm(d.ohms)), `E24 ${x} Ω formats cleanly as ${d && RC.fmtOhm(d.ohms)}`);
+  }
+  for (const x of e96) for (const nb of [5, 6]) { const e = RC.encode(x, nb, 1, 25); trips++; is(e && RC.decode(e.bands).ohms === x, `E96 ${x} Ω round trip ${nb} band`); }
+  for (const x of e96) is((RC.encode(x, 4) === null) === (Number(x.toPrecision(2)) !== x), `E96 ${x} Ω: a 4 band code exists only when 2 digits are enough`);
+  // Formatting.
+  const f = { 4700: '4.7 kΩ', 100: '100 Ω', 1e6: '1 MΩ', 1000: '1 kΩ', 5.6: '5.6 Ω', 0.47: '0.47 Ω', 0: '0 Ω', 2490: '2.49 kΩ', 820000: '820 kΩ', 1e7: '10 MΩ', 4465: '4.465 kΩ' };
+  for (const [k, s] of Object.entries(f)) is(RC.fmtOhm(Number(k)) === s, `fmtOhm ${k} = ${s} (got ${RC.fmtOhm(Number(k))})`);
+  is(RC.multText(-2) === '×0.01' && RC.multText(-1) === '×0.1' && RC.multText(3) === '×1k' && RC.multText(9) === '×1G' && RC.multText(5) === '×100k', 'multiplier text');
+  // Invalid inputs return null, never NaN.
+  for (const bad4 of [[], ['red'], ['red', 'red'], ['gold', 'violet', 'red', 'gold'], ['black', 'violet', 'red', 'gold'], ['yellow', 'violet', 'red', 'white'], ['yellow', 'violet', 'red', 'black'],
+    ['yellow', 'violet', 'red', 'gold', 'gold', 'gold', 'gold'], ['yellow', 'violet', 'black', 'brown', 'brown', 'gold'], ['blurple', 'red', 'red', 'gold'], 'red', null, ['yellow', 'violet', 'none', 'gold']])
+    is(RC.decode(bad4) === null && RC.explain(bad4) === null, `decode rejects ${JSON.stringify(bad4)}`);
+  for (const args of [[-1, 4], [NaN, 4], [Infinity, 4], ['4700', 4], [4700, 3], [4700, 7], [4710, 4], [4701, 5], [4700, 4, 3], [4700, 6, 1, 7], [1e12, 4], [0.0001, 4]])
+    is(RC.encode(...args) === null, `encode rejects ${JSON.stringify(args)}`);
+  is(RC.fmtOhm(NaN) === '' && RC.fmtOhm(-1) === '', 'fmtOhm of bad input is empty');
+  // Parsing, chart, search and hash.
+  const pv = { '4.7k': 4700, '4k7': 4700, '4.7 kΩ': 4700, '4.7 kohm': 4700, '470': 470, '2R2': 2.2, '0R47': 0.47, '1M': 1e6, '1meg': 1e6, '1M5': 1.5e6, '10 Ω': 10 };
+  for (const [s, x] of Object.entries(pv)) is(RC.parseValue(s) === x, `parse ${s}`);
+  for (const s of ['', 'abc', '4.7x', '-5', '1.2.3', null]) is(RC.parseValue(s) === null, `parse rejects ${s}`);
+  const cards = RC.chartValues();
+  is(cards.length === 73 && cards[0].label === '1 Ω' && cards[72].label === '1 MΩ', 'chart has E12 from 1 Ω to 1 MΩ');
+  is(cards.every((c) => RC.decode(c.b4).ohms === c.ohms && RC.decode(c.b5).ohms === c.ohms && c.b4.length === 4 && c.b5.length === 5 && c.b4[3] === 'gold' && c.b5[4] === 'brown'), 'every chart card decodes back to its value');
+  is(new Set(cards.map((c) => c.label)).size === 73 && cards.every((c) => !/NaN|undefined|e[+-]/.test(c.label)), 'chart labels unique and clean');
+  is(RC.search('4k7').join() === '4700' && RC.search('4.7 kΩ').join() === '4700' && RC.search('').length === 73, 'search by value');
+  is(RC.search('yellow violet').length === 6 && RC.search('yellow violet red').join() === '4700', 'search by colours in order');
+  is(RC.search('zzz').length === 0 && RC.search('4700000').length === 0, 'search misses');
+  const h = RC.parseHash('#' + RC.makeHash({ q: '4k7', show: '5', v: '4700' }));
+  is(h.q === '4k7' && h.show === '5' && h.v === '4700', 'hash round trip');
+  is(RC.parseHash('#show=x&v=abc').show === 'both' && RC.parseHash('#v=4701').v === '' && RC.parseHash('#v=5.6').v === '5.6' && RC.makeHash({ show: 'both' }) === '', 'hash defaults and bad values');
+  // Drawings: balanced, finite numbers, right band order and count.
+  for (const c of cards) for (const bs of [c.b4, c.b5]) {
+    const s = RC.svg(bs);
+    is(s.startsWith('<svg ') && s.endsWith('</svg>') && !/NaN|undefined|null/.test(s), `svg for ${c.label}`);
+    const fills = [...s.matchAll(/<rect x="[^"]+" y="[^"]+" width="[^"]+" height="[^"]+" fill="(#[0-9a-f]{6})"/g)].map((m) => m[1]);
+    is(fills.join() === bs.map((id) => RC.color(id).hex).join(), `svg bands in order for ${c.label}`);
+  }
+  is((RC.svg(['red', 'yellow', 'white', 'brown', 'brown', 'red'], { numbered: true, title: 'x' }).match(/<circle/g) || []).length === 6, 'numbered 6 band drawing');
+  is(RC.bandMeanings(['yellow', 'violet', 'red', 'gold']).map((m) => m.val).join() === '4,7,×100,±5%', 'band meanings 4 band');
+  is(RC.bandMeanings(['red', 'yellow', 'white', 'brown', 'brown', 'red']).map((m) => m.role + ' ' + m.val).join() === '1st digit 2,2nd digit 4,3rd digit 9,Multiplier ×10,Tolerance ±1%,Tempco 50 ppm/K', 'band meanings 6 band');
+  is(RC.inSeries(4700, 'E12') && !RC.inSeries(4300, 'E12') && RC.inSeries(4300, 'E24') && RC.inSeries(2490, 'E96') && !RC.inSeries(0, 'E6'), 'inSeries');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  resistor colour code chart: 13 IEC 60062 colours, ${e24.length} E24 and ${e96.length} E96 values, ${trips} round trips, ${cards.length} chart values, ${n} checks`);
+  if (bad) { console.error('Resistor colour code chart tests failed.'); process.exit(1); }
+}

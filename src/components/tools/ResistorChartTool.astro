@@ -1,0 +1,345 @@
+---
+// Resistor colour code chart: a dark finder bar (search by value or colours, 4 or 5 band view, a selected value shown
+// as 4, 5 and 6 band drawings with every band spelled out, share link) over the light printable chart. Every colour,
+// band set and value comes from src/sim/resistor-color-code-chart.js. It is a chart, not a calculator: the finder only
+// looks up the standard values printed on the chart and links to the ZentaCalculator calculator for anything else.
+import '../../styles/tool.css';
+import { COLORS, NONE_TOL, multText, tolText, chartValues, svg, bandMeanings, explain, SERIES } from '../../sim/resistor-color-code-chart.js';
+const cards = chartValues();
+const CALC = 'https://zentacalculator.com/electronics/resistor-color-code/';
+const decades = [1, 10, 100, 1e3, 1e4, 1e5].map((d) => ({ d, list: cards.filter((c) => c.ohms >= d && c.ohms < d * 10) }));
+decades[decades.length - 1].list.push(cards[cards.length - 1]);
+const dname = (d: number) => (d >= 1e6 ? `${d / 1e6} MΩ` : d >= 1e3 ? `${d / 1e3} kΩ` : `${d} Ω`);
+const layouts = [
+  { n: 4, kind: '4 band', use: 'General purpose, ±5% or ±10%', bands: ['yellow', 'violet', 'red', 'gold'] },
+  { n: 5, kind: '5 band', use: 'Precision, ±1% or tighter', bands: ['brown', 'black', 'black', 'red', 'brown'] },
+  { n: 6, kind: '6 band', use: 'Adds a tempco band', bands: ['red', 'yellow', 'white', 'brown', 'brown', 'red'] },
+];
+const name = (ids: string[]) => ids.map((id) => COLORS.find((c) => c.id === id)!.name).join(', ');
+const e96 = SERIES.E96.list.map((x) => x.toFixed(2));
+---
+<section class="tool" data-rc-tool data-pagefind-ignore aria-label="Resistor colour code finder">
+  <div class="t-top"><div><p class="t-kick">Free download</p><p class="t-ttl">Colour code finder</p></div><span class="pill">{cards.length} common values</span></div>
+  <label class="grp" for="rc-q">Find a value or a colour sequence</label>
+  <div class="inrow">
+    <input id="rc-q" class="inp sm" data-rc-q type="search" placeholder="Try 4k7, 220, 10k or yellow violet" autocomplete="off" spellcheck="false" />
+  </div>
+  <p class="grp">Show in the chart</p>
+  <div class="seg" data-rc-shows>
+    <button type="button" class="tb on" data-show="both">4 and 5 band</button>
+    <button type="button" class="tb" data-show="4">4 band only</button>
+    <button type="button" class="tb" data-show="5">5 band only</button>
+  </div>
+  <p class="meta" data-rc-count aria-live="polite">Showing all {cards.length} values</p>
+  <div class="rc-sel" data-rc-sel aria-live="polite">
+    <p class="rc-hint" data-rc-hint>Click any resistor in the chart below, or a value you search for, to see its 4, 5 and 6 band codes spelled out band by band.</p>
+  </div>
+  <div class="btns">
+    <button type="button" class="tb" data-rc-share>Copy link to this view</button>
+    <a class="tb" href="/downloads/resistor-color-code-chart.pdf" download>Download PDF</a>
+    <button type="button" class="tb" data-rc-clear>Show everything</button>
+  </div>
+  <p class="note">The chart covers the E12 values from 1 Ω to 1 MΩ. For any other value, use the <a href={CALC}>resistor colour code calculator</a> on ZentaCalculator.</p>
+</section>
+
+<div class="rcc" data-print data-show="both">
+  <div class="rcc-head">
+    <p class="rcc-brand">ZentaCircuits · Resistor colour code chart</p>
+    <p class="rcc-sub">Colours, digits, multipliers, tolerances and temperature coefficients from IEC 60062:2016, the 4, 5 and 6 band layouts, and the {cards.length} E12 values from 1 Ω to 1 MΩ drawn as real 4 and 5 band resistors.</p>
+  </div>
+
+  <div class="rcc-top">
+    <section class="rcc-sec">
+      <h2 class="rcc-h"><span>1</span>Colour code table</h2>
+      <div class="rcc-tw">
+        <table class="rcc-t">
+          <thead><tr><th scope="col">Colour</th><th scope="col">Digit</th><th scope="col">Multiplier</th><th scope="col">Tolerance</th><th scope="col">Tempco (ppm/K)</th></tr></thead>
+          <tbody>
+            {COLORS.map((c) => (
+              <tr data-c={c.id}>
+                <th scope="row"><span class="sw" style={`background:${c.hex}`}></span>{c.name}</th>
+                <td>{c.digit ?? '·'}</td>
+                <td>{multText(c.exp)}</td>
+                <td>{c.tol == null ? '·' : tolText(c.tol)}</td>
+                <td>{c.tc ?? '·'}</td>
+              </tr>
+            ))}
+            <tr><th scope="row"><span class="sw none"></span>No band</th><td>·</td><td>·</td><td>{tolText(NONE_TOL)}</td><td>·</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="rcc-fn">A dot means the colour is not used in that position. Values follow IEC 60062:2016. Older charts give grey as ±0.05% and leave orange and yellow blank in the tolerance column. Pink (×0.001) is rare.</p>
+    </section>
+
+    <section class="rcc-sec">
+      <h2 class="rcc-h"><span>2</span>How to read it</h2>
+      <div class="rcc-box mn">
+        <b>Remember the order</b>
+        <p class="rcc-mn"><span>B</span><span>B</span> <span>R</span><span>O</span><span>Y</span> of <span>G</span>reat <span>B</span>ritain had a <span>V</span>ery <span>G</span>ood <span>W</span>ife</p>
+        <p class="rcc-strip">{COLORS.filter((c) => c.digit != null).map((c) => <span style={`background:${c.hex};color:${c.ink}`}>{c.digit}</span>)}</p>
+        <p class="rcc-small">Black 0, Brown 1, Red 2, Orange 3, Yellow 4, Green 5, Blue 6, Violet 7, Grey 8, White 9.</p>
+      </div>
+      <div class="rcc-box">
+        <b>Which end do I start from?</b>
+        <ul>
+          <li>Gold or silver is never a first band. Turn the resistor so it sits on the right.</li>
+          <li>The first band usually sits closer to its end of the body.</li>
+          <li>The tolerance band is wider and has a bigger gap before it.</li>
+          <li>Still unsure? Read both ways. Only one gives a sensible standard value. A multimeter settles it.</li>
+        </ul>
+      </div>
+      <div class="rcc-box">
+        <b>The rule</b>
+        <p class="rcc-small">Write the digit bands side by side, then multiply by the multiplier band. Yellow, violet, red, gold: 47 × 100 = 4.7 kΩ, ±5%.</p>
+        <p class="rcc-small">A 3 band resistor has two digits and a multiplier with no tolerance band, which means ±20%. A single black band marks a zero ohm link, a jumper shaped like a resistor.</p>
+      </div>
+    </section>
+  </div>
+
+  <section class="rcc-sec">
+    <h2 class="rcc-h"><span>3</span>Band layouts</h2>
+    <div class="rcc-lay">
+      {layouts.map((l) => {
+        const ex = explain(l.bands)!;
+        return (
+          <figure class="rcc-lc">
+            <figcaption><b>{l.kind}</b> <span>{l.use}</span></figcaption>
+            <Fragment set:html={svg(l.bands, { numbered: true, title: `${l.kind} resistor: ${name(l.bands)}` })} />
+            <ol class="rcc-ml">
+              {bandMeanings(l.bands).map((m) => <li><span class="sw" style={`background:${m.hex}`}></span><span class="r">{m.role}</span><span class="v">{m.name} {m.val}</span></li>)}
+            </ol>
+            <p class="rcc-eq">{ex.math}, {ex.tol}{ex.tc ? `, ${ex.tc}` : ''}</p>
+          </figure>
+        );
+      })}
+    </div>
+  </section>
+
+  <section class="rcc-sec rcc-vals">
+    <h2 class="rcc-h"><span>4</span>Read this resistor: E12 values, 1 Ω to 1 MΩ</h2>
+    <p class="rcc-fn rcc-leg"><span class="k4">Top: 4 band, ±5% (gold)</span><span class="k5">Bottom: 5 band, ±1% (brown)</span></p>
+    {decades.map((g) => (
+      <div class="rcc-dec" data-dec={g.d}>
+        <p class="rcc-dh">{dname(g.d)} to {dname(g.d * 10)}</p>
+        <div class="rcc-grid">
+          {g.list.map((c) => (
+            <button type="button" class="rcc-c" data-k={c.key} data-v={c.key} aria-label={`${c.label}: 4 band ${name(c.b4)}; 5 band ${name(c.b5)}`}>
+              <b class="rcc-v">{c.label}</b>
+              <span class="rcc-r r4" set:html={svg(c.b4)} />
+              <span class="rcc-r r5" set:html={svg(c.b5)} />
+            </button>
+          ))}
+        </div>
+      </div>
+    ))}
+    <p class="rcc-empty" data-rc-empty hidden>No value on the chart matches. Try a value such as 4k7 or colours such as red red.</p>
+  </section>
+
+  <section class="rcc-sec rcc-es">
+    <h2 class="rcc-h"><span>5</span>Standard values (E series, IEC 60063)</h2>
+    <p class="rcc-fn">Multiply by 1, 10, 100, 1k and so on. For example 4.7 in E12 gives 4.7 Ω, 47 Ω, 470 Ω, 4.7 kΩ and up.</p>
+    <table class="rcc-e">
+      <tbody>
+        {(['E6', 'E12', 'E24'] as const).map((s) => (
+          <tr><th scope="row">{s}<small>{tolText(SERIES[s].tol)}</small></th><td>{SERIES[s].list.map((x) => <span>{x.toFixed(1)}</span>)}</td></tr>
+        ))}
+        <tr><th scope="row">E96<small>{tolText(SERIES.E96.tol)}</small></th><td class="e96">{e96.map((x) => <span>{x}</span>)}</td></tr>
+      </tbody>
+    </table>
+  </section>
+  <p class="rcc-foot">ZentaCircuits.com · Free to print and share</p>
+</div>
+
+<script>
+  import { chartValues, search, parseHash, makeHash, parseValue, encode, svg, bandMeanings, explain, fmtOhm, color } from '../../sim/resistor-color-code-chart.js';
+  const CALC = 'https://zentacalculator.com/electronics/resistor-color-code/';
+  document.querySelectorAll<HTMLElement>('[data-rc-tool]').forEach((root) => {
+    const chart = root.nextElementSibling as HTMLElement;
+    const q = root.querySelector<HTMLInputElement>('[data-rc-q]')!, cnt = root.querySelector<HTMLElement>('[data-rc-count]')!;
+    const sel = root.querySelector<HTMLElement>('[data-rc-sel]')!, hint = sel.querySelector<HTMLElement>('[data-rc-hint]')!;
+    const shows = [...root.querySelectorAll<HTMLButtonElement>('[data-show]')];
+    const cardEls = [...chart.querySelectorAll<HTMLButtonElement>('.rcc-c')], decs = [...chart.querySelectorAll<HTMLElement>('[data-dec]')];
+    const empty = chart.querySelector<HTMLElement>('[data-rc-empty]')!;
+    const data = chartValues(), keys = new Set(data.map((c) => c.key));
+    let state = parseHash(location.hash);
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const names = (b: string[]) => b.map((id) => color(id)!.name).join(', ');
+
+    // Detail panel for the selected value: three numbered drawings with every band spelled out.
+    function detail() {
+      sel.querySelectorAll('.rc-d, .rc-miss').forEach((e) => e.remove());
+      if (!state.v) { hint.hidden = false; return; }
+      hint.hidden = true;
+      const v = Number(state.v);
+      if (!keys.has(state.v)) {
+        const p = document.createElement('p'); p.className = 'rc-miss';
+        p.innerHTML = `${esc(fmtOhm(v))} is not one of the E12 values on this chart. Try the <a href="${CALC}">resistor colour code calculator</a> on ZentaCalculator for any value.`;
+        sel.appendChild(p); return;
+      }
+      const sets = [{ k: '4 band', b: encode(v, 4, 5)!.bands }, { k: '5 band', b: encode(v, 5, 1)!.bands }, { k: '6 band, 50 ppm/K', b: encode(v, 6, 1, 50)!.bands }];
+      const d = document.createElement('div'); d.className = 'rc-d';
+      d.innerHTML = `<p class="rc-dv">${esc(fmtOhm(v))}</p><div class="rc-dg">${sets.map((s) => {
+        const ex = explain(s.b)!;
+        return `<figure><figcaption>${s.k}</figcaption>${svg(s.b, { numbered: true, title: `${s.k} code for ${fmtOhm(v)}: ${names(s.b)}` })}
+          <ol>${bandMeanings(s.b).map((m) => `<li><span class="sw" style="background:${m.hex}"></span><span class="r">${m.role}</span><span class="v">${m.name} ${esc(m.val)}</span></li>`).join('')}</ol>
+          <p class="rc-eq">${esc(ex.math)}</p><p class="rc-rg">${esc(ex.tol)}: ${esc(ex.range)}${ex.tc ? `<br>Tempco ${esc(ex.tc)}` : ''}</p></figure>`;
+      }).join('')}</div>`;
+      sel.appendChild(d);
+    }
+    function apply() {
+      q.value = state.q;
+      shows.forEach((b) => b.classList.toggle('on', b.dataset.show === state.show));
+      chart.dataset.show = state.show;
+      const hits = new Set(search(state.q));
+      cardEls.forEach((c) => { c.hidden = !hits.has(c.dataset.k!); c.classList.toggle('hl', c.dataset.k === state.v); c.setAttribute('aria-pressed', String(c.dataset.k === state.v)); });
+      decs.forEach((d) => (d.hidden = !d.querySelector('.rcc-c:not([hidden])')));
+      empty.hidden = hits.size > 0;
+      cnt.textContent = hits.size === data.length ? `Showing all ${data.length} values` : hits.size ? `Showing ${hits.size} value${hits.size === 1 ? '' : 's'}` : 'No matches on the chart';
+      detail();
+    }
+    function save() {
+      const h = makeHash(state);
+      history.replaceState(null, '', h ? '#' + h : location.pathname + location.search);
+    }
+    const copy = async (text: string, btn: HTMLElement) => {
+      const old = btn.textContent;
+      try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; } catch { btn.textContent = 'Copy failed'; }
+      setTimeout(() => (btn.textContent = old), 1400);
+    };
+    q.addEventListener('input', () => {
+      const t = q.value.slice(0, 40);
+      const hits = search(t), v = parseValue(t);
+      // A typed value selects itself; a typed value off the chart shows the calculator link.
+      state = { ...state, q: t, v: hits.length === 1 ? hits[0] : v != null && v > 0 && !hits.length ? String(v) : '' };
+      apply(); save();
+    });
+    shows.forEach((b) => b.addEventListener('click', () => { state = { ...state, show: b.dataset.show as '4' | '5' | 'both' }; apply(); save(); }));
+    root.querySelector('[data-rc-clear]')!.addEventListener('click', () => { state = { q: '', show: 'both', v: '' }; apply(); save(); });
+    root.querySelector<HTMLButtonElement>('[data-rc-share]')!.addEventListener('click', (e) => {
+      const h = makeHash(state);
+      copy(location.origin + location.pathname + (h ? '#' + h : ''), e.currentTarget as HTMLElement);
+    });
+    cardEls.forEach((c) => c.addEventListener('click', () => {
+      state = { ...state, v: state.v === c.dataset.v ? '' : c.dataset.v! }; apply(); save();
+      if (state.v) root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }));
+    window.addEventListener('hashchange', () => { state = parseHash(location.hash); apply(); });
+    apply();
+  });
+</script>
+
+<style>
+  /* Selected value panel inside the dark tool. */
+  .rc-sel { margin-top: 12px; background: var(--bench-2); border-radius: 12px; padding: 12px 14px; }
+  .rc-hint, :global(.rc-miss) { margin: 0; color: #cbd5e1; font-size: 14px; }
+  :global(.rc-miss a), .tool .note a { color: #fda4af; }
+  :global(.rc-dv) { margin: 0 0 8px; font: 700 26px var(--mono); color: #fff; }
+  :global(.rc-dg) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  :global(.rc-dg figure) { margin: 0; background: #f8fafc; color: var(--ink); border-radius: 10px; padding: 8px 10px 10px; min-width: 0; }
+  :global(.rc-dg figcaption) { font: 600 12px var(--mono); color: var(--red-dark); text-transform: uppercase; letter-spacing: 0.5px; }
+  :global(.rc-dg svg) { width: 100%; height: auto; display: block; margin: 4px 0; }
+  :global(.rc-dg ol), .rcc-ml { list-style: none; margin: 0; padding: 0; font-size: 12.5px; line-height: 1.5; }
+  :global(.rc-dg li), .rcc-ml li { display: flex; align-items: center; gap: 6px; }
+  :global(.rc-dg ol), .rcc-ml { counter-reset: band; }
+  :global(.rc-dg li), .rcc-ml li { counter-increment: band; }
+  :global(.rc-dg li::before), .rcc-ml li::before { content: counter(band); min-width: 15px; height: 15px; border-radius: 50%; background: #0f172a; color: #fff; font: 700 9.5px var(--sans); display: inline-flex; align-items: center; justify-content: center; }
+  :global(.rc-dg .r), .rcc-ml .r { color: var(--muted); flex: 1 1 auto; }
+  :global(.rc-dg .v), .rcc-ml .v { font-weight: 600; text-align: right; }
+  :global(.rc-eq) { margin: 6px 0 0; font: 600 14px var(--mono); }
+  :global(.rc-rg) { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+  :global(.sw), .sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid #64748b; flex: none; vertical-align: -2px; }
+  .sw.none { background: repeating-linear-gradient(45deg, #fff 0 3px, #cbd5e1 3px 5px); }
+  @media (max-width: 760px) { :global(.rc-dg) { grid-template-columns: 1fr; } }
+
+  /* Printable chart. */
+  .rcc { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin: 0 0 30px; color: var(--ink); }
+  .rcc-head { border-bottom: 2px solid var(--red); padding-bottom: 10px; margin-bottom: 8px; }
+  .rcc-brand { margin: 0; font: 700 18px var(--sans); color: var(--red-dark); }
+  .rcc-sub { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+  .rcc-sec { margin-top: 18px; min-width: 0; }
+  .rcc-h { display: flex; align-items: center; gap: 10px; font-size: 21px; margin: 0 0 8px; }
+  .rcc-h span { width: 28px; height: 28px; border-radius: 50%; background: var(--red-tint); color: var(--red-dark); font-size: 15px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .rcc-top { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 22px; }
+  .rcc-tw { overflow-x: auto; }
+  .rcc-t { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  .rcc-t th, .rcc-t td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
+  .rcc-t thead th { font: 600 12px var(--mono); color: var(--muted); text-transform: uppercase; background: var(--paper); }
+  .rcc-t tbody th { text-align: left; font-weight: 600; }
+  .rcc-t tbody th .sw { width: 22px; height: 16px; margin-right: 8px; }
+  .rcc-t td { font-family: var(--mono); }
+  .rcc-fn { margin: 6px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .rcc-box { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-size: 14px; }
+  .rcc-box b { display: block; font-size: 14px; margin-bottom: 4px; }
+  .rcc-box ul { margin: 0; padding-left: 18px; line-height: 1.5; }
+  .rcc-box p { margin: 0; }
+  .rcc-mn { font-size: 16px; }
+  .rcc-mn span { font-weight: 800; color: var(--red-dark); }
+  .rcc-strip { display: flex; margin: 8px 0 6px !important; border-radius: 6px; overflow: hidden; border: 1px solid #64748b; }
+  .rcc-strip span { flex: 1 1 0; text-align: center; font: 700 14px var(--mono); padding: 4px 0; }
+  .rcc-small { font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .rcc-lay { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .rcc-lc { margin: 0; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--paper); min-width: 0; break-inside: avoid; }
+  .rcc-lc figcaption { font-size: 14px; } .rcc-lc figcaption span { color: var(--muted); font-size: 13px; }
+  .rcc-lc :global(svg) { width: 100%; height: auto; display: block; margin: 4px 0 6px; }
+  .rcc-eq { margin: 6px 0 0; font: 600 13.5px var(--mono); }
+  .rcc-leg { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 6px; }
+  .rcc-dec { margin-top: 8px; break-inside: avoid; }
+  .rcc-dec[hidden], .rcc-c[hidden], .rcc-empty[hidden] { display: none; }
+  .rcc-dh { margin: 0 0 4px; font: 600 12.5px var(--mono); color: var(--red-dark); text-transform: uppercase; letter-spacing: 0.5px; }
+  .rcc-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+  .rcc-c { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; padding: 6px 6px 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); cursor: pointer; font: inherit; color: var(--ink); break-inside: avoid; }
+  .rcc-c:hover { border-color: #fda4af; }
+  .rcc-c:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+  .rcc-c.hl { border-color: var(--red); box-shadow: 0 0 0 3px #fecdd3; background: #fff; }
+  .rcc-v { font: 700 14px var(--mono); text-align: center; }
+  .rcc-r :global(svg) { width: 100%; height: auto; display: block; }
+  .rcc[data-show='4'] .r5, .rcc[data-show='5'] .r4 { display: none; }
+  .rcc-empty { color: var(--muted); }
+  .rcc-e { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  .rcc-e th { text-align: left; vertical-align: top; padding: 6px 10px 6px 0; font-size: 15px; white-space: nowrap; width: 70px; }
+  .rcc-e th small { display: block; font: 500 11.5px var(--mono); color: var(--muted); }
+  .rcc-e td { padding: 6px 0; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 4px; }
+  .rcc-e td span { font: 500 13px var(--mono); background: var(--paper); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; }
+  .rcc-e td.e96 span { font-size: 12px; padding: 1px 4px; }
+  .rcc-foot { margin: 22px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-align: center; }
+  @media (max-width: 860px) { .rcc-top { grid-template-columns: 1fr; } .rcc-lay { grid-template-columns: 1fr; } .rcc-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (max-width: 560px) {
+    .rcc { padding: 12px; margin-left: -8px; margin-right: -8px; }
+    .rcc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .rcc-t { font-size: 13px; } .rcc-t th, .rcc-t td { padding: 4px 5px; } .rcc-t thead th { font-size: 10.5px; white-space: normal; }
+    .rcc-h { font-size: 18px; }
+    .rcc-mn { font-size: 14.5px; }
+  }
+  @media print {
+    .rcc { border: 0; padding: 0; border-radius: 0; }
+    .rcc-empty { display: none !important; }
+    .rcc-c[hidden] { display: flex !important; } .rcc-dec[hidden] { display: block !important; }
+    .rcc .r4, .rcc .r5 { display: block !important; }
+    .rcc-c.hl { box-shadow: none; border-color: var(--line); }
+    .rcc-brand { font-size: 15px; } .rcc-sub { font-size: 11px; }
+    .rcc-head { padding-bottom: 5px; }
+    .rcc-sec { margin-top: 10px; }
+    .rcc-h { font-size: 14px; margin-bottom: 5px; break-after: avoid; } .rcc-h span { width: 20px; height: 20px; font-size: 11px; }
+    .rcc-top { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; }
+    .rcc-t { font-size: 11px; } .rcc-t th, .rcc-t td { padding: 1.5px 6px; } .rcc-t thead th { font-size: 9.5px; }
+    .rcc-t tbody th .sw { width: 18px; height: 12px; }
+    .rcc-fn, .rcc-small { font-size: 9.5px; }
+    .rcc-box { padding: 6px 9px; margin-bottom: 6px; font-size: 10.5px; } .rcc-box b { font-size: 11px; margin-bottom: 2px; }
+    .rcc-mn { font-size: 12px; } .rcc-strip span { font-size: 11px; padding: 2px 0; }
+    .rcc-lay { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .rcc-lc { padding: 6px 8px; break-inside: avoid; } .rcc-lc figcaption { font-size: 11px; } .rcc-lc figcaption span { font-size: 10px; }
+    .rcc-lc :global(svg) { height: 50px; width: auto; max-width: 100%; margin: 2px auto 4px; }
+    .rcc-ml { font-size: 9.5px; line-height: 1.35; } .rcc-eq { font-size: 10.5px; }
+    .rcc-vals { break-before: page; margin-top: 0; }
+    .rcc-dec { margin-top: 2px; }
+    .rcc-dh { font-size: 9.5px; margin-bottom: 2px; }
+    .rcc-grid { grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 3px; }
+    .rcc-c { padding: 2px 3px 1px; gap: 1px; border-radius: 6px; background: #fff; }
+    .rcc-v { font-size: 9.5px; }
+    .rcc-es { break-inside: avoid; margin-top: 6px; }
+    .rcc-leg { margin-bottom: 2px; }
+    .rcc-e th { font-size: 11px; padding: 2px 8px 2px 0; } .rcc-e th small { font-size: 9px; }
+    .rcc-e td { padding: 2px 0; gap: 2px; } .rcc-e td span { font-size: 9.5px; padding: 0 4px; } .rcc-e td.e96 span { font-size: 8.5px; padding: 0 3px; }
+    .rcc-foot { margin-top: 4px; padding-top: 3px; font-size: 9px; }
+  }
+</style>

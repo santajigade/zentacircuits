@@ -1,0 +1,109 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import DownloadCard from '../components/tools/DownloadCard.astro';
+import ResistorChartTool from '../components/tools/ResistorChartTool.astro';
+import { explain, decode, drift, fmtOhm, chartValues, svg } from '../sim/resistor-color-code-chart.js';
+const n = chartValues().length;
+// Every number in the guide comes from the engine.
+const ex4 = explain(['yellow', 'violet', 'red', 'gold'])!;
+const ex5 = explain(['brown', 'black', 'black', 'red', 'brown'])!;
+const b6 = ['yellow', 'violet', 'black', 'brown', 'brown', 'red'];
+const ex6 = explain(b6)!;
+const d6 = decode(b6)!;
+const dR = drift(d6.ohms, d6.tc!, 25);
+const exG = explain(['green', 'blue', 'gold', 'gold'])!;
+const back = explain(['brown', 'brown', 'black', 'violet', 'yellow'])!;
+const fig = (b: string[], t: string) => svg(b, { numbered: true, title: t });
+const CALC = 'https://zentacalculator.com/electronics/resistor-color-code/';
+const faq = [
+  { q: 'Why do some resistors have 5 bands instead of 4?', a: 'A 5 band resistor has a third digit band, so it can show values like 2.49 kΩ that need three figures. These are usually precision metal film parts at ±1% or tighter. The last two bands still mean multiplier and tolerance.' },
+  { q: 'What does the sixth band on a resistor mean?', a: `It is the temperature coefficient, in ppm per kelvin: how much the resistance moves as the part warms up. Red means 50 ppm/K, so a 4.7 kΩ resistor changes by about ${Number(dR.toPrecision(2))} Ω over a 25 degree rise.` },
+  { q: 'I cannot tell brown from red, or violet from grey. What do I do?', a: 'Work out both readings and look for them in the E series lists at the end of the chart. Often only one of them is a standard value. If both are, measure the part with a multimeter on the ohms range, with the resistor out of the circuit.' },
+  { q: 'Can I print this chart for my lab or class?', a: 'Yes. The PDF is free to print, pin on a lab wall or share with classmates. Please keep the ZentaCircuits line at the bottom so others can find the latest version.' },
+];
+---
+<ToolLayout
+  slug="resistor-color-code-chart"
+  title="Resistor Color Code Chart: 4, 5, 6 Band | ZentaCircuits"
+  description="Resistor color code chart with 4, 5 and 6 band layouts, tolerance and tempco colours, 73 common values drawn as real resistors, and a free printable PDF."
+  h1="Resistor Color Code Chart"
+  lead={`Every colour, digit, multiplier, tolerance and tempco on one sheet, the 4, 5 and 6 band layouts, and ${n} common values drawn as real resistors. Find a value, see its bands, or download the PDF.`}
+  updated="2026-12-06"
+  faq={faq}
+>
+  <Fragment slot="tool">
+    <DownloadCard file="/downloads/resistor-color-code-chart.pdf" title="Resistor colour code chart" paper="A4 landscape" note={`The full colour table, band layouts, ${n} E12 values as 4 and 5 band drawings, and the E series lists.`} includes={['Colour table', 'Band layouts', 'Which end first', `${n} common values`, 'E6 to E96']} />
+    <ResistorChartTool />
+  </Fragment>
+
+  <h2>How to use the chart</h2>
+  <ol class="g-steps">
+    <li><b>Look up a colour.</b> The table gives each colour's digit, multiplier, tolerance and tempco (temperature coefficient). Read across a row.</li>
+    <li><b>Find a value.</b> Type 4k7, 220 or 1M into the finder. You can also type colours in order, like yellow violet, and the chart shows every value that starts that way.</li>
+    <li><b>Click any resistor.</b> The finder spells out its 4, 5 and 6 band codes, one band at a time, with the tolerance range.</li>
+    <li><b>Print it.</b> Download the PDF and keep it in your lab file or next to your parts box.</li>
+  </ol>
+
+  <h2>The rule in one line</h2>
+  <p>Each coloured ring on a resistor is called a band. Most bands stand for a digit. One band tells you what to multiply by.</p>
+  <div class="g-cards">
+    <div class="g-card c-blue"><b class="h">Digit bands</b><p>The first two bands (three on a 5 or 6 band part) are digits. Black is 0 and white is 9. Write them side by side.</p></div>
+    <div class="g-card c-amber"><b class="h">Multiplier band</b><p>The next band tells you how many zeros to add. Red adds two (×100). Gold means ×0.1 and silver means ×0.01, for values below 10 Ω.</p></div>
+    <div class="g-card c-green"><b class="h">Tolerance band</b><p>The last band shows how far the real value can sit from the marked value. Gold is ±5%, brown is ±1%. If there is no band at all, it is ±20%.</p></div>
+  </div>
+  <p>The colours and their meanings come from the international standard <a href="https://webstore.iec.ch/publication/25395">IEC 60062</a>, and the <a href="https://en.wikipedia.org/wiki/Electronic_color_code">electronic colour code article on Wikipedia</a> prints the same table if you want a second look.</p>
+
+  <h2>Worked examples</h2>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">4 band</button><button type="button" role="tab">5 band</button><button type="button" role="tab">6 band</button></div>
+    <div class="g-panel" role="tabpanel">
+      <div class="g-fig" set:html={fig(['yellow', 'violet', 'red', 'gold'], 'Yellow, violet, red, gold resistor')} />
+      <p>Yellow, violet, red, gold. Yellow is 4, violet is 7, and red as a multiplier means ×100.</p>
+      <p class="g-math">{ex4.math}, {ex4.tol}</p>
+      <p>Gold says ±5%, so a good part measures anywhere from {ex4.range}. You will find this value in almost every student kit.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <div class="g-fig" set:html={fig(['brown', 'black', 'black', 'red', 'brown'], 'Brown, black, black, red, brown resistor')} />
+      <p>Brown, black, black, red, brown. Now there are three digits: 1, 0, 0. Red multiplies by 100.</p>
+      <p class="g-math">{ex5.math}, {ex5.tol}</p>
+      <p>The brown last band means ±1%, so the value stays between {ex5.range}. Precision parts like this one are what you want in a <a href="/basics/voltage-divider/">voltage divider</a>, where the output depends on two resistors matching.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <div class="g-fig" set:html={fig(b6, 'Yellow, violet, black, brown, brown, red resistor')} />
+      <p>Yellow, violet, black, brown, brown, red. The first five bands read like a 5 band part. The sixth, red, is the tempco: {ex6.tc}.</p>
+      <p class="g-math">{ex6.math}, {ex6.tol}, {ex6.tc}</p>
+      <p>Warm it up by 25 °C and the value moves by about {fmtOhm(dR)}, from {ex6.value} to {fmtOhm(d6.ohms + dR)}. That is tiny, and it is why you pay for a low tempco part.</p>
+    </div>
+  </div>
+  <div class="g-try"><span>Load each example into the finder above.</span><a class="g-trybtn" data-try href="#v=4700">4.7 kΩ ↑</a><a class="g-trybtn" data-try href="#v=10000&show=5">10 kΩ, 5 band ↑</a><a class="g-trybtn" data-try href="#v=5.6">5.6 Ω ↑</a><a class="g-trybtn" data-try href="#q=yellow+violet">Yellow violet ↑</a></div>
+
+  <h2>Which end do you start from?</h2>
+  <p>Most beginners get this wrong at least once. Read from the wrong end and you get a very different number.</p>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h">Gold or silver goes right</b><p>Gold and silver are never digits, so they can never be the first band. Turn the part until they sit on the right.</p></div>
+    <div class="g-card c-blue"><b class="h">Look for the end gap</b><p>The first band usually sits closer to its end of the body. The tolerance band has a wider gap before it, and IEC 60062 asks for it to be at least 1.5 times as wide as the others.</p></div>
+    <div class="g-card c-amber"><b class="h">Check the answer</b><p>A 4.7 kΩ 5 band part read backwards gives {back.value}, {back.tol}. You will not find that in a parts bin. If a value looks silly, flip the resistor.</p></div>
+    <div class="g-card c-green"><b class="h">Measure it</b><p>When the colours are faded, a multimeter settles it. Take the resistor out of the circuit first, or the parts around it will change your reading.</p></div>
+  </div>
+
+  <h2>Why 4.7 and not 5?</h2>
+  <p>Resistors come in fixed steps called the <a href="https://en.wikipedia.org/wiki/E_series_of_preferred_numbers">E series</a>. E12 has 12 values in each decade (each ten times step), E24 has 24, and E96 has 96. The steps are spaced so that the tolerance ranges of neighbouring values roughly meet. That is why you see 4.7 kΩ, not 5 kΩ. The last part of the chart lists E6, E12, E24 and E96, so you can see at a glance whether a value you read is real.</p>
+
+  <h2>Mistakes students make</h2>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h">Reading the multiplier as a digit</b><p>Orange as a multiplier means ×1000, so red red orange is 22 kΩ, not 223 Ω.</p></div>
+    <div class="g-card c-red"><b class="h">Brown or red, under a yellow lamp</b><p>Brown and red look alike under warm light. Check under daylight or a white LED.</p></div>
+    <div class="g-card c-red"><b class="h">Reading the tempco as tolerance</b><p>On a 6 band part the wider band is the tolerance, and the extra band at the end is the tempco.</p></div>
+  </div>
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>A small resistor reads green, blue, gold, gold. What is its value?</p>
+    <details><summary>Show answer</summary><p>Green is 5 and blue is 6. Gold as the multiplier means ×0.1, so {exG.math}, {exG.tol}. Low values like this often turn up in power supplies and current sensing.</p></details>
+  </div>
+  <p>Once you can read the value, put it to work with <a href="/basics/ohms-law/">Ohm's law</a>, combine parts using <a href="/basics/series-and-parallel-circuits/">series and parallel circuits</a>, or pick the series resistor for an <a href="/components/light-emitting-diode/">LED</a>. To decode a value that is not on this chart, use the <a href={CALC}>resistor colour code calculator</a>. The <a href="/tools/electronic-symbols/">electronic symbols chart</a> shows how a resistor is drawn on a schematic.</p>
+</ToolLayout>
+
+<style>
+  .g-fig { max-width: 300px; margin: 0 0 8px; }
+  .g-fig :global(svg) { width: 100%; height: auto; display: block; }
+</style>
