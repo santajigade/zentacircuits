@@ -38,6 +38,9 @@ export const TOOLS: Tool[] = [
   { slug: 'resistor-color-code-chart', name: 'Resistor Color Code Chart', short: 'Resistor colour code chart', sub: 'Printable 4, 5, 6 band', group: 'downloads', live: '2026-12-06T00:00:00+05:30', fmt: 'PDF',
     blurb: 'Every colour with its digit, multiplier, tolerance and tempco, 4, 5 and 6 band layouts and 73 common values drawn as real resistors.',
     icon: 'M2 12h4M18 12h4M6 8h12v8H6zM9 8v8M12 8v8M16 8v8' },
+  { slug: 'basic-electronics-interview-questions', name: 'Basic Electronics Interview Questions', short: 'Electronics interview questions', sub: 'For freshers and engineers', group: 'practice', live: '2026-12-06T00:00:00+05:30',
+    blurb: '54 questions in six units, from Ohm\'s law to op amps and bench work, each with a checked model answer.',
+    icon: 'M4 4h16v12H10l-4 4v-4H4zM9.5 8.5a2.5 2.5 0 1 1 3.3 2.4c-.5.2-.8.6-.8 1.1M12 13.8v.2' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live

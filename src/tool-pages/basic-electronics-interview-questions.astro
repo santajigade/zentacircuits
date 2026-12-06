@@ -1,0 +1,106 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import QAList from '../components/tools/QAList.astro';
+import { QUESTIONS, UNITS, V } from '../data/practice/basic-electronics-interview-questions';
+import { FIGS, figSvg, num as n, nonInvGain, gbwBandwidth } from '../sim/basic-electronics-interview-questions.js';
+// Answers with a `fig` get a circuit sketch drawn by the engine; its title doubles as the caption.
+const capOf = (svg: string) => (svg.match(/<title>([^<]*)<\/title>/)?.[1] ?? '').replace(/&amp;/g, '&');
+const items = QUESTIONS.map((q) => {
+  const svg = q.fig && FIGS[q.fig as keyof typeof FIGS] ? figSvg(q.fig) : undefined;
+  return { ...q, svg, cap: svg ? capOf(svg) + '.' : undefined };
+});
+const N = QUESTIONS.length;
+// Worked answers. Every number below comes from the engine.
+const ng = nonInvGain(100e3, 10e3); // noise gain of the inverting stage, 1 + Rf/Rin
+const bw = gbwBandwidth(1e6, ng);
+const srNeed = 2 * Math.PI * 10e3 * Math.abs(V.invOut) / 1e6; // V/µs for a 2 V peak sine at 10 kHz
+const faq = [
+  { q: 'What are the most common basic electronics interview questions?', a: "Ohm's law, KVL and KCL, how a capacitor behaves with DC and AC, the RC time constant, diode forward drop, rectifiers, Zener regulation, BJT regions, the transistor as a switch, op amp gain and virtual ground, universal gates and flip flops. Bench questions on using a multimeter and an oscilloscope come up in almost every core company interview." },
+  { q: 'How should a fresher answer an electronics interview question?', a: 'Start with a one line definition. Then give the formula and a small example with real numbers, and finish with a practical point, such as a limit or a common mistake. Interviewers are checking that you understand the idea, so say it in your own words.' },
+  { q: 'Are these questions useful for diploma and ITI interviews too?', a: 'Yes. The basics, diodes and bench units match what diploma and technician interviews ask. Engineering graduates should go through all six units, because core companies often move from a basic question to a design follow up.' },
+  { q: 'Are the answers checked?', a: `Every number in the ${N} answers is calculated by code each time the site builds, and the build fails if any value changes. The facts follow standard textbooks and manufacturer application notes.` },
+];
+---
+<ToolLayout
+  slug="basic-electronics-interview-questions"
+  title="Basic Electronics Interview Questions | ZentaCircuits"
+  description={`${N} basic electronics interview questions with checked model answers and circuit sketches, from Ohm's law to op amps. Search, filter by unit, share a link.`}
+  h1="Basic Electronics Interview Questions"
+  lead={`${N} questions that interviewers really ask freshers, each with a short model answer, the formula and a worked number. Search them, filter by unit, or open them all.`}
+  updated="2026-12-06"
+  faq={faq}
+>
+  <QAList slot="tool" items={items} units={UNITS} name={`Browse ${N} interview questions`} />
+
+  <p class="g-intro">Each answer here is written the way you would say it across the table: the idea, the formula, a small example with real numbers, and the catch the interviewer is waiting for.</p>
+
+  <h2>How to use the list</h2>
+  <ol class="g-steps">
+    <li><b>Pick a unit</b>, such as Diodes or Op amps, or type a word like "ripple" into the search box.</li>
+    <li><b>Read the question and answer it out loud</b> before you open it. Then compare your answer with the model answer.</li>
+    <li><b>Press Expand all</b> when you want to revise a whole unit quickly, for example the night before an interview.</li>
+    <li><b>Share a question</b> with Copy link. The link opens that exact question for a friend.</li>
+  </ol>
+
+  <h2>How to prepare for a basic electronics interview</h2>
+  <div class="g-cards">
+    <div class="g-card c-blue"><b class="h">Know ten formulas well</b><p>Ohm's law, the divider, τ = RC, Xc, resonance, ripple, the Zener and LED resistors, and both op amp gains answer most numeric questions.</p></div>
+    <div class="g-card c-green"><b class="h">Attach a number to every idea</b><p>"The capacitor charges to 63.2 % in one time constant" is good. "10 kΩ and 100 µF give 1 s" shows you have used it.</p></div>
+    <div class="g-card c-amber"><b class="h">Expect the follow up</b><p>After "what is a Zener" comes "size the resistor". After "what is slew rate" comes "what does it limit". Practise the second question too.</p></div>
+    <div class="g-card c-violet"><b class="h">Bring something from the bench</b><p>Talk about a circuit you built and measured. A ripple you saw on a scope tells the interviewer more than a textbook line.</p></div>
+  </div>
+  <p>If the basics feel shaky, go back to <a href="/basics/ohms-law/">Ohm's law</a> and <a href="/basics/kirchhoffs-law/">Kirchhoff's laws</a> first. Almost every circuit question comes back to them. For the charging curve and the 63.2 % figure, the <a href="https://openstax.org/books/university-physics-volume-2/pages/10-5-rc-circuits">OpenStax section on RC circuits</a> works through the maths step by step.</p>
+
+  <h2>Worked answers: say it like this</h2>
+  <p>Here are three questions that usually come with a design follow up. Each tab shows a model answer, with numbers you can check on a calculator.</p>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">Zener regulator</button><button type="button" role="tab">Inverting amplifier</button><button type="button" role="tab">Relay driver</button></div>
+    <div class="g-panel" role="tabpanel">
+      <p>"Give me 5.1 V for a 20 mA load from a 12 V supply." Keep at least 5 mA flowing in the <a href="/components/zener-diode/">Zener diode</a> so it stays in breakdown.</p>
+      <p class="g-math">R = (12 − 5.1) / 25&nbsp;mA = {n(V.zR)}&nbsp;Ω</p>
+      <p class="g-math">Use 270&nbsp;Ω: I = {n(V.zI270 * 1e3)}&nbsp;mA</p>
+      <p class="g-math">No load: P = {n(V.zI270 * 1e3)}&nbsp;mA × 5.1&nbsp;V = {n(V.zP0 * 1e3, 3)}&nbsp;mW</p>
+      <p>Then add the point that earns marks: when the load is removed, the Zener takes all the current, so check its power rating.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>"Rin = 10 kΩ and Rf = 100 kΩ. What is the gain and how fast can it go?" The <a href="/analog/inverting-amplifier/">inverting amplifier</a> gain is −Rf/Rin.</p>
+      <p class="g-math">Av = −100k / 10k = {n(V.inv)}</p>
+      <p>The bandwidth comes from the noise gain (NG), not from Av:</p>
+      <p class="g-math">NG = 1 + Rf/Rin = {n(ng)}</p>
+      <p class="g-math">BW ≈ 1&nbsp;MHz / {n(ng)} = {n(bw / 1e3)}&nbsp;kHz</p>
+      <p>Most students divide by 10. The Analog Devices tutorial on <a href="https://www.analog.com/media/en/training-seminars/tutorials/MT-033.pdf">op amp gain and bandwidth</a> explains why the noise gain is the right number to use. A 2 V peak sine at 10 kHz needs only <span class="nw">{n(srNeed, 3)} V/µs</span>, so a 741's <span class="nw">0.5 V/µs</span> is enough.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>"Drive a 100 mA relay from a 5 V logic pin." Assume a minimum β of 100, then overdrive the base about five times so the transistor saturates.</p>
+      <p class="g-math">RB = (5 − 0.7) / 5&nbsp;mA = {n(V.rb)}&nbsp;Ω</p>
+      <p class="g-math">Use 820&nbsp;Ω: IB = {n(V.ib820 * 1e3, 3)}&nbsp;mA</p>
+      <p>Finish with the flyback diode across the coil. Without it, the turn off spike can destroy the transistor.</p>
+    </div>
+  </div>
+  <div class="g-try"><span>Open the full answer in the list, with its circuit sketch.</span><a class="g-trybtn" data-try href="#id=zener-regulator">Zener question ↑</a><a class="g-trybtn" data-try href="#id=inverting-gain">Inverting amplifier ↑</a><a class="g-trybtn" data-try href="#id=transistor-switch">Relay driver ↑</a><a class="g-trybtn" data-try href="#u=bench">Bench questions ↑</a><a class="g-trybtn" data-try href="#q=capacitor">Everything on capacitors ↑</a></div>
+
+  <h2>Formulas to know without looking</h2>
+  <div class="g-ops">
+    <div class="g-op"><b>RC and reactance</b><code>τ = RC</code><code>Xc = 1/(2πfC)</code><code>XL = 2πfL</code></div>
+    <div class="g-op"><b>Resonance</b><code>f₀ = 1/(2π√LC)</code></div>
+    <div class="g-op"><b>LED resistor</b><code>(Vs − Vf) / I</code></div>
+    <div class="g-op"><b>Ripple</b><code>I / (2fC)</code></div>
+    <div class="g-op"><b>Op amp gain</b><code>−Rf/Rin</code><code>1 + Rf/Rg</code></div>
+  </div>
+
+  <h2>Mistakes that cost freshers the job</h2>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h">A formula with no limits</b><p>Saying "V = IR" for a diode. Explain where each rule stops working, as the <a href="/components/light-emitting-diode/">LED</a> and diode answers show.</p></div>
+    <div class="g-card c-red"><b class="h">Forgetting the real part</b><p>Ideal op amps and 0.7 V drops are a starting point. Mention slew rate, tolerance and temperature when they matter.</p></div>
+    <div class="g-card c-red"><b class="h">No bench sense</b><p>Not knowing where a 100 nF <a href="https://en.wikipedia.org/wiki/Decoupling_capacitor">decoupling capacitor</a> goes, or putting a multimeter on current across a supply.</p></div>
+  </div>
+  <p>Digital questions are short but quick to go wrong. Revise the truth tables on our <a href="/digital/logic-gates/">logic gates</a> page, and try the <a href="/tools/control-systems-mcq/">control systems MCQ</a> if your interview also covers core EEE subjects.</p>
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>A 10 kΩ resistor and a 100 µF capacitor are charged from 5 V. Roughly what is the capacitor voltage after 1 second?</p>
+    <details><summary>Show answer</summary><p>τ = RC = {n(V.tau)} s, so 1 second is one time constant. The capacitor reaches {n(V.ch1 * 100, 3)} % of 5 V, about {n(5 * V.ch1, 3)} V.</p></details>
+  </div>
+</ToolLayout>
+<style>
+  .nw { white-space: nowrap; }
+</style>

@@ -1029,3 +1029,144 @@ import * as RC from '../src/sim/resistor-color-code-chart.js';
   console.log(`${bad ? 'FAIL' : 'PASS'}  resistor colour code chart: 13 IEC 60062 colours, ${e24.length} E24 and ${e96.length} E96 values, ${trips} round trips, ${cards.length} chart values, ${n} checks`);
   if (bad) { console.error('Resistor colour code chart tests failed.'); process.exit(1); }
 }
+
+// Basic electronics interview questions (src/sim/qalist.js and src/sim/basic-electronics-interview-questions.js):
+// unique ids, every question in a unit, answers of real length, no dashes or duplicates, every quoted number
+// recomputed independently, well formed circuit sketches, search, unit filter, hash round trips and bad hashes.
+import * as QL from '../src/sim/qalist.js';
+import * as BE from '../src/sim/basic-electronics-interview-questions.js';
+import { QUESTIONS as BEQ, UNITS as BEU, V as BEV } from '../src/data/practice/basic-electronics-interview-questions.ts';
+{
+  let bad = 0, n = 0;
+  const check = (ok, msg) => { n++; if (!ok) { bad++; console.error('  basic electronics interview questions: ' + msg); } };
+  const DASH_EMOJI = /[–—]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+  const text = (q) => QL.answerText(q);
+  check(BEQ.length >= 45 && BEQ.length <= 55, `45 to 55 questions (found ${BEQ.length})`);
+  check(new Set(BEQ.map((q) => q.id)).size === BEQ.length, 'question ids are unique');
+  check(new Set(BEU.map((u) => u.id)).size === BEU.length && BEU.length === 6, 'six units with unique ids');
+  for (const u of BEU) check(BEQ.filter((q) => q.u === u.id).length >= 6, `unit ${u.id} has 6 or more questions`);
+  check(new Set(BEQ.map((q) => QL.norm(q.q))).size === BEQ.length, 'no duplicate questions');
+  for (const q of BEQ) {
+    const t = q.id;
+    check(/^[a-z0-9]+(-[a-z0-9]+)*$/.test(q.id), `${t}: id is lowercase with hyphens`);
+    check(BEU.some((u) => u.id === q.u), `${t}: has a known unit`);
+    check(typeof q.q === 'string' && q.q.length >= 10 && /[?.]$/.test(q.q), `${t}: question is a full sentence`);
+    check(Array.isArray(q.a) && q.a.length >= 2 && q.a.every((b) => (typeof b === 'string' ? b.trim().length >= 10 : typeof b.m === 'string' && b.m.trim().length >= 3)), `${t}: answer blocks are filled`);
+    const words = text(q).split(/\s+/).filter(Boolean).length;
+    check(words >= 35 && words <= 170, `${t}: answer of real length (${words} words)`);
+    check(!DASH_EMOJI.test(JSON.stringify(q)), `${t}: no en or em dash or emoji`);
+    check(!/undefined|NaN|Infinity|\[object Object\]/.test(JSON.stringify(q)), `${t}: no bad values`);
+    check(!/(^|[\s(=])-\d/.test(text(q)), `${t}: negative numbers use the minus sign`);
+    check(q.fig === undefined || q.fig in BE.FIGS, `${t}: figure exists`);
+    check(q.tags === undefined || q.tags.every((x) => typeof x === 'string' && x.trim()), `${t}: tags filled`);
+  }
+  check(BEQ.filter((q) => q.fig).length >= 5, 'five or more answers carry a circuit sketch');
+  // Every number quoted, recomputed with independent formulas.
+  const near = (a, b, tol = 1e-9) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
+  const has = (id, s) => { const q = BEQ.find((x) => x.id === id); check(q && text(q).includes(s), `${id}: answer quotes "${s}"`); };
+  check(near(BEV.ohmI, 0.012) && near(BEV.ser, 3200) && near(BEV.par, 2200 / 3.2) && near(BEV.p12, 0.144), 'Ohm, series, parallel, power');
+  has('ohms-law', '12 mA'); has('series-parallel', '3.2 kΩ'); has('series-parallel', '687.5 Ω'); has('resistor-power', '0.144 W');
+  check(near(BEV.div, 12 * 4700 / 14700) && near(BEV.rLoaded, 47000 / 14.7) && near(BEV.divLoaded, 12 * (47000 / 14.7) / (10000 + 47000 / 14.7)), 'divider, loaded and unloaded');
+  has('voltage-divider', '3.837 V'); has('voltage-divider', '3197 Ω'); has('voltage-divider', '2.907 V');
+  check(near(BEV.xc50, 1 / (100 * Math.PI * 1e-6)) && near(BEV.xc1k, 1 / (2000 * Math.PI * 1e-6)), 'capacitive reactance');
+  has('capacitor-dc-ac', '3183 Ω'); has('capacitor-dc-ac', '159.2 Ω');
+  check(near(BEV.tau, 1) && near(BEV.ch1, 0.6321205588) && near(BEV.ch5, 0.9932620530), 'time constant and charge fractions');
+  has('rc-time-constant', '= 1 s'); has('rc-time-constant', '63.2 %'); has('rc-time-constant', '99.3 %'); has('rc-time-constant', '36.8 %');
+  check(near(Math.exp(-1), 0.3679, 1e-3), 'discharge to 36.8 % after one tau');
+  check(near(BEV.xl1k, 20 * Math.PI) && near(BEV.f0, 1 / (2 * Math.PI * Math.sqrt(1e-9))), 'inductive reactance and resonance');
+  has('inductor-behaviour', '62.83 Ω'); has('resonance', '5.033 kHz');
+  check(near(BEV.vpk230, 230 * Math.sqrt(2)), 'mains peak'); has('rms-value', '325.3 V'); has('rms-value', '650.5 V');
+  check(near(BEV.cSer, 5e-6) && near(BEV.cPar, 20e-6), 'capacitors in series and parallel'); has('capacitors-combine', '20 µF'); has('capacitors-combine', '5 µF');
+  check(near(BEV.ripple, 0.5 / 0.22) && near(BEV.effH, 0.405284735) && near(BEV.effF, 0.810569469), 'ripple and rectifier efficiency');
+  has('ripple-filter', '2.273 V'); has('half-vs-full-wave', '40.5 %'); has('half-vs-full-wave', '81.1 %'); has('half-vs-full-wave', '0.318 Vm'); has('half-vs-full-wave', '0.637 Vm');
+  check(near(BEV.zR, 276) && near(BEV.zI270, 6.9 / 270) && near(BEV.zP0, 6.9 / 270 * 5.1) && BEV.zI270 - 0.02 >= 0.005, 'Zener resistor; 270 Ω keeps at least 5 mA in the Zener at full load');
+  has('zener-regulator', '276 Ω'); has('zener-regulator', '25.56 mA'); has('zener-regulator', '130 mW');
+  check(near(BEV.ledR, 300) && near(BEV.ledI330, 3 / 330) && near(BEV.ledP, 9 / 330) && BEV.ledP < 0.25 / 2, 'LED resistor, current and power');
+  has('led-resistor', '300 Ω'); has('led-resistor', '9.09 mA'); has('led-resistor', '27.3 mW');
+  check(near(BEV.vfShift, 0.1), 'diode drop shift over 50 °C'); has('diode-drop', '0.1 V'); has('bridge-vs-centre-tap', '1.4 V');
+  check(near(BEV.beta, 100) && near(BEV.alpha, 100 / 101), 'beta and alpha'); has('beta-alpha', '0.9901');
+  check(near(BEV.bias.vb, 12 * 10 / 57) && near(BEV.bias.ie, (12 * 10 / 57 - 0.7) / 1000) && near(BEV.biasIdiv, 12 / 57000), 'divider bias');
+  has('voltage-divider-bias', '2.105 V'); has('voltage-divider-bias', '1.405 mA'); has('voltage-divider-bias', '0.2105 mA'); has('voltage-divider-bias', 'about 15 times');
+  check(near(BEV.rb, 860) && near(BEV.ib820, 4.3 / 820) && BEV.ib820 > 5e-3, 'base resistor; 820 Ω gives at least 5 mA');
+  has('transistor-switch', '860 Ω'); has('transistor-switch', '5.24 mA');
+  check(near(BEV.pMos, 0.2) && near(BEV.pBjt, 0.6), 'MOSFET and BJT conduction loss'); has('mosfet-vs-bjt', '0.2 W'); has('mosfet-vs-bjt', '0.6 W');
+  check(BEV.inv === -10 && near(BEV.invOut, -2) && near(BEV.nonInv, 5.7), 'op amp gains'); has('inverting-gain', '−10'); has('inverting-gain', '−2 V'); has('non-inverting-gain', '5.7');
+  check(near(BEV.srF, 0.5e6 / (20 * Math.PI)) && near(BEV.gbw, 1e5) && near(BEV.cmrr, 100), 'slew rate, GBW, CMRR');
+  has('slew-rate', '7.96 kHz'); has('gain-bandwidth', '100 kHz'); has('cmrr', '100 dB');
+  check(BEV.bin45 === '101101' && BEV.oct45 === '55' && BEV.hex45 === '2D' && parseInt('101101', 2) === 45 && 2 * 16 + 13 === 45, 'decimal 45 conversions');
+  check(BEV.tc5 === '11111011' && ((~5 + 1) & 0xff) === 0b11111011 && BE.twosComplement(-128) === '10000000' && BE.twosComplement(127) === '01111111' && BE.twosComplement(0) === '00000000', "two's complement");
+  has('number-systems', '101101'); has('twos-complement', '11111011');
+  check(near(BEV.scopeT, 2e-3) && near(BEV.scopeF, 500) && near(BEV.shunt, 0.047), 'scope reading and shunt current');
+  has('oscilloscope-basics', '500 Hz'); has('measure-current-shunt', '47 mA');
+  check(BE.num(-10) === '−10' && BE.num(687.5) === '687.5' && BE.num(3183.0988) === '3183' && BE.num(0.0001234, 3) === '0.000123', 'number formatter');
+  let threw = false; try { BE.num(NaN); } catch { threw = true; } check(threw, 'number formatter refuses NaN');
+  // Circuit sketches: well formed SVG, white background, house colours, nothing bad inside.
+  let figs = 0;
+  for (const [k, f] of Object.entries(BE.FIGS)) {
+    const svg = f(); figs++;
+    check(svg.startsWith('<svg') && svg.endsWith('</svg>') && /<title>[^<]{20,}<\/title>/.test(svg), `${k}: svg wrapper and title`);
+    check(svg.includes('<rect width=') && svg.includes('fill="#fff"') && svg.includes('stroke="#0F172A"') && svg.includes('fill="#BE123C"'), `${k}: white background, ink strokes, red labels`);
+    check(!/NaN|undefined|Infinity|null|\[object/.test(svg) && !DASH_EMOJI.test(svg), `${k}: no bad values in the SVG`);
+    const stack = []; let okTags = true;
+    for (const m of svg.matchAll(/<(\/?)([a-zA-Z]+)((?:\s+[a-zA-Z0-9:-]+="[^"<>]*")*)\s*(\/?)>/g)) {
+      if (m[1]) { if (stack.pop() !== m[2]) okTags = false; } else if (!m[4]) stack.push(m[2]);
+    }
+    const stripped = svg.replace(/<(\/?)([a-zA-Z]+)((?:\s+[a-zA-Z0-9:-]+="[^"<>]*")*)\s*(\/?)>/g, '');
+    check(okTags && stack.length === 0 && !/[<>]/.test(stripped) && !/&(?!amp;|lt;|gt;|quot;)/.test(stripped), `${k}: SVG is well formed`);
+    const [w, h] = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/).slice(1).map(Number);
+    const xs = [...svg.matchAll(/\s(?:x|x1|x2|cx)="([\d.-]+)"/g)].map((m) => +m[1]);
+    const ys = [...svg.matchAll(/\s(?:y|y1|y2|cy)="([\d.-]+)"/g)].map((m) => +m[1]);
+    check(xs.length > 5 && xs.every((x) => x >= 0 && x <= w) && ys.every((y) => y >= 0 && y <= h), `${k}: every point inside the viewBox`);
+    check(w <= 360, `${k}: sketch narrow enough for a phone`);
+  }
+  check(BE.figSvg('nope') === '', 'unknown figure gives an empty string');
+  // Search and unit filter.
+  const cnt = (s) => QL.filterQA(BEQ, s, BEU).length;
+  check(cnt({}) === BEQ.length && cnt({ u: 'all', q: '' }) === BEQ.length && cnt({ q: '   ' }) === BEQ.length && cnt({ q: '%%%' }) === BEQ.length, 'empty filters, blank and symbol only search show everything');
+  for (const u of BEU) check(cnt({ u: u.id }) === BEQ.filter((q) => q.u === u.id).length, `unit filter ${u.id}`);
+  check(BEU.reduce((s, u) => s + cnt({ u: u.id }), 0) === BEQ.length, 'units cover every question once');
+  check(cnt({ q: 'zzqx nonsense' }) === 0 && cnt({ q: '<zzq>' }) === 0, 'nonsense search finds nothing');
+  const ids = (s) => QL.filterQA(BEQ, s, BEU).map((q) => q.id);
+  check(ids({ q: 'zener' }).includes('zener-regulator') && ids({ q: 'ZENER' }).length === ids({ q: 'zener' }).length, 'search is case blind');
+  check(ids({ q: 'slew' }).includes('slew-rate') && ids({ q: 'slew rate' }).includes('slew-rate'), 'search by one and two words');
+  check(ids({ q: 'bias' }).includes('voltage-divider-bias'), 'search matches the start of a word');
+  check(!ids({ q: 'ias' }).includes('voltage-divider-bias'), 'search does not match inside a word');
+  check(ids({ q: '100 uF' }).includes('rc-time-constant') && ids({ q: '100 µF' }).includes('rc-time-constant'), 'u and µ search alike');
+  check(ids({ q: 'kirchhoff' }).includes('kcl-kvl'), 'search reads tags');
+  check(cnt({ q: 'zener', u: 'diodes' }) >= 1 && cnt({ q: 'zener', u: 'digital' }) === 0, 'search combines with the unit filter');
+  check(cnt({ q: 'capacitor' }) >= 5, `search capacitor finds several answers (${cnt({ q: 'capacitor' })})`);
+  const c0 = QL.counts(BEQ, { q: 'zener' }, BEU);
+  check(c0.all === cnt({ q: 'zener' }) && BEU.reduce((s, u) => s + c0[u.id], 0) === c0.all, 'chip counts follow the search');
+  // Hash state.
+  const opts = { units: BEU, ids: BEQ.map((q) => q.id) };
+  for (const st of [{ u: 'opamps', q: 'slew rate', id: 'slew-rate' }, { u: 'all', q: '', id: '' }, { u: 'bench', q: 'a&b=c #x', id: '' }, { u: 'all', q: 'µF Ω', id: 'rc-time-constant' }]) {
+    check(JSON.stringify(QL.parseHash('#' + QL.buildHash(st), opts)) === JSON.stringify(st), `hash round trip ${JSON.stringify(st)}`);
+  }
+  for (const q of BEQ) check(QL.parseHash(QL.buildHash({ id: q.id }), opts).id === q.id, `hash round trip for ${q.id}`);
+  check(QL.buildHash({}) === '' && QL.buildHash({ u: 'all', q: '  ', id: '' }) === '', 'default state gives an empty hash');
+  check(QL.buildHash({ u: 'bench' }) === 'u=bench' && QL.buildHash({ id: 'zener-regulator' }) === 'id=zener-regulator' && QL.buildHash({ q: 'capacitor' }) === 'q=capacitor', 'hash format matches the Try it links');
+  const junk = QL.parseHash('#u=space&id=nope&q=' + 'x'.repeat(200), opts);
+  check(junk.u === 'all' && junk.id === '' && junk.q.length === QL.MAXQ, 'unknown hash values fall back to defaults');
+  for (const h of ['', '#', '#%', '#%E0%A4%A', '#u=', '#id=', '#u=__proto__&id=constructor', '#q=%00%01x', '#&&&', null, undefined, 42]) {
+    let r; try { r = QL.parseHash(h, opts); } catch (e) { r = null; }
+    check(r && r.u === 'all' && r.id === '' && typeof r.q === 'string' && !/[\u0000-\u001f]/.test(r.q), `bad hash ${String(h)} is handled`);
+  }
+  const res = QL.resolve(BEQ, { u: 'digital', q: 'zener', id: 'slew-rate' }, BEU);
+  check(res.u === 'all' && res.q === '' && res.id === 'slew-rate', 'a shared question link clears filters that would hide it');
+  const keep = QL.resolve(BEQ, { u: 'opamps', q: 'slew', id: 'slew-rate' }, BEU);
+  check(keep.u === 'opamps' && keep.q === 'slew', 'filters that show the question are kept');
+  // Page, guide and tool registry.
+  const page = efRead('src/tool-pages/basic-electronics-interview-questions.astro', 'utf8');
+  const tries = [...page.matchAll(/data-try href="#([^"]+)"/g)];
+  check(tries.length >= 3, 'three or more Try it links');
+  for (const m of tries) {
+    const st = QL.parseHash(m[1], opts), raw = new URLSearchParams(m[1]);
+    check((!raw.get('u') || st.u === raw.get('u')) && (!raw.get('id') || st.id === raw.get('id')) && cnt(st) > 0, `Try it link #${m[1]} opens something`);
+  }
+  check(!DASH_EMOJI.test(page), 'page has no en or em dash or emoji');
+  const tools = efRead('src/data/tools.ts', 'utf8').split('\n');
+  const row = tools.findIndex((l) => l.includes("slug: 'basic-electronics-interview-questions', name: 'Basic"));
+  check(row >= 0 && tools[row + 1].includes(`'${BEQ.length} questions`), 'tool blurb states the real question count');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  basic electronics interview questions: ${BEQ.length} questions in ${BEU.length} units, ${figs} circuit sketches, numbers recomputed, search, filter and hash, ${n} checks`);
+  if (bad) { console.error('Basic electronics interview questions tests failed.'); process.exit(1); }
+}
