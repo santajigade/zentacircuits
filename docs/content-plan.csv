@@ -23,9 +23,9 @@ date,focus_keyword,url,category,subcategory,simulator,lab,notes,status
 2026-12-05,op amp,/analog/op-amp/,analog,op-amp-circuits,Op amp lab,New,Pillar page. Build the op amp lab in this run,published
 2026-12-05,inverting amplifier,/analog/inverting-amplifier/,analog,op-amp-circuits,Op amp lab,New,,published
 2026-12-05,non inverting amplifier,/analog/non-inverting-amplifier/,analog,op-amp-circuits,Op amp lab,New,,published
-2026-12-06,voltage follower,/analog/voltage-follower/,analog,op-amp-circuits,Op amp lab,Ready,,planned
-2026-12-06,summing amplifier,/analog/summing-amplifier/,analog,op-amp-circuits,Op amp lab,Ready,,planned
-2026-12-06,differential amplifier,/analog/differential-amplifier/,analog,op-amp-circuits,Op amp lab,Ready,"Link instrumentation, 4 to 20 mA",planned
+2026-12-06,voltage follower,/analog/voltage-follower/,analog,op-amp-circuits,Op amp lab,Ready,,published
+2026-12-06,summing amplifier,/analog/summing-amplifier/,analog,op-amp-circuits,Op amp lab,Ready,,published
+2026-12-06,differential amplifier,/analog/differential-amplifier/,analog,op-amp-circuits,Op amp lab,Ready,"Link instrumentation, 4 to 20 mA",published
 2026-12-07,schmitt trigger,/analog/schmitt-trigger/,analog,op-amp-circuits,Op amp lab,Extend,Add hysteresis mode,planned
 2026-12-07,comparator circuit,/analog/comparator-circuit/,analog,op-amp-circuits,Op amp lab,Extend,,planned
 2026-12-07,op amp integrator,/analog/op-amp-integrator/,analog,op-amp-circuits,Op amp lab,Extend,,planned
