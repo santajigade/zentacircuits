@@ -35,6 +35,9 @@ export const TOOLS: Tool[] = [
   { slug: 'final-year-projects-for-ece', name: 'Final Year Projects for ECE', short: 'Final year projects for ECE', sub: 'With block diagrams and parts', group: 'practice', live: '2026-12-05T00:00:00+05:30',
     blurb: '25 buildable projects with block diagrams, real parts lists, rough costs and the working, filtered by difficulty and domain.',
     icon: 'M8 8h8v8H8zM10 4v4M14 4v4M10 16v4M14 16v4M4 10h4M4 14h4M16 10h4M16 14h4' },
+  { slug: 'basic-electronics-interview-questions', name: 'Basic Electronics Interview Questions', short: 'Electronics interview questions', sub: 'For freshers and engineers', group: 'practice', live: '2026-12-06T00:00:00+05:30',
+    blurb: '54 questions in six units, from Ohm\'s law to op amps and bench work, each with a checked model answer.',
+    icon: 'M4 4h16v12H10l-4 4v-4H4zM9.5 8.5a2.5 2.5 0 1 1 3.3 2.4c-.5.2-.8.6-.8 1.1M12 13.8v.2' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live

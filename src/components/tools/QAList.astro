@@ -1,0 +1,199 @@
+---
+// Reusable question and answer list for every viva and interview page. Questions come in as data
+// (id, unit, question, answer blocks, optional SVG sketch with caption). Search box, unit chips with counts,
+// expand all, share link and g-acc style accordions in light colours. State lives in the URL hash
+// (#u=diodes&q=zener&id=zener-regulator) and is read back on hashchange, so "Try it" links and shared links work.
+// Every answer is plain HTML inside <details>, so all of it is indexable. Engine: src/sim/qalist.js.
+import '../../styles/tool.css';
+type Block = string | { m: string };
+interface Item { id: string; u: string; q: string; a: Block[]; tags?: string[]; svg?: string; cap?: string }
+interface Props { items: Item[]; units: { id: string; name: string }[]; name: string; kicker?: string }
+const { items, units, name, kicker = 'Free interview practice' } = Astro.props;
+const num = Object.fromEntries(items.map((it, i) => [it.id, i + 1]));
+// Keep a number and its unit on one line ("50 Hz", "99.3 %") on narrow screens.
+const nb = (s: string) => s.replace(/(\d) (?=(?:[kMmµnp]?[ΩVAWFHs]|Hz|kHz|MHz|%|°C|dB)\b|[kMmµnp]?Ω|%)/g, '$1 ').replace(/V\/µs/g, 'V/⁠µs');
+const data = JSON.stringify({
+  items: items.map(({ id, u, q, a, tags }) => ({ id, u, q, a: a.map((b) => (typeof b === 'string' ? b : b.m)), tags })),
+  units,
+});
+---
+<section class="tool qa" data-qalist aria-label={name}>
+  <script type="application/json" data-qa-data set:html={data} />
+  <div class="qa-top">
+    <div><p class="qa-kick">{kicker}</p><h2 class="qa-ttl">{name}</h2></div>
+    <span class="qa-pill">{items.length} questions · {units.length} units</span>
+  </div>
+  <label class="qa-search"><span class="qa-sr">Search questions and answers</span>
+    <input type="search" data-q placeholder="Search a word, such as Zener, slew rate or flip flop" autocomplete="off" maxlength="80" />
+  </label>
+  <p class="qa-lbl">Unit</p>
+  <div class="qa-chips" data-units>
+    <button type="button" data-u="all" aria-pressed="true">All <span data-n>{items.length}</span></button>
+    {units.map((u) => <button type="button" data-u={u.id} aria-pressed="false">{u.name} <span data-n>{items.filter((it) => it.u === u.id).length}</span></button>)}
+  </div>
+  <div class="qa-bar">
+    <p class="qa-stat" data-stat aria-live="polite">Showing all {items.length} questions</p>
+    <div class="qa-acts">
+      <button type="button" class="qa-b go" data-expand aria-pressed="false">Expand all</button>
+      <button type="button" class="qa-b" data-share>Copy share link</button>
+      <button type="button" class="qa-b ghost" data-reset>Clear filters</button>
+    </div>
+  </div>
+  <div class="qa-empty" data-empty hidden>
+    <p>No question matches. Try a shorter word, or another unit.</p>
+    <button type="button" class="qa-b" data-reset>Show all questions</button>
+  </div>
+  <div class="qa-list">
+    {units.map((u) => (
+      <div class="qa-unit" data-unit={u.id}>
+        <h3 class="qa-uh">{u.name}</h3>
+        <div class="g-acc qa-acc">
+          {items.filter((it) => it.u === u.id).map((it) => (
+            <details class="qa-item" id={`q-${it.id}`} data-id={it.id}>
+              <summary><span class="qa-n">Q{num[it.id]}</span>{it.q}</summary>
+              <div class="qa-ans">
+                {it.a.map((b) => (typeof b === 'string' ? <p>{nb(b)}</p> : <p class="qa-m">{b.m}</p>))}
+                {it.svg && (
+                  <figure class="qa-fig">
+                    <Fragment set:html={it.svg} />
+                    {it.cap && <figcaption>{it.cap}</figcaption>}
+                  </figure>
+                )}
+                <div class="qa-acts"><button type="button" class="qa-b sm" data-link={it.id}>Copy link to this question</button></div>
+              </div>
+            </details>
+          ))}
+        </div>
+      </div>
+    ))}
+  </div>
+</section>
+
+<script>
+  import { filterQA, counts, parseHash, buildHash, resolve } from '../../sim/qalist.js';
+  document.querySelectorAll<HTMLElement>('[data-qalist]').forEach((root) => {
+    const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector(s) as T;
+    const { items, units } = JSON.parse($('[data-qa-data]').textContent || '{}');
+    const ids: string[] = items.map((it: any) => it.id);
+    const rows = new Map<string, HTMLDetailsElement>([...root.querySelectorAll<HTMLDetailsElement>('.qa-item')].map((d) => [d.dataset.id!, d]));
+    const input = $('[data-q]') as HTMLInputElement;
+    const expandBtn = $('[data-expand]') as HTMLButtonElement;
+    const st = { u: 'all', q: '', id: '' };
+    let expanded = false;
+    const base = () => location.origin + location.pathname;
+    const save = () => { const h = buildHash(st); history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); };
+    const visible = () => filterQA(items, st, units);
+
+    function render() {
+      const vis = visible(), show = new Set(vis.map((it: any) => it.id));
+      rows.forEach((d, id) => {
+        d.hidden = !show.has(id);
+        const open = expanded ? show.has(id) : st.id === id;
+        if (d.open !== open) d.open = open;
+      });
+      root.querySelectorAll<HTMLElement>('[data-unit]').forEach((sec) => { sec.hidden = !vis.some((it: any) => it.u === sec.dataset.unit); });
+      const n = counts(items, st, units);
+      root.querySelectorAll<HTMLButtonElement>('[data-u]').forEach((b) => {
+        const on = b.dataset.u === st.u; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+        const c = n[b.dataset.u!] ?? 0; (b.querySelector('[data-n]') as HTMLElement).textContent = String(c); b.classList.toggle('zero', !c);
+      });
+      if (input.value !== st.q) input.value = st.q;
+      $('[data-stat]').textContent = vis.length === items.length ? `Showing all ${items.length} questions` : `Showing ${vis.length} of ${items.length} questions`;
+      $('[data-empty]').hidden = vis.length > 0;
+      expandBtn.textContent = expanded ? 'Collapse all' : 'Expand all';
+      expandBtn.setAttribute('aria-pressed', String(expanded));
+      expandBtn.disabled = !vis.length;
+    }
+
+    function load(scroll: boolean) {
+      Object.assign(st, resolve(items, parseHash(location.hash, { units, ids }), units));
+      expanded = false;
+      render();
+      if (scroll && st.id) setTimeout(() => rows.get(st.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+    }
+
+    const flash = (b: HTMLButtonElement, text: string) => { const old = b.textContent; b.textContent = text; setTimeout(() => (b.textContent = old), 1500); };
+    const copy = (b: HTMLButtonElement, url: string) => {
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(() => flash(b, 'Link copied'), () => prompt('Copy this link', url));
+      else prompt('Copy this link', url);
+    };
+    const dropHidden = () => { if (st.id && !visible().some((it: any) => it.id === st.id)) st.id = ''; };
+
+    root.addEventListener('click', (ev) => {
+      const el = ev.target as HTMLElement;
+      // Opening a question by hand puts it in the link; closing it takes it out. The browser toggles the details itself.
+      const sum = el.closest('summary');
+      if (sum && root.contains(sum)) {
+        const d = sum.parentElement as HTMLDetailsElement, id = d.dataset.id!;
+        if (!d.open) st.id = id; else if (st.id === id) st.id = '';
+        save();
+        return;
+      }
+      const t = el.closest('button') as HTMLButtonElement | null;
+      if (!t || !root.contains(t)) return;
+      if (t.dataset.u != null) { st.u = t.dataset.u; dropHidden(); save(); return render(); }
+      if (t.hasAttribute('data-reset')) { Object.assign(st, { u: 'all', q: '', id: '' }); expanded = false; save(); return render(); }
+      if (t.hasAttribute('data-expand')) {
+        expanded = !expanded;
+        if (!expanded) { rows.forEach((d) => (d.open = false)); st.id = ''; save(); }
+        return render();
+      }
+      if (t.dataset.link) return copy(t, `${base()}#id=${t.dataset.link}`);
+      if (t.hasAttribute('data-share')) { const h = buildHash(st); return copy(t, base() + (h ? '#' + h : '')); }
+    });
+    let timer = 0;
+    input.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(() => { st.q = input.value.slice(0, 80); dropHidden(); save(); render(); }, 150);
+    });
+    window.addEventListener('hashchange', () => load(true));
+    load(true);
+  });
+</script>
+
+<style is:global>
+  .tool.qa { background: #fff; color: var(--text); border: 1px solid var(--line); box-shadow: 0 1px 3px rgba(15, 23, 42, .06); font-size: 16px; }
+  .qa-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .qa-kick { margin: 0; font: 600 12px var(--mono); letter-spacing: 1px; text-transform: uppercase; color: var(--red-dark); }
+  .tool.qa .qa-ttl { margin: 2px 0 0; font-size: 22px; line-height: 1.3; font-weight: 700; color: var(--ink); }
+  .qa-pill { font: 600 12px var(--mono); background: #effcf5; color: #047857; border: 1px solid #c4efd8; border-radius: 999px; padding: 3px 10px; }
+  .qa-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .qa-search { display: block; margin-bottom: 12px; }
+  .qa-search input { width: 100%; min-height: 46px; border: 1.5px solid var(--line); border-radius: 12px; padding: 0 14px; font: 500 16px var(--sans); color: var(--ink); background: var(--paper); box-sizing: border-box; }
+  .qa-search input:focus { outline: 2px solid var(--red); outline-offset: 1px; background: #fff; }
+  .qa-lbl { margin: 0 0 6px; font: 600 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+  .qa-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .qa-chips button { border: 1px solid var(--line); background: var(--paper); color: var(--muted); border-radius: 999px; padding: 6px 12px; font: 600 14px var(--sans); cursor: pointer; }
+  .qa-chips button span { font: 500 12px var(--mono); color: var(--faint); margin-left: 2px; }
+  .qa-chips button.on { background: var(--red-tint); border-color: #fecdd3; color: var(--red-dark); }
+  .qa-chips button.on span { color: var(--red-dark); }
+  .qa-chips button.zero:not(.on) { opacity: .5; }
+  .qa-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px 14px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 12px; margin-bottom: 6px; }
+  .qa-stat { margin: 0; font: 500 13px var(--mono); color: var(--muted); }
+  .qa-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .qa-b { min-height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); font: 600 14px var(--sans); cursor: pointer; }
+  .qa-b:hover { border-color: var(--red); }
+  .qa-b:disabled { opacity: .4; cursor: default; }
+  .qa-b.go { background: var(--red); border-color: var(--red); color: #fff; }
+  .qa-b.ghost { color: var(--muted); }
+  .qa-b.sm { min-height: 34px; font-size: 13px; }
+  .qa-empty { background: #fffaeb; border: 1px solid #fde8b0; border-radius: 12px; padding: 12px 14px; margin: 10px 0; }
+  .qa-empty p { margin: 0 0 8px; color: #92400e; font-weight: 600; }
+  .qa-unit[hidden], .qa-item[hidden] { display: none; }
+  .tool.qa .qa-uh { margin: 18px 0 0; font: 700 13px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--red-dark); }
+  .qa-acc { margin: 8px 0 0; }
+  .tool.qa .qa-acc details { margin: 0; scroll-margin-top: 80px; }
+  .tool.qa .qa-acc summary { display: flex; gap: 10px; align-items: baseline; line-height: 1.45; color: var(--ink); font-weight: 600; }
+  .qa-n { flex: none; font: 600 12px var(--mono); color: var(--red-dark); background: var(--red-tint); border-radius: 999px; padding: 1px 8px; }
+  .qa-ans { padding: 0 0 14px; }
+  .qa-ans p { margin: 0 0 10px; font-size: 16px; line-height: 1.6; color: var(--text); }
+  .tool.qa .qa-ans p.qa-m { font: 600 15.5px var(--mono); background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; color: var(--ink); overflow-wrap: anywhere; }
+  .qa-fig { margin: 4px 0 12px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+  .qa-fig svg { display: block; width: 100%; max-width: 400px; height: auto; margin: 0 auto; }
+  .qa-fig figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; text-align: center; line-height: 1.45; }
+  @media (max-width: 760px) {
+    .tool.qa { padding: 16px 14px; }
+    .tool.qa .qa-acc details { padding: 0 12px; }
+    .tool.qa .qa-acc summary { font-size: 16px; }
+  }
+</style>
