@@ -35,6 +35,9 @@ export const TOOLS: Tool[] = [
   { slug: 'final-year-projects-for-ece', name: 'Final Year Projects for ECE', short: 'Final year projects for ECE', sub: 'With block diagrams and parts', group: 'practice', live: '2026-12-05T00:00:00+05:30',
     blurb: '25 buildable projects with block diagrams, real parts lists, rough costs and the working, filtered by difficulty and domain.',
     icon: 'M8 8h8v8H8zM10 4v4M14 4v4M10 16v4M14 16v4M4 10h4M4 14h4M16 10h4M16 14h4' },
+  { slug: 'resistor-color-code-chart', name: 'Resistor Color Code Chart', short: 'Resistor colour code chart', sub: 'Printable 4, 5, 6 band', group: 'downloads', live: '2026-12-06T00:00:00+05:30', fmt: 'PDF',
+    blurb: 'Every colour with its digit, multiplier, tolerance and tempco, 4, 5 and 6 band layouts and 73 common values drawn as real resistors.',
+    icon: 'M2 12h4M18 12h4M6 8h12v8H6zM9 8v8M12 8v8M16 8v8' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live
