@@ -1,0 +1,216 @@
+---
+title: 'Differential Amplifier: Formula, CMRR and Op Amp Circuit'
+seoTitle: 'Differential Amplifier: Op Amp Difference Formula, CMRR, Resistor Matching'
+description: 'How an op amp differential amplifier subtracts two voltages: gain formula, CMRR, resistor matching and a 4 to 20 mA example, with a live simulator.'
+focusKeyword: 'differential amplifier'
+category: analog
+subcategory: op-amp-circuits
+author: santaji-gadepatil
+pubDate: '2026-12-06T00:00:00+05:30'
+readMinutes: 12
+simulator: differential-amplifier-simulator
+shortAnswer: 'A differential amplifier, also called a difference amplifier, amplifies the difference between two input voltages and ignores what they have in common. The op amp version uses four resistors: with R3 = R1 and R4 = R2, Vout = (R2/R1) × (V2 − V1). How well it rejects the common part, its CMRR, depends mostly on how closely the resistors match.'
+featured:
+  kicker: 'Analog Electronics'
+  line1: 'Differential Amplifier'
+  line2: 'Subtracting voltages, rejecting noise'
+  art: difference
+image:
+  alt: 'Differential amplifier featured image with an op amp, four resistors and two inputs whose difference is amplified'
+prerequisites:
+  - name: 'Inverting amplifier'
+    href: '/analog/inverting-amplifier/'
+  - name: 'Non inverting amplifier'
+    href: '/analog/non-inverting-amplifier/'
+learn:
+  - How the four resistor difference amplifier subtracts one voltage from another
+  - How to derive the gain with superposition
+  - What common mode rejection means and how resistor matching sets it
+  - Why the two inputs see different input resistances
+  - How the circuit reads a 4 to 20 mA loop through a shunt resistor
+interview:
+  - q: 'What is the output of a differential amplifier?'
+    a: 'With R3 = R1 and R4 = R2, Vout = (R2/R1) × (V2 − V1). Only the difference between the inputs is amplified.'
+  - q: 'What is CMRR?'
+    a: 'The common mode rejection ratio: the differential gain divided by the common mode gain, usually given in dB. It says how well the amplifier ignores a voltage that appears on both inputs at once.'
+  - q: 'What limits the CMRR of a four resistor difference amplifier?'
+    a: 'Mostly resistor matching. With a perfect op amp and resistors of tolerance t, the worst case CMRR is (1 + Ad)/(4t). Unity gain with 1 % resistors gives only 50, about 34 dB.'
+  - q: 'Why are the input resistances of a difference amplifier unequal?'
+    a: 'The V2 input sees R3 + R4 to ground. The V1 input drives R1 into a node that moves with V2, so its load depends on both signals. A source resistance on either input also unbalances the resistor ratios and spoils the CMRR.'
+  - q: 'How is an instrumentation amplifier better than a difference amplifier?'
+    a: 'An instrumentation amplifier puts a buffer in front of each input. Both inputs then have very high resistance, source resistance no longer upsets the matching, and the gain can be set with a single resistor.'
+faq:
+  - q: 'What is the formula of a differential amplifier using an op amp?'
+    a: 'Vout = (R2/R1) × (V2 − V1), provided R3 = R1 and R4 = R2. With all four resistors equal it is a unity gain subtractor, Vout = V2 − V1.'
+  - q: 'Is a differential amplifier the same as a difference amplifier?'
+    a: 'In op amp circuits, yes: both names mean the four resistor stage. The name differential amplifier is also used for the two transistor long tailed pair inside every op amp, which does the same job at transistor level.'
+  - q: 'What happens if the resistors in a difference amplifier are not matched?'
+    a: 'The differential gain barely changes, but a common mode voltage now leaks to the output. One resistor off by 1 % in a gain of 10 stage gives a CMRR of about 61 dB.'
+  - q: 'Where is a differential amplifier used?'
+    a: 'Current sensing across a shunt resistor, reading a 4 to 20 mA loop, bridge sensors, balanced audio inputs and removing ground offsets between two boards.'
+references:
+  - text: 'Analog Devices, Analog Dialogue: A Deeper Look into Difference Amplifiers'
+    url: 'https://www.analog.com/en/resources/analog-dialogue/articles/deeper-look-into-difference-amplifiers.html'
+  - text: 'Analog Devices, Increasing the CMRR of Differential Amplifiers Through Precisely Matched Resistor Networks'
+    url: 'https://www.analog.com/en/resources/technical-articles/increasing-the-common-mode-rejection-ratio-of-differential-amp.html'
+  - text: 'Texas Instruments, TL07xx JFET input operational amplifiers'
+    url: 'https://www.ti.com/product/TL071'
+  - text: 'Wikipedia, Current loop (4 to 20 mA)'
+    url: 'https://en.wikipedia.org/wiki/Current_loop'
+prev:
+  name: 'Summing amplifier'
+  href: '/analog/summing-amplifier/'
+next:
+  name: 'Schmitt trigger'
+  href: '/analog/schmitt-trigger/'
+---
+
+import OpAmpSim from '../../../../components/sims/OpAmpSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is a differential amplifier?
+
+A differential amplifier amplifies the difference between two voltages. Feed it 2.5 V on one input and 2.4 V on the other and it responds to the 0.1 V gap, not to the 2.5 V both share. That shared part is called the common mode voltage, and a good differential amplifier ignores it.
+
+The op amp version, often called a difference amplifier, uses one op amp and four resistors. It is the [inverting amplifier](/analog/inverting-amplifier/) and the [non inverting amplifier](/analog/non-inverting-amplifier/) working at the same time. One input goes in through R1 to the − input. The other goes through a divider, R3 and R4, to the + input.
+
+With matched resistors the output is:
+
+**Vout = (R2 / R1) × (V2 − V1)**
+
+Most real signals ride on top of something you do not want: a ground offset between two boards, the voltage at the top of a shunt resistor, or mains hum picked up equally on two wires. The differential amplifier keeps the signal and throws the rest away.
+
+## How the differential amplifier works
+
+<figure>
+  <img src="/images/figures/differential-amplifier-circuit.webp" alt="Four resistor difference amplifier. V1 goes through R1 to the − input, and R2 (Rf) runs from the output back to the − input. V2 goes through R3 to the + input, and R4 runs from the + input to ground, so V+ = V2 × R4/(R3 + R4). With R3 = R1 and R4 = R2, Vout = (R2/R1) × (V2 − V1)." width="1320" height="762" loading="lazy" />
+  <figcaption>Figure 1. The four resistor difference amplifier. R1 with R2 sets the gain for V1, and the R3 and R4 divider scales V2 to match.</figcaption>
+</figure>
+
+### Deriving the gain with superposition
+
+The circuit is linear, so you can use the [superposition theorem](/basics/superposition-theorem/). Find the output for each input alone, then add.
+
+**V2 set to 0.** The + input sits at 0 V and the stage is a plain inverting amplifier. The output is −(R2/R1) × V1.
+
+**V1 set to 0.** R1 now goes to ground, so the stage is a non inverting amplifier with gain 1 + R2/R1. Its input is not V2 but the divider voltage V2 × R4/(R3 + R4). The output is (1 + R2/R1) × R4/(R3 + R4) × V2.
+
+Add them:
+
+Vout = (1 + R2/R1) × R4/(R3 + R4) × V2 − (R2/R1) × V1
+
+Now set R3 = R1 and R4 = R2. The divider becomes R2/(R1 + R2), and (1 + R2/R1) × R2/(R1 + R2) works out to exactly R2/R1. Both inputs now have the same gain with opposite signs, and the result is (R2/R1) × (V2 − V1).
+
+### What happens to the common mode part
+
+Write the inputs as a common part plus a difference. If both inputs rise by the same 1 V, the matched circuit sends +R2/R1 volts from V2 and −R2/R1 volts from V1. They cancel. That cancellation is perfect only if the two ratios R2/R1 and R4/R3 are exactly equal.
+
+<figure>
+  <img src="/images/figures/differential-amplifier-waveforms.webp" alt="Simulated TL071 difference amplifier with R1 = R3 = 10 kΩ and R2 = R4 = 100 kΩ, gain 10. V1 is a 0.2 V peak sine and V2 is 0.5 V DC. The output is 10 × (V2 − V1): an inverted sine centred on 5 V, swinging from 3 V to 7 V." width="1440" height="792" loading="lazy" />
+  <figcaption>Figure 2. Gain 10 difference amplifier. The 0.5 V DC on V2 sets the centre at 5 V, and the V1 sine appears inverted and ten times larger.</figcaption>
+</figure>
+
+## Common mode rejection and resistor matching
+
+The common mode rejection ratio, CMRR, is the differential gain divided by the common mode gain. In dB it is 20 log10 of that ratio. A CMRR of 60 dB means a common mode voltage reaches the output 1000 times weaker than a differential one of the same size.
+
+In a four resistor stage, the resistors usually set the limit, not the op amp. Analog Devices gives the worst case as CMRR = (1 + Ad)/(4t), where Ad is the differential gain and t the resistor tolerance. Their [Analog Dialogue article on difference amplifiers](https://www.analog.com/en/resources/analog-dialogue/articles/deeper-look-into-difference-amplifiers.html) works the numbers: at unity gain, 1 % resistors give only 50, about 34 dB, and 0.1 % resistors give 500, about 54 dB.
+
+<figure>
+  <img src="/images/figures/differential-amplifier-cmrr.webp" alt="Simulated CMRR against resistor mismatch from 0.01 percent to 10 percent, with one resistor off by ε. At 1 percent mismatch the CMRR is 46.1 dB for gain 1, 60.9 dB for gain 10 and 80.2 dB for gain 100. Each line falls 20 dB for every ten times more mismatch." width="1440" height="792" loading="lazy" />
+  <figcaption>Figure 3. CMRR with one resistor off by ε. Ten times better matching gives 20 dB more rejection, and higher gain helps too.</figcaption>
+</figure>
+
+Figure 3 comes from the simulator's model, where only R4 is off. That is gentler than the worst case, in which all four resistors drift the wrong way. Two lessons hold either way. CMRR improves by 20 dB for every ten times better matching. And a higher gain gives more CMRR from the same resistors. For serious work, makers sell matched resistor networks. Analog Devices shows one matched to 0.005 % reaching a [resistor CMRR of 86 dB](https://www.analog.com/en/resources/technical-articles/increasing-the-common-mode-rejection-ratio-of-differential-amp.html) at unity gain.
+
+<Callout type="warning">
+Source resistance counts as part of R1 or R3. A 100 Ω source on one input of a 10 kΩ stage shifts that ratio by 1 % and drops the CMRR to the 1 % line. Keep both sources low and equal, or buffer them.
+</Callout>
+
+## Differential amplifier formulas
+
+| Quantity | Formula | R1 = R3 = 10 kΩ, R2 = R4 = 100 kΩ |
+| --- | --- | --- |
+| Output, matched | (R2/R1) × (V2 − V1) | 10 × (V2 − V1) |
+| Output, general | (1 + R2/R1) × R4/(R3 + R4) × V2 − (R2/R1) × V1 | same when matched |
+| Common mode gain | (R4/(R3 + R4)) × (1 + R2/R1) − R2/R1 | 0 when matched |
+| Worst case CMRR | (1 + Ad) / (4t) | 275, or 48.8 dB, with 1 % parts |
+| Input resistance at V2 | R3 + R4 | 110 kΩ |
+| Noise gain | 1 + R2/R1 | 11 |
+| Bandwidth | GBW / (1 + R2/R1) | 272.7 kHz on a TL071 |
+
+## Input resistance and the instrumentation amplifier
+
+The two inputs do not look the same to the sources. V2 sees R3 + R4 to ground. V1 drives R1 into the − input, which follows the + input, so the current V1 draws depends on V2 as well. With small resistors both loads are modest, which is a problem for sensors with high output resistance.
+
+The fix is to put a buffer in front of each input. That is the three op amp instrumentation amplifier. Both inputs then draw almost no current, source resistance stops upsetting the match, and one resistor sets the gain. ZentaCalculator has an [instrumentation amplifier gain calculator](https://zentacalculator.com/electronics/instrumentation-amplifier-gain/) for that circuit, and a [differential amplifier calculator](https://zentacalculator.com/electronics/differential-amplifier/) for the four resistor stage.
+
+## Differential amplifier simulator
+
+The lab opens on a TL071 difference amplifier with gain 10. V1 is a 0.2 V peak sine and V2 is 0.5 V DC, so the output swings from 3 V to 7 V around 5 V. Now tick "Signal on both inputs" and the output drops to zero: that is common mode rejection. Then raise the resistor mismatch to 1 % and watch a small output appear. The CMRR readout and the Frequency response tab show how big it is.
+
+<OpAmpSim cfg="diff" amp="tl071" R1={10000} Rf={100000} vin={0.2} v2={0.5} f={1000} />
+
+## Worked example: reading a 4 to 20 mA loop
+
+A transmitter sends 4 to 20 mA through a 250 Ω shunt, giving 1 V to 5 V. Your ADC takes 0 to 3.3 V, and its ground sits 2 V away from the bottom of the shunt. You read the shunt with a difference amplifier of gain 0.5: R1 = R3 = 20 kΩ and R2 = R4 = 10 kΩ. How much error does the 2 V ground offset add?
+
+<WorkedExample
+  given={[['Loop current', '4 to 20 mA'], ['Shunt resistor', '250 Ω'], ['R1 = R3', '20 kΩ'], ['R2 = R4', '10 kΩ'], ['Ground offset Vcm', '2 V'], ['Resistor tolerance t', '0.1 % or 1 %']]}
+  find={['Output range', 'Worst case CMRR', 'Error from the ground offset']}
+  steps={[
+    { t: 'Differential gain', math: ['A_d = R_2 / R_1', 'A_d = 10 / 20 = 0.5'] },
+    { t: 'Output range', d: 'The shunt gives 1 V to 5 V.', math: ['V_o = 0.5 \\times 1 = 0.5\\,\\text{V}', 'V_o = 0.5 \\times 5 = 2.5\\,\\text{V}'] },
+    { t: 'Worst case CMRR, 0.1 %', math: ['CMRR = (1 + 0.5) / (4 \\times 0.001)', 'CMRR = 375 = 51.5\\,\\text{dB}'] },
+    { t: 'Output error, 0.1 %', d: 'Common mode gain is Ad divided by CMRR.', math: ['V_e = (0.5 / 375) \\times 2', 'V_e = 2.667\\,\\text{mV}'] },
+    { t: 'Error as loop current', d: 'One milliamp gives 0.5 × 250 mV = 125 mV at the output.', math: ['I_e = 2.667 / 125', 'I_e = 0.02133\\,\\text{mA}'] },
+    { t: 'Repeat with 1 % resistors', math: ['CMRR = 37.5 = 31.5\\,\\text{dB}', 'V_e = 26.67\\,\\text{mV}'] },
+  ]}
+  answer={[['Output range', '0.5 V to 2.5 V'], ['Error, 0.1 % resistors', '2.667 mV, 0.13 % of span'], ['Error, 1 % resistors', '26.67 mV, 1.33 % of span']]}
+  note="The 16 mA span is 2 V at the output, so 1 % resistors turn a 2 V ground offset into a 1.33 % reading error."
+/>
+
+That is why loop inputs use 0.1 % or better resistor networks. The [current loop page on Wikipedia](https://en.wikipedia.org/wiki/Current_loop) explains why industry sends a current rather than a voltage. For the field side of the same loop, wiring and fault finding, see this [4 to 20 mA current loop guide](https://www.instrumentationblog.in/4-to-20-ma-current-loop-explained/) on InstrumentationBlog.
+
+## Quick check
+
+<QuickCheck q="A difference amplifier has R1 = R3 = 10 kΩ and R2 = R4 = 47 kΩ. V1 = 1.20 V and V2 = 1.25 V. What is the output?" options={['0.235 V', '−0.235 V', '11.5 V', '5.64 V']} answer={0} explain="Vout = (R2/R1) × (V2 − V1) = 4.7 × 0.05 V = 0.235 V. The 1.2 V both inputs share does not appear at the output." />
+
+## Applications of the differential amplifier
+
+- **Current sensing:** read the small voltage across a shunt resistor in a motor drive or battery charger.
+- **4 to 20 mA inputs:** convert the shunt voltage to an ADC range while ignoring ground offsets.
+- **Bridge sensors:** strain gauges and pressure sensors give a small difference on top of half the supply.
+- **Balanced audio:** a balanced input rejects hum picked up equally on both wires.
+- **Ground loop breaking:** measure a signal relative to its own ground on another board.
+
+## Testing a differential amplifier on the bench
+
+First check the differential gain. Ground V1, feed a 1 kHz sine to V2 and measure the output. Then swap: feed V1 and ground V2. The two gains should be equal and opposite.
+
+Now check the common mode rejection. Join both inputs and drive them together with a large sine, a few volts peak. The output should be tiny. Divide the input amplitude by the output amplitude and multiply by the differential gain to get the CMRR. If it is much worse than the resistor tolerance predicts, look for a source resistance or a long lead on one input only.
+
+## Design steps
+
+<Steps items={[
+  { t: 'Set the gain', d: 'Choose R2/R1 for the differential gain, and make R3 = R1 and R4 = R2.' },
+  { t: 'Pick the resistor grade', d: 'Use the worst case CMRR (1 + Ad)/(4t) to choose 1 %, 0.1 % or a matched network.' },
+  { t: 'Check the input range', d: 'The + input sits at V2 × R4/(R3 + R4). Keep it inside the op amp common mode range.' },
+  { t: 'Check the sources', d: 'Source resistance adds to R1 or R3. Keep it small, or add buffers.' },
+  { t: 'Check bandwidth', d: 'GBW divided by 1 + R2/R1 must be above your highest frequency.' },
+  { t: 'Match the layout', d: 'Route both inputs the same way so stray capacitance stays balanced.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Using R3 and R4 values that do not match R1 and R2.', fix: 'The simple formula needs R4/R3 = R2/R1 exactly. Otherwise use the general formula.' },
+  { m: 'Using 5 % resistors and expecting good CMRR.', fix: 'At unity gain, 5 % parts give a worst case CMRR of only 10, or 20 dB. Use 0.1 % parts or a matched network.' },
+  { m: 'Driving one input from a source with resistance.', fix: 'That resistance unbalances the ratios. Buffer the inputs or use an instrumentation amplifier.' },
+  { m: 'Forgetting the common mode range of the op amp.', fix: 'Check the + input voltage, not just the output, against the datasheet range.' },
+  { m: 'Putting a capacitor between the two inputs.', fix: 'Filter each input to ground with matched parts instead, as Analog Devices advises.' },
+]} />

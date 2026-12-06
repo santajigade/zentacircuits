@@ -684,7 +684,42 @@ import * as OA from '../src/sim/opamp.js';
     }
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = (l) => l[Math.floor(rnd() * l.length)];
   for (let k = 0; k < 300; k++) rowsPass({ ...B, cfg: pick(['inv', 'non', 'buf']), amp: pick(['741', 'tl071', 'ideal']), wave: pick(['sine', 'square']), R1: pick(OA.R1S), Rf: pick(OA.RFS), vin: pick(OA.VINS), f: pick(OA.FS), vcc: 5 + 0.5 * Math.floor(rnd() * 27) }, `random ${k}`);
-  console.log(`${bad ? 'FAIL' : 'PASS'}  op amp lab: 3 configurations, 3 op amps, ${corners} corner settings, 300 random settings, ${rowsChecked} theory rows, ${n} checks`);
+  // Summing and difference stages (added 6 Dec 2026). Independent textbook forms with finite A0 (noise gain NG):
+  //   summing     Vo = −(Rf/R1·V1 + Rf/R2·V2)/(1 + NG/A0),  NG = 1 + Rf/R1 + Rf/R2,  fc ≈ GBW/NG
+  //   difference  Vo = (Rf/R1)·(V2·(1 + ε)(R1 + Rf)/(R1 + Rf(1 + ε)) − V1)/(1 + NG/A0), NG = 1 + Rf/R1,
+  //               common mode gain (R4 − Rf)/(R1 + R4) with R4 = Rf(1 + ε), and exactly zero when ε = 0.
+  for (const amp of ['741', 'tl071', 'ideal']) {
+    const A0 = OA.AMPS[amp].A0, gbw = OA.AMPS[amp].gbw;
+    for (const [R1, R2, Rf] of [[10e3, 10e3, 10e3], [10e3, 22e3, 100e3], [100e3, 1e3, 1e3], [1e3, 100e3, 1e6]]) {
+      const ng = 1 + Rf / R1 + Rf / R2, m = OA.model({ ...B, amp, cfg: 'sum', R1, R2, Rf, v2: 1 });
+      check(rel(m.G0, -(Rf / R1) / (1 + ng / A0)) < 1e-12 && rel(m.Gdc, -(Rf / R2) / (1 + ng / A0)) < 1e-12, `${amp} summing gains ${R1}/${R2}/${Rf}`);
+      check(rel(m.fc, gbw / ng) < 1.01 * ng / A0 + 1e-12 && rel(m.U, -(Rf / R2) / (1 + ng / A0)) < 1e-12, `${amp} summing bandwidth GBW/NG and DC level ${R1}/${R2}/${Rf}`);
+    }
+    for (const [R1, Rf] of [[10e3, 10e3], [10e3, 100e3], [100e3, 1e3], [1e3, 1e6]]) for (const eps of OA.MISS) {
+      const ng = 1 + Rf / R1, R4 = Rf * (1 + eps), md = OA.model({ ...B, amp, cfg: 'diff', R1, Rf, mis: eps, v2: 1 }), mc = OA.model({ ...B, amp, cfg: 'diff', R1, Rf, mis: eps, cm: true });
+      check(rel(md.G0, -(Rf / R1) / (1 + ng / A0)) < 1e-12, `${amp} difference V1 gain ${R1}/${Rf}/${eps}`);
+      check(rel(md.Gdc, (Rf / R1) * ((1 + eps) * (R1 + Rf)) / (R1 + R4) / (1 + ng / A0)) < 1e-12, `${amp} difference V2 gain ${R1}/${Rf}/${eps}`);
+      if (eps === 0) check(mc.G0 === 0 && mc.gIdeal === 0, `${amp} matched difference amp rejects common mode exactly`);
+      else check(rel(mc.gIdeal, (R4 - Rf) / (R1 + R4)) < 1e-9 && rel(mc.G0, mc.gIdeal / (1 + ng / A0)) < 1e-9, `${amp} common mode gain ${R1}/${Rf}/${eps}`);
+      check(rel(md.fc, gbw / ng) < 1.01 * ng / A0 + 1e-12, `${amp} difference bandwidth ${R1}/${Rf}`);
+    }
+  }
+  // Worked numbers: 1 % mismatch on a unity difference stage gives a common mode gain of 0.004975 (CMRR 201, 46.07 dB).
+  { const m = OA.model({ ...B, amp: 'ideal', cfg: 'diff', R1: 10e3, Rf: 10e3, mis: 0.01, cm: true }); check(Math.abs(m.gIdeal - 100 / 20100) < 1e-12 && Math.abs(20 * Math.log10(1 / m.gIdeal) - 46.07) < 0.01, 'unity difference amp with 1 % mismatch: CMRR 46.07 dB'); }
+  // Simulated DC shift: summing 10k/10k/10k with V2 = 1 V sits at −1 V, difference 10k/100k with V2 = 0.5 V at +5 V.
+  { const a = OA.accuracy({ ...B, amp: 'ideal', cfg: 'sum', R1: 10e3, R2: 10e3, Rf: 10e3, v2: 1, vin: 0.5 }); check(Math.abs(a.meas.mean + 1) < 1e-5 && Math.abs(a.meas.gain - 1) < 1e-5, `summing output sits at −1 V with unity gain (${a.meas.mean})`); }
+  { const a = OA.accuracy({ ...B, amp: 'ideal', cfg: 'diff', R1: 10e3, Rf: 100e3, v2: 0.5, vin: 0.2 }); check(Math.abs(a.meas.mean - 5) < 1e-4 && Math.abs(a.meas.gain - 10) < 1e-4, `difference output sits at +5 V with gain 10 (${a.meas.mean})`); }
+  { const a = OA.accuracy({ ...B, cfg: 'diff', R1: 10e3, Rf: 10e3, cm: true, vin: 5, v2: 0 }); check(a.meas.peak < 1e-9, 'matched difference amp: 5 V common mode sine gives no output'); }
+  // Typical cases and a corner sweep over every control of the two input stages.
+  [{ ...B, cfg: 'sum', v2: 1 }, { ...B, cfg: 'sum', R2: 47e3, v2: -2, wave: 'square' }, { ...B, cfg: 'diff', Rf: 10e3, v2: 2 }, { ...B, cfg: 'diff', cm: true, mis: 0.01, vin: 5 }, { ...B, cfg: 'diff', amp: 'tl071', wave: 'square', v2: -1, f: 10e3 }].forEach((p, i) => rowsPass(p, `two input case ${i}`));
+  let corners2 = 0;
+  for (const amp of ['741', 'tl071', 'ideal']) for (const wave of ['sine', 'square']) for (const R1 of ends(OA.R1S)) for (const Rf of ends(OA.RFS)) for (const vin of ends(OA.VINS)) for (const f of ends(OA.FS)) for (const v2 of [-5, 0, 5]) {
+    const vcc = (corners2 % 2) ? 5 : 18;
+    for (const R2 of ends(OA.R1S)) { corners2++; rowsPass({ ...B, cfg: 'sum', amp, wave, R1, R2, Rf, vin, f, v2, vcc }, `corner sum ${amp} ${wave} R1 ${R1} R2 ${R2} Rf ${Rf} vin ${vin} f ${f} v2 ${v2} vcc ${vcc}`); }
+    for (const [mis, cm] of [[0, false], [0, true], [0.05, true]]) { corners2++; rowsPass({ ...B, cfg: 'diff', amp, wave, R1, Rf, vin, f, v2, mis, cm, vcc }, `corner diff ${amp} ${wave} R1 ${R1} Rf ${Rf} vin ${vin} f ${f} v2 ${v2} mis ${mis} cm ${cm} vcc ${vcc}`); }
+  }
+  for (let k = 0; k < 300; k++) rowsPass({ ...B, cfg: pick(['sum', 'diff']), amp: pick(['741', 'tl071', 'ideal']), wave: pick(['sine', 'square']), R1: pick(OA.R1S), R2: pick(OA.R1S), Rf: pick(OA.RFS), vin: pick(OA.VINS), f: pick(OA.FS), v2: pick(OA.V2S), mis: pick(OA.MISS), cm: rnd() < 0.3, vcc: 5 + 0.5 * Math.floor(rnd() * 27) }, `random two input ${k}`);
+  console.log(`${bad ? 'FAIL' : 'PASS'}  op amp lab: 5 configurations, 3 op amps, ${corners + corners2} corner settings, 600 random settings, ${rowsChecked} theory rows, ${notes} rows outside formula range, ${n} checks`);
   if (bad) { console.error('Op amp lab tests failed.'); process.exit(1); }
 }
 

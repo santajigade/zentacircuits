@@ -1,12 +1,15 @@
 ---
-// Live op amp lab: inverting, non-inverting and voltage follower stages on an LM741, a TL071 or a near ideal op amp.
+// Live op amp lab: inverting, non-inverting, voltage follower, summing and difference stages on an LM741, a TL071
+// or a near ideal op amp.
 // Runs in the browser (src/sim/opamp.js), no server.
-import { R1S, RFS, VINS, FS } from '../../sim/opamp.js';
-const { cfg = 'inv', amp = '741', wave = 'sine', R1 = 10e3, Rf = 100e3, vin = 0.5, f = 1e3, vcc = 15, tab = 'time' } = Astro.props as {
-  cfg?: 'inv' | 'non' | 'buf'; amp?: '741' | 'tl071' | 'ideal'; wave?: 'sine' | 'square'; R1?: number; Rf?: number; vin?: number; f?: number; vcc?: number; tab?: 'time' | 'bode' | 'dc';
+import { R1S, RFS, VINS, FS, V2S, MISS } from '../../sim/opamp.js';
+const { cfg = 'inv', amp = '741', wave = 'sine', R1 = 10e3, Rf = 100e3, R2 = 10e3, v2 = 0, mis = 0, cm = false, vin = 0.5, f = 1e3, vcc = 15, tab = 'time' } = Astro.props as {
+  cfg?: 'inv' | 'non' | 'buf' | 'sum' | 'diff'; amp?: '741' | 'tl071' | 'ideal'; wave?: 'sine' | 'square'; R1?: number; Rf?: number; R2?: number; v2?: number; mis?: number; cm?: boolean;
+  vin?: number; f?: number; vcc?: number; tab?: 'time' | 'bode' | 'dc';
 };
+const idx = (list: number[], v: number) => list.reduce((b, x, i) => (Math.abs(x - v) < Math.abs(list[b] - v) ? i : b), 0);
 const near = (list: number[], v: number) => list.reduce((b, x, i) => (Math.abs(Math.log(x) - Math.log(v)) < Math.abs(Math.log(list[b]) - Math.log(v)) ? i : b), 0);
-const cfgs = [['inv', 'Inverting'], ['non', 'Non-inverting'], ['buf', 'Follower']];
+const cfgs = [['inv', 'Inverting'], ['non', 'Non-inverting'], ['buf', 'Follower'], ['sum', 'Summing'], ['diff', 'Difference']];
 const amps = [['741', 'LM741'], ['tl071', 'TL071'], ['ideal', 'Near ideal']];
 const waves = [['sine', 'Sine'], ['square', 'Square']];
 const tabs = [['time', 'Scope'], ['bode', 'Frequency response'], ['dc', 'Transfer curve']];
@@ -43,6 +46,19 @@ const tabs = [['time', 'Scope'], ['bode', 'Frequency response'], ['dc', 'Transfe
         <span class="row"><span>Feedback resistor Rf</span><output data-out="Rf"></output></span>
         <input type="range" data-k="Rf" data-list={JSON.stringify(RFS)} data-unit="Ω" data-def={near(RFS, Rf)} min="0" max={RFS.length - 1} step="1" value={near(RFS, Rf)} />
       </label>
+      <label class="ctl" data-only="sum">
+        <span class="row"><span>Second input resistor R2</span><output data-out="R2"></output></span>
+        <input type="range" data-k="R2" data-list={JSON.stringify(R1S)} data-unit="Ω" data-def={near(R1S, R2)} min="0" max={R1S.length - 1} step="1" value={near(R1S, R2)} />
+      </label>
+      <label class="ctl" data-only="sum diff">
+        <span class="row"><span>Second input V2 (DC)</span><output data-out="v2"></output></span>
+        <input type="range" data-k="v2" data-list={JSON.stringify(V2S)} data-unit="V" data-def={idx(V2S, v2)} min="0" max={V2S.length - 1} step="1" value={idx(V2S, v2)} />
+      </label>
+      <label class="ctl" data-only="diff">
+        <span class="row"><span>Resistor mismatch (R4)</span><output data-out="mis"></output></span>
+        <input type="range" data-k="mis" data-list={JSON.stringify(MISS)} data-unit="%" data-def={idx(MISS, mis)} min="0" max={MISS.length - 1} step="1" value={idx(MISS, mis)} />
+      </label>
+      <label class="chk" data-only="diff"><input type="checkbox" data-k="cm" checked={cm} data-def={cm ? '1' : '0'} /> Signal on both inputs (common mode)</label>
       <label class="ctl">
         <span class="row"><span>Supply ±Vcc</span><output data-out="vcc"></output></span>
         <input type="range" data-k="vcc" data-def={vcc} min="5" max="18" step="0.5" value={vcc} />
@@ -64,13 +80,33 @@ const tabs = [['time', 'Scope'], ['bode', 'Frequency response'], ['dc', 'Transfe
           <rect x="93" y="110" width="14" height="28" rx="2" fill="#16233A" /><rect x="163" y="143" width="40" height="14" rx="2" fill="#16233A" />
           <circle cx="130" cy="100" r="2.5" fill="#94A3B8" /><circle cx="236" cy="85" r="2.5" fill="#94A3B8" />
         </g>
+        <g data-show="sum" fill="none" stroke="#94A3B8" stroke-width="2">
+          <circle cx="22" cy="70" r="3.5" /><circle cx="22" cy="40" r="3.5" /><path d="M26 70H58M100 70H150M120 70V22H150M190 22H236V85M26 40H58M100 40H110V70M150 100H128V124M118 124H138M122 129H134M126 134H130" />
+          <rect x="58" y="63" width="42" height="14" rx="2" fill="#16233A" /><rect x="58" y="33" width="42" height="14" rx="2" fill="#16233A" /><rect x="150" y="15" width="40" height="14" rx="2" fill="#16233A" />
+          <circle cx="110" cy="70" r="2.5" fill="#94A3B8" /><circle cx="120" cy="70" r="2.5" fill="#94A3B8" /><circle cx="236" cy="85" r="2.5" fill="#94A3B8" />
+        </g>
+        <g data-show="diff" fill="none" stroke="#94A3B8" stroke-width="2">
+          <circle cx="22" cy="70" r="3.5" /><circle cx="22" cy="100" r="3.5" /><path d="M26 70H58M100 70H150M120 70V30H150M190 30H236V85M26 100H58M100 100H150M120 100V110M120 136V144M110 144H130M114 149H126M118 154H122" />
+          <rect x="58" y="63" width="42" height="14" rx="2" fill="#16233A" /><rect x="150" y="23" width="40" height="14" rx="2" fill="#16233A" />
+          <rect x="58" y="93" width="42" height="14" rx="2" fill="#16233A" /><rect x="113" y="110" width="14" height="26" rx="2" fill="#16233A" />
+          <circle cx="120" cy="70" r="2.5" fill="#94A3B8" /><circle cx="120" cy="100" r="2.5" fill="#94A3B8" /><circle cx="236" cy="85" r="2.5" fill="#94A3B8" />
+        </g>
         <g data-show="buf" fill="none" stroke="#94A3B8" stroke-width="2">
           <circle cx="22" cy="70" r="3.5" /><path d="M26 70H150M150 100H130V140H236V85" />
           <circle cx="236" cy="85" r="2.5" fill="#94A3B8" />
         </g>
         <text x="157" y="74" fill="#E2E8F0" font-size="14" data-pin="a">−</text>
         <text x="157" y="104" fill="#E2E8F0" font-size="14" data-pin="b">+</text>
-        <text x="22" y="56" text-anchor="middle" fill="#FBBF24" font-size="12">Vin</text>
+        <text x="22" y="56" text-anchor="middle" fill="#FBBF24" font-size="12" data-s="vinl">Vin</text>
+        <text data-show="sum" x="22" y="26" text-anchor="middle" fill="#A78BFA" font-size="12">V2</text>
+        <text data-show="diff" x="22" y="121" text-anchor="middle" fill="#A78BFA" font-size="12">V2</text>
+        <text data-show="sum" x="79" y="58" text-anchor="middle" fill="#E2E8F0" font-size="11" data-s="R1s">R1</text>
+        <text data-show="sum" x="79" y="28" text-anchor="middle" fill="#E2E8F0" font-size="11" data-s="R2s">R2</text>
+        <text data-show="sum" x="170" y="9" text-anchor="middle" fill="#E2E8F0" font-size="11" data-s="Rfs">Rf</text>
+        <text data-show="diff" x="79" y="58" text-anchor="middle" fill="#E2E8F0" font-size="11" data-s="R1d">R1</text>
+        <text data-show="diff" x="79" y="90" text-anchor="middle" fill="#E2E8F0" font-size="11" data-s="R3d">R3</text>
+        <text data-show="diff" x="170" y="16" text-anchor="middle" fill="#E2E8F0" font-size="11" data-s="Rfd">Rf</text>
+        <text data-show="diff" x="108" y="127" text-anchor="end" fill="#E2E8F0" font-size="11" data-s="R4d">R4</text>
         <text x="276" y="72" text-anchor="middle" fill="#22D3EE" font-size="12">Vo</text>
         <text data-show="inv" x="79" y="56" text-anchor="middle" fill="#E2E8F0" font-size="11" data-s="R1">R1</text>
         <text data-show="inv" x="170" y="16" text-anchor="middle" fill="#E2E8F0" font-size="11" data-s="Rf">Rf</text>
@@ -90,6 +126,7 @@ const tabs = [['time', 'Scope'], ['bode', 'Frequency response'], ['dc', 'Transfe
   <div class="lower">
     <div class="card2">
       <p class="grp">Theory vs simulated · single pole op amp with slew rate and output limits</p>
+      <p class="note2" data-only-note>Summing and difference stages: V1 is the signal generator, V2 a steady DC input. In the difference stage R3 = R1 and R4 = Rf, plus the mismatch you set.</p>
       <div class="tblw"><table><thead><tr><th>Quantity</th><th>Theory</th><th>Simulated</th><th>Error</th><th>Test</th></tr></thead><tbody data-acc></tbody></table></div>
     </div>
     <div class="card2">
@@ -111,6 +148,7 @@ const tabs = [['time', 'Scope'], ['bode', 'Frequency response'], ['dc', 'Transfe
   const NOTE: Record<string, [string, string]> = {
     clip: ['output clips', 'needs a linear output'], slew: ['output slews', 'needs a linear output'], settle: ['no settled level', 'half period too short'],
     fast: ['edge too fast', 'shorter than 20 time steps'], mixed: ['part slew, part exponential', 'no single formula'], noslew: ['not slew limited', 'see the rise time'],
+    zero: ['no output signal', 'gain is zero'],
   };
 
   document.querySelectorAll<HTMLElement>('[data-opamp-sim]').forEach((root) => {
@@ -124,20 +162,29 @@ const tabs = [['time', 'Scope'], ['bode', 'Frequency response'], ['dc', 'Transfe
 
     const valOf = (el: HTMLInputElement) => (el.type === 'checkbox' ? el.checked : el.dataset.list ? JSON.parse(el.dataset.list)[+el.value] : +el.value);
     const params = () => { const p: any = { cfg, amp, wave }; inputs.forEach((el) => (p[el.dataset.k!] = valOf(el))); return p; };
+    const two = () => cfg === 'sum' || cfg === 'diff';
 
     function modeControls() {
       const buf = cfg === 'buf';
       $$<HTMLElement>('[data-rctl]').forEach((l) => { l.classList.toggle('off', buf); l.title = buf ? 'The follower has no resistors: the output connects straight to the inverting input' : ''; l.querySelector('input')!.disabled = buf; });
+      $$<HTMLElement>('[data-only]').forEach((l) => {
+        const on = l.dataset.only!.split(' ').includes(cfg);
+        l.classList.toggle('off', !on); l.title = on ? '' : (l.dataset.only === 'sum' ? 'Used by the summing stage only' : l.dataset.only === 'diff' ? 'Used by the difference stage only' : 'Used by the summing and difference stages only');
+        l.querySelector('input')!.disabled = !on;
+      });
+      ($('[data-only-note]') as HTMLElement).style.display = two() ? '' : 'none';
       $$<HTMLButtonElement>('[data-cfg]').forEach((b) => b.classList.toggle('on', b.dataset.cfg === cfg));
       $$<HTMLButtonElement>('[data-amp]').forEach((b) => b.classList.toggle('on', b.dataset.amp === amp));
       $$<HTMLButtonElement>('[data-wave]').forEach((b) => b.classList.toggle('on', b.dataset.wave === wave));
       $$<SVGElement>('[data-show]').forEach((g) => (g.style.display = g.dataset.show === cfg ? '' : 'none'));
-      $('[data-pin="a"]').textContent = cfg === 'inv' ? '−' : '+'; $('[data-pin="b"]').textContent = cfg === 'inv' ? '+' : '−';
+      const invTop = cfg === 'inv' || cfg === 'sum' || cfg === 'diff';
+      $('[data-pin="a"]').textContent = invTop ? '−' : '+'; $('[data-pin="b"]').textContent = invTop ? '+' : '−';
+      $('[data-s="vinl"]').textContent = two() ? 'V1' : 'Vin';
     }
     const showVals = (p: any) => inputs.forEach((el) => {
       const o = root.querySelector(`[data-out="${el.dataset.k}"]`); if (!o) return;
       const k = el.dataset.k!;
-      o.textContent = k === 'vcc' ? `±${p.vcc.toFixed(1)} V` : dec(p[k], el.dataset.unit!);
+      o.textContent = k === 'vcc' ? `±${p.vcc.toFixed(1)} V` : k === 'cm' ? '' : k === 'mis' ? (p.mis ? `+${+(p.mis * 100).toFixed(1)} %` : 'matched') : dec(p[k], el.dataset.unit!);
     });
     const fromHash = () => {
       const m = location.hash.match(/opamp=([^&]+)/); if (!m) return;
@@ -179,7 +226,7 @@ const tabs = [['time', 'Scope'], ['bode', 'Frequency response'], ['dc', 'Transfe
         line(pts(s.vin, Y1), '#FBBF24', 2);
         if (p.ideal) line(pts(s.ideal, Y2), '#CBD5E1', 1.5, [6, 5]);
         line(pts(s.vo, Y2), '#22D3EE', 2.4);
-        label(`CH1 Vin ${dec(div1, 'V')}/div`, g.left + 8, g.top + 14, '#FBBF24');
+        label(`CH1 ${two() ? 'V1' : 'Vin'} ${dec(div1, 'V')}/div`, g.left + 8, g.top + 14, '#FBBF24');
         label(`CH2 Vo ${dec(div2, 'V')}/div`, g.left + 8, g.top + 28, '#22D3EE');
         if (p.rails && Math.abs(Y2(m.vsat) - g.top) < g.ph && Y2(m.vsat) > g.top) label(`+Vsat ${dec(m.vsat, 'V')}`, xr - 6, Y2(m.vsat) - 5, '#F87171', 'right');
         label(`${dec(T2 / 10, 's')}/div`, xr, g.H - 10, '#94A3B8', 'right');
@@ -188,25 +235,27 @@ const tabs = [['time', 'Scope'], ['bode', 'Frequency response'], ['dc', 'Transfe
         extra = [['Cursor t', fmt(s.t[k], 's')], ['Vin / Vo at cursor', `${fmt(s.vin[k], 'V')} / ${fmt(s.vo[k], 'V')}`]];
         cursorLine(g, X(s.t[k]));
       } else if (tab === 'bode') {
-        const f0 = 0, f1 = 8, lo = -20, hi = 160; // 1 Hz to 100 MHz, −20 dB to 160 dB
+        const f0 = 0, f1 = 8, lo = m.cm ? -80 : -20, hi = 160; // 1 Hz to 100 MHz, −20 dB (−80 dB for common mode) to 160 dB
         const X = (f: number) => g.left + ((Math.log10(f) - f0) / (f1 - f0)) * g.pw, Y = (db: number) => g.top + ((hi - db) / (hi - lo)) * g.ph;
         ctx.beginPath(); for (let d = f0 + 1; d < f1; d++) { ctx.moveTo(X(10 ** d), g.top); ctx.lineTo(X(10 ** d), yb); } for (let db = lo + 20; db < hi; db += 20) { ctx.moveTo(g.left, Y(db)); ctx.lineTo(xr, Y(db)); } ctx.stroke();
         ctx.strokeStyle = '#475569'; ctx.beginPath(); ctx.moveTo(g.left, Y(0)); ctx.lineTo(xr, Y(0)); ctx.stroke();
         for (let db = lo + 20; db < hi; db += 40) label(`${db} dB`, g.left - 6, Y(db) + 4, '#94A3B8', 'right');
         for (let d = f0; d <= f1; d += g.pw < 700 ? 2 : 1) { if (g.pw < 700 && d === f1) continue; label(dec(10 ** d, 'Hz'), X(10 ** d), g.H - 10, '#94A3B8', d === f0 ? 'left' : d === f1 ? 'right' : 'center'); }
         const ol: [number, number][] = [], cl: [number, number][] = [];
-        for (let k = 0; k <= 400; k++) { const f = 10 ** (f0 + ((f1 - f0) * k) / 400); ol.push([X(f), Y(20 * Math.log10(openLoopAt(m, f)))]); cl.push([X(f), Y(20 * Math.log10(gainAt(m, f).mag))]); }
+        const zero = m.G0 === 0;
+        for (let k = 0; k <= 400; k++) { const f = 10 ** (f0 + ((f1 - f0) * k) / 400); ol.push([X(f), Y(20 * Math.log10(openLoopAt(m, f)))]); if (!zero) cl.push([X(f), Y(20 * Math.log10(gainAt(m, f).mag))]); }
         line(ol, '#94A3B8', 1.6);
-        if (p.ideal) line([[g.left, Y(20 * Math.log10(Math.abs(m.gIdeal)))], [xr, Y(20 * Math.log10(Math.abs(m.gIdeal)))]], '#CBD5E1', 1.2, [6, 5]);
-        line(cl, '#22D3EE', 2.4);
-        if (m.fc < 1e8) { const db3 = 20 * Math.log10(Math.abs(m.G0) / Math.SQRT2); line([[X(m.fc), Y(db3) - 14], [X(m.fc), yb]], '#34D399', 1.2, [3, 3]); dot(X(m.fc), Y(db3), '#34D399'); label('fc', X(m.fc) + 7, Y(db3) - 8, '#34D399'); }
-        const gm = A.meas.gain; dot(X(p.f), Y(20 * Math.log10(gm)), '#FBBF24'); label('measured', X(p.f) + (p.f > 1e6 ? -8 : 8), Y(20 * Math.log10(gm)) + 16, '#FBBF24', p.f > 1e6 ? 'right' : 'left');
-        label('open loop A0 · single pole', g.left + 8, g.top + 14, '#94A3B8'); label('closed loop |Vo/Vin|', g.left + 8, g.top + 28, '#22D3EE');
+        if (p.ideal && m.gIdeal !== 0) line([[g.left, Y(20 * Math.log10(Math.abs(m.gIdeal)))], [xr, Y(20 * Math.log10(Math.abs(m.gIdeal)))]], '#CBD5E1', 1.2, [6, 5]);
+        if (!zero) line(cl, '#22D3EE', 2.4);
+        else label('matched resistors: no common mode output at any frequency', g.left + 8, g.top + 42, '#34D399');
+        if (m.fc < 1e8 && !zero) { const db3 = 20 * Math.log10(Math.abs(m.G0) / Math.SQRT2); line([[X(m.fc), Y(db3) - 14], [X(m.fc), yb]], '#34D399', 1.2, [3, 3]); dot(X(m.fc), Y(db3), '#34D399'); label('fc', X(m.fc) + 7, Y(db3) - 8, '#34D399'); }
+        const gm = A.meas.gain; if (gm > 1e-9) dot(X(p.f), Y(20 * Math.log10(gm)), '#FBBF24'); if (gm > 1e-9) label('measured', X(p.f) + (p.f > 1e6 ? -8 : 8), Y(20 * Math.log10(gm)) + 16, '#FBBF24', p.f > 1e6 ? 'right' : 'left');
+        label('open loop A0 · single pole', g.left + 8, g.top + 14, '#94A3B8'); label(m.cm ? 'common mode gain |Vo/V1|' : two() ? 'closed loop |Vo/V1|' : 'closed loop |Vo/Vin|', g.left + 8, g.top + 28, '#22D3EE');
         const fC = 10 ** (f0 + cur * (f1 - f0)), gC = gainAt(m, fC);
-        extra = [['Cursor f', fmt(fC, 'Hz')], ['Closed / open loop', `${(20 * Math.log10(gC.mag)).toFixed(1)} dB / ${(20 * Math.log10(openLoopAt(m, fC))).toFixed(1)} dB`], ['Phase at cursor', `${gC.ph.toFixed(1)}°`]];
+        extra = [['Cursor f', fmt(fC, 'Hz')], ['Closed / open loop', `${zero ? 'no output' : (20 * Math.log10(gC.mag)).toFixed(1) + ' dB'} / ${(20 * Math.log10(openLoopAt(m, fC))).toFixed(1)} dB`], ['Phase at cursor', zero ? 'none' : `${gC.ph.toFixed(1)}°`]];
         cursorLine(g, X(fC));
       } else {
-        const xmax = step125((1.6 * 18) / Math.abs(m.gIdeal)), ymax = 20;
+        const xmax = step125(Math.min(10, (1.6 * 18) / Math.max(Math.abs(m.gIdeal), 1e-6))), ymax = 20;
         const X = (v: number) => g.left + ((v + xmax) / (2 * xmax)) * g.pw, Y = (v: number) => g.top + ((ymax - v) / (2 * ymax)) * g.ph;
         ctx.beginPath(); for (let k = 1; k < 8; k++) { ctx.moveTo(g.left + (k * g.pw) / 8, g.top); ctx.lineTo(g.left + (k * g.pw) / 8, yb); } for (let v = -15; v <= 15; v += 5) { ctx.moveTo(g.left, Y(v)); ctx.lineTo(xr, Y(v)); } ctx.stroke();
         ctx.strokeStyle = '#475569'; ctx.beginPath(); ctx.moveTo(g.left, Y(0)); ctx.lineTo(xr, Y(0)); ctx.moveTo(X(0), g.top); ctx.lineTo(X(0), yb); ctx.stroke();
@@ -214,13 +263,13 @@ const tabs = [['time', 'Scope'], ['bode', 'Frequency response'], ['dc', 'Transfe
         [-1, -0.5, 0.5, 1].forEach((f) => { if (g.pw < 420 && Math.abs(f) === 0.5) return; label(dec(f * xmax, 'V'), X(f * xmax), g.H - 10, '#94A3B8', f === -1 ? 'left' : f === 1 ? 'right' : 'center'); });
         ctx.fillStyle = 'rgba(251,191,36,0.10)'; const sx0 = Math.max(g.left, X(-p.vin)), sx1 = Math.min(xr, X(p.vin)); ctx.fillRect(sx0, g.top, sx1 - sx0, g.ph);
         if (p.rails) [m.vsat, -m.vsat].forEach((v) => line([[g.left, Y(v)], [xr, Y(v)]], '#F87171', 1.2, [3, 4]));
-        if (p.ideal) line([[X(-xmax), Y(-xmax * m.gIdeal)], [X(xmax), Y(xmax * m.gIdeal)]], '#CBD5E1', 1.5, [6, 5]);
+        if (p.ideal) line([[X(-xmax), Y(-xmax * m.gIdeal + m.Uideal)], [X(xmax), Y(xmax * m.gIdeal + m.Uideal)]], '#CBD5E1', 1.5, [6, 5]);
         const tc = transfer(p, xmax);
         line(tc.x.map((x: number, k: number) => [X(x), Y(tc.y[k])] as [number, number]), '#22D3EE', 2.4);
-        const vop = Math.max(-m.vsat, Math.min(m.vsat, m.G0 * p.vin));
+        const vop = Math.max(-m.vsat, Math.min(m.vsat, m.G0 * p.vin + m.U));
         if (X(p.vin) <= xr) dot(X(p.vin), Y(vop), '#FBBF24');
-        label('Vo against a slowly changing Vin', g.left + 8, g.top + 14, '#94A3B8'); label('shaded: your input swing', g.left + 8, g.top + 28, '#FBBF24');
-        const xC = -xmax + cur * 2 * xmax, yC = Math.max(-m.vsat, Math.min(m.vsat, m.G0 * xC));
+        label(two() ? `Vo against a slowly changing V1 (V2 = ${dec(p.v2, 'V')})` : 'Vo against a slowly changing Vin', g.left + 8, g.top + 14, '#94A3B8'); label('shaded: your input swing', g.left + 8, g.top + 28, '#FBBF24');
+        const xC = -xmax + cur * 2 * xmax, yC = Math.max(-m.vsat, Math.min(m.vsat, m.G0 * xC + m.U));
         extra = [['Cursor Vin', fmt(xC, 'V')], ['Vo at cursor', fmt(yC, 'V')]];
         cursorLine(g, X(xC));
       }
@@ -230,15 +279,17 @@ const tabs = [['time', 'Scope'], ['bode', 'Frequency response'], ['dc', 'Transfe
     function reads(extra: [string, string][]) {
       const p = P, m = M, r = A.meas;
       const items: [string, string, string?][] = [
-        ['Ideal gain', fmtG(m.gIdeal)],
-        ['Measured gain at f', p.wave === 'square' ? 'see scope' : `${dec(r.gain, '')} (${(20 * Math.log10(r.gain)).toFixed(2)} dB)`, '#22D3EE'],
+        [m.cm ? 'Ideal common mode gain' : two() ? 'Ideal gain from V1' : 'Ideal gain', m.cm ? (m.gIdeal === 0 ? '0 (matched)' : m.gIdeal.toPrecision(4)) : fmtG(m.gIdeal)],
+        ['Measured gain at f', p.wave === 'square' ? 'see scope' : r.gain < 1e-9 ? '0 (no output)' : `${r.gain < 0.01 ? r.gain.toPrecision(4) : dec(r.gain, '')} (${(20 * Math.log10(r.gain)).toFixed(2)} dB)`, '#22D3EE'],
         [p.wave === 'square' ? 'Output peak to peak' : 'Output peak', fmt(p.wave === 'square' ? r.vpp : r.peak, 'V'), '#22D3EE'],
         ['Loop gain A0·β', `${fmtSI(m.loopGain, '')} (${(20 * Math.log10(m.loopGain)).toFixed(1)} dB)`],
         ['Closed loop bandwidth', fmt(m.fc, 'Hz')],
         ['Steepest Vo slope', fmtSR(r.slope)],
         ['Full power bandwidth', fmt(m.sr / (2 * Math.PI * m.vsat), 'Hz')],
-        ['Input resistance', m.cfg === 'inv' ? fmt(p.R1, 'Ω') : 'very high'],
+        ['Input resistance', m.cfg === 'inv' ? fmt(p.R1, 'Ω') : m.cfg === 'sum' ? `${dec(p.R1, 'Ω')} and ${dec(p.R2, 'Ω')}` : m.cfg === 'diff' ? `V2 sees ${dec(p.R1 + m.R4, 'Ω')}` : 'very high'],
       ];
+      if (two()) items.splice(1, 0, ['Ideal gain from V2', fmtG(m.gIdeal2)], ['Output DC level', `${fmt(m.U, 'V')} (ideal ${dec(m.Uideal, 'V')})`, '#A78BFA']);
+      if (m.cfg === 'diff') items.push(['CMRR from resistors', p.mis ? `${(20 * Math.log10(m.Ad / Math.abs(m.R4 - p.Rf) * (p.R1 + m.R4))).toFixed(1)} dB` : 'no limit (matched)']);
       if (p.wave !== 'square') items.splice(3, 0, ['Phase shift', `${(A.rows.find((x: any) => x.deg)?.sim ?? gainAt(m, p.f).ph).toFixed(2)}°`]);
       extra.forEach(([a, b]) => items.push([a, b, '#FDBA74']));
       $('[data-reads]').innerHTML = items.map(([a, b, c]) => `<div><span>${a}</span><b style="color:${c ?? '#fff'}">${b}</b></div>`).join('');
@@ -257,15 +308,20 @@ const tabs = [['time', 'Scope'], ['bode', 'Frequency response'], ['dc', 'Transfe
       badge.textContent = `${m.a.name} · ${state}`; badge.classList.toggle('warn', state !== 'Linear');
       $('[data-s="R1"]').textContent = `R1 ${dec(p.R1, 'Ω')}`; $('[data-s="Rf"]').textContent = `Rf ${dec(p.Rf, 'Ω')}`;
       $('[data-s="R1n"]').textContent = `R1 ${dec(p.R1, 'Ω')}`; $('[data-s="Rfn"]').textContent = `Rf ${dec(p.Rf, 'Ω')}`;
-      $('[data-s="eq"]').textContent = cfg === 'inv' ? `Vo = −(Rf/R1)·Vin = ${fmtG(m.gIdeal)}·Vin` : cfg === 'non' ? `Vo = (1 + Rf/R1)·Vin = ${fmtG(m.gIdeal)}·Vin` : 'Vo = Vin';
+      $('[data-s="R1s"]').textContent = `R1 ${dec(p.R1, 'Ω')}`; $('[data-s="R2s"]').textContent = `R2 ${dec(p.R2, 'Ω')}`; $('[data-s="Rfs"]').textContent = `Rf ${dec(p.Rf, 'Ω')}`;
+      $('[data-s="R1d"]').textContent = `R1 ${dec(p.R1, 'Ω')}`; $('[data-s="R3d"]').textContent = `R3 ${dec(p.R1, 'Ω')}`; $('[data-s="Rfd"]').textContent = `Rf ${dec(p.Rf, 'Ω')}`;
+      $('[data-s="R4d"]').textContent = `R4 ${dec(m.R4, 'Ω')}`;
+      $('[data-s="eq"]').textContent = cfg === 'inv' ? `Vo = −(Rf/R1)·Vin = ${fmtG(m.gIdeal)}·Vin` : cfg === 'non' ? `Vo = (1 + Rf/R1)·Vin = ${fmtG(m.gIdeal)}·Vin`
+        : cfg === 'sum' ? `Vo = −Rf·(V1/R1 + V2/R2)` : cfg === 'diff' ? `Vo = (Rf/R1)·(V2 − V1)` : 'Vo = Vin';
       $('[data-acc]').innerHTML = A.rows.map((r: any) => r.note
         ? `<tr><td>${r.name}</td><td>${NOTE[r.note][0]}</td><td>${NOTE[r.note][1]}</td><td>·</td><td class="sim-warn">Outside formula range</td></tr>`
         : `<tr><td>${r.name}</td><td>${r.deg ? r.theory.toFixed(3) + '°' : r.unit === 'V/s' ? fmtSR(r.theory) : fmt(r.theory, r.unit)}</td><td>${r.deg ? r.sim.toFixed(3) + '°' : r.unit === 'V/s' ? fmtSR(r.sim) : fmt(r.sim, r.unit)}</td><td>${r.deg ? r.err.toFixed(3) + '°' : (r.err < 0.0005 ? '0.000' : r.err.toFixed(3)) + '%'}</td><td class="${r.pass ? 'sim-ok' : 'sim-bad'}">${r.pass ? '✓ Pass' : '✗ Fail'}</td></tr>`).join('');
       const a = m.a, rows: [string, string][] = [
         ['Part', a.name], ['Open loop gain A0', `${(a.A0 / 1e3).toLocaleString('en-US')} V/mV (${(20 * Math.log10(a.A0)).toFixed(0)} dB)`], ['Gain bandwidth GBW', fmt(a.gbw, 'Hz')],
         ['Open loop pole fp', fmt(m.fp, 'Hz')], ['Slew rate SR', fmtSR(a.sr)], ['Output swing ±Vsat', `±${fmt(m.vsat, 'V')}`],
-        ['Noise gain 1/β', dec(m.noiseGain, '')], ['DC gain with finite A0', fmtG(m.G0)],
+        ['Noise gain 1/β', dec(m.noiseGain, '')], [two() ? 'V1 gain with finite A0' : 'DC gain with finite A0', m.cm ? (m.G0 === 0 ? '0' : m.G0.toPrecision(4)) : fmtG(m.G0)],
       ];
+      if (two()) rows.push(['V2 gain with finite A0', fmtG(m.Gdc)]);
       $('[data-model]').innerHTML = rows.map(([x, y]) => `<span>${x}</span><b>${y}</b>`).join('');
       $('[data-hint]').textContent = tab === 'time' ? 'Two periods, like a two channel scope with its own volts per division on each channel. The dashed trace is the ideal formula. Drag the cursor C1.'
         : tab === 'bode' ? 'Grey is the open loop gain of the op amp. Cyan is your amplifier. They meet where the gain runs out: that corner is the bandwidth fc. Drag the cursor C1.'
@@ -289,7 +345,7 @@ const tabs = [['time', 'Scope'], ['bode', 'Frequency response'], ['dc', 'Transfe
     });
     $('[data-share]').addEventListener('click', async (e) => { const b = e.currentTarget as HTMLButtonElement; try { await navigator.clipboard.writeText(location.href); b.textContent = 'Link copied'; } catch { b.textContent = 'Copy failed'; } setTimeout(() => (b.textContent = 'Copy link'), 2000); });
     $('[data-csv]').addEventListener('click', () => {
-      const s = A.sim, rows = ['time_s,vin_V,vo_V,ideal_V'];
+      const s = A.sim, rows = [two() ? `time_s,v1_V,vo_V,ideal_V,v2_V=${P.v2}` : 'time_s,vin_V,vo_V,ideal_V'];
       const stride = Math.max(1, Math.ceil(s.vo.length / 4000));
       for (let k = 0; k < s.vo.length; k += stride) rows.push([s.t[k], s.vin[k], s.vo[k], s.ideal[k]].map((x: number) => x.toPrecision(6)).join(','));
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })); a.download = `opamp-${cfg}-${amp}-${wave}.csv`; a.click();
@@ -356,5 +412,6 @@ const tabs = [['time', 'Scope'], ['bode', 'Frequency response'], ['dc', 'Transfe
   .sim :global(.sim-warn) { color: #fbbf24; }
   .loss { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-family: var(--mono); font-size: 13px; margin-top: 8px; }
   .note { margin: 12px 0 0; font-size: 12px; color: #64748b; }
+  .note2 { margin: 6px 0 0; font-size: 12px; color: #94a3b8; }
   @media (max-width: 700px) { .scopewrap { order: -1; } .scope { height: 380px; } .sim { padding: 14px; margin-left: -8px; margin-right: -8px; } }
 </style>

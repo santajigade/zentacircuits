@@ -1,0 +1,227 @@
+---
+title: 'Voltage Follower: Circuit, Unity Gain and Buffer Uses'
+seoTitle: 'Voltage Follower: Op Amp Buffer Circuit, Unity Gain, Bandwidth, Uses'
+description: 'How a voltage follower works: why a gain of 1 is useful, input and output resistance, bandwidth, slew rate and stability, with a live op amp simulator.'
+focusKeyword: 'voltage follower'
+category: analog
+subcategory: op-amp-circuits
+author: santaji-gadepatil
+pubDate: '2026-12-06T00:00:00+05:30'
+readMinutes: 14
+simulator: voltage-follower-simulator
+shortAnswer: 'A voltage follower is an op amp with its output wired straight back to the inverting (−) input and the signal fed to the non-inverting (+) input. The output copies the input, so the voltage gain is 1. Its use is as a buffer: the input draws almost no current and the output can drive a heavy load, so a weak source keeps its full voltage.'
+featured:
+  kicker: 'Analog Electronics'
+  line1: 'Voltage Follower'
+  line2: 'Unity gain buffer, explained'
+  art: follower
+image:
+  alt: 'Voltage follower featured image with an op amp whose output loops back to its inverting input, and an output wave that matches the input'
+prerequisites:
+  - name: 'Op amp'
+    href: '/analog/op-amp/'
+  - name: 'Non inverting amplifier'
+    href: '/analog/non-inverting-amplifier/'
+learn:
+  - Why the output of a voltage follower copies its input
+  - How a follower stops a load from pulling down a weak source
+  - Why the follower gets the full gain bandwidth product of the op amp
+  - How slew rate limits large, fast signals
+  - How to keep a follower stable with cables and capacitive loads
+interview:
+  - q: 'What is the voltage gain of a voltage follower?'
+    a: 'One. The output connects straight to the − input, so feedback holds the output equal to the input. With a finite open loop gain A0 the gain is A0/(1 + A0), which is 0.999995 for an LM741.'
+  - q: 'If the gain is 1, why use a voltage follower?'
+    a: 'For impedance. The input draws almost no current and the output can supply milliamps, so a high resistance source can drive a low resistance load without losing voltage. It gives current gain and power gain, not voltage gain.'
+  - q: 'What is the input and output impedance of a voltage follower?'
+    a: 'The input impedance is very high: the op amp input resistance multiplied by the loop gain. The output impedance is very low: the open loop output resistance divided by the loop gain.'
+  - q: 'What is the bandwidth of a voltage follower?'
+    a: 'About equal to the gain bandwidth product, because the noise gain is 1. A 1 MHz LM741 follower has a −3 dB bandwidth of about 1 MHz.'
+  - q: 'Why can a voltage follower oscillate?'
+    a: 'Unity gain is the hardest case for stability. All the open loop gain is used as loop gain, so extra phase lag from a capacitive load can push the loop into oscillation. A small series resistor at the output, or an op amp rated unity gain stable, fixes it.'
+  - q: 'How is a voltage follower different from an emitter follower?'
+    a: 'An emitter follower is one transistor with a gain slightly below 1 and a base emitter drop of about 0.7 V between input and output. The op amp follower has no offset beyond the op amp input offset and a gain much closer to 1.'
+faq:
+  - q: 'What is the formula of a voltage follower?'
+    a: 'Vout = Vin. It is the non inverting amplifier formula 1 + Rf/R1 with Rf = 0 and R1 left open, so the gain is exactly 1 in the ideal case.'
+  - q: 'Is a voltage follower the same as a buffer?'
+    a: 'Yes. Voltage follower, unity gain buffer and buffer amplifier all name the same op amp circuit. A buffer can also be built from a transistor, but the op amp version is the one meant in most textbooks.'
+  - q: 'Why does my voltage follower output not reach the supply rail?'
+    a: 'The output of most op amps stops short of each rail. An LM741 at ±15 V swings about ±14 V. The input also has a common mode range, so a signal close to a rail may stop following before the output limit.'
+  - q: 'Does a voltage follower need resistors?'
+    a: 'No resistors are needed for the gain. Some designs add a resistor in the feedback path to balance bias current, or a small series resistor at the output to keep the op amp stable with a cable.'
+references:
+  - text: 'Texas Instruments, Buffer (Follower) Circuit, Analog Engineer’s Circuit (SBOA269)'
+    url: 'https://ti.com/lit/SBOA269'
+  - text: 'Wikipedia, Buffer amplifier'
+    url: 'https://en.wikipedia.org/wiki/Buffer_amplifier'
+  - text: 'Texas Instruments, LM741 operational amplifier datasheet'
+    url: 'https://www.ti.com/lit/gpn/LM741'
+  - text: 'Texas Instruments, TL07xx JFET input operational amplifiers'
+    url: 'https://www.ti.com/product/TL071'
+prev:
+  name: 'Non inverting amplifier'
+  href: '/analog/non-inverting-amplifier/'
+next:
+  name: 'Summing amplifier'
+  href: '/analog/summing-amplifier/'
+---
+
+import OpAmpSim from '../../../../components/sims/OpAmpSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is a voltage follower?
+
+A voltage follower is the simplest [op amp](/analog/op-amp/) circuit you can build. The signal goes into the non-inverting (+) input. The output is wired straight back to the inverting (−) input. No resistors set the gain.
+
+The output copies the input. Put 2 V in and you get 2 V out. Swing the input up and down and the output moves with it, in phase. That is why it is called a follower, and why its voltage gain is 1.
+
+An amplifier with a gain of 1 sounds pointless until you meet loading. A follower takes almost no current from the source but can push milliamps into the load. It sits between a weak source and a heavy load so that neither upsets the other. Another name for it is the unity gain buffer.
+
+## How the voltage follower works
+
+Start from the [non inverting amplifier](/analog/non-inverting-amplifier/). Its gain is 1 + Rf/R1. Now short Rf with a wire and take R1 away. Rf/R1 becomes 0, so the gain becomes 1 + 0 = 1. The follower is just the non inverting amplifier taken to its limit.
+
+You can also see it from the op amp rule. With negative feedback, the op amp drives its output until the two inputs sit at the same voltage. The − input is the output itself. The + input is your signal. So the output has to equal the signal.
+
+### Why it is not exactly 1
+
+A real op amp has a large but finite open loop gain, called A0. The output is Vout = A0 × (V+ − V−), and here V− is Vout. Solve that and you get:
+
+**Vout / Vin = A0 / (1 + A0)**
+
+For an LM741 with A0 = 200,000, the gain is 0.999995. A 5 V input gives 4.999975 V. The error is 25 µV, far smaller than the op amp's own input offset voltage, so in practice you can treat the gain as 1.
+
+### Input and output resistance
+
+The signal sees only the + input, which draws a tiny bias current. Feedback then multiplies the op amp's input resistance by the loop gain. The result runs into gigaohms for a bipolar part and far higher for a JFET input part like the TL071.
+
+The output goes the other way. Feedback divides the op amp's open loop output resistance by the loop gain, so the output looks like a nearly perfect voltage source. This turning of a high resistance into a low one is what the [Wikipedia article on buffer amplifiers](https://en.wikipedia.org/wiki/Buffer_amplifier) calls impedance transformation.
+
+## The loading problem a follower solves
+
+Every real source has some resistance inside it. A sensor, a potentiometer or a [voltage divider](/basics/voltage-divider/) all behave like an ideal voltage in series with a resistor. Connect a load and the two resistors form a divider. Part of your signal is lost across the source's own resistance.
+
+<figure>
+  <img src="/images/figures/voltage-follower-loading.webp" alt="Left: a 1 V source with 10 kΩ inside drives a 1 kΩ load directly and the load sees only 90.91 mV. Right: the same source drives the + input of an op amp follower, almost no current flows through the 10 kΩ, and the 1 kΩ load sees 1 V with a gain of 0.999995." width="1720" height="672" loading="lazy" />
+  <figcaption>Figure 1. The same 10 kΩ source and 1 kΩ load, without and with a follower. The follower keeps the full voltage at the load.</figcaption>
+</figure>
+
+In Figure 1 the source has 10 kΩ inside it and the load is 1 kΩ. Connected directly, the load sees 1 kΩ / 11 kΩ of the voltage, only 90.91 mV for each volt. With a follower in between, almost no current flows through the 10 kΩ, so the + input sees the full 1 V. The op amp output then supplies the 1 mA the load needs. The [ZentaCalculator voltage divider calculator](https://zentacalculator.com/electronics/voltage-divider/) gives the same unbuffered figure if you want to try other values.
+
+## Voltage follower formulas
+
+| Quantity | Formula | LM741 at ±15 V |
+| --- | --- | --- |
+| Ideal gain | Vout / Vin = 1 | 1 (0 dB) |
+| Gain with finite A0 | A0 / (1 + A0) | 0.999995 |
+| Phase at low frequency | 0° | 0° |
+| Bandwidth | about GBW, since the noise gain is 1 | 1 MHz |
+| Small signal rise time | 0.35 / fc | 349.7 ns |
+| Full power bandwidth | SR / (2π × Vpeak) | 15.92 kHz at 5 V peak |
+| Largest output | the output swing, ±Vsat | ±14 V |
+| Input resistance | Rin of the op amp times the loop gain | very high |
+
+## Bandwidth: the follower gets all of it
+
+An op amp's gain falls as frequency rises. The gain bandwidth product, GBW, tells you where. The closed loop bandwidth of any stage is roughly GBW divided by its noise gain, and a follower has a noise gain of 1. So a follower gets the whole GBW as its bandwidth.
+
+<figure>
+  <img src="/images/figures/voltage-follower-bandwidth.webp" alt="Simulated frequency response of a voltage follower. The LM741 follower is flat at 0 dB up to its −3 dB point at 1 MHz and the TL071 follower up to 3 MHz. Both meet their open loop gain curves at those frequencies and fall 20 dB per decade above them." width="1440" height="792" loading="lazy" />
+  <figcaption>Figure 2. A follower's −3 dB bandwidth equals the GBW: 1 MHz for the LM741 and 3 MHz for the TL071.</figcaption>
+</figure>
+
+That makes the follower the widest band stage you can build from a given op amp. This bandwidth applies to small signals, though. Big signals hit a different limit first.
+
+## Slew rate: the limit for big signals
+
+The output of an op amp can only change so fast. That top speed is the slew rate, SR. An LM741 manages 0.5 V/µs. A sine of peak Vp at frequency f needs a top speed of 2π × f × Vp. When that is more than SR, the output cannot keep up and the sine turns into a triangle.
+
+<figure>
+  <img src="/images/figures/voltage-follower-step.webp" alt="Simulated LM741 follower step responses, each scaled to its final level. A ±20 mV square wave gives a fast exponential edge with a 10 to 90 percent rise time of 349.7 ns. A ±5 V square wave gives a straight ramp at 0.5 V per microsecond with a rise time of 16 µs." width="1440" height="792" loading="lazy" />
+  <figcaption>Figure 3. Small steps follow the bandwidth. Large steps follow the slew rate and take about 46 times longer on an LM741.</figcaption>
+</figure>
+
+Figure 3 shows both limits on one LM741 follower. A small 40 mV step settles in about 350 ns, set by the 1 MHz bandwidth. A 10 V step becomes a straight ramp and takes 16 µs from 10 % to 90 %. For a 5 V peak sine, the largest frequency without slewing is 0.5 V/µs / (2π × 5 V) = 15.92 kHz. That is the full power bandwidth, and it is far below the 1 MHz small signal figure.
+
+<Callout type="insight">
+The follower is the hardest case for an op amp's input stage too. Both inputs move with the full signal, so the common mode voltage swings as far as the output. TI's [buffer circuit note](https://ti.com/lit/SBOA269) picks a rail to rail input part for exactly this reason, and checks the common mode range before anything else.
+</Callout>
+
+## Stability and capacitive loads
+
+Unity gain is the toughest setting for stability. The whole open loop gain becomes loop gain, so the loop still has gain at the high frequencies where the op amp adds the most phase lag. A capacitive load adds even more lag. Enough of it and the follower rings or oscillates.
+
+Long cables are the usual cause. A coaxial cable adds about 100 pF per metre. Two fixes work on the bench. Put a small resistor, often 50 Ω to 100 Ω, in series with the output, outside the feedback loop. Or pick an op amp the datasheet calls unity gain stable and check its limit on load capacitance.
+
+## Voltage follower simulator
+
+The lab opens on an LM741 follower with a 5 V peak sine at 1 kHz. The output sits right on the input. Now raise the frequency to 20 kHz and watch the output turn into a triangle as it hits the 0.5 V/µs slew rate. Switch to the Square input and compare a small and a large input. Then open the Frequency response tab to see the 1 MHz bandwidth.
+
+<OpAmpSim cfg="buf" amp="741" vin={5} f={1000} />
+
+## Worked example
+
+A sensor has 47 kΩ of output resistance and gives up to 5 V peak at 1 kHz. It must drive a filter whose input resistance is 10 kΩ. You add an LM741 follower on ±15 V. Check the voltage at the filter with and without the buffer, and the speed limits.
+
+<WorkedExample
+  given={[['Source resistance Rs', '47 kΩ'], ['Load resistance RL', '10 kΩ'], ['Signal', '5 V peak, 1 kHz'], ['Op amp', 'LM741 at ±15 V'], ['A0', '200 V/mV'], ['GBW', '1 MHz'], ['Slew rate SR', '0.5 V/µs']]}
+  find={['Load voltage without a buffer', 'Load voltage with the follower', 'Bandwidth', 'Full power bandwidth at 5 V']}
+  steps={[
+    { t: 'Without a buffer', d: 'The source resistance and the load form a divider.', math: ['V_L = 5 \\times 10 / (47 + 10)', 'V_L = 0.8772\\,\\text{V}'] },
+    { t: 'Follower gain', math: ['A = A_0 / (1 + A_0)', 'A = 0.999995'] },
+    { t: 'With the follower', d: 'The + input draws almost no current, so it sees the full 5 V.', math: ['V_L = 0.999995 \\times 5', 'V_L = 4.999975\\,\\text{V}'] },
+    { t: 'Bandwidth', d: 'The noise gain of a follower is 1.', math: ['f_c = \\text{GBW} / 1', 'f_c = 1\\,\\text{MHz}'] },
+    { t: 'Full power bandwidth', math: ['f_p = SR / (2\\pi \\times 5)', 'f_p = 15.92\\,\\text{kHz}'] },
+  ]}
+  answer={[['Without buffer', '0.8772 V peak'], ['With follower', '4.999975 V peak'], ['Bandwidth', '1 MHz'], ['Full power bandwidth', '15.92 kHz']]}
+  note="The simulator gives a gain of 0.99999 and a peak of 4.99994 V at 1 kHz, within 0.001 % of theory."
+/>
+
+At 1 kHz the output needs 2π × 1 kHz × 5 V = 0.0314 V/µs, far below 0.5 V/µs. The design is fine up to about 15 kHz at full amplitude. Above that, use a faster part such as the [TL071](https://www.ti.com/product/TL071), whose 13 V/µs gives a full power bandwidth of 153.3 kHz at 13.5 V peak.
+
+## Quick check
+
+<QuickCheck q="A 2.5 V sensor with 100 kΩ inside drives a 10 kΩ ADC input through a voltage follower. What voltage does the ADC see?" options={['227 mV', '2.5 V', '1.25 V', '25 V']} answer={1} explain="The follower's input draws almost no current, so no voltage is lost across the 100 kΩ. The output copies the 2.5 V and supplies the ADC's current itself. Without the follower, the ADC would see 2.5 × 10/110 = 227 mV." />
+
+## Applications of the voltage follower
+
+- **Sensor buffer:** pH electrodes, piezo sensors and high resistance dividers feeding a meter or an ADC.
+- **Reference buffer:** a voltage reference or a divider made from large resistors, buffered so the load does not pull it down.
+- **ADC driver:** a low resistance source that charges the ADC's sample capacitor quickly.
+- **Between filter stages:** so that one RC section does not load the next.
+- **Sample and hold:** a follower reads the held capacitor voltage without draining it.
+- **Cable driver:** a follower with a series output resistor drives a long line to a recorder or scope.
+
+In process plants you meet the same idea inside transmitters. A buffered stage isolates a delicate sensing element from the circuit that turns its reading into a loop current.
+
+## Testing a voltage follower on the bench
+
+Power the op amp and check both supply pins first. Feed a 1 kHz sine of about 1 V peak and look at input and output on two scope channels set to the same volts per division. The two traces should lie on top of each other.
+
+Now raise the frequency while you watch the output. Note where the sine starts to look like a triangle; that is the slew limit for your amplitude. Then load the output with a 1 kΩ resistor and check that the amplitude does not drop. If the trace looks thick or fuzzy, zoom in. A follower that oscillates at a few megahertz often shows up this way. Add a 100 Ω resistor at the output and look again.
+
+## Design steps
+
+<Steps items={[
+  { t: 'Check the input range', d: 'Make sure the whole signal stays inside the op amp input common mode range.' },
+  { t: 'Check the output swing', d: 'The largest signal must stay inside the output swing at your supply and load.' },
+  { t: 'Check the slew rate', d: 'SR must exceed 2π times the highest frequency times the peak voltage.' },
+  { t: 'Pick a stable part', d: 'Use an op amp the datasheet calls unity gain stable.' },
+  { t: 'Plan for the load', d: 'Add a small series output resistor if the load is a cable or a capacitor.' },
+  { t: 'Bypass the supplies', d: 'Put a 100 nF capacitor from each supply pin to ground, close to the op amp.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Expecting the follower to add voltage gain.', fix: 'The gain is 1. Use a non inverting amplifier with 1 + Rf/R1 if you need more.' },
+  { m: 'Ignoring the common mode range.', fix: 'Both inputs swing with the signal. Pick a rail to rail input part for signals near a supply rail.' },
+  { m: 'Driving a long cable straight from the output.', fix: 'Add 50 Ω to 100 Ω in series with the output, outside the feedback loop.' },
+  { m: 'Using the small signal bandwidth for big signals.', fix: 'Check the full power bandwidth SR/(2π × Vpeak) as well.' },
+  { m: 'Leaving the + input floating with an AC coupled signal.', fix: 'Add a resistor from the + input to ground so bias current has a path.' },
+]} />

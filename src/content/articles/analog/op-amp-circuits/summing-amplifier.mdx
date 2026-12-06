@@ -1,0 +1,222 @@
+---
+title: 'Summing Amplifier: Formula, Circuit and Weighted Inputs'
+seoTitle: 'Summing Amplifier: Op Amp Adder Formula, Circuit, Bandwidth, Uses'
+description: 'How a summing amplifier adds voltages: the inverting adder formula, weighted and averaging inputs, noise gain and bandwidth, with a live op amp simulator.'
+focusKeyword: 'summing amplifier'
+category: analog
+subcategory: op-amp-circuits
+author: santaji-gadepatil
+pubDate: '2026-12-06T00:00:00+05:30'
+readMinutes: 11
+simulator: summing-amplifier-simulator
+shortAnswer: 'A summing amplifier is an inverting op amp stage with two or more input resistors joined at the inverting (−) input. Each input pushes a current Vn/Rn into that virtual ground, and the feedback resistor turns the total current into a voltage: Vout = −Rf × (V1/R1 + V2/R2 + …). With all resistors equal, the output is the inverted sum of the inputs.'
+featured:
+  kicker: 'Analog Electronics'
+  line1: 'Summing Amplifier'
+  line2: 'Adding voltages with an op amp'
+  art: summing
+image:
+  alt: 'Summing amplifier featured image with three input resistors joining at an op amp input and a feedback resistor'
+prerequisites:
+  - name: 'Inverting amplifier'
+    href: '/analog/inverting-amplifier/'
+  - name: 'Op amp'
+    href: '/analog/op-amp/'
+learn:
+  - How input currents add at the virtual ground of an inverting stage
+  - How to weight, scale and average inputs with the resistor values
+  - How a DC input shifts the level of an AC signal
+  - Why every extra input cuts the bandwidth through the noise gain
+  - Where summers are used, from audio mixers to simple DACs
+interview:
+  - q: 'What is a summing amplifier?'
+    a: 'An inverting amplifier with several input resistors joined at the − input. The output is Vout = −Rf × (V1/R1 + V2/R2 + …), the weighted, inverted sum of the inputs.'
+  - q: 'Why do the inputs of a summing amplifier not interfere with each other?'
+    a: 'The − input is a virtual ground held at 0 V. Each input current depends only on its own voltage and resistor, Vn/Rn, so one source cannot push current back into another.'
+  - q: 'How do you make a summing amplifier average its inputs?'
+    a: 'Use equal input resistors R and make Rf = R/n for n inputs. With three 30 kΩ inputs and a 10 kΩ feedback resistor, the output is minus the average of the three.'
+  - q: 'What is the noise gain of a summing amplifier?'
+    a: 'NG = 1 + Rf/(R1 ‖ R2 ‖ …). It grows with every input you add, and the bandwidth is about GBW divided by NG.'
+  - q: 'How do you get a non inverted sum?'
+    a: 'Add an inverting stage of gain −1 after the summer, or build a non inverting summer where the inputs go through resistors to the + input. The second needs careful resistor ratios because the inputs then load each other.'
+faq:
+  - q: 'What is the formula of a summing amplifier?'
+    a: 'Vout = −Rf × (V1/R1 + V2/R2 + V3/R3). With all resistors equal it becomes Vout = −(V1 + V2 + V3).'
+  - q: 'Can a summing amplifier add AC and DC signals?'
+    a: 'Yes. A DC input simply shifts the output level. With 10 kΩ everywhere, a 1 V peak sine plus 2 V DC gives an output that swings from −1 V to −3 V.'
+  - q: 'Why is the output of a summing amplifier negative?'
+    a: 'It is built on the inverting amplifier, so the output is minus the weighted sum. If you need a positive sum, follow it with a unity gain inverting stage.'
+  - q: 'How many inputs can a summing amplifier have?'
+    a: 'There is no fixed limit, but each input raises the noise gain and lowers the bandwidth. The output swing must also hold the largest possible sum of all inputs.'
+references:
+  - text: 'Analog Devices, MT-214 Inverting Summing Amplifier'
+    url: 'https://www.analog.com/media/en/training-seminars/tutorials/mt-214.pdf'
+  - text: 'Texas Instruments, Inverting Summer Circuit, Analog Engineer’s Circuit (SBOA272)'
+    url: 'https://ti.com/document-viewer/lit/html/SBOA272'
+  - text: 'HyperPhysics, Georgia State University, Summing Amplifier'
+    url: 'https://hyperphysics.gsu.edu/hbase/Electronic/opampvar5.html'
+  - text: 'Texas Instruments, TL07xx JFET input operational amplifiers'
+    url: 'https://www.ti.com/product/TL071'
+prev:
+  name: 'Voltage follower'
+  href: '/analog/voltage-follower/'
+next:
+  name: 'Differential amplifier'
+  href: '/analog/differential-amplifier/'
+---
+
+import OpAmpSim from '../../../../components/sims/OpAmpSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is a summing amplifier?
+
+A summing amplifier is an op amp circuit that adds voltages. You take an [inverting amplifier](/analog/inverting-amplifier/) and give it more than one input resistor. Every input resistor connects to the same point, the inverting (−) input. One feedback resistor, Rf, runs from the output back to that point.
+
+The output is the sum of the inputs, each scaled by its own resistor, and then inverted:
+
+**Vout = −Rf × (V1/R1 + V2/R2 + V3/R3 + …)**
+
+Make all the resistors the same and the formula shrinks to Vout = −(V1 + V2 + V3). That is why the circuit is also called an op amp adder. You meet it in audio mixers, in level shifters that add a DC offset to a signal, and inside simple digital to analog converters.
+
+## How the summing amplifier works
+
+The key is the virtual ground. The + input is tied to ground, and negative feedback makes the op amp hold its − input at the same 0 V. So each input resistor has its source voltage on one end and 0 V on the other.
+
+<figure>
+  <img src="/images/figures/summing-amplifier-circuit.webp" alt="Inverting summing amplifier with three inputs V1, V2 and V3 through R1, R2 and R3 to the − input, which sits at 0 V as a virtual ground. Currents I1, I2 and I3 add and flow on through Rf as If = I1 + I2 + I3. The + input is grounded. Vout = −Rf × (V1/R1 + V2/R2 + V3/R3)." width="1200" height="742" loading="lazy" />
+  <figcaption>Figure 1. Three input currents meet at the virtual ground and leave through Rf together.</figcaption>
+</figure>
+
+### Step by step
+
+Use [Ohm's law](/basics/ohms-law/) on each input. The current in R1 is I1 = V1/R1, in R2 it is I2 = V2/R2, and so on. None of that current enters the op amp input. By Kirchhoff's current law it all flows on through Rf:
+
+If = I1 + I2 + I3
+
+The current through Rf flows from the − input towards the output. The − input is at 0 V, so the output must sit below it by If × Rf:
+
+Vout = −Rf × (I1 + I2 + I3) = −Rf × (V1/R1 + V2/R2 + V3/R3)
+
+Analog Devices' [MT-214 tutorial](https://www.analog.com/media/en/training-seminars/tutorials/mt-214.pdf) derives it the same way, as Rf times the sum of the input currents.
+
+### Why the inputs do not fight each other
+
+If you join two signal sources with plain resistors, each source pushes current into the other. In a summer that cannot happen. The joining point is held at 0 V, so the current in R1 depends only on V1 and R1. Change V2 and I1 stays the same. This isolation is what makes the op amp summer so much better than a passive resistor mixer.
+
+## Weighted, scaled and averaging summers
+
+By choosing the resistors you get three variations.
+
+**Weighted sum.** Give each input its own resistor and each one gets its own gain, −Rf/Rn. A smaller input resistor means more weight. A microphone channel through 10 kΩ and a music channel through 47 kΩ, both into Rf = 47 kΩ, get gains of −4.7 and −1.
+
+**Scaled sum.** Keep all input resistors equal at R and choose Rf to set one gain for everything: Vout = −(Rf/R) × (V1 + V2 + …).
+
+**Average.** For n equal inputs, set Rf = R/n. Three 30 kΩ inputs and a 10 kΩ feedback resistor give Vout = −(V1 + V2 + V3)/3.
+
+### Adding a DC level to an AC signal
+
+A DC input simply moves the output up or down. That is a common trick for shifting a signal into the range of an ADC, or for setting the operating point of an LED driver.
+
+<figure>
+  <img src="/images/figures/summing-amplifier-waveforms.webp" alt="Simulated TL071 summing amplifier with all resistors 10 kΩ. V1 is a 1 V peak sine at 1 kHz and V2 is 2 V DC. The output is −(V1 + V2): an inverted sine centred on −2 V, swinging from −1 V to −3 V." width="1440" height="792" loading="lazy" />
+  <figcaption>Figure 2. A 1 V peak sine plus 2 V DC. The output is the inverted sine, moved down to sit around −2 V.</figcaption>
+</figure>
+
+## Summing amplifier formulas
+
+| Quantity | Formula | Two 10 kΩ inputs, Rf = 10 kΩ |
+| --- | --- | --- |
+| Output | −Rf × (V1/R1 + V2/R2) | −(V1 + V2) |
+| Gain from input n | −Rf / Rn | −1 |
+| Input resistance at input n | Rn | 10 kΩ |
+| Averaging feedback resistor | Rf = R / n | 5 kΩ for an average |
+| Noise gain | 1 + Rf / (R1 ‖ R2) | 3 |
+| Bandwidth | GBW / noise gain | 1 MHz on a 3 MHz TL071 |
+| Largest sum before clipping | ±Vsat | ±13.5 V on a TL071 at ±15 V |
+
+## Noise gain and bandwidth
+
+The bandwidth of an op amp stage depends on its noise gain, not on the signal gain from one input. For a summer, the noise gain is 1 + Rf divided by all the input resistors in parallel. Every input you add lowers that parallel resistance and raises the noise gain.
+
+<figure>
+  <img src="/images/figures/summing-amplifier-bandwidth.webp" alt="Simulated gain from one input of a TL071 summer where every resistor is 10 kΩ. With one input the noise gain is 2 and the −3 dB bandwidth is 1.5 MHz. With two inputs the noise gain is 3 and the bandwidth is 1 MHz. With four inputs the noise gain is 5 and the bandwidth is 600 kHz." width="1440" height="792" loading="lazy" />
+  <figcaption>Figure 3. Same gain of −1 from each input, but more inputs mean a higher noise gain and less bandwidth.</figcaption>
+</figure>
+
+In Figure 3 each input has a gain of −1 in every case. Yet the bandwidth drops from 1.5 MHz with one input to 600 kHz with four, because the noise gain climbs from 2 to 5. On an eight channel audio mixer built on a slow op amp, this is worth checking.
+
+<Callout type="warning">
+The output must hold the worst case sum of every input, not just the typical one. Three inputs that can each reach 5 V add up to 15 V. On ±15 V supplies a TL071 tops out near ±13.5 V, so that sum clips. Scale the gains down, or limit the inputs.
+</Callout>
+
+## Summing amplifier simulator
+
+The lab opens on a TL071 summer with R1, R2 and Rf all 10 kΩ. V1 is a 1 V peak sine and V2 is 2 V DC, so the output swings from −1 V to −3 V. Move the V2 slider and watch the whole output shift. Raise R2 to 47 kΩ and the DC part shrinks. Then open the Frequency response tab and lower R2 to 1 kΩ to see the noise gain eat the bandwidth.
+
+<OpAmpSim cfg="sum" amp="tl071" R1={10000} R2={10000} Rf={10000} vin={1} v2={2} f={1000} />
+
+## Worked example
+
+You mix a 0.5 V peak, 1 kHz signal with a 1 V DC level using a TL071 on ±15 V. The signal goes through R1 = 10 kΩ, the DC through R2 = 22 kΩ, and Rf = 47 kΩ. Find the output range and the bandwidth.
+
+<WorkedExample
+  given={[['Op amp', 'TL071 at ±15 V'], ['GBW', '3 MHz'], ['V1 (signal)', '0.5 V peak, 1 kHz'], ['V2 (DC)', '1 V'], ['R1', '10 kΩ'], ['R2', '22 kΩ'], ['Rf', '47 kΩ']]}
+  find={['Gain from each input', 'Output DC level and swing', 'Noise gain and bandwidth']}
+  steps={[
+    { t: 'Gain from V1', math: ['A_1 = -R_f / R_1', 'A_1 = -47 / 10 = -4.7'] },
+    { t: 'Gain from V2', math: ['A_2 = -R_f / R_2', 'A_2 = -47 / 22 = -2.136'] },
+    { t: 'DC level of the output', math: ['V_{DC} = -2.136 \\times 1', 'V_{DC} = -2.136\\,\\text{V}'] },
+    { t: 'Output range', d: 'The 0.5 V sine adds 4.7 × 0.5 = 2.35 V either side.', math: ['V_{max} = -2.136 + 2.35 = 0.2136\\,\\text{V}', 'V_{min} = -2.136 - 2.35 = -4.486\\,\\text{V}'] },
+    { t: 'Noise gain', math: ['NG = 1 + 4.7 + 2.136', 'NG = 7.836'] },
+    { t: 'Bandwidth', math: ['f_c = 3\\,\\text{MHz} / 7.836', 'f_c = 382.8\\,\\text{kHz}'] },
+  ]}
+  answer={[['Gain from V1', '−4.7'], ['Gain from V2', '−2.136'], ['Output', '0.2136 V to −4.486 V'], ['Bandwidth', '382.8 kHz']]}
+  note="Set the lab to these values: it shows a DC level of −2.136 V and an output from 0.2136 V to −4.486 V."
+/>
+
+The output stays well inside the ±13.5 V swing, and the 382.8 kHz bandwidth is far above 1 kHz. Notice that the bandwidth is set by the noise gain of 7.836, not by the signal gain of 4.7. TI's [inverting summer circuit note](https://ti.com/document-viewer/lit/html/SBOA272) runs the same kind of check on its two input design. You can also try other values in the [summing amplifier calculator](https://zentacalculator.com/electronics/summing-amplifier/) at ZentaCalculator.
+
+## Quick check
+
+<QuickCheck q="A summer has R1 = R2 = R3 = 30 kΩ and Rf = 10 kΩ. The inputs are 3 V, 1.5 V and 1.5 V. What is the output?" options={['−6 V', '−2 V', '+2 V', '−0.67 V']} answer={1} explain="Each input has a gain of −10/30 = −1/3, so the output is −(3 + 1.5 + 1.5)/3 = −2 V. With Rf = R/n the stage averages its inputs." />
+
+## Applications of the summing amplifier
+
+- **Audio mixer:** each channel gets its own input resistor, often a potentiometer, so you set its level in the mix.
+- **Level shifter:** add a DC input to move a bipolar signal into an ADC's input range.
+- **Binary weighted DAC:** inputs through R, 2R, 4R and 8R give each bit half the weight of the one before. With 5 V logic, R = 10 kΩ and Rf = 5 kΩ, code 1111 gives −4.688 V and one step is 0.3125 V.
+- **Offset and trim:** add a small adjustable voltage to cancel an offset in a sensor signal.
+- **Analog computing and control:** summing junctions add a set point and a feedback signal in PID loops.
+
+HyperPhysics at Georgia State lists the [same uses](https://hyperphysics.gsu.edu/hbase/Electronic/opampvar5.html): audio mixing, binary to voltage conversion and adding a DC offset.
+
+## Testing a summing amplifier on the bench
+
+Test one input at a time. Ground every input except one, feed it a 1 kHz sine and measure the output. The ratio should match −Rf/Rn. Repeat for each input. This catches a wrong resistor value quickly.
+
+Then apply all inputs together and check that the output is the sum you expect. Watch the − input with the scope. It should stay at 0 V with only a few millivolts of signal. If it carries a large copy of the signal, the op amp has run out of gain or has hit its output limit. Check the output for clipping first.
+
+## Design steps
+
+<Steps items={[
+  { t: 'Set the weights', d: 'Choose Rf/Rn for the gain you want from each input.' },
+  { t: 'Pick practical values', d: 'Keep all resistors between 1 kΩ and 100 kΩ.' },
+  { t: 'Check the worst case sum', d: 'The largest possible total must stay inside the output swing.' },
+  { t: 'Work out the noise gain', d: 'Add 1 to Rf divided by all input resistors in parallel.' },
+  { t: 'Check bandwidth', d: 'GBW divided by the noise gain must be well above your highest frequency.' },
+  { t: 'Check source loading', d: 'Each source sees only its own input resistor, so make sure it can drive it.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Forgetting the minus sign.', fix: 'The basic summer inverts. Add a gain of −1 stage after it if you need a positive sum.' },
+  { m: 'Using the signal gain to find the bandwidth.', fix: 'Use the noise gain 1 + Rf/(R1 ‖ R2 ‖ …), which grows with every input.' },
+  { m: 'Sizing for typical inputs only.', fix: 'Check that the largest possible sum fits inside the output swing.' },
+  { m: 'Joining sources with resistors and no op amp.', fix: 'A passive mixer lets the sources load each other. The virtual ground of the summer keeps them apart.' },
+  { m: 'Leaving an unused input floating.', fix: 'Ground an unused input resistor, or remove it, so it does not pick up noise.' },
+]} />
