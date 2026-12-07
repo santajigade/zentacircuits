@@ -150,12 +150,28 @@ const log = [];
   [[m.VUT, `VUT ${fmt(m.VUT, 'V')}`, 1], [m.VLT, `VLT ${fmt(m.VLT, 'V')}`, -1]].forEach(([v, txt, sd]) => { g += `<path d="M${X(v)} ${y0}V${y0 + h}" stroke="#34D399" stroke-width="1.4" stroke-dasharray="7 5"/><text x="${X(v) + 8 * sd}" y="${Y(0) + (sd > 0 ? -40 : 52)}" text-anchor="${sd > 0 ? 'start' : 'end'}" ${M} font-size="12" fill="#34D399">${txt}</text>`; });
   g += `<path d="M${X(m.VLT)} ${Y(0) - 70}H${X(m.VUT)}" stroke="#34D399" stroke-width="1.4"/>` + ah(X(m.VLT), Y(0) - 70, Math.PI).replace('#FDE68A', '#34D399') + ah(X(m.VUT), Y(0) - 70, 0).replace('#FDE68A', '#34D399');
   g += `<text x="${X(0)}" y="${Y(0) - 78}" text-anchor="middle" ${M} font-size="12" fill="#34D399">ΔV ${fmt(m.dV, 'V')}</text>`;
-  g += `<text x="${X(-2.9)}" y="${Y(lo) + 22}" ${F} font-size="12" fill="#E2E8F0">Vin rising: Vout stays at +Vsat until VUT</text>`;
-  g += `<text x="${X(2.9)}" y="${Y(hi) - 12}" text-anchor="end" ${F} font-size="12" fill="#E2E8F0">Vin falling: Vout stays at −Vsat until VLT</text>`;
+  g += `<text x="${X(-2.9)}" y="${Y(lo) + 22}" ${F} font-size="12" fill="#E2E8F0">Vin rising: Vout stays</text><text x="${X(-2.9)}" y="${Y(lo) + 38}" ${F} font-size="12" fill="#E2E8F0">at +Vsat until VUT</text>`;
+  g += `<text x="${X(2.9)}" y="${Y(hi) - 28}" text-anchor="end" ${F} font-size="12" fill="#E2E8F0">Vin falling: Vout stays</text><text x="${X(2.9)}" y="${Y(hi) - 12}" text-anchor="end" ${F} font-size="12" fill="#E2E8F0">at −Vsat until VLT</text>`;
   g += `<text x="${X(2.9)}" y="${Y(lo) + 22}" text-anchor="end" ${F} font-size="12" fill="#FBBF24">wide amber: simulated path, 100 Hz sine</text>`;
   g += `<text x="${(L + R) / 2 - 40}" y="${H - 16}" text-anchor="middle" ${M} font-size="11" fill="#94A3B8">Input voltage Vin</text>${brand(W, H, { dark: true })}</svg>`;
   log.push(`schmitt loop: VUT ${m.VUT}, VLT ${m.VLT}, dV ${m.dV}`);
   save('schmitt-trigger-hysteresis-loop.svg', g);
+}
+// Figure: non-inverting Schmitt trigger, Vin through R1 to +, R2 from the output to +, Vref on the − input.
+{
+  let b = '';
+  const ax = 300, ay = 170, p = { ...DEFAULTS.sch, inv: false }, m = model(p);
+  b += amp(ax, ay, '+') + term(60, ay - 25) + wire(`M64 ${ay - 25}H120`) + resH(150, ay - 25) + wire(`M180 ${ay - 25}H${ax}`) + dot(250, ay - 25);
+  b += t(46, ay - 20, 'Vin', { a: 'end', w: 600, c: AMBER }) + t(150, ay - 45, 'R1 10 kΩ', { a: 'middle', w: 600 });
+  b += wire(`M${ax + 150} ${ay}V${ay - 110}H${ax + 80}`) + resH(ax + 50, ay - 110) + wire(`M${ax + 20} ${ay - 110}H250V${ay - 25}`);
+  b += t(ax + 50, ay - 132, 'R2 100 kΩ (positive feedback)', { a: 'middle', w: 600 });
+  b += wire(`M${ax} ${ay + 25}H220V${ay + 55}`) + bat(220, ay + 62) + wire(`M220 ${ay + 67}V${ay + 82}`) + gnd(220, ay + 82);
+  b += t(196, ay + 66, 'Vref 0 V', { a: 'end', sz: 13, c: VIOLET });
+  b += wire(`M${ax + 100} ${ay}H${ax + 190}`) + dot(ax + 150, ay) + term(ax + 194, ay) + t(ax + 194, ay - 16, 'Vout', { a: 'middle', w: 600, c: BLUE });
+  b += t(330, ay + 140, `VUT, VLT = Vref·(1 + R1/R2) ± Vsat·R1/R2 = ±${fmt(m.VUT, 'V')}`, { a: 'middle', w: 700, c: RED, sz: 15 });
+  b += t(330, ay + 163, `TL071 at ±15 V: Vsat = ${fmt(m.vsat, 'V')}, ΔV = ${fmt(m.dV, 'V')}. Vin above VUT sends Vout to +Vsat`, { a: 'middle', sz: 13, c: GREY });
+  log.push(`schmitt non-inverting: VUT ${m.VUT}, VLT ${m.VLT}, dV ${m.dV}`);
+  save('schmitt-trigger-non-inverting.svg', svg(660, ay + 180, b));
 }
 
 // ================= Op amp integrator =================

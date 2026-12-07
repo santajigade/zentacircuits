@@ -1,0 +1,250 @@
+---
+title: 'Schmitt Trigger: Hysteresis, Threshold Formulas and Op Amp Circuit'
+seoTitle: 'Schmitt Trigger: Op Amp Circuit, Hysteresis and 74HC14 Thresholds'
+description: 'How a Schmitt trigger uses hysteresis to stop chatter: op amp threshold formulas with Vref, a design example, 74HC14 inputs and a live simulator.'
+focusKeyword: 'schmitt trigger'
+category: analog
+subcategory: op-amp-circuits
+author: santaji-gadepatil
+pubDate: '2026-12-07T00:00:00+05:30'
+readMinutes: 12
+simulator: schmitt-trigger-simulator
+shortAnswer: 'A Schmitt trigger is a comparator with positive feedback, so it has two switching levels instead of one: an upper threshold for a rising input and a lower threshold for a falling input. The gap between them, called hysteresis, stops noise near the threshold from making the output flip back and forth. In the inverting op amp version, VUT and VLT = Vref × R2/(R1 + R2) ± Vsat × R1/(R1 + R2).'
+featured:
+  kicker: 'Analog Electronics'
+  line1: 'Schmitt Trigger'
+  line2: 'Two thresholds, no chatter'
+  art: schmitt
+image:
+  alt: 'Schmitt trigger featured image with an op amp, positive feedback resistors and a hysteresis loop'
+prerequisites:
+  - name: 'Op amp'
+    href: '/analog/op-amp/'
+  - name: 'Inverting amplifier'
+    href: '/analog/inverting-amplifier/'
+learn:
+  - What hysteresis is and why a Schmitt trigger has two thresholds
+  - The threshold formulas for inverting and non inverting op amp Schmitt triggers, with a reference voltage
+  - How to pick R1, R2 and Vref for the thresholds you want
+  - How 74HC14, 7414 and CD40106 logic chips use Schmitt trigger inputs
+  - When to use a comparator such as the LM393 instead of an op amp
+interview:
+  - q: 'What is a Schmitt trigger?'
+    a: 'A comparator with positive feedback. It switches at an upper threshold when the input rises and at a lower threshold when the input falls, so it has hysteresis.'
+  - q: 'What is hysteresis in a Schmitt trigger?'
+    a: 'The difference between the upper and lower thresholds, ΔV = VUT − VLT. Once the output has switched, the input has to move back by more than ΔV before it switches again.'
+  - q: 'Why does a Schmitt trigger use positive feedback?'
+    a: 'Positive feedback feeds part of the output to the + input. When the output switches, the threshold jumps away from the input, which makes the switching fast and locks the new state.'
+  - q: 'Give the threshold formulas of an inverting Schmitt trigger.'
+    a: 'With R1 from the + input to Vref and R2 from the output to the + input, VUT = (Vref × R2 + Vsat × R1)/(R1 + R2) and VLT = (Vref × R2 − Vsat × R1)/(R1 + R2). The hysteresis is 2 × Vsat × R1/(R1 + R2).'
+  - q: 'How does a Schmitt trigger differ from a comparator?'
+    a: 'A plain comparator has one threshold, so noise around it makes the output chatter. A Schmitt trigger has two thresholds, and noise smaller than the gap cannot switch it back.'
+  - q: 'Name some logic ICs with Schmitt trigger inputs.'
+    a: 'The 74HC14 and 7414 hex inverters, the CD40106 hex inverter, and the 74HC132 and CD4093 quad NAND gates.'
+faq:
+  - q: 'What is the formula for the thresholds of a Schmitt trigger?'
+    a: 'Inverting op amp version: VUT, VLT = Vref × R2/(R1 + R2) ± Vsat × R1/(R1 + R2). Non inverting version: VUT, VLT = Vref × (1 + R1/R2) ± Vsat × R1/R2. Vsat is the output swing, about 1.5 V less than the supply on a TL071.'
+  - q: 'Why is a Schmitt trigger used?'
+    a: 'To turn a slow or noisy signal into a clean digital edge. It is used to debounce switches, square up sine waves, build relaxation oscillators and give on and off control with a dead band.'
+  - q: 'Is the 74HC14 a Schmitt trigger?'
+    a: 'Yes. The 74HC14 holds six inverters with Schmitt trigger inputs. At 4.5 V, Nexperia gives typical thresholds of 2.38 V rising and 1.4 V falling, about 0.98 V of hysteresis.'
+  - q: 'Can I use an op amp as a Schmitt trigger?'
+    a: 'Yes, for slow signals. A comparator such as the LM393 switches faster and is made to run with its inputs far apart, but its open collector output needs a pull up resistor.'
+references:
+  - text: 'Wikipedia, Schmitt trigger'
+    url: 'https://en.wikipedia.org/wiki/Schmitt_trigger'
+  - text: 'Nexperia, 74HC14; 74HCT14 hex inverting Schmitt trigger datasheet'
+    url: 'https://assets.nexperia.com/documents/data-sheet/74HC_HCT14.pdf'
+  - text: 'Texas Instruments, SNx414 and SNx4LS14 hex Schmitt trigger inverters datasheet'
+    url: 'https://www.ti.com/document-viewer/SN7414/datasheet'
+  - text: 'Texas Instruments, CD40106B CMOS hex Schmitt trigger datasheet'
+    url: 'https://www.ti.com/lit/gpn/cd40106b'
+  - text: 'Texas Instruments, Inverting comparator with hysteresis circuit (SNOA997)'
+    url: 'https://www.ti.com/lit/SNOA997'
+  - text: 'Analog Devices, Analog Dialogue: Curing Comparator Instability with Hysteresis'
+    url: 'https://www.analog.com/en/resources/analog-dialogue/articles/curing-comparator-instability-with-hysteresis.html'
+prev:
+  name: 'Differential amplifier'
+  href: '/analog/differential-amplifier/'
+next:
+  name: 'Comparator circuit'
+  href: '/analog/comparator-circuit/'
+---
+
+import OpAmpWaveSim from '../../../../components/sims/OpAmpWaveSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is a Schmitt trigger?
+
+A Schmitt trigger is a comparator with two switching levels instead of one. When the input rises, the output switches at an upper threshold, VUT. When the input falls, it switches back at a lower threshold, VLT. The gap between them is called hysteresis.
+
+You need it because real signals are noisy. A plain comparator watches one level, so a noisy input that wobbles across that level makes the output flip many times. A Schmitt trigger ignores any wobble smaller than its hysteresis and gives one clean edge.
+
+You can build one with a single [op amp](/analog/op-amp/) and two resistors. You also find it built into logic chips such as the 74HC14. Otto Schmitt invented the circuit in 1934, using vacuum tubes.
+
+## How hysteresis works
+
+### Two thresholds instead of one
+
+Think of a room thermostat. If it switched the heater at exactly 22 °C, the heater would click on and off every few seconds. So it turns on at 21 °C and off at 23 °C. That 2 °C dead band is hysteresis, and a Schmitt trigger does the same thing with volts.
+
+The trick is positive feedback. A resistor feeds part of the output back to the + input. When the output is high, the threshold sits up at VUT. As soon as the output switches low, the threshold jumps down to VLT. The input is now well past the new threshold, so small noise cannot switch it back.
+
+<figure>
+  <img src="/images/figures/schmitt-trigger-noisy-input.webp" alt="Simulated TL071 Schmitt trigger. The input is a 2 V peak, 1 kHz sine with 0.5 V peak noise. Dashed lines mark VUT at 1.227 V and VLT at −1.227 V. The output switches between 13.5 V and −13.5 V with only 2 clean transitions per period." width="1440" height="928" loading="lazy" />
+  <figcaption>Figure 1. A noisy sine into a Schmitt trigger. The 2.455 V hysteresis is wider than the 1 V peak to peak noise, so the output switches only twice per period.</figcaption>
+</figure>
+
+### Why a plain comparator chatters
+
+A comparator has huge gain and no feedback. Near its threshold, a few millivolts of noise decide which way the output goes. Feed the lab's comparator the same noisy sine as Figure 1, with a 0 V reference, and it switches 6 times in one period instead of 2. This rapid flipping is called chatter.
+
+Chatter causes real faults. A counter counts every extra edge. A relay buzzes and wears out. Analog Devices explains in [Curing Comparator Instability with Hysteresis](https://www.analog.com/en/resources/analog-dialogue/articles/curing-comparator-instability-with-hysteresis.html) that the hysteresis should be larger than the noise plus the comparator's offset voltage. The next article in this series covers the comparator itself.
+
+## Inverting Schmitt trigger
+
+In the inverting circuit the input goes to the − input. R2 runs from the output to the + input, and R1 runs from the + input to a reference voltage, Vref. The + input is a simple divider between Vref and the output.
+
+<figure>
+  <img src="/images/figures/schmitt-trigger-circuit.webp" alt="Inverting Schmitt trigger. Vin goes to the − input of a TL071. R1, 10 kΩ, connects the + input to Vref at 0 V, and R2, 100 kΩ, connects the output back to the + input. VUT and VLT = Vref·R2/(R1+R2) ± Vsat·R1/(R1+R2) = ±1.227 V, with Vsat 13.5 V and hysteresis 2.455 V." width="1320" height="812" loading="lazy" />
+  <figcaption>Figure 2. The inverting Schmitt trigger. R1 and R2 form a divider from the output to Vref, and the + input voltage is the threshold.</figcaption>
+</figure>
+
+The output sits at +Vsat or −Vsat. Vsat is the highest voltage the output can reach, about 13.5 V for a TL071 on ±15 V. Apply the divider rule for each output state:
+
+**VUT = Vref × R2/(R1 + R2) + Vsat × R1/(R1 + R2)**
+
+**VLT = Vref × R2/(R1 + R2) − Vsat × R1/(R1 + R2)**
+
+With R1 = 10 kΩ, R2 = 100 kΩ and Vref = 0 V, both thresholds are ±1.227 V. The hysteresis is ΔV = 2 × Vsat × R1/(R1 + R2) = 2.455 V. Vref moves the whole band without changing its width. With Vref = 1 V, the band centre moves to 0.909 V.
+
+<figure>
+  <img src="/images/figures/schmitt-trigger-hysteresis-loop.webp" alt="Hysteresis loop of the inverting Schmitt trigger, output against input. A rising input keeps the output at 13.5 V until VUT at 1.227 V, then it drops to −13.5 V. A falling input keeps it at −13.5 V until VLT at −1.227 V. The loop is 2.455 V wide." width="1440" height="820" loading="lazy" />
+  <figcaption>Figure 3. The hysteresis loop. Follow the arrows: the output takes one path going up and a different path coming down.</figcaption>
+</figure>
+
+The output goes low when the input goes high, so this stage also inverts, like the [inverting amplifier](/analog/inverting-amplifier/). Its input draws almost no current, which is handy for weak sources.
+
+## Non inverting Schmitt trigger
+
+Swap the roles. Vref now goes to the − input, and the input signal reaches the + input through R1. R2 still feeds the output back to the + input. The output now goes high when the input rises past VUT.
+
+<figure>
+  <img src="/images/figures/schmitt-trigger-non-inverting.webp" alt="Non inverting Schmitt trigger. Vin goes through R1, 10 kΩ, to the + input, and R2, 100 kΩ, runs from the output to the + input. The − input sits at Vref, 0 V. VUT and VLT = Vref·(1 + R1/R2) ± Vsat·R1/R2 = ±1.35 V, with Vsat 13.5 V and hysteresis 2.7 V." width="1320" height="752" loading="lazy" />
+  <figcaption>Figure 4. The non inverting Schmitt trigger. The input and the output meet at the + input through R1 and R2.</figcaption>
+</figure>
+
+The + input switches the output when it crosses Vref. Solve the divider for the input voltage at that moment:
+
+**VUT, VLT = Vref × (1 + R1/R2) ± Vsat × R1/R2**
+
+With the same 10 kΩ and 100 kΩ resistors, the thresholds are ±1.35 V and ΔV is 2.7 V. Notice the input current: it flows through R1 into the output, so this version loads the source.
+
+## Schmitt trigger formulas
+
+The values column uses the lab defaults: a TL071 on ±15 V, R1 = 10 kΩ, R2 = 100 kΩ and Vref = 0 V.
+
+| Quantity | Formula | Value |
+| --- | --- | --- |
+| Feedback fraction (inverting) | k = R1/(R1 + R2) | 0.0909 |
+| Upper threshold (inverting) | Vref × R2/(R1 + R2) + Vsat × k | 1.227 V |
+| Lower threshold (inverting) | Vref × R2/(R1 + R2) − Vsat × k | −1.227 V |
+| Hysteresis (inverting) | 2 × Vsat × R1/(R1 + R2) | 2.455 V |
+| Upper threshold (non inverting) | Vref × (1 + R1/R2) + Vsat × R1/R2 | 1.35 V |
+| Lower threshold (non inverting) | Vref × (1 + R1/R2) − Vsat × R1/R2 | −1.35 V |
+| Hysteresis (non inverting) | 2 × Vsat × R1/R2 | 2.7 V |
+
+<Callout type="insight">
+Hysteresis is set by the output swing, not only by the resistors. Vsat changes with the supply and the op amp. An LM741 on ±15 V swings to about 14 V, so the same resistors give ±1.273 V instead of ±1.227 V. Measure Vsat on your board when the thresholds matter.
+</Callout>
+
+## Schmitt trigger logic ICs
+
+You often do not need an op amp at all. Many logic gates come with Schmitt trigger inputs. The 74HC14 is the best known: six inverters, each one a [NOT gate](/digital/not-gate-digital-electronics/) with hysteresis. Here are the typical values at 25 °C from the [Nexperia 74HC14 datasheet](https://assets.nexperia.com/documents/data-sheet/74HC_HCT14.pdf) and the TI datasheets for the 7414 and CD40106B:
+
+| Chip | Supply | Rising threshold VT+ | Falling threshold VT− | Hysteresis |
+| --- | --- | --- | --- | --- |
+| 74HC14 | 4.5 V | 2.38 V | 1.4 V | 0.98 V |
+| 74HC14 | 6 V | 3.14 V | 1.89 V | 1.25 V |
+| 74HCT14 | 4.5 V | 1.41 V | 0.85 V | 0.56 V |
+| 7414 (TTL) | 5 V | 1.7 V | 0.9 V | 0.8 V |
+| CD40106B | 5 V | 2.9 V | 1.9 V | 0.9 V |
+
+The CD40106B runs from 3 V to 18 V, and its hysteresis grows to 2.3 V at 10 V and 3.5 V at 15 V. Other Schmitt input parts include the 74HC132 and CD4093 NAND gates. For a full list of part numbers, see the [logic gate IC numbers](/tools/logic-gate-ic-numbers/) page.
+
+Read the min and max columns too. The 74HC14 at 4.5 V can have as little as 0.4 V of hysteresis, and the CD40106B at 5 V as little as 0.3 V. Design for that worst case, not the typical value.
+
+## Schmitt trigger simulator
+
+The lab opens on an inverting TL071 Schmitt trigger with R1 = 10 kΩ and R2 = 100 kΩ. The input is a 2 V sine with 0.5 V of noise, and the output gives 2 clean transitions per period. Now set R2 to 1 MΩ and the noise to 1 V: the hysteresis shrinks to 0.267 V and the output chatters. Then set R2 to 22 kΩ: the thresholds jump to ±4.219 V, the 2 V input never reaches them, and the output stops switching. Open the Transfer curve tab to see the loop.
+
+<OpAmpWaveSim mode="sch" />
+
+## Worked example: a pump control with a dead band
+
+A tank level sensor gives 0 V to 5 V. You want a TL071 on ±15 V to switch its output low (pump off) when the level signal rises past 3 V, and high (pump on) when it falls below 2 V. That is an inverting Schmitt trigger. Find R1, R2 and Vref, using R1 = 10 kΩ.
+
+<WorkedExample
+  given={[['Upper threshold VUT', '3 V'], ['Lower threshold VLT', '2 V'], ['Output swing Vsat', '13.5 V'], ['R1 (+ input to Vref)', '10 kΩ']]}
+  find={['R2', 'Vref', 'The actual thresholds with a standard R2']}
+  steps={[
+    { t: 'Centre and width', math: ['V_c = (3 + 2)/2 = 2.5\\,\\text{V}', '\\Delta V = 3 - 2 = 1\\,\\text{V}'] },
+    { t: 'Feedback fraction', d: 'The hysteresis is 2 × Vsat × k.', math: ['k = 1/(2 \\times 13.5)', 'k = 0.03704'] },
+    { t: 'Resistor ratio', d: 'Use k = R1/(R1 + R2), then pick the nearest E24 value.', math: ['R_2/R_1 = 1/k - 1 = 26', 'R_2 = 260\\,\\text{k}\\Omega', 'R_2 = 270\\,\\text{k}\\Omega \\text{ (E24)}'] },
+    { t: 'Reference voltage', d: 'The band centre is Vref × R2/(R1 + R2).', math: ['V_{ref} = 2.5 \\times 280/270', 'V_{ref} = 2.593\\,\\text{V}'] },
+    { t: 'Check the thresholds', math: ['k = 10/280 = 0.03571', 'V_{sat} \\times k = 0.4821\\,\\text{V}', 'V_{UT} = 2.982\\,\\text{V}', 'V_{LT} = 2.018\\,\\text{V}'] },
+    { t: 'Simulate it', d: 'The lab engine switches at the same levels.', math: ['V_{UT,sim} = 2.982\\,\\text{V}', 'V_{LT,sim} = 2.018\\,\\text{V}'] },
+  ]}
+  answer={[['R1', '10 kΩ'], ['R2', '270 kΩ'], ['Vref', '2.593 V'], ['Thresholds', '2.982 V and 2.018 V'], ['Hysteresis', '0.964 V']]}
+  note="Rounding R2 up to 270 kΩ narrows the band slightly, from 1 V to 0.964 V, while the centre stays at 2.5 V."
+/>
+
+You can make the 2.593 V reference from the +15 V rail with a divider, and the [ZentaCalculator voltage divider calculator](https://zentacalculator.com/electronics/voltage-divider/) picks the resistors. The divider's own resistance adds to R1, so keep it under about 1 % of R1 or take it off R1. To check other values quickly, try the [Schmitt trigger calculator](https://zentacalculator.com/electronics/schmitt-trigger/). Texas Instruments works through the same kind of design with a pull up output in its [inverting comparator with hysteresis circuit note](https://www.ti.com/lit/SNOA997).
+
+## Quick check
+
+<QuickCheck q="An inverting Schmitt trigger has R1 = 10 kΩ to a 0 V reference, R2 = 47 kΩ from the output, and Vsat = 13.5 V. What is the hysteresis?" options={['4.737 V', '2.368 V', '5.745 V', '2.872 V']} answer={0} explain="ΔV = 2 × Vsat × R1/(R1 + R2) = 2 × 13.5 × 10/57 = 4.737 V. The thresholds are ±2.368 V. 5.745 V would be the non inverting result, 2 × 13.5 × 10/47." />
+
+## Applications of the Schmitt trigger
+
+- **Switch debouncing:** an RC filter slows the bouncing contact, and a 74HC14 turns the slow ramp into one clean edge.
+- **Squaring a signal:** a sine wave, a slow sensor output or a long noisy cable becomes a sharp square wave.
+- **Relaxation oscillator:** one inverter, one resistor and one capacitor make a square wave oscillator, because the capacitor charges and discharges between the two thresholds.
+- **Thermostat style control:** a heater, fan or charger turns on at one level and off at another.
+- **Industrial switching:** level and temperature switches use a dead band so a pump or valve does not cycle every few seconds when the process sits near the set point.
+
+## Comparator or op amp?
+
+An op amp works fine as a Schmitt trigger for slow signals. But op amps are built for negative feedback. They can be slow to come out of saturation, and some do not like large voltages between their inputs. A comparator is made for this job and switches in about a microsecond.
+
+The common LM393 has an [open collector output](https://www.ti.com/product/LM393). The output transistor can only pull down, so you must add a pull up resistor to the logic supply. That pull up becomes part of the feedback path when the output is high, so include it in your threshold maths.
+
+In plant work you meet the same idea under other names. A level switch or temperature switch datasheet calls the gap the dead band or the switching differential, and a controller setting may call it hysteresis. It is the same two threshold behaviour.
+
+On the bench, check the thresholds with a slow triangle wave on the input. Trigger the scope on the output edge and read the input voltage at that moment, once for the rising edge and once for the falling edge.
+
+## Design steps
+
+<Steps items={[
+  { t: 'Choose the thresholds', d: 'Set VUT and VLT from the signal levels, and make the gap larger than the noise peak to peak.' },
+  { t: 'Pick the polarity', d: 'Use the inverting circuit for a high input resistance, or the non inverting circuit for an output that follows the input.' },
+  { t: 'Measure the output swing', d: 'Find Vsat for your op amp and supply, or the pull up voltage for an open collector comparator.' },
+  { t: 'Set the resistor ratio', d: 'Get R1/(R1 + R2) or R1/R2 from the hysteresis formula, then round to standard values.' },
+  { t: 'Set the reference', d: 'Solve for Vref from the band centre and build it with a stiff divider.' },
+  { t: 'Check on the bench', d: 'Sweep a slow triangle wave and read both switching points on the scope.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Connecting the feedback resistor to the − input.', fix: 'That gives negative feedback and an amplifier. Hysteresis needs positive feedback to the + input.' },
+  { m: 'Making the hysteresis smaller than the noise.', fix: 'The gap must be wider than the noise peak to peak, plus the offset voltage, or the output will still chatter.' },
+  { m: 'Making the hysteresis so wide that the signal never reaches a threshold.', fix: 'Check that the smallest input swing still crosses both VUT and VLT.' },
+  { m: 'Assuming the output swings to the supply rails.', fix: 'Use the real Vsat from the datasheet or a measurement. A TL071 on ±15 V reaches about 13.5 V.' },
+  { m: 'Leaving out the pull up resistor on an LM393.', fix: 'An open collector output cannot drive high. Add a pull up and include it in the threshold calculation.' },
+  { m: 'Using the typical hysteresis of a 74HC14 in a design.', fix: 'Design with the minimum value from the datasheet, which can be much smaller.' },
+]} />
