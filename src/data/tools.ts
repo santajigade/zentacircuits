@@ -41,6 +41,9 @@ export const TOOLS: Tool[] = [
   { slug: 'basic-electronics-interview-questions', name: 'Basic Electronics Interview Questions', short: 'Electronics interview questions', sub: 'For freshers and engineers', group: 'practice', live: '2026-12-06T00:00:00+05:30',
     blurb: '54 questions in six units, from Ohm\'s law to op amps and bench work, each with a checked model answer.',
     icon: 'M4 4h16v12H10l-4 4v-4H4zM9.5 8.5a2.5 2.5 0 1 1 3.3 2.4c-.5.2-.8.6-.8 1.1M12 13.8v.2' },
+  { slug: 'logic-gate-ic-numbers', name: 'Logic Gate IC Numbers', short: 'Logic gate IC numbers', sub: '74xx and 4000 series list', group: 'downloads', live: '2026-12-07T00:00:00+05:30', fmt: 'PDF',
+    blurb: 'The IC number for every gate in the 74xx and 4000 series, 25 checked pin diagrams, truth tables and a free PDF.',
+    icon: 'M7 3h10v18H7zM4 6h3M4 10h3M4 14h3M4 18h3M17 6h3M17 10h3M17 14h3M17 18h3M10 3a2 2 0 0 0 4 0' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live
