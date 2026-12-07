@@ -5,8 +5,8 @@ date,slug,url,focus_keyword,group,in_volume,us_volume,kd,notes,status
 2026-12-05,final-year-projects-for-ece,/tools/final-year-projects-for-ece/,final year projects for ece,practice,1000,20,10,"25 projects, difficulty and domain filters",published
 2026-12-06,resistor-color-code-chart,/tools/resistor-color-code-chart/,resistor color code chart,downloads,2400,4400,49,"PDF. Printable chart; link zentacalculator resistor colour code calculator",published
 2026-12-06,basic-electronics-interview-questions,/tools/basic-electronics-interview-questions/,basic electronics interview questions,practice,880,20,30,"40+ questions with answers and diagrams",published
-2026-12-07,logic-gate-ic-numbers,/tools/logic-gate-ic-numbers/,logic gate ic numbers,downloads,880,0,32,"PDF. Gate to IC table with pin diagrams of the gate ICs only; link logic gate articles",planned
-2026-12-07,digital-electronics-viva-questions,/tools/digital-electronics-viva-questions/,digital electronics viva questions,practice,880,20,23,"60+ questions by unit, accordions",planned
+2026-12-07,logic-gate-ic-numbers,/tools/logic-gate-ic-numbers/,logic gate ic numbers,downloads,880,0,32,"PDF. Gate to IC table with pin diagrams of the gate ICs only; link logic gate articles",published
+2026-12-07,digital-electronics-viva-questions,/tools/digital-electronics-viva-questions/,digital electronics viva questions,practice,880,20,23,"60+ questions by unit, accordions",published
 2026-12-08,internship-report-format,/tools/internship-report-format/,internship report format,downloads,1600,20,28,"DOCX. Editable DOCX plus section by section guide",planned
 2026-12-08,embedded-systems-interview-questions,/tools/embedded-systems-interview-questions/,embedded systems interview questions,practice,590,140,31,"40+ questions with code snippets",planned
 2026-12-09,electronic-components-list,/tools/electronic-components-list/,electronic components list,downloads,1000,140,30,"PDF. Components with symbol, function, common values and uses; different from the symbols chart",planned

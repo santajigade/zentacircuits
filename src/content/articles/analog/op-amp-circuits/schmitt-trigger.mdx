@@ -103,7 +103,7 @@ The trick is positive feedback. A resistor feeds part of the output back to the 
 
 A comparator has huge gain and no feedback. Near its threshold, a few millivolts of noise decide which way the output goes. Feed the lab's comparator the same noisy sine as Figure 1, with a 0 V reference, and it switches 6 times in one period instead of 2. This rapid flipping is called chatter.
 
-Chatter causes real faults. A counter counts every extra edge. A relay buzzes and wears out. Analog Devices explains in [Curing Comparator Instability with Hysteresis](https://www.analog.com/en/resources/analog-dialogue/articles/curing-comparator-instability-with-hysteresis.html) that the hysteresis should be larger than the noise plus the comparator's offset voltage. The next article in this series covers the comparator itself.
+Chatter causes real faults. A counter counts every extra edge. A relay buzzes and wears out. Analog Devices explains in [Curing Comparator Instability with Hysteresis](https://www.analog.com/en/resources/analog-dialogue/articles/curing-comparator-instability-with-hysteresis.html) that the hysteresis should be larger than the noise plus the comparator's offset voltage. For the plain version and its uses, read the [comparator circuit](/analog/comparator-circuit/) guide.
 
 ## Inverting Schmitt trigger
 
