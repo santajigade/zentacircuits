@@ -1,0 +1,256 @@
+---
+title: 'Op Amp Integrator: Formula, Waveforms and Practical Design'
+seoTitle: 'Op Amp Integrator: Formula, Square to Triangle, Drift and Rf Fix'
+description: 'How an op amp integrator works: the formula, square to triangle and sine to cosine, offset drift, the Rf fix and design steps, with a live simulator.'
+focusKeyword: 'op amp integrator'
+category: analog
+subcategory: op-amp-circuits
+author: santaji-gadepatil
+pubDate: '2026-12-07T00:00:00+05:30'
+readMinutes: 15
+simulator: op-amp-integrator-simulator
+shortAnswer: 'An op amp integrator is an inverting amplifier with a capacitor in place of the feedback resistor. Its output is Vout = −(1/RC)∫Vin dt, so a square wave in gives a triangle out and a sine wave gives a cosine. A real circuit adds a large resistor Rf across the capacitor so tiny DC errors cannot drive the output into saturation.'
+featured:
+  kicker: 'Analog Electronics'
+  line1: 'Op Amp Integrator'
+  line2: 'Square in, triangle out'
+  art: integrator
+image:
+  alt: 'Op amp integrator featured image with an op amp, an input resistor and a feedback capacitor with a resistor across it'
+prerequisites:
+  - name: 'Inverting amplifier'
+    href: '/analog/inverting-amplifier/'
+  - name: 'RC circuit'
+    href: '/basics/rc-circuit/'
+learn:
+  - How the virtual ground turns the input voltage into a capacitor charging current
+  - Why a square wave becomes a triangle and a sine wave becomes a cosine
+  - Why an integrator with no DC path drifts into saturation
+  - How a resistor across the capacitor fixes the drift, and what it costs
+  - How to pick R, C and Rf for a given frequency range
+interview:
+  - q: 'What is the output of an ideal op amp integrator?'
+    a: 'Vout = −(1/RC)∫Vin dt plus the starting output. The output is the running area under the input curve, scaled by 1/RC and inverted.'
+  - q: 'Why does a practical integrator need a resistor across the capacitor?'
+    a: 'At DC the capacitor is an open circuit, so the stage runs at the full open loop gain. Any input offset voltage or bias current is integrated until the output hits a rail. Rf gives a DC path and limits the DC gain to Rf/R.'
+  - q: 'What is the gain and phase of an integrator for a sine wave?'
+    a: 'The gain is 1/(2πfRC), falling 20 dB per decade. The output leads the input by 90°, so a sine in gives a cosine out.'
+  - q: 'What does Rf do to the frequency response?'
+    a: 'It turns the integrator into a first order low pass filter with DC gain Rf/R and a corner at fL = 1/(2π·Rf·C). The circuit integrates properly only well above that corner, about ten times higher.'
+  - q: 'How is an integrator different from a passive RC low pass filter?'
+    a: 'A passive RC integrates only when its output is tiny compared with the input, because the capacitor voltage reduces the charging current. The op amp holds one end of the capacitor at virtual ground, so the current stays Vin/R and the ramp stays straight at any output level.'
+  - q: 'Why is a reset switch used in an integrator?'
+    a: 'A switch across the capacitor discharges it and holds the output near zero. Opening it starts the integration from a known point. Dual slope ADCs and ramp generators use this.'
+faq:
+  - q: 'What is the formula of an op amp integrator?'
+    a: 'Vout = −(1/RC)∫Vin dt. For a constant input the output ramps at Vin/(RC) volts per second. For a sine of frequency f the gain is 1/(2πfRC).'
+  - q: 'Why does a square wave give a triangle wave at the integrator output?'
+    a: 'Each half of the square wave is a constant voltage, and integrating a constant gives a straight ramp. The ramp reverses when the input flips, so the output is a triangle with peak to peak Vp·T/(2RC).'
+  - q: 'What is the difference between an integrator and a differentiator?'
+    a: 'They swap R and C. The integrator has C in the feedback path and its gain falls with frequency. The differentiator has C at the input, its output is −RC·dVin/dt and its gain rises with frequency, so it amplifies noise.'
+  - q: 'How do I choose Rf in an integrator?'
+    a: 'Make fL = 1/(2π·Rf·C) at least ten times below your lowest working frequency. Use the largest Rf the offset error Vos(1 + Rf/R) still allows.'
+references:
+  - text: 'Texas Instruments, Integrator Circuit (Analog Engineer''s Circuit, SBOA275)'
+    url: 'https://ti.com/lit/sboa275'
+  - text: 'Wikipedia, Op amp integrator'
+    url: 'https://en.wikipedia.org/wiki/Op_amp_integrator'
+  - text: 'Analog Devices, ADC Architectures (integrating and dual slope converters)'
+    url: 'https://www.analog.com/en/resources/technical-articles/adc-architectures.html'
+  - text: 'All About Circuits, Op Amp Integrator experiment'
+    url: 'https://www.allaboutcircuits.com/TEXTBOOK/experiments/chpt-6/integrator/'
+  - text: 'Microchip Developer Help, Integrators'
+    url: 'https://developerhelp.microchip.com/xwiki/bin/view/products/amplifiers-linear/operational-amplifier-ics/introduction/integrators/'
+prev:
+  name: 'Comparator circuit'
+  href: '/analog/comparator-circuit/'
+---
+
+import OpAmpWaveSim from '../../../../components/sims/OpAmpWaveSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is an op amp integrator?
+
+An op amp integrator is a circuit whose output keeps adding up its input over time. Put a steady 1 V in and the output does not sit still. It moves in a straight line, at a fixed number of volts every millisecond. Take the input away and the output stops and holds where it is.
+
+To build one, take the [inverting amplifier](/analog/inverting-amplifier/) and swap the feedback resistor for a capacitor. The input goes through a resistor R to the − input. The capacitor C runs from the − input back to the output. A practical circuit also puts a large resistor Rf across C, which gives DC a path around the capacitor.
+
+The output follows this rule:
+
+**Vout = −(1/RC) × ∫Vin dt**
+
+The ∫ sign means "the area under the input curve so far". The minus sign is there because the input goes to the inverting pin.
+
+<figure>
+  <img src="/images/figures/op-amp-integrator-circuit.webp" alt="Op amp integrator circuit. Vin goes through R 10 kΩ to the − input. A 10 nF capacitor and a 1 MΩ resistor Rf in parallel run from the − input to Vout. The + input is grounded. Vout = −(1/RC)∫Vin dt, fL = 15.92 Hz, unity gain at 1.592 kHz." width="1320" height="722" loading="lazy" />
+  <figcaption>Figure 1. The practical op amp integrator. C does the integrating, and Rf across it gives the circuit a path for DC.</figcaption>
+</figure>
+
+## How the integrator works
+
+### Deriving the formula from the virtual ground
+
+Negative feedback makes the op amp hold its − input at the same voltage as its + input, which is ground. That point is called a virtual ground: it sits at 0 V without being wired to ground.
+
+So the voltage across R is just Vin, and the current through it is I = Vin/R. Almost no current enters the op amp pin. All of it flows into the capacitor.
+
+A capacitor's voltage changes at a rate equal to current divided by capacitance, dVc/dt = I/C. One plate sits at 0 V and the other is the output, so Vout = −Vc. Put it together:
+
+**dVout/dt = −Vin / (RC)**
+
+Integrate both sides and you get Vout = −(1/RC)∫Vin dt, plus whatever voltage the output started at. RC is the integrator time constant. With R = 10 kΩ and C = 10 nF it is 100 µs.
+
+The current stays Vin/R however much charge the capacitor already holds, because the op amp takes up the capacitor voltage at its output. So the ramp stays straight.
+
+### Square wave in, triangle wave out
+
+Feed a square wave of ±Vp. During each half period the input is a constant, and the integral of a constant is a straight line. With +1 V in, the output falls at 1 V / 100 µs = 10 kV/s, or 10 V per millisecond. When the input flips to −1 V, it climbs at the same rate.
+
+Over half a period T/2 the output moves by Vp·T/(2RC). At 1 kHz that is 1 V × 1 ms / 200 µs = 5 V peak to peak. The simulated TL071 circuit gives 4.999 V; the 1 MΩ Rf takes the last millivolt.
+
+<figure>
+  <img src="/images/figures/op-amp-integrator-square-triangle.webp" alt="Simulated TL071 integrator with R 10 kΩ, C 10 nF and Rf 1 MΩ. A ±1 V, 1 kHz square wave input gives a triangle wave output of 4.999 V peak to peak, close to Vp·T/(2RC) = 5 V." width="1440" height="908" loading="lazy" />
+  <figcaption>Figure 2. Square in, triangle out. Each flat half of the square wave becomes a straight ramp.</figcaption>
+</figure>
+
+### Sine wave in, cosine wave out
+
+Integrate sin(ωt) and you get −cos(ωt)/ω. With the inverting sign, a sine in gives a cosine out, shifted 90° ahead of the input. The size of the output is set by the gain:
+
+**|Vout/Vin| = 1 / (2πfRC)**
+
+The gain halves each time the frequency doubles, which is −20 dB per decade. It equals 1 at f = 1/(2πRC), 1.592 kHz for our parts. Below that the circuit amplifies, above it the circuit attenuates.
+
+## The DC problem: offset and bias drift
+
+At DC the capacitor is an open circuit, so an ideal integrator has infinite DC gain. A real op amp gives its full open loop gain, about 200,000 for a TL071.
+
+Every op amp has a small input offset voltage, Vos, which acts like a tiny DC input that never goes away. The integrator keeps adding it up. With Vos = 5 mV, R = 10 kΩ and C = 10 nF, the output ramps at Vos/(RC) = 50 V/s. It reaches the 13.5 V rail in Vsat·RC/Vos = 270 ms, even with the input grounded.
+
+Input bias current does the same thing. It flows straight into C and ramps the output at Ib/C. This is why the [TI integrator circuit note](https://ti.com/lit/sboa275) recommends a CMOS op amp, whose bias current is tiny.
+
+<figure>
+  <img src="/images/figures/op-amp-integrator-offset-drift.webp" alt="Simulated TL071 integrator with the input grounded and Vos 5 mV. With no Rf the output ramps at 50 V/s and hits +13.5 V after 271.7 ms. With Rf 10 MΩ it settles toward 5.005 V, and with Rf 1 MΩ it settles at 505 mV." width="1440" height="728" loading="lazy" />
+  <figcaption>Figure 3. The same 5 mV offset with and without Rf. Without Rf the output ends on the rail; with Rf it settles at a small fixed error.</figcaption>
+</figure>
+
+## The Rf fix: the practical integrator
+
+The cure is a resistor Rf across the capacitor. At DC the capacitor drops out and the stage becomes an inverting amplifier with gain Rf/R. With Rf = 1 MΩ and R = 10 kΩ that is 100, or 40 dB.
+
+The offset now causes a fixed error instead of a ramp. The output settles at Vos(1 + Rf/R). For 5 mV that is 5 mV × 101 = 0.505 V. Figure 3 shows the simulated curve settling there.
+
+The cost is that below the corner fL = 1/(2π·Rf·C) the circuit stops integrating and acts as a plain amplifier. For our parts fL = 15.92 Hz. The circuit has become an active low pass filter, the [practical integrator form described on Wikipedia](https://en.wikipedia.org/wiki/Op_amp_integrator).
+
+Keep your signal at least ten times above fL. At 159 Hz the simulated phase is already 95.7°, close to the ideal 90°. At 1 kHz it is 90.9°.
+
+<figure>
+  <img src="/images/figures/op-amp-integrator-bode.webp" alt="Simulated gain and phase of the integrator with R 10 kΩ, C 10 nF, Rf 1 MΩ. The gain is flat at 40 dB below fL = 15.92 Hz, then falls 20 dB per decade and crosses 0 dB at 1.592 kHz. The phase goes from 180° at low frequency to 90° above fL." width="1440" height="908" loading="lazy" />
+  <figcaption>Figure 4. Gain and phase of the practical integrator. It integrates on the −20 dB per decade slope, well above fL.</figcaption>
+</figure>
+
+<Callout type="insight">
+Large Rf means accurate integration down to low frequencies, but a larger DC error from Vos. Small Rf means a small error, but the circuit only integrates at higher frequencies. Pick Rf from your lowest frequency first, then check the error.
+</Callout>
+
+### The reset switch
+
+When integration must start from zero at a known moment, put a switch across C, often an analog switch or a MOSFET. Closed, it empties the capacitor and holds the output near 0 V. Opening it starts the integration. Circuits that use a reset can often leave Rf out, because the switch clears the drift before it builds up.
+
+## Choosing R and C, and op amp limits
+
+Pick RC so that the output stays inside the op amp swing. For a square wave the peak is about Vp·T/(4RC). Use R between 10 kΩ and 1 MΩ, so the input source is not loaded and bias current errors stay small.
+
+Use a polypropylene film or C0G ceramic capacitor. Electrolytics leak and high value ceramics change with voltage, and either one bends the ramp.
+
+Two op amp limits matter. First, the output slope must stay below the slew rate. A 10 kV/s ramp is only 0.01 V/µs, far below the 13 V/µs of a TL071. Second, the gain bandwidth product limits the top end: TI advises a GBW at least ten times your highest frequency.
+
+## Op amp integrator formulas
+
+The lab values use R 10 kΩ, C 10 nF, Rf 1 MΩ, a ±1 V square at 1 kHz and Vos 5 mV.
+
+| Quantity | Formula | Lab value |
+| --- | --- | --- |
+| Output, ideal | −(1/RC)∫Vin dt | RC 100 µs |
+| Ramp slope for a DC input | Vin/(RC) | 10 kV/s |
+| Triangle from a square wave | Vp·T/(2RC) | 5 V (sim 4.999 V) |
+| Sine gain | 1/(2πfRC) | 1.592 (1 kHz) |
+| Unity gain frequency | 1/(2πRC) | 1.592 kHz |
+| DC gain with Rf | Rf/R | 100 (40 dB) |
+| Lower corner | 1/(2π·Rf·C) | 15.92 Hz |
+| DC error from Vos, with Rf | Vos(1 + Rf/R) | 0.505 V |
+| Time to saturate, no Rf | Vsat·RC/Vos | 270 ms |
+
+## Integrator, low pass filter and differentiator
+
+A passive RC [low pass filter](/analog/low-pass-filter/) also integrates, but only well above its corner. There its output is tiny, because the capacitor voltage cuts the charging current as it rises. The op amp keeps one plate at virtual ground, so the current never drops and the output can swing many volts.
+
+Swap R and C and you get a differentiator, Vout = −RC·dVin/dt. Its gain rises with frequency, so it boosts noise, which is why integrators are far more common.
+
+## Op amp integrator simulator
+
+The lab opens on a TL071 integrator: ±1 V square at 1 kHz, R 10 kΩ, C 10 nF and Rf 1 MΩ. You should see a 4.999 V peak to peak triangle. Set Vos to 5 mV and watch the triangle lift by 0.505 V. Then set Rf to none and switch the input to DC step to watch the output run into the rail. The Frequency response tab shows the 15.92 Hz corner and the 1.592 kHz unity gain point.
+
+<OpAmpWaveSim mode="int" />
+
+## Worked example
+
+You want a triangle wave from a ±2 V, 2 kHz square wave. You use a TL071 with R = 10 kΩ, C = 22 nF and Rf = 1 MΩ. The op amp has a worst case Vos of 5 mV. Check the output size, the slew rate, the low frequency limit and the DC error.
+
+<WorkedExample
+  given={[['Square wave amplitude Vp', '2 V'], ['Frequency f', '2 kHz'], ['Period T', '500 µs'], ['Input resistor R', '10 kΩ'], ['Capacitor C', '22 nF'], ['Feedback resistor Rf', '1 MΩ'], ['Offset voltage Vos', '5 mV']]}
+  find={['Triangle peak to peak', 'Ramp slope against the slew rate', 'Lower corner fL', 'DC error from Vos']}
+  steps={[
+    { t: 'Time constant', math: ['RC = 10\\,\\text{k}\\Omega \\times 22\\,\\text{nF}', 'RC = 220\\,\\mu\\text{s}'] },
+    { t: 'Triangle peak to peak', d: 'Times are in microseconds.', math: ['V_{pp} = V_p T / (2RC)', 'V_{pp} = 2 \\times 500 / 440', 'V_{pp} = 2.273\\,\\text{V}'] },
+    { t: 'Ramp slope', d: 'The TL071 slews at 13 V/µs, so there is plenty of margin.', math: ['S = V_p / (RC)', 'S = 9.091\\,\\text{kV/s}', 'S = 0.0091\\,\\text{V}/\\mu\\text{s}'] },
+    { t: 'Lower corner', d: 'The 2 kHz input is about 276 times higher.', math: ['f_L = 1 / (2\\pi R_f C)', 'f_L = 7.234\\,\\text{Hz}'] },
+    { t: 'Unity gain frequency', math: ['f_u = 1 / (2\\pi RC)', 'f_u = 723.4\\,\\text{Hz}'] },
+    { t: 'DC error from Vos', math: ['V_{dc} = V_{os} (1 + R_f / R)', 'V_{dc} = 5\\,\\text{mV} \\times 101', 'V_{dc} = 0.505\\,\\text{V}'] },
+  ]}
+  answer={[['Triangle peak to peak', '2.273 V'], ['Simulated peak to peak', '2.273 V'], ['Triangle peaks', '±1.136 V'], ['Lower corner fL', '7.234 Hz'], ['Unity gain frequency', '723.4 Hz'], ['DC shift from 5 mV Vos', '0.505 V']]}
+  note="The triangle and its 0.505 V shift fit easily inside the ±13.5 V swing, so this design works as it is."
+/>
+
+## Quick check
+
+<QuickCheck q="An ideal integrator has R = 47 kΩ and C = 100 nF. At what frequency is its gain exactly 1?" options={['33.9 Hz', '213 Hz', '3.39 Hz', '0.677 Hz']} answer={0} explain="The unity gain frequency is 1/(2πRC) = 1/(2π × 47 kΩ × 100 nF) = 33.9 Hz. 213 Hz forgets the 2π." />
+
+## Applications of the op amp integrator
+
+- **Triangle and square wave generator:** an integrator followed by a [Schmitt trigger](/analog/schmitt-trigger/), with the Schmitt output fed back to the integrator input. The integrator ramps until it hits a threshold, the Schmitt flips, and the ramp reverses.
+- **PID controllers:** the integral term removes steady state error. Analog controllers use an op amp integrator. In a plant DCS or PLC the same sum runs in software, and "integral windup" is the same saturation problem you saw in Figure 3.
+- **Dual slope ADCs:** the input is integrated for a fixed time, then a reference brings the output back to zero. [Analog Devices explains](https://www.analog.com/en/resources/technical-articles/adc-architectures.html) how this rejects mains hum when the time is a whole number of mains cycles.
+- **Charge amplifiers:** piezo sensors deliver a charge, and the capacitor turns it into a voltage.
+- **Analog computers:** chains of integrators once solved differential equations in real time.
+
+For quick numbers, ZentaCalculator has an [op amp integrator calculator](https://zentacalculator.com/electronics/op-amp-integrator/), and a [Ziegler Nichols PID tuning calculator](https://zentacalculator.com/engineering/ziegler-nichols-pid-tuning/) for the control side.
+
+## Testing an integrator on the bench
+
+Ground the input and watch the output for a minute. If it creeps toward a rail, Rf is missing or too large for your op amp's offset. Then feed a square wave and check the triangle size against Vp·T/(2RC). A curved triangle means the frequency is too close to fL. A triangle that turns into a trapezoid means the output is clipping.
+
+## Design steps
+
+<Steps items={[
+  { t: 'Set the frequency range', d: 'Write down the lowest and highest frequencies you need to integrate.' },
+  { t: 'Choose RC', d: 'Pick RC so the output peak, about Vp·T/(4RC) for a square wave, stays inside the swing.' },
+  { t: 'Pick R, then C', d: 'Choose R from 10 kΩ to 1 MΩ, then compute C. Use film or C0G parts.' },
+  { t: 'Choose Rf', d: 'Make fL = 1/(2π·Rf·C) at least ten times below your lowest frequency.' },
+  { t: 'Check the DC error', d: 'Vos(1 + Rf/R) plus the peak signal must fit inside the output swing.' },
+  { t: 'Check the op amp', d: 'The ramp slope must be below the slew rate, and GBW ten times your highest frequency.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Building the integrator without Rf or a reset switch.', fix: 'Offset and bias current ramp the output into a rail. Add Rf, a reset switch, or an outer feedback loop.' },
+  { m: 'Working too close to the lower corner fL.', fix: 'Keep the signal ten times above 1/(2π·Rf·C), or the ramps curve and the phase is not 90°.' },
+  { m: 'Using an electrolytic or high value ceramic capacitor.', fix: 'Leakage and voltage dependence bend the ramp. Use polypropylene film or C0G.' },
+  { m: 'Forgetting the minus sign.', fix: 'A positive input gives a falling output. Add an inverting stage if you need the other sign.' },
+  { m: 'Choosing RC too small for the input frequency.', fix: 'The output clips into a trapezoid. Check Vp·T/(4RC) against the swing.' },
+]} />

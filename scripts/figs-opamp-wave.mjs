@@ -239,5 +239,22 @@ const log = [];
     ],
   }));
 }
+// Figure: offset drift with the input grounded, Vos 5 mV: no Rf ramps to the rail, Rf holds a small DC error.
+{
+  const base = { ...DEFAULTS.int, wave: 'dc', vp: 0, f: 5, vos: 5e-3 };
+  const run = (Rf) => { const s = simulateInt({ ...base, Rf }), t0 = s.t[s.n0], x = [], y = []; for (let k = 0; k < s.t.length; k += 4) { x.push(s.t[k] - t0); y.push(s.vo[k]); } return { s, x, y, m: s.m }; };
+  const a = run(0), b = run(10e6), c = run(1e6), vs = a.m.vsat, tTb = (vs * base.R * base.C) / base.vos;
+  const yEnd = (r) => r.y[r.y.length - 1];
+  log.push(`integrator drift: no Rf tSat theory ${tTb}, sim ${a.s.tSat}; Rf 10M end ${yEnd(b)} (dc ${b.m.dcTb}); Rf 1M end ${yEnd(c)} (dc ${c.m.dcTb})`);
+  save('op-amp-integrator-offset-drift.svg', panels({
+    title: 'Integrator with the input grounded and Vos = 5 mV: TL071, R 10 kΩ, C 10 nF (simulated)', xr: [-0.04, 0.36], xticks: [0, 0.1, 0.2, 0.3], xfmt: (x) => `${Math.round(x * 1e3)} ms`, xlab: 'Time after the reset switch opens',
+    list: [
+      { h: 260, yr: [-2, 22], yticks: [0, 5, 10, 13.5], yfmt: (v) => `${v} V`, series: [{ x: a.x, y: a.y, c: '#F87171', w: 2.6 }, { x: b.x, y: b.y, c: '#FBBF24', w: 2.4 }, { x: c.x, y: c.y, c: '#22D3EE', w: 2.6 }],
+        refs: [{ y: vs, txt: `+Vsat ${fmt(vs, 'V')}`, c: '#94A3B8', right: true, below: true }],
+        marks: [[a.s.tSat, vs, `no Rf: rail after ${fmt(a.s.tSat, 's')}`, '#F87171', -10, -10, 'end']],
+        legend: [[`no Rf: ramps at Vos/(RC) = 50 V/s, Vsat·RC/Vos = ${fmt(tTb, 's')}`, '#F87171'], [`Rf 10 MΩ: settles at Vos(1 + Rf/R) = ${fmt(b.m.dcTb, 'V')}`, '#FBBF24'], [`Rf 1 MΩ: settles at ${fmt(c.m.dcTb, 'V')}`, '#22D3EE']] },
+    ],
+  }));
+}
 log.forEach((l) => console.log(l));
 console.log('\nFigures (viewBox):'); sizes.forEach((l) => console.log('  ' + l));
