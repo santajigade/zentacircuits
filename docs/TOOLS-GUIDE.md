@@ -28,6 +28,7 @@ with the next free date, and say so in the summary. Never ship a thin or templat
 - `g-try` with `<a class="g-trybtn" data-try href="#...">` loading an example into the tool
 - `g-ops` chips for input syntax, `g-quiz` with a details reveal
 - at least one worked example whose numbers the engine reproduces, and 3 or more internal links to live articles or tools.
+- Inbound link too (added 7 Dec 2026, after electronic-symbols and final-year-projects-for-ece failed Search Console validation with almost no pages linking back to them). Outbound links from the tool page are not enough. The same day a tool goes live, add one natural sentence link to it from an existing live article whose topic genuinely fits (not a forced mention). If no live article fits yet, say so in the day's summary instead of forcing one, and add the link from the next article that does fit.
 
 ## Downloads (group downloads)
 - The page shows the full content as HTML (indexable) inside an element with `data-print`, plus a download button to `/downloads/X.pdf` (or `.docx`).
