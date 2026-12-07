@@ -1,0 +1,105 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import QAList from '../components/tools/QAList.astro';
+import { QUESTIONS, UNITS, V } from '../data/practice/digital-electronics-viva-questions';
+import { FIGS, figSvg, num as n, group } from '../sim/digital-electronics-viva-questions.js';
+// Answers with a `fig` get a logic sketch drawn by the engine; its title doubles as the caption.
+const capOf = (svg: string) => (svg.match(/<title>([^<]*)<\/title>/)?.[1] ?? '').replace(/&amp;/g, '&');
+const items = QUESTIONS.map((q) => {
+  const svg = q.fig && FIGS[q.fig as keyof typeof FIGS] ? figSvg(q.fig) : undefined;
+  return { ...q, svg, cap: svg ? capOf(svg) + '.' : undefined };
+});
+const N = QUESTIONS.length;
+// Worked answers. Every number below comes from the engine.
+const S = V.sub, P = V.subPos, C = V.sync6;
+const g = (s: string) => group(s, 4);
+const faq = [
+  { q: 'What questions are asked in a digital electronics viva?', a: 'Most examiners start with number conversions, 2\'s complement and Gray code. Then they move to universal gates, De Morgan\'s theorems and K maps. After that come adders, multiplexers and decoders, flip flops and the race around problem, and counters. In a lab viva they also ask about the ICs on your bench and what you saw on the output LEDs.' },
+  { q: 'How should I answer a viva question in digital electronics?', a: 'Give a one line definition first. Then write the equation or truth table, and finish with one example or one practical use. If you are asked to draw something, such as a half adder or an SR latch, draw it neatly and label every input and output before you explain it.' },
+  { q: 'Are these questions enough for the end semester practical exam?', a: `They cover the six units of a typical Indian university or diploma syllabus, with ${N} questions in all. Revise the experiments you actually did in your lab too, because many viva questions start from your own circuit and readings.` },
+  { q: 'Are the answers checked?', a: 'Every number in the answers, from conversions and K map results to noise margins and DAC steps, is calculated by code each time the site builds, and the build fails if any value changes. Facts follow standard textbooks and manufacturer data sheets.' },
+];
+---
+<ToolLayout
+  slug="digital-electronics-viva-questions"
+  title="Digital Electronics Viva Questions | ZentaCircuits"
+  description={`${N} digital electronics viva questions with short checked answers, from number systems and K maps to flip flops, counters, TTL, CMOS, ADC and DAC.`}
+  h1="Digital Electronics Viva Questions"
+  lead={`${N} questions examiners really ask, grouped by unit, each with a short model answer you can say out loud. Search them, filter by unit, or open them all for a fast revision.`}
+  updated="2026-12-07"
+  faq={faq}
+>
+  <QAList slot="tool" items={items} units={UNITS} name={`Browse ${N} viva questions`} kicker="Free viva practice" placeholder="Search a word, such as Gray, K map or JK" />
+
+  <p class="g-intro">These answers are written the way you would say them to an examiner in the lab: the definition, the equation or table, and one example with real numbers.</p>
+
+  <h2>How to use the list</h2>
+  <ol class="g-steps">
+    <li><b>Pick a unit</b>, such as Latches and flip flops, or type a word like "Gray" or "K map" into the search box.</li>
+    <li><b>Answer out loud before you open the question.</b> Then compare what you said with the model answer.</li>
+    <li><b>Press Expand all</b> the night before the exam to read a whole unit in one go.</li>
+    <li><b>Copy a link</b> to send one question to a friend. It opens that exact question.</li>
+  </ol>
+
+  <h2>How to prepare for a digital electronics viva</h2>
+  <div class="g-cards">
+    <div class="g-card c-blue"><b class="h">Practise conversions on paper</b><p>Binary, hex, BCD, Gray and 2's complement. Examiners like to hand you a number and watch you work.</p></div>
+    <div class="g-card c-green"><b class="h">Know your truth tables cold</b><p>Every gate, the half and full adder, and the SR, JK, D and T flip flops. Most follow up questions start from one of these.</p></div>
+    <div class="g-card c-amber"><b class="h">Draw while you talk</b><p>A neat half adder or SR latch, with every pin labelled, shows more than a long answer does.</p></div>
+    <div class="g-card c-violet"><b class="h">Know your bench</b><p>Which IC did you use, where are VCC and ground, and what did the LEDs show? Lab vivas start right there.</p></div>
+  </div>
+  <p>If gates still feel shaky, go through our <a href="/digital/logic-gates/">logic gates</a> guide and the page on <a href="/digital/de-morgans-law/">De Morgan's law</a> first, since half the Boolean questions come back to them. For a full lecture course, the <a href="https://nptel.ac.in/courses/108105132">NPTEL Digital Electronic Circuits course</a> from IIT Kharagpur follows the same units as this list.</p>
+
+  <h2>Worked answers: say it like this</h2>
+  <p>These three come up often in university practicals. Each tab shows the working an examiner wants to see, and the same code that checks the list checks every number here.</p>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">2's complement subtraction</button><button type="button" role="tab">K map with don't cares</button><button type="button" role="tab">Mod 6 counter</button></div>
+    <div class="g-panel" role="tabpanel">
+      <p>"Work out 25 − 37 using 8 bit 2's complement." Write both numbers, then add the 2's complement of the second one.</p>
+      <p class="g-math">25 = {g(S.a)}</p>
+      <p class="g-math">37 = {g(S.b)}</p>
+      <p class="g-math">Invert 37: {g(S.inv)}</p>
+      <p class="g-math">Add 1: {g(S.negB)}</p>
+      <p class="g-math">{g(S.a)} + {g(S.negB)}</p>
+      <p class="g-math">= {g(S.result)}</p>
+      <p>There is no carry out and the top bit is 1, so the answer is negative. Take the 2's complement again to read it: {g(S.magnitude)} is 12, so the answer is {n(S.value)}. For 37 − 25 a carry of {P.carry} comes out; drop it and you get {g(P.result)}, which is +{P.value}.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>"Simplify F(A, B, C, D) = Σm(1, 3, 7, 11, 15) + d(0, 2, 5)." Put 1s and Xs on a 4 variable map, then make the largest groups you can.</p>
+      <p class="g-math">Cells 0, 1, 2, 3 → A′B′</p>
+      <p class="g-math">Cells 3, 7, 11, 15 → CD</p>
+      <p class="g-math">F = {V.kDc.sop}</p>
+      <p>Cells 0 and 2 are don't cares used as 1s. Cell 5 is left out because it would not make any group bigger. Grouping the 0s gives the POS form F = {V.kDc.pos}. You can check both in the <a href="/tools/k-map-calculator/#n=4&m=1,3,7,11,15&d=0,2,5">K map calculator</a>, which draws the same groups.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>"Design a synchronous mod 6 counter with JK flip flops." Six states need {C.n} flip flops. States {C.unused.join(' and ')} are not used, so they become don't cares.</p>
+      <p class="g-math">J2 = {C.ins[0].j}, K2 = {C.ins[0].k}</p>
+      <p class="g-math">J1 = {C.ins[1].j}, K1 = {C.ins[1].k}</p>
+      <p class="g-math">J0 = K0 = {C.ins[2].j}</p>
+      <p>Always finish by checking the unused states. Here they go {V.sync6run.join(' → ')}, so the counter starts by itself even if it powers up in a wrong state.</p>
+    </div>
+  </div>
+  <div class="g-try"><span>Open the matching question in the list, with its full answer.</span><a class="g-trybtn" data-try href="#id=signed-forms">2's complement ↑</a><a class="g-trybtn" data-try href="#id=dont-care">Don't cares ↑</a><a class="g-trybtn" data-try href="#id=synchronous-counter-design">Counter design ↑</a><a class="g-trybtn" data-try href="#id=nor-sr-latch">SR latch sketch ↑</a><a class="g-trybtn" data-try href="#u=families">Logic families ↑</a><a class="g-trybtn" data-try href="#q=gray">Everything on Gray code ↑</a></div>
+
+  <h2>Lab ICs to know by number</h2>
+  <div class="g-ops">
+    <div class="g-op"><b>Gates</b><code>7400 NAND</code><code>7402 NOR</code><code>7404 NOT</code></div>
+    <div class="g-op"><b>More gates</b><code>7408 AND</code><code>7432 OR</code><code>7486 XOR</code></div>
+    <div class="g-op"><b>Flip flops</b><code>7474 dual D</code><code>7476 dual JK</code></div>
+    <div class="g-op"><b>MSI</b><code>74138 decoder</code><code>74151 mux</code><code>7490 counter</code></div>
+  </div>
+  <p>Pin 14 is VCC and pin 7 is ground on the 14 pin gate chips. Examiners ask that more often than you would think. The <a href="https://www.ti.com/document-viewer/SN5400/datasheet/specifications">TI SN74LS00 data sheet</a> is worth one careful read. It is where the noise margin, fan out and propagation delay answers in this list come from.</p>
+
+  <h2>Mistakes that cost marks</h2>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h">Binary order on a K map</b><p>Writing 00, 01, 10, 11 on the map. Use Gray order, as the <a href="https://en.wikipedia.org/wiki/Gray_code">Gray code</a> page explains.</p></div>
+    <div class="g-card c-red"><b class="h">Mixing up latch and flip flop</b><p>A latch follows its input while enabled. A flip flop acts only at the clock edge, as <a href="https://www.allaboutcircuits.com/textbook/digital/chpt-10/edge-triggered-latches-flip-flops/">All About Circuits</a> shows step by step.</p></div>
+    <div class="g-card c-red"><b class="h">Forgetting unused states</b><p>A counter design is not finished until you show where states like 110 and 111 go.</p></div>
+  </div>
+  <p>To check a simplification before the exam, type it into the <a href="/tools/boolean-algebra-calculator/">Boolean algebra calculator</a> or the <a href="/tools/truth-table-generator/">truth table generator</a>. If your viva also covers diodes, transistors and op amps, go through the <a href="/tools/basic-electronics-interview-questions/">basic electronics interview questions</a> next.</p>
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>An 8 bit DAC has a 5 V reference. What output does the code 10000000 give, and how big is one step?</p>
+    <details><summary>Show answer</summary><p>10000000 is 128, half of 256, so the output is {n(V.half8)} V. One step is 5 V / 256 = {n(V.lsb8 * 1e3)} mV.</p></details>
+  </div>
+</ToolLayout>

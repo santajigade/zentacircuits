@@ -41,6 +41,9 @@ export const TOOLS: Tool[] = [
   { slug: 'basic-electronics-interview-questions', name: 'Basic Electronics Interview Questions', short: 'Electronics interview questions', sub: 'For freshers and engineers', group: 'practice', live: '2026-12-06T00:00:00+05:30',
     blurb: '54 questions in six units, from Ohm\'s law to op amps and bench work, each with a checked model answer.',
     icon: 'M4 4h16v12H10l-4 4v-4H4zM9.5 8.5a2.5 2.5 0 1 1 3.3 2.4c-.5.2-.8.6-.8 1.1M12 13.8v.2' },
+  { slug: 'digital-electronics-viva-questions', name: 'Digital Electronics Viva Questions', short: 'Digital electronics viva', sub: 'Questions with answers', group: 'practice', live: '2026-12-07T00:00:00+05:30',
+    blurb: '77 viva questions in six units, from number systems and K maps to flip flops, counters and logic families, each with a checked answer.',
+    icon: 'M4 8h5a4 4 0 0 1 0 8H4zM2 10h2M2 14h2M13 12h3M16 6h5M16 18h5M16 6v12' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live
