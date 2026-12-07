@@ -1422,3 +1422,162 @@ import * as LG from '../src/sim/logic-gate-ic-numbers.js';
   console.log(`${bad ? 'FAIL' : 'PASS'}  logic gate IC numbers: ${LG.ICS.length} ICs checked pin by pin against datasheets, ${LG.ROWS.length} table rows, ${wires} wires and ${pairs} wire pairs routed without crossings, truth tables, search and hash, ${n} checks`);
   if (bad) { console.error('Logic gate IC numbers tests failed.'); process.exit(1); }
 }
+// Digital electronics viva questions (src/sim/digital-electronics-viva-questions.js with src/sim/qalist.js):
+// 60 or more questions in six units, none repeated from the basic electronics page, every quoted number
+// recomputed here without the engine, the K map and counter results checked by brute force, the logic
+// sketches well formed, and the page's Try it links opening real questions.
+import * as DV from '../src/sim/digital-electronics-viva-questions.js';
+import { QUESTIONS as DVQ, UNITS as DVU, V as DVV } from '../src/data/practice/digital-electronics-viva-questions.ts';
+{
+  let bad = 0, n = 0;
+  const check = (ok, msg) => { n++; if (!ok) { bad++; console.error('  digital electronics viva questions: ' + msg); } };
+  const DASH_EMOJI = /[–—]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+  const text = (q) => QL.answerText(q);
+  check(DVQ.length >= 60, `60 or more questions (found ${DVQ.length})`);
+  check(new Set(DVQ.map((q) => q.id)).size === DVQ.length, 'question ids are unique');
+  check(DVU.length === 6 && new Set(DVU.map((u) => u.id)).size === 6, 'six units with unique ids');
+  for (const u of DVU) check(DVQ.filter((q) => q.u === u.id).length >= 8, `unit ${u.id} has 8 or more questions`);
+  check(new Set(DVQ.map((q) => QL.norm(q.q))).size === DVQ.length, 'no duplicate questions');
+  // Nothing repeated from the basic electronics interview page: no shared id, no same question text.
+  const beIds = new Set(BEQ.map((q) => q.id)), beQ = new Set(BEQ.map((q) => QL.norm(q.q)));
+  for (const q of DVQ) check(!beIds.has(q.id) && !beQ.has(QL.norm(q.q)), `${q.id}: not repeated from the basic electronics page`);
+  for (const q of DVQ) {
+    const t = q.id, js = JSON.stringify(q);
+    check(/^[a-z0-9]+(-[a-z0-9]+)*$/.test(q.id), `${t}: id is lowercase with hyphens`);
+    check(DVU.some((u) => u.id === q.u), `${t}: has a known unit`);
+    check(typeof q.q === 'string' && q.q.length >= 10 && /[?.]$/.test(q.q), `${t}: question is a full sentence`);
+    check(Array.isArray(q.a) && q.a.length >= 2 && q.a.every((b) => (typeof b === 'string' ? b.trim().length >= 10 : typeof b.m === 'string' && b.m.trim().length >= 3)), `${t}: answer blocks are filled`);
+    const words = text(q).split(/\s+/).filter(Boolean).length;
+    check(words >= 35 && words <= 170, `${t}: answer of real length (${words} words)`);
+    check(!DASH_EMOJI.test(js), `${t}: no en or em dash or emoji`);
+    check(!/undefined|NaN|Infinity|\[object Object\]|null/.test(js), `${t}: no bad values`);
+    check(!/(^|[\s(=])-\d/.test(text(q)), `${t}: negative numbers use the minus sign`);
+    check(!/̅|\\overline/.test(js), `${t}: complements written with a prime, no combining overline`);
+    check(q.fig === undefined || q.fig in DV.FIGS, `${t}: figure exists`);
+    check(q.tags === undefined || q.tags.every((x) => typeof x === 'string' && x.trim()), `${t}: tags filled`);
+  }
+  check(DVQ.filter((q) => q.fig).length >= 4, 'four or more answers carry a logic sketch');
+  const has = (id, s) => { const q = DVQ.find((x) => x.id === id); check(q && text(q).includes(s), `${id}: answer quotes "${s}"`); };
+  const near = (a, b, tol = 1e-9) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
+  // Codes, worked by hand here.
+  check(13.25 === 8 + 4 + 1 + 0.25 && DVV.frac.text === '1101.01', '13.25 in binary'); has('decimal-fraction-binary', '1101.01');
+  check(DVV.hex3af === 3 * 256 + 10 * 16 + 15 && DVV.hex3af === 943 && DVV.bin3af === '11 1010 1111' && parseInt('1110101111', 2) === 943, 'hex 3AF');
+  has('hex-to-decimal', '= 943'); has('hex-to-decimal', '11 1010 1111');
+  check(DVV.b6 === 'B6' && 0b10110110 === 0xb6, 'binary 1011 0110 is B6'); has('why-hex-octal', 'B6');
+  check(DVV.bcd59 === '0101 1001' && DVV.bin59 === '111011' && 32 + 16 + 8 + 2 + 1 === 59, 'BCD and binary of 59'); has('bcd-vs-binary', '0101 1001'); has('bcd-vs-binary', '111011');
+  check(DVV.bcdAdd.rawBin === '1111' && DVV.bcdAdd.corrected === '00010101' && 15 + 6 === 0b10101 && DVV.bcdAdd.bcd === '0001 0101', 'BCD 7 + 8 with the add 6 correction');
+  has('bcd-addition', '0001 0101'); has('bcd-addition', '1111');
+  check(DVV.x3of5 === '1000' && DVV.x3of4 === '0111' && (0b1000 ^ 0b1111) === 0b0111 && DVV.x3of59 === '1000 1100', 'excess-3 and self complementing');
+  for (let d = 0; d <= 9; d++) check((parseInt(DV.excess3(d), 2) ^ 15) === parseInt(DV.excess3(9 - d), 2), `excess-3 of ${d} inverted is excess-3 of ${9 - d}`);
+  has('excess-3-code', '1000'); has('excess-3-code', '0111');
+  const grayHand = ['0000', '0001', '0011', '0010', '0110', '0111', '0101', '0100', '1100', '1101', '1111', '1110', '1010', '1011', '1001', '1000'];
+  check(grayHand.every((gc, i) => DV.toBase(DV.binToGray(i), 2, 4) === gc && DV.grayToBin(parseInt(gc, 2)) === i && DV.grayToBinBits(gc) === DV.toBase(i, 2, 4)), 'Gray code table for 0 to 15 both ways');
+  for (let i = 0; i < 1024; i++) { const a = DV.binToGray(i), b = DV.binToGray(i + 1), x = a ^ b; check(x && !(x & (x - 1)) && DV.grayToBin(a) === i, `Gray step ${i}`); }
+  check(DVV.gray13 === '1011' && DVV.grayBack === '1011' && DVV.grayBackDec === 11, 'Gray 13 and Gray 1110'); has('gray-code', '1101 (binary) → 1011 (Gray)'); has('gray-to-binary', 'binary 1011 = 11');
+  check(DVV.sm6 === '10000110' && DVV.oc6 === '11111001' && DVV.tc6 === '11111010' && ((256 - 6) & 255).toString(2) === '11111010' && (~6 & 255).toString(2) === '11111001', '−6 in three forms');
+  has('signed-forms', '10000110'); has('signed-forms', '11111001'); has('signed-forms', '11111010'); has('signed-forms', '00000000 and 11111111');
+  for (let v = -128; v <= 127; v++) check(DV.fromTwos(DV.twosComp(v, 8)) === v && (v >= 0 || parseInt(DV.twosComp(v, 8), 2) === 256 + v), `2's complement round trip ${v}`);
+  check(DVV.ovf.result === '10010110' && DVV.ovf.value === -106 && DVV.ovf.overflow && 150 - 256 === -106, 'overflow 100 + 50');
+  check(!DV.addSigned(100, -50).overflow && DV.addSigned(-100, -50).overflow && !DV.addSigned(60, 60).overflow && DV.addSigned(64, 64).overflow, 'overflow rule');
+  has('twos-overflow', '−128 to +127'); has('twos-overflow', '10010110'); has('twos-overflow', '−106');
+  check(DVV.par.ones === 4 && DVV.par.even === 0 && DVV.par.odd === 1, 'parity of 1011001'); has('parity-bit', 'even parity bit is 0'); has('parity-bit', 'odd parity bit is 1');
+  check(DVV.asciiA === 65 && DVV.asciiABin === '1000001' && DVV.asciia === 97, 'ASCII A and a'); has('ascii-code', '65 = 1000001'); has('ascii-code', '97');
+  // Boolean algebra: identities by truth table, K maps by brute force over every input.
+  const B2 = [[0, 0], [0, 1], [1, 0], [1, 1]];
+  check(B2.every(([a]) => DV.nand(a, a) === +!a && DV.nand(a, 1) === +!a), 'NAND as NOT both ways');
+  check(B2.every(([a, b]) => { const x = DV.nand(a, b); return DV.nand(DV.nand(a, x), DV.nand(b, x)) === (a ^ b); }), 'XOR from four NAND gates');
+  check(B2.every(([a, b]) => DV.nor(DV.nor(a, a), DV.nor(b, b)) === (a & b)), 'AND from three NOR gates');
+  check(B2.every(([a, b]) => +!(a && b) === +(!a || !b) && +!(a || b) === +(!a && !b)), "De Morgan's theorems");
+  check(B2.every(([a, b]) => +!!(a || (a && b)) === a && +!!(a || (!a && b)) === +!!(a || b)), 'absorption laws');
+  check(DVV.m5 === 'AB′C' && DVV.M5 === '(A′ + B + C′)' && DVV.fn2 === 16, 'minterm, maxterm, 16 functions');
+  has('minterm-maxterm', 'm5 = AB′C'); has('minterm-maxterm', 'M5 = (A′ + B + C′)'); has('boolean-functions-count', '= 16');
+  const kOK = (ones, dcs, f) => { for (let k = 0; k < 16; k++) { const [A, B, C, D] = [8, 4, 2, 1].map((m) => +!!(k & m)); if (dcs.includes(k)) continue; if (+!!f(A, B, C, D) !== +ones.includes(k)) return false; } return true; };
+  check(DVV.corners === 'B′D′' && kOK([0, 2, 8, 10], [], (A, B, C, D) => !B && !D), 'corner quad');
+  check(DVV.kDc.sop === 'A′B′ + CD' && kOK([1, 3, 7, 11, 15], [0, 2, 5], (A, B, C, D) => (!A && !B) || (C && D)), "K map with don't cares, SOP");
+  check(DVV.kDc.pos === 'D(A′ + C)' && kOK([1, 3, 7, 11, 15], [0, 2, 5], (A, B, C, D) => D && (!A || C)), "K map with don't cares, POS");
+  has('kmap-grouping', 'B′D′'); has('dont-care', 'A′B′ + CD');
+  check(JSON.stringify(DVV.par3) === '[1,2,4,7]' && JSON.stringify(DVV.sum3) === '[1,2,4,7]' && JSON.stringify(DVV.carry3) === '[3,5,6,7]', 'full adder minterms');
+  for (let k = 0; k < 8; k++) { const a = k >> 2, b = (k >> 1) & 1, c = k & 1, fa = DV.fullAdder(a, b, c); check(fa.s + 2 * fa.c === a + b + c, `full adder ${a}${b}${c}`); }
+  check(B2.every(([a, b]) => { const h = DV.halfAdder(a, b), s = DV.halfSub(a, b); return h.s + 2 * h.c === a + b && a - b === s.d - 2 * s.b; }), 'half adder and half subtractor');
+  has('full-adder', 'Σm(1, 2, 4, 7)'); has('full-adder', 'Σm(3, 5, 6, 7)'); has('decoder-full-adder', 'Cout = OR of 3, 5, 6, 7'); has('decoder-full-adder', 'S = OR of 1, 2, 4, 7'); has('mux-logic-function', 'Σm(1, 2, 4, 7)');
+  check(DVV.sel8 === 3 && DVV.sel16 === 4 && DVV.prio === '11' && DV.priorityEncode([1, 0, 0, 0]) === '00' && DV.priorityEncode([0, 0, 0, 0]) === null, 'select lines and priority encoder');
+  has('multiplexer', 'needs 4'); has('priority-encoder', 'output is 11');
+  check(DVV.rcaDelay === 8 && DVV.rca16 === 32, 'ripple carry delay'); has('ripple-carry-delay', '4 bits: 8 gate delays'); has('ripple-carry-delay', '16 bits: 32 gate delays');
+  for (const q of DVQ) for (const b of q.a) if (typeof b !== 'string') check(b.m.length <= 30, `${q.id}: formula line fits a phone (${b.m})`);
+  // 2's complement subtraction, the worked tab.
+  check(DVV.sub.a === '00011001' && DVV.sub.b === '00100101' && DVV.sub.inv === '11011010' && DVV.sub.negB === '11011011', '25 and 37, inverted and negated');
+  check(DVV.sub.result === ((25 + 256 - 37) & 255).toString(2).padStart(8, '0') && DVV.sub.result === '11110100' && DVV.sub.carry === 0 && DVV.sub.value === -12 && DVV.sub.magnitude === '00001100', '25 − 37 = −12');
+  check(DVV.subPos.carry === 1 && DVV.subPos.result === '00001100' && DVV.subPos.value === 12, '37 − 25 = +12 with the carry dropped');
+  for (let i = 0; i < 500; i++) { const a = Math.floor(Math.random() * 128), b = Math.floor(Math.random() * 128); check(DV.twosSub(a, b).value === a - b, `random subtraction ${a} − ${b}`); }
+  // Sequential and counters.
+  for (const q of [0, 1]) for (const [j, k] of B2) { const next = DV.jkNext(j, k, q), ex = DV.jkExcite(q, next); check((ex[0] === 'X' || +ex[0] === j) && (ex[1] === 'X' || +ex[1] === k), `JK excitation agrees with the characteristic table, Q=${q} J=${j} K=${k}`); }
+  check([0, 1].every((t) => [0, 1].every((q) => DV.tNext(t, q) === DV.jkNext(t, t, q))), 'T flip flop is a JK with J = K = T');
+  check(near(DVV.fmax, 50e6), 'fmax 50 MHz'); has('setup-hold-time', '50 MHz');
+  check(DVV.ffMod6 === 3 && DVV.ffMod10 === 4 && DVV.ffMod100 === 7 && 2 ** 7 >= 100 && 2 ** 6 < 100, 'flip flops per modulus');
+  check(DVV.reset10.bin === '1010' && DVV.reset10.qs.join() === 'Q3,Q1' && DVV.reset6.qs.join() === 'Q2,Q1', 'reset gates for mod 10 and mod 6');
+  has('mod-n-counter', 'Q3 and Q1'); has('mod-n-counter', 'mod 100 needs 7');
+  check(near(DVV.ripF, 25e6) && DVV.decade === 100, 'ripple fmax and decade output'); has('ripple-vs-synchronous', '25 MHz'); has('decade-counter', '100 Hz');
+  check(DVV.ring4.join() === '1000,0100,0010,0001' && DVV.johnson3.join() === '000,100,110,111,011,001' && DV.johnsonSeq(4).length === 8 && new Set(DV.johnsonSeq(5)).size === 10, 'ring and Johnson sequences');
+  for (const seq of [DV.johnsonSeq(4), DVV.johnson3]) for (let i = 0; i < seq.length; i++) { const a = parseInt(seq[i], 2), b = parseInt(seq[(i + 1) % seq.length], 2), x = a ^ b; check(x && !(x & (x - 1)), `Johnson step changes one bit (${seq[i]})`); }
+  has('johnson-counter', '000, 100, 110, 111, 011, 001'); has('ring-counter', '1000 → 0100 → 0010 → 0001');
+  check(DVV.siso4.load === 4 && DVV.siso4.all === 7, 'SISO clocks'); has('shift-register-types', '7 clocks');
+  check(DVV.shl.from === '0011' && DVV.shl.to === '0110' && (3 << 1) === 6, 'shift left'); has('shift-multiply', '0011 (3) → 0110 (6)');
+  // Mod 6 counter: the equations must count 0 to 5 and recover from 6 and 7, checked by stepping each flip flop here.
+  const ins = DVV.sync6.ins;
+  check(DVV.sync6.n === 3 && ins[0].j === 'Q1Q0' && ins[0].k === 'Q0' && ins[1].j === 'Q2′Q0' && ins[1].k === 'Q0' && ins[2].j === '1' && ins[2].k === '1', 'mod 6 JK equations');
+  const step6 = (s) => { const q = [0, 1, 2].map((b) => (s >> b) & 1); const J2 = q[1] & q[0], K2 = q[0], J1 = +!q[2] & q[0], K1 = q[0]; return (DV.jkNext(J2, K2, q[2]) << 2) | (DV.jkNext(J1, K1, q[1]) << 1) | DV.jkNext(1, 1, q[0]); };
+  let s6 = 0; const seen = []; for (let i = 0; i < 12; i++) { seen.push(s6); s6 = step6(s6); }
+  check(seen.join() === '0,1,2,3,4,5,0,1,2,3,4,5', 'mod 6 counter counts 0 to 5');
+  check(step6(6) === 7 && step6(7) === 0 && DVV.sync6run.join() === '110,111,000', 'unused states 6 and 7 return to 0');
+  check(DV.runSync(6, ins).seq.slice(0, 7).join() === '0,1,2,3,4,5,0', 'engine counter run agrees');
+  for (const mod of [3, 5, 7, 9, 10, 12]) { const c = DV.syncCounter(mod), r = DV.runSync(mod, c.ins, 0, 2 * mod).seq; check(r.every((v, i) => v === i % mod), `synchronous mod ${mod} counter counts`); }
+  has('counter-lockout', '110 → 111 → 000'); has('synchronous-counter-design', 'J2 = Q1Q0'); has('synchronous-counter-design', 'J1 = Q2′Q0');
+  // Logic families (TI SN74LS00 and SN7400 data sheet values).
+  check(near(DVV.nmC.high, 0.7) && near(DVV.nmC.low, 0.3) && near(DVV.nmTI.high, 0.5), 'noise margins');
+  has('noise-margin', '= 0.7 V'); has('noise-margin', '= 0.3 V'); has('noise-margin', 'gives 0.5 V');
+  check(DVV.fanLS === 20 && DVV.fanStd === 10 && near(DVV.lsLow, 20) && near(DVV.lsHigh, 20) && near(16 / 1.6, 10) && near(0.4e-3 / 40e-6, 10), 'fan out');
+  has('fan-out', '= 20'); has('fan-out', 'has 10');
+  check(near(DVV.tpd, 9.5e-9) && near(DVV.pdp, 20e-12), 'propagation delay and speed power product'); has('propagation-delay', '9.5 ns'); has('power-delay-product', '20 pJ');
+  // Memory and converters.
+  check(DVV.addr2k === 11 && DVV.bits2k === 16384 && DVV.chips === 4 && DVV.addr64k === 16, 'memory sizes'); has('memory-address-lines', '11 address lines'); has('memory-address-lines', '16384 bits'); has('memory-address-lines', 'so 4 chips');
+  check(near(DVV.lsb8, 5 / 256) && near(DVV.pct8, 100 / 255) && near(DVV.half8, 2.5) && near(DVV.r2r, 6.25), 'DAC numbers');
+  has('dac-resolution', '19.53 mV'); has('dac-resolution', '0.392 %'); has('dac-resolution', '2.5 V'); has('r2r-dac', '6.25 V');
+  check(DVV.adc === 163 && DVV.adcBin === '10100011' && 163 / 256 * 5 <= 3.2 && 164 / 256 * 5 > 3.2, 'ADC code for 3.2 V');
+  has('adc-output-code', '163.8 → 163'); has('adc-output-code', '10100011'); has('adc-output-code', '3.184 V'); has('adc-output-code', '3.203 V');
+  check(DVV.flash8 === 255 && DVV.flash3 === 7 && DVV.sar8 === 8, 'ADC comparators and clocks'); has('adc-types', '255 for 8 bits');
+  // Logic sketches.
+  let figs = 0;
+  for (const [k, f] of Object.entries(DV.FIGS)) {
+    const svg = f(); figs++;
+    check(svg.startsWith('<svg') && svg.endsWith('</svg>') && /<title>[^<]{20,}<\/title>/.test(svg), `${k}: svg wrapper and title`);
+    check(svg.includes('fill="#fff"') && svg.includes('stroke="#0F172A"') && svg.includes('fill="#BE123C"'), `${k}: white background, ink strokes, red labels`);
+    check(!/NaN|undefined|Infinity|null|\[object/.test(svg) && !DASH_EMOJI.test(svg), `${k}: no bad values in the SVG`);
+    const stack = []; let okTags = true;
+    for (const m of svg.matchAll(/<(\/?)([a-zA-Z]+)((?:\s+[a-zA-Z0-9:-]+="[^"<>]*")*)\s*(\/?)>/g)) { if (m[1]) { if (stack.pop() !== m[2]) okTags = false; } else if (!m[4]) stack.push(m[2]); }
+    const stripped = svg.replace(/<(\/?)([a-zA-Z]+)((?:\s+[a-zA-Z0-9:-]+="[^"<>]*")*)\s*(\/?)>/g, '');
+    check(okTags && stack.length === 0 && !/[<>]/.test(stripped) && !/&(?!amp;|lt;|gt;|quot;)/.test(stripped), `${k}: SVG is well formed`);
+    const [w, h] = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/).slice(1).map(Number);
+    const xs = [...svg.matchAll(/\s(?:x|x1|x2|cx)="([\d.-]+)"/g)].map((m) => +m[1]), ys = [...svg.matchAll(/\s(?:y|y1|y2|cy)="([\d.-]+)"/g)].map((m) => +m[1]);
+    const pts = [...svg.matchAll(/points="([^"]+)"/g)].flatMap((m) => m[1].trim().split(/\s+/).map((p) => p.split(',').map(Number)));
+    check(xs.length > 3 && xs.every((x) => x >= 0 && x <= w) && ys.every((y) => y >= 0 && y <= h) && pts.every(([x, y]) => x >= 0 && x <= w && y >= 0 && y <= h), `${k}: every point inside the viewBox`);
+    check(w <= 360, `${k}: sketch narrow enough for a phone`);
+  }
+  check(DV.figSvg('nope') === '', 'unknown figure gives an empty string');
+  // Search, filter and hash through the shared QAList engine.
+  const cnt = (st) => QL.filterQA(DVQ, st, DVU).length, ids = (st) => QL.filterQA(DVQ, st, DVU).map((q) => q.id);
+  check(cnt({}) === DVQ.length && DVU.reduce((t, u) => t + cnt({ u: u.id }), 0) === DVQ.length, 'units cover every question once');
+  check(ids({ q: 'gray' }).includes('gray-code') && ids({ q: 'GRAY' }).length === ids({ q: 'gray' }).length && ids({ q: 'gray' }).length >= 3, 'search gray');
+  check(ids({ q: 'k map' }).includes('kmap-grouping') && ids({ q: '74ls' }).includes('noise-margin') && ids({ q: 'johnson' }).includes('johnson-counter'), 'search by keyword and tag');
+  check(cnt({ q: 'zzqx nonsense' }) === 0 && cnt({ q: 'flip flop', u: 'families' }) < cnt({ q: 'flip flop' }), 'search with unit filter');
+  const opts = { units: DVU, ids: DVQ.map((q) => q.id) };
+  for (const q of DVQ) check(QL.parseHash(QL.buildHash({ id: q.id }), opts).id === q.id, `hash round trip for ${q.id}`);
+  const page = efRead('src/tool-pages/digital-electronics-viva-questions.astro', 'utf8');
+  const tries = [...page.matchAll(/data-try href="#([^"]+)"/g)];
+  check(tries.length >= 4, 'four or more Try it links');
+  for (const m of tries) { const st = QL.parseHash(m[1], opts), raw = new URLSearchParams(m[1]); check((!raw.get('u') || st.u === raw.get('u')) && (!raw.get('id') || st.id === raw.get('id')) && cnt(st) > 0, `Try it link #${m[1]} opens something`); }
+  check(!DASH_EMOJI.test(page), 'page has no en or em dash or emoji');
+  const tl = efRead('src/data/tools.ts', 'utf8').split('\n'), row = tl.findIndex((l) => l.includes("slug: 'digital-electronics-viva-questions', name: 'Digital"));
+  check(row >= 0 && tl[row + 1].includes(`'${DVQ.length} viva questions`), 'tool blurb states the real question count');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  digital electronics viva questions: ${DVQ.length} questions in ${DVU.length} units, ${figs} logic sketches, numbers recomputed, K maps and counters brute forced, ${n} checks`);
+  if (bad) { console.error('Digital electronics viva questions tests failed.'); process.exit(1); }
+}

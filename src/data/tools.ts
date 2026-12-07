@@ -44,6 +44,9 @@ export const TOOLS: Tool[] = [
   { slug: 'logic-gate-ic-numbers', name: 'Logic Gate IC Numbers', short: 'Logic gate IC numbers', sub: '74xx and 4000 series list', group: 'downloads', live: '2026-12-07T00:00:00+05:30', fmt: 'PDF',
     blurb: 'The IC number for every gate in the 74xx and 4000 series, 25 checked pin diagrams, truth tables and a free PDF.',
     icon: 'M7 3h10v18H7zM4 6h3M4 10h3M4 14h3M4 18h3M17 6h3M17 10h3M17 14h3M17 18h3M10 3a2 2 0 0 0 4 0' },
+  { slug: 'digital-electronics-viva-questions', name: 'Digital Electronics Viva Questions', short: 'Digital electronics viva', sub: 'Questions with answers', group: 'practice', live: '2026-12-07T00:00:00+05:30',
+    blurb: '77 viva questions in six units, from number systems and K maps to flip flops, counters and logic families, each with a checked answer.',
+    icon: 'M4 8h5a4 4 0 0 1 0 8H4zM2 10h2M2 14h2M13 12h3M16 6h5M16 18h5M16 6v12' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live

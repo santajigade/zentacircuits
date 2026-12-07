@@ -7,8 +7,8 @@
 import '../../styles/tool.css';
 type Block = string | { m: string };
 interface Item { id: string; u: string; q: string; a: Block[]; tags?: string[]; svg?: string; cap?: string }
-interface Props { items: Item[]; units: { id: string; name: string }[]; name: string; kicker?: string }
-const { items, units, name, kicker = 'Free interview practice' } = Astro.props;
+interface Props { items: Item[]; units: { id: string; name: string }[]; name: string; kicker?: string; placeholder?: string }
+const { items, units, name, kicker = 'Free interview practice', placeholder = 'Search a word, such as Zener, slew rate or flip flop' } = Astro.props;
 const num = Object.fromEntries(items.map((it, i) => [it.id, i + 1]));
 // Keep a number and its unit on one line ("50 Hz", "99.3 %") on narrow screens.
 const nb = (s: string) => s.replace(/(\d) (?=(?:[kMmµnp]?[ΩVAWFHs]|Hz|kHz|MHz|%|°C|dB)\b|[kMmµnp]?Ω|%)/g, '$1 ').replace(/V\/µs/g, 'V/⁠µs');
@@ -24,7 +24,7 @@ const data = JSON.stringify({
     <span class="qa-pill">{items.length} questions · {units.length} units</span>
   </div>
   <label class="qa-search"><span class="qa-sr">Search questions and answers</span>
-    <input type="search" data-q placeholder="Search a word, such as Zener, slew rate or flip flop" autocomplete="off" maxlength="80" />
+    <input type="search" data-q placeholder={placeholder} autocomplete="off" maxlength="80" />
   </label>
   <p class="qa-lbl">Unit</p>
   <div class="qa-chips" data-units>
