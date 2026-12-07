@@ -1,0 +1,498 @@
+---
+// Live op amp lab, switching and integrating circuits: comparator, Schmitt trigger and inverting integrator, on an
+// LM741, a TL071 or a near ideal op amp. Runs in the browser (src/sim/opamp-wave.js), no server.
+import { DEFAULTS, VPS, FS, VREFS, NOISES, R1S, R2S, RS, CS, RFS, VOSS } from '../../sim/opamp-wave.js';
+type Mode = 'cmp' | 'sch' | 'int';
+const props = Astro.props as {
+  mode?: Mode; amp?: '741' | 'tl071' | 'ideal'; wave?: 'sine' | 'tri' | 'square' | 'dc'; inv?: boolean; vp?: number; f?: number; vref?: number; noise?: number;
+  R1?: number; R2?: number; R?: number; C?: number; Rf?: number; vos?: number; vcc?: number; tab?: 'time' | 'xfer';
+};
+const mode: Mode = props.mode && DEFAULTS[props.mode] ? props.mode : 'cmp';
+const d = { ...DEFAULTS[mode], ...Object.fromEntries(Object.entries(props).filter(([, v]) => v !== undefined)) } as any;
+const tab = props.tab ?? 'time';
+const idx = (list: number[], v: number) => list.reduce((b, x, i) => (Math.abs(x - v) < Math.abs(list[b] - v) ? i : b), 0);
+const near = (list: number[], v: number) => list.reduce((b, x, i) => (Math.abs(Math.log(x) - Math.log(v)) < Math.abs(Math.log(list[b]) - Math.log(v)) ? i : b), 0);
+const rfIdx = d.Rf ? near(RFS.slice(0, -1), d.Rf) : RFS.length - 1;
+const modes = [['cmp', 'Comparator'], ['sch', 'Schmitt trigger'], ['int', 'Integrator']];
+const amps = [['741', 'LM741'], ['tl071', 'TL071'], ['ideal', 'Near ideal']];
+const waves = [['sine', 'Sine'], ['tri', 'Triangle'], ['square', 'Square'], ['dc', 'DC step']];
+const sliders = [
+  { k: 'vp', name: 'Input amplitude (peak)', list: VPS, unit: 'V', i: near(VPS, d.vp) },
+  { k: 'f', name: 'Frequency f', list: FS, unit: 'Hz', i: near(FS, d.f), id: 'f' },
+  { k: 'vref', name: 'Reference voltage Vref', list: VREFS, unit: 'V', i: idx(VREFS, d.vref), only: 'cmp sch' },
+  { k: 'noise', name: 'Noise on the input (peak)', list: NOISES, unit: 'V', i: idx(NOISES, d.noise), only: 'cmp sch' },
+  { k: 'R1', name: 'R1 (+ input to Vref or Vin)', list: R1S, unit: 'Ω', i: near(R1S, d.R1), only: 'sch' },
+  { k: 'R2', name: 'R2 (output to + input)', list: R2S, unit: 'Ω', i: near(R2S, d.R2), only: 'sch' },
+  { k: 'R', name: 'Input resistor R', list: RS, unit: 'Ω', i: near(RS, d.R), only: 'int' },
+  { k: 'C', name: 'Capacitor C', list: CS, unit: 'F', i: near(CS, d.C), only: 'int' },
+  { k: 'Rf', name: 'Feedback resistor Rf (across C)', list: RFS, unit: 'Ω', i: rfIdx, only: 'int' },
+  { k: 'vos', name: 'Input offset voltage Vos', list: VOSS, unit: 'V', i: idx(VOSS, d.vos), only: 'int' },
+];
+---
+<section class="sim" data-opwave-sim data-mode={mode} data-amp={d.amp} data-wave={d.wave} data-inv={d.inv ? '1' : '0'} data-tab0={tab} data-pagefind-ignore aria-label="Op amp lab simulator">
+  <div class="top">
+    <div><p class="kick">Simulator</p><p class="ttl">Op amp lab</p></div>
+    <div class="topr"><span class="badge" data-badge>Switching</span><button type="button" class="tb" data-fs>Full screen</button></div>
+  </div>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" class="tb" data-tab="time" aria-selected="false">Scope</button>
+    <button type="button" role="tab" class="tb" data-tab="xfer" aria-selected="false" data-xfer-name>Transfer curve</button>
+  </div>
+  <div class="body">
+    <div class="panel">
+      <p class="grp">Circuit</p>
+      <div class="seg">{modes.map(([k, n]) => <button type="button" class="tb" data-modebtn={k}>{n}</button>)}</div>
+      <p class="grp">Op amp</p>
+      <div class="seg">{amps.map(([k, n]) => <button type="button" class="tb" data-amp={k}>{n}</button>)}</div>
+      <p class="grp">Input signal</p>
+      <div class="seg">{waves.map(([k, n]) => <button type="button" class="tb" data-wave={k}>{n}</button>)}</div>
+      <div class="seg" data-invgrp><button type="button" class="tb" data-inv="1">Input to − (inverting)</button><button type="button" class="tb" data-inv="0">Input to + (non-inverting)</button></div>
+      {sliders.map((s) => (
+        <label class="ctl" data-only={s.only}>
+          <span class="row"><span data-name={s.k}>{s.name}</span><output data-out={s.k}></output></span>
+          <input type="range" data-k={s.k} data-list={JSON.stringify(s.list)} data-unit={s.unit} data-def={s.i} min="0" max={s.list.length - 1} step="1" value={s.i} />
+        </label>
+      ))}
+      <label class="ctl">
+        <span class="row"><span>Supply ±Vcc</span><output data-out="vcc"></output></span>
+        <input type="range" data-k="vcc" data-def={d.vcc} min="5" max="18" step="0.5" value={d.vcc} />
+      </label>
+      <svg class="sch" viewBox="0 0 300 180" role="img" aria-label="Circuit diagram of the selected stage">
+        <g fill="none" stroke="#94A3B8" stroke-width="2">
+          <path d="M150 52V118L212 85Z" fill="#16233A" stroke="#E2E8F0" />
+          <path d="M212 85H272" /><circle cx="276" cy="85" r="3.5" />
+        </g>
+        <g data-show="cmp-0" fill="none" stroke="#94A3B8" stroke-width="2">
+          <circle cx="22" cy="100" r="3.5" /><path d="M26 100H150M100 70H150" /><circle cx="96" cy="70" r="3.5" />
+        </g>
+        <g data-show="cmp-1" fill="none" stroke="#94A3B8" stroke-width="2">
+          <circle cx="22" cy="70" r="3.5" /><path d="M26 70H150M100 100H150" /><circle cx="96" cy="100" r="3.5" />
+        </g>
+        <g data-show="sch-1" fill="none" stroke="#94A3B8" stroke-width="2">
+          <circle cx="22" cy="70" r="3.5" /><path d="M26 70H150M150 100H100V110M100 138V150M130 100V150H163M203 150H236V85" />
+          <rect x="93" y="110" width="14" height="28" rx="2" fill="#16233A" /><rect x="163" y="143" width="40" height="14" rx="2" fill="#16233A" />
+          <circle cx="100" cy="154" r="3.5" /><circle cx="130" cy="100" r="2.5" fill="#94A3B8" /><circle cx="236" cy="85" r="2.5" fill="#94A3B8" />
+        </g>
+        <g data-show="sch-0" fill="none" stroke="#94A3B8" stroke-width="2">
+          <circle cx="22" cy="100" r="3.5" /><path d="M26 100H58M100 100H150M120 100V150H163M203 150H236V85M100 70H150" />
+          <rect x="58" y="93" width="42" height="14" rx="2" fill="#16233A" /><rect x="163" y="143" width="40" height="14" rx="2" fill="#16233A" />
+          <circle cx="96" cy="70" r="3.5" /><circle cx="120" cy="100" r="2.5" fill="#94A3B8" /><circle cx="236" cy="85" r="2.5" fill="#94A3B8" />
+        </g>
+        <g data-show="int" fill="none" stroke="#94A3B8" stroke-width="2">
+          <circle cx="22" cy="70" r="3.5" /><path d="M26 70H58M100 70H150M120 70V18H150M190 18H236V85M120 44H166M174 44H236M166 34V54M174 34V54M150 100H128V108" />
+          <rect x="58" y="63" width="42" height="14" rx="2" fill="#16233A" /><rect x="150" y="11" width="40" height="14" rx="2" fill="#16233A" data-rfbox />
+          <circle cx="128" cy="120" r="12" fill="#16233A" /><path d="M128 132V140M118 140H138M122 145H134M126 150H130" />
+          <circle cx="120" cy="70" r="2.5" fill="#94A3B8" /><circle cx="120" cy="44" r="2.5" fill="#94A3B8" /><circle cx="236" cy="44" r="2.5" fill="#94A3B8" /><circle cx="236" cy="85" r="2.5" fill="#94A3B8" />
+        </g>
+        <text x="157" y="74" fill="#E2E8F0" font-size="14">−</text>
+        <text x="157" y="104" fill="#E2E8F0" font-size="14">+</text>
+        <text x="22" y="56" text-anchor="middle" fill="#FBBF24" font-size="12" data-s="vinT">Vin</text>
+        <text x="22" y="122" text-anchor="middle" fill="#FBBF24" font-size="12" data-s="vinB">Vin</text>
+        <text x="276" y="72" text-anchor="middle" fill="#22D3EE" font-size="12">Vo</text>
+        <text x="96" y="58" text-anchor="middle" fill="#A78BFA" font-size="11" data-s="vrefT">Vref</text>
+        <text x="96" y="120" text-anchor="middle" fill="#A78BFA" font-size="11" data-s="vrefB">Vref</text>
+        <text x="86" y="128" text-anchor="end" fill="#E2E8F0" font-size="11" data-s="R1i">R1</text>
+        <text x="108" y="170" fill="#A78BFA" font-size="11" data-s="vrefI">Vref</text>
+        <text x="183" y="138" text-anchor="middle" fill="#E2E8F0" font-size="11" data-s="R2i">R2</text>
+        <text x="79" y="88" text-anchor="middle" fill="#E2E8F0" font-size="11" data-s="R1n">R1</text>
+        <text x="183" y="138" text-anchor="middle" fill="#E2E8F0" font-size="11" data-s="R2n">R2</text>
+        <text x="79" y="58" text-anchor="middle" fill="#E2E8F0" font-size="11" data-s="Ri">R</text>
+        <text x="200" y="38" fill="#E2E8F0" font-size="11" data-s="Ci">C</text>
+        <text x="170" y="9" text-anchor="middle" fill="#E2E8F0" font-size="11" data-s="Rfi">Rf</text>
+        <text x="146" y="124" fill="#A78BFA" font-size="11" data-s="vosi">Vos</text>
+        <text x="150" y="176" text-anchor="middle" fill="#64748B" font-size="11" data-s="eq"></text>
+      </svg>
+      <div class="btns"><button type="button" class="tb" data-reset>Reset</button><button type="button" class="tb" data-share>Copy link</button><button type="button" class="tb" data-csv>Export CSV</button></div>
+    </div>
+    <div class="scopewrap">
+      <canvas class="scope" aria-label="Plot of the op amp input and output" role="img"></canvas>
+      <p class="hint" data-hint>Drag the orange cursor to read the traces.</p>
+      <div class="reads" data-reads></div>
+    </div>
+  </div>
+  <div class="lower">
+    <div class="card2">
+      <p class="grp">Theory vs simulated · single pole op amp with slew rate and output limits</p>
+      <p class="note2" data-tnote></p>
+      <div class="tblw"><table><thead><tr><th>Quantity</th><th>Theory</th><th>Simulated</th><th>Error</th><th>Test</th></tr></thead><tbody data-acc></tbody></table></div>
+    </div>
+    <div class="card2">
+      <p class="grp">Op amp and circuit</p>
+      <div class="loss" data-model></div>
+    </div>
+  </div>
+  <p class="note" data-mnote></p>
+</section>
+
+<script>
+  import { fmtSI } from '../../sim/format.js';
+  import {
+    model, accuracy, switchTransfer, intGain, intGainTb, intSimGain, step125, AMPS, MODES, MODE_WAVES, NOTES,
+  } from '../../sim/opamp-wave.js';
+
+  const fmt = (v: number, u = '') => fmtSI(v, u, 1e-12).replace(/^-/, '−');
+  const dec = (v: number, u: string) => fmtSI(v, u).replace(/(\.\d*?)0+( |$)/, '$1$2').replace(/\.( |$)/, '$1').replace(/^-/, '−');
+  const db = (x: number) => 20 * Math.log10(x);
+  const WNAME: Record<string, string> = { sine: 'Sine', tri: 'Triangle', square: 'Square', dc: 'DC step' };
+
+  document.querySelectorAll<HTMLElement>('[data-opwave-sim]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const $$ = <T extends Element>(s: string) => [...root.querySelectorAll<T>(s)];
+    const inputs = $$<HTMLInputElement>('input[data-k]');
+    const canvas = $<HTMLCanvasElement>('canvas'), ctx = canvas.getContext('2d')!;
+    const D = { mode: root.dataset.mode!, amp: root.dataset.amp!, wave: root.dataset.wave!, inv: root.dataset.inv === '1', tab: root.dataset.tab0! };
+    let mode = D.mode, amp = D.amp, wave = D.wave, inv = D.inv, tab = D.tab, cur = 0.3;
+    let P: any = null, A: any = null, M: any = null, BODE: any = null;
+
+    const valOf = (el: HTMLInputElement) => (el.dataset.list ? JSON.parse(el.dataset.list)[+el.value] : +el.value);
+    const params = () => { const p: any = { mode, amp, wave, inv }; inputs.forEach((el) => (p[el.dataset.k!] = valOf(el))); return p; };
+
+    function modeControls() {
+      if (!MODE_WAVES[mode].includes(wave)) wave = MODE_WAVES[mode][0];
+      $$<HTMLElement>('label[data-only]').forEach((l) => {
+        const on = l.dataset.only!.split(' ').includes(mode);
+        l.classList.toggle('off', !on); l.title = on ? '' : l.dataset.only === 'int' ? 'Used by the integrator only' : l.dataset.only === 'sch' ? 'Used by the Schmitt trigger only' : 'Used by the comparator and the Schmitt trigger only';
+        l.querySelector('input')!.disabled = !on;
+      });
+      $$<HTMLButtonElement>('[data-wave]').forEach((b) => {
+        const ok = MODE_WAVES[mode].includes(b.dataset.wave!);
+        b.disabled = !ok; b.classList.toggle('off', !ok); b.classList.toggle('on', b.dataset.wave === wave);
+        b.title = ok ? '' : mode === 'int' ? 'The integrator lab uses square, sine or DC step inputs' : 'Comparator and Schmitt trigger use sine or triangle inputs';
+      });
+      $$<HTMLButtonElement>('[data-inv]').forEach((b) => {
+        const ok = mode !== 'int';
+        b.disabled = !ok; b.classList.toggle('off', !ok); b.classList.toggle('on', ok && (b.dataset.inv === '1') === inv);
+        b.title = ok ? '' : 'The integrator is always inverting';
+      });
+      $$<HTMLButtonElement>('[data-modebtn]').forEach((b) => b.classList.toggle('on', b.dataset.modebtn === mode));
+      $$<HTMLButtonElement>('[data-amp]').forEach((b) => b.classList.toggle('on', b.dataset.amp === amp));
+      const key = mode === 'int' ? 'int' : `${mode}-${inv ? 1 : 0}`;
+      $$<SVGElement>('[data-show]').forEach((g) => (g.style.display = g.dataset.show === key ? '' : 'none'));
+      const show = (s: string, on: boolean) => ($(`[data-s="${s}"]`) as SVGElement).style.display = on ? '' : 'none';
+      const topIn = (mode === 'cmp' || mode === 'sch') && inv, botIn = mode !== 'int' && !inv;
+      show('vinT', topIn || mode === 'int'); show('vinB', botIn);
+      show('vrefT', !inv && mode !== 'int'); show('vrefB', mode === 'cmp' && inv);
+      ['R1i', 'R2i', 'vrefI'].forEach((s) => show(s, mode === 'sch' && inv)); ['R1n', 'R2n'].forEach((s) => show(s, mode === 'sch' && !inv));
+      ['Ri', 'Ci', 'Rfi', 'vosi'].forEach((s) => show(s, mode === 'int'));
+      ($('[data-xfer-name]') as HTMLElement).textContent = mode === 'int' ? 'Frequency response' : 'Transfer curve';
+      $('[data-name="f"]').textContent = mode === 'int' && wave === 'dc' ? 'Time base f (window 2/f)' : 'Frequency f';
+    }
+    const showVals = (p: any) => inputs.forEach((el) => {
+      const o = root.querySelector(`[data-out="${el.dataset.k}"]`); if (!o) return;
+      const k = el.dataset.k!;
+      o.textContent = k === 'vcc' ? `±${p.vcc.toFixed(1)} V` : k === 'Rf' && !p.Rf ? 'none (open)' : k === 'vos' && !p.vos ? '0 V' : k === 'noise' && !p.noise ? 'off' : k === 'vref' && p.vref === 0 ? '0 V' : dec(p[k], el.dataset.unit!);
+    });
+    const fromHash = () => {
+      const m = location.hash.match(/opwave=([^&]+)/); if (!m) return;
+      const q = new URLSearchParams(decodeURIComponent(m[1]));
+      if ((MODES as any)[q.get('mode') || '']) mode = q.get('mode')!;
+      if ((AMPS as any)[q.get('amp') || '']) amp = q.get('amp')!;
+      if (WNAME[q.get('wave') || '']) wave = q.get('wave')!;
+      if (q.get('inv') === '1' || q.get('inv') === '0') inv = q.get('inv') === '1';
+      if (['time', 'xfer'].includes(q.get('tab') || '')) tab = q.get('tab')!;
+      inputs.forEach((el) => { const v = q.get(el.dataset.k!); if (v == null || !Number.isFinite(+v)) return; el.value = v; });
+    };
+
+    const G = () => { const W = canvas.clientWidth, H = canvas.clientHeight, left = 58, right = 14, top = 14, bottom = 30; return { W, H, left, right, top, bottom, pw: W - left - right, ph: H - top - bottom }; };
+    function line(pts: [number, number][], col: string, w = 2, dash: number[] = [], g = G()) {
+      ctx.save(); ctx.beginPath(); ctx.rect(g.left, g.top, g.pw, g.ph); ctx.clip();
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash); ctx.beginPath();
+      pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); ctx.restore();
+    }
+    const label = (s: string, x: number, y: number, col = '#94A3B8', al: CanvasTextAlign = 'left') => { ctx.fillStyle = col; ctx.textAlign = al; ctx.fillText(s, x, y); };
+    // Label with a dark backing so it stays readable over traces.
+    const tag = (s: string, x: number, y: number, col: string, al: CanvasTextAlign = 'left') => {
+      const w = ctx.measureText(s).width, W = canvas.clientWidth;
+      const x0 = Math.max(4, Math.min(W - w - 6, al === 'right' ? x - w : al === 'center' ? x - w / 2 : x));
+      ctx.fillStyle = 'rgba(14,24,40,0.85)'; ctx.fillRect(x0 - 3, y - 11, w + 6, 15); label(s, x0, y, col, 'left');
+    };
+    const dot = (x: number, y: number, c: string) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill(); };
+    const arrowHead = (x: number, y: number, ang: number, c: string) => { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 10 * Math.cos(ang - 0.4), y - 10 * Math.sin(ang - 0.4)); ctx.lineTo(x - 10 * Math.cos(ang + 0.4), y - 10 * Math.sin(ang + 0.4)); ctx.closePath(); ctx.fill(); };
+    function cursorLine(g: any, x: number, name = 'C1') { ctx.strokeStyle = '#FB923C'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, g.top); ctx.lineTo(x, g.top + g.ph); ctx.stroke(); ctx.setLineDash([]); label(name, x + (cur > 0.9 ? -8 : 8), g.top + g.ph - 8, '#FDBA74', cur > 0.9 ? 'right' : 'left'); }
+    function grid(g: any, nx = 10, ny = 8) {
+      const xr = g.left + g.pw, yb = g.top + g.ph;
+      ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1; ctx.strokeRect(g.left, g.top, g.pw, g.ph);
+      ctx.beginPath(); for (let k = 1; k < nx; k++) { ctx.moveTo(g.left + (k * g.pw) / nx, g.top); ctx.lineTo(g.left + (k * g.pw) / nx, yb); } for (let k = 1; k < ny; k++) { ctx.moveTo(g.left, g.top + (k * g.ph) / ny); ctx.lineTo(xr, g.top + (k * g.ph) / ny); } ctx.stroke();
+    }
+
+    // Reference levels drawn on the input channel: Vref (comparator) or VUT and VLT (Schmitt trigger).
+    const refs = (p: any, m: any): [string, number, string][] => (m.mode === 'cmp' ? [['Vref', p.vref, '#A78BFA']] : m.mode === 'sch' ? [['VUT', m.VUT, '#34D399'], ['VLT', m.VLT, '#34D399']] : []);
+
+    function drawScope(g: any) {
+      const p = P, m = M, s = A.sim, xr = g.left + g.pw, n = s.vo.length, T2 = s.t[n - 1], vs = m.vsat;
+      grid(g);
+      ctx.strokeStyle = '#475569'; ctx.beginPath(); ctx.moveTo(g.left, g.top + g.ph / 2); ctx.lineTo(xr, g.top + g.ph / 2); ctx.stroke();
+      const inSpan = mode === 'int' ? p.vp : p.vp + p.noise;
+      const rf = refs(p, m), shown = rf.filter(([, v]) => Math.abs(v) <= 3 * inSpan);
+      const div1 = step125(Math.max(inSpan, ...shown.map(([, v]) => Math.abs(v))) / 3.6);
+      let voMax = vs;
+      if (mode === 'int') { voMax = 0; for (let k = 0; k < n; k++) voMax = Math.max(voMax, Math.abs(s.vo[k])); voMax = Math.max(voMax, 1e-3); }
+      const div2 = step125(voMax / 3);
+      const X = (t: number) => g.left + (t / T2) * g.pw, Y1 = (v: number) => g.top + g.ph / 2 - (v / div1) * (g.ph / 8), Y2 = (v: number) => g.top + g.ph / 2 - (v / div2) * (g.ph / 8);
+      const stride = Math.max(1, Math.ceil(n / 1600));
+      const pts = (arr: Float64Array, Y: (v: number) => number) => { const o: [number, number][] = []; for (let k = 0; k < n; k += stride) o.push([X(s.t[k]), Y(arr[k])]); o.push([X(s.t[n - 1]), Y(arr[n - 1])]); return o; };
+      [vs, -vs].forEach((v) => { if (Math.abs(v) <= 4 * div2) line([[g.left, Y2(v)], [xr, Y2(v)]], '#F87171', 1.2, [3, 4], g); });
+      rf.forEach(([, v, c]) => { if (Math.abs(v) <= 4 * div1) line([[g.left, Y1(v)], [xr, Y1(v)]], c, 1.4, [7, 5], g); });
+      if (p.noise && mode !== 'int') line(pts(s.sig, Y1), '#64748B', 1.2, [4, 4], g);
+      line(pts(s.vin, Y1), '#FBBF24', 1.8, [], g);
+      line(pts(s.vo, Y2), '#22D3EE', 2.4, [], g);
+      tag(`CH1 Vin ${dec(div1, 'V')}/div`, g.left + 8, g.top + 16, '#FBBF24');
+      tag(`CH2 Vo ${dec(div2, 'V')}/div`, g.left + 8, g.top + 32, '#22D3EE');
+      if (Math.abs(vs) <= 4 * div2) { tag(`+Vsat ${dec(vs, 'V')}`, g.left + 8, Y2(vs) + 16, '#F87171'); tag(`−Vsat`, g.left + 8, Y2(-vs) - 6, '#F87171'); }
+      // Reference labels on the right: the upper one above its line, the lower one below it.
+      rf.forEach(([name, v, c], i) => {
+        const onScreen = Math.abs(v) <= 4 * div1, txt = `${name} ${dec(v, 'V')}`;
+        if (onScreen) tag(txt, xr - 6, i === 0 ? Y1(v) - 6 : Y1(v) + 16, c, 'right');
+        else tag(`${txt} ${v > 0 ? 'above' : 'below'} the screen`, xr - 6, v > 0 ? g.top + 52 + 16 * i : g.top + g.ph - 24 - 16 * i, c, 'right');
+      });
+      label(`${dec(T2 / 10, 's')}/div`, xr, g.H - 10, '#94A3B8', 'right');
+      label('0', g.left, g.H - 10, '#94A3B8', 'left');
+      const k = Math.min(n - 1, Math.round(cur * (n - 1)));
+      cursorLine(g, X(s.t[k]));
+      return [['Cursor t', fmt(s.t[k], 's')], ['Vin / Vo at cursor', `${fmt(s.vin[k], 'V')} / ${fmt(s.vo[k], 'V')}`]] as [string, string][];
+    }
+
+    function drawXfer(g: any) {
+      const p = P, m = M, s = A.sim, xr = g.left + g.pw, yb = g.top + g.ph, vs = m.vsat;
+      const span = Math.max(p.vp + p.noise, Math.abs(m.VUT), Math.abs(m.VLT), Math.abs(p.vref)) * 1.15;
+      const xmax = step125(span), ymax = 20;
+      const X = (v: number) => g.left + ((v + xmax) / (2 * xmax)) * g.pw, Y = (v: number) => g.top + ((ymax - v) / (2 * ymax)) * g.ph;
+      grid(g, 8, 8);
+      ctx.strokeStyle = '#475569'; ctx.beginPath(); ctx.moveTo(g.left, Y(0)); ctx.lineTo(xr, Y(0)); ctx.moveTo(X(0), g.top); ctx.lineTo(X(0), yb); ctx.stroke();
+      for (let v = -20; v <= 20; v += 10) label(`${v} V`.replace('-', '−'), g.left - 6, Y(v) + 4, '#94A3B8', 'right');
+      [-1, -0.5, 0.5, 1].forEach((f) => { if (g.pw < 420 && Math.abs(f) === 0.5) return; label(dec(f * xmax, 'V'), X(f * xmax), g.H - 10, '#94A3B8', f === -1 ? 'left' : f === 1 ? 'right' : 'center'); });
+      ctx.fillStyle = 'rgba(251,191,36,0.10)'; const sx0 = Math.max(g.left, X(-p.vp - p.noise)), sx1 = Math.min(xr, X(p.vp + p.noise)); ctx.fillRect(sx0, g.top, sx1 - sx0, g.ph);
+      [vs, -vs].forEach((v) => line([[g.left, Y(v)], [xr, Y(v)]], '#F87171', 1.2, [3, 4], g));
+      // The simulated path of the last period: Vo against the actual input.
+      { const n = s.vo.length, from = n - 1 - s.N, o: [number, number][] = []; const st = Math.max(1, Math.ceil(s.N / 1500)); for (let k = from; k < n; k += st) o.push([X(s.vin[k]), Y(s.vo[k])]); line(o, 'rgba(34,211,238,0.35)', 1.2, [], g); }
+      const tr = switchTransfer(p, xmax, 400, m);
+      if (m.mode === 'cmp') {
+        const b = tr.branches[0]; line(b.x.map((x: number, k: number) => [X(x), Y(b.y[k])] as [number, number]), '#22D3EE', 2.6, [], g);
+        line([[X(p.vref), g.top], [X(p.vref), yb]], '#A78BFA', 1.4, [7, 5], g);
+        tag(`Vref ${dec(p.vref, 'V')}`, X(p.vref) + (p.vref > 0.6 * xmax ? -6 : 6), Y(5) + 4, '#A78BFA', p.vref > 0.6 * xmax ? 'right' : 'left');
+        tag(`${g.pw < 420 ? 'step' : 'step width'} 2Vsat/A0 = ${fmt((2 * vs) / m.A0, 'V')}`, g.left + 8, g.top + 48, '#94A3B8');
+      } else {
+        const lo = inv ? vs : -vs, hi = -lo, c = '#22D3EE';
+        line([[X(-xmax), Y(lo)], [X(m.VUT), Y(lo)], [X(m.VUT), Y(hi)], [X(xmax), Y(hi)]], c, 2.6, [], g);
+        line([[X(xmax), Y(hi)], [X(m.VLT), Y(hi)], [X(m.VLT), Y(lo)], [X(-xmax), Y(lo)]], c, 2.6, [], g);
+        // Direction arrows: rising input runs along the first rail to VUT, falling input along the other rail back to VLT.
+        const inX = (v: number) => v >= -xmax && v <= xmax;
+        if (inX(m.VUT)) arrowHead(X(m.VUT), (Y(lo) + Y(hi)) / 2 + (hi > lo ? -10 : 10), hi > lo ? -Math.PI / 2 : Math.PI / 2, '#FDE68A');
+        if (inX(m.VLT)) arrowHead(X(m.VLT), (Y(lo) + Y(hi)) / 2 + (lo > hi ? -10 : 10), lo > hi ? -Math.PI / 2 : Math.PI / 2, '#FDE68A');
+        arrowHead(X((-xmax + Math.max(-xmax, Math.min(xmax, m.VUT))) / 2) + 6, Y(lo), 0, '#FDE68A');
+        arrowHead(X((xmax + Math.max(-xmax, Math.min(xmax, m.VLT))) / 2) - 6, Y(hi), Math.PI, '#FDE68A');
+        [['VUT', m.VUT], ['VLT', m.VLT]].forEach(([nm, v]: any, i) => {
+          if (!inX(v)) return; line([[X(v), g.top], [X(v), yb]], '#34D399', 1.3, [7, 5], g);
+          const right = i === 0; tag(`${nm} ${dec(v, 'V')}`, X(v) + (right ? 6 : -6), i === 0 ? Y(0) - 8 : Y(0) + 20, '#34D399', right ? 'left' : 'right');
+        });
+        if (m.dV > 0 && inX(m.VUT) && inX(m.VLT)) tag(`ΔV ${dec(m.dV, 'V')}`, X((m.VUT + m.VLT) / 2), Y(0) - 36, '#34D399', 'center');
+      }
+      const nar = g.pw < 420;
+      tag(mode === 'sch' ? (nar ? 'Hysteresis loop' : 'Hysteresis loop: arrows show the way round') : nar ? 'Vo against slow Vin' : 'Vo against a slowly changing Vin', g.left + 8, g.top + 16, '#E2E8F0');
+      tag(nar ? 'faint: simulated · shaded: input' : 'faint: the simulated last period · shaded: input swing', g.left + 8, g.top + 32, '#94A3B8');
+      const xC = -xmax + cur * 2 * xmax, b = tr.branches;
+      cursorLine(g, X(xC));
+      return (m.mode === 'cmp' ? [['Cursor Vin', fmt(xC, 'V')], ['Vo at cursor', fmt(b[0].y[Math.round(cur * 400)], 'V')]]
+        : [['Cursor Vin', fmt(xC, 'V')], ['Vo rising / falling input', `${fmt(b[0].y[Math.round(cur * 400)], 'V')} / ${fmt(b[1].y[Math.round(cur * 400)], 'V')}`]]) as [string, string][];
+    }
+
+    function drawBode(g0: any) {
+      const p = P, m = M, f0 = -2, f1 = 6, xr = g0.left + g0.pw;
+      const gm = { ...g0, ph: g0.ph * 0.6 }, gp = { ...g0, top: g0.top + g0.ph * 0.68, ph: g0.ph * 0.32 };
+      const X = (f: number) => g0.left + ((Math.log10(f) - f0) / (f1 - f0)) * g0.pw;
+      const lo = -40, hi = 120, Y = (d: number) => gm.top + ((hi - d) / (hi - lo)) * gm.ph, YP = (ph: number) => gp.top + ((180 - ph) / 90) * gp.ph;
+      for (const g of [gm, gp]) {
+        ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1; ctx.strokeRect(g.left, g.top, g.pw, g.ph);
+        ctx.beginPath(); for (let k = f0 + 1; k < f1; k++) { ctx.moveTo(X(10 ** k), g.top); ctx.lineTo(X(10 ** k), g.top + g.ph); } ctx.stroke();
+      }
+      ctx.beginPath(); for (let v = lo + 20; v < hi; v += 20) { ctx.moveTo(g0.left, Y(v)); ctx.lineTo(xr, Y(v)); } ctx.moveTo(g0.left, YP(135)); ctx.lineTo(xr, YP(135)); ctx.stroke();
+      ctx.strokeStyle = '#475569'; ctx.beginPath(); ctx.moveTo(g0.left, Y(0)); ctx.lineTo(xr, Y(0)); ctx.stroke();
+      for (let v = lo + 20; v <= hi; v += 40) label(`${v} dB`.replace('-', '−'), g0.left - 6, Y(v) + 4, '#94A3B8', 'right');
+      [90, 135, 180].forEach((v) => label(`${v}°`, g0.left - 6, YP(v) + 4, '#94A3B8', 'right'));
+      for (let k = f0; k <= f1; k += g0.pw < 600 ? 2 : 1) label(dec(10 ** k, 'Hz'), X(10 ** k), g0.H - 10, '#94A3B8', k === f0 ? 'left' : k === f1 ? 'right' : 'center');
+      const ex: [number, number][] = [], tb: [number, number][] = [], pe: [number, number][] = [];
+      for (let k = 0; k <= 400; k++) { const f = 10 ** (f0 + ((f1 - f0) * k) / 400), e = intGain(m, f), t = intGainTb(p, f); ex.push([X(f), Y(db(e.mag))]); tb.push([X(f), Y(db(t.mag))]); pe.push([X(f), YP(e.ph)]); }
+      line(tb, '#CBD5E1', 1.3, [6, 5], gm); line(ex, '#22D3EE', 2.4, [], gm); line(pe, '#A78BFA', 2.2, [], gp);
+      if (m.hasRf && m.fL >= 10 ** f0) { const yL = Y(db(intGain(m, m.fL).mag)); dot(X(m.fL), yL, '#34D399'); tag(`fL ${dec(m.fL, 'Hz')}`, X(m.fL) + 8, yL - 10, '#34D399'); }
+      if (m.fu <= 10 ** f1 && (!m.hasRf || p.Rf > p.R)) { dot(X(m.fu), Y(0), '#34D399'); { const rt = X(m.fu) > xr - 130; tag(`unity ${dec(m.fu, 'Hz')}`, X(m.fu) + (rt ? -8 : 8), Y(0) + (rt ? -10 : 18), '#34D399', rt ? 'right' : 'left'); } }
+      if (BODE && BODE.gain > 0) { dot(X(p.f), Y(db(BODE.gain)), '#FBBF24'); dot(X(p.f), YP(BODE.ph), '#FBBF24'); }
+      tag(g0.pw < 420 ? '|Vo/Vin| (dashed: textbook)' : '|Vo/Vin| with finite A0 (dashed: textbook)', xr - 8, gm.top + 16, '#22D3EE', 'right');
+      tag('amber: simulated at f', xr - 8, gm.top + 32, '#FBBF24', 'right');
+      tag('phase of Vo against Vin', xr - 8, gp.top + 16, '#A78BFA', 'right');
+      const fC = 10 ** (f0 + cur * (f1 - f0)), e = intGain(m, fC);
+      cursorLine(g0, X(fC));
+      return [['Cursor f', fmt(fC, 'Hz')], ['Gain at cursor', `${db(e.mag).toFixed(1)} dB (${fmt(e.mag, '')})`], ['Phase at cursor', `${e.ph.toFixed(1)}°`]] as [string, string][];
+    }
+
+    function draw() {
+      const dpr = Math.min(2, devicePixelRatio || 1), g = G();
+      canvas.width = g.W * dpr; canvas.height = g.H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = '#0E1828'; ctx.fillRect(0, 0, g.W, g.H);
+      if (!A) return;
+      ctx.font = '11px "IBM Plex Mono", monospace';
+      const extra = tab === 'time' ? drawScope(g) : mode === 'int' ? drawBode(g) : drawXfer(g);
+      reads(extra);
+    }
+
+    function reads(extra: [string, string][]) {
+      const p = P, m = M, r = A.meas, items: [string, string, string?][] = [];
+      if (mode === 'cmp') {
+        const th = A.th;
+        items.push(['Vref', fmt(p.vref, 'V'), '#A78BFA'], ['Duty cycle (simulated)', fmt(r.duty * 100, '%'), '#22D3EE'], ['Transitions in the last period', String(r.nTrans), r.nTrans > 2 ? '#FBBF24' : '#22D3EE']);
+        const e = r.edges.filter((x: any) => x.dir > 0);
+        items.push(['Edge 10 to 90 % (simulated)', e.length ? fmt(e[e.length - 1].dt, 's') : 'no full edge', '#22D3EE']);
+        if (th.crosses) items.push(['Switching delay (theory)', fmt(th.delay, 's')]);
+        items.push(['Output swing ±Vsat', `±${fmt(m.vsat, 'V')}`], ['Rail to rail at SR', fmt((2 * m.vsat) / m.sr, 's')]);
+      } else if (mode === 'sch') {
+        const up = A.sim.leave.filter((x: any) => (inv ? x.from > 0 : x.from < 0)), dn = A.sim.leave.filter((x: any) => (inv ? x.from < 0 : x.from > 0));
+        const mean = (l: any[]) => l.reduce((a, x) => a + x.v, 0) / l.length;
+        items.push(['VUT / VLT (theory)', `${fmt(m.VUT, 'V')} / ${fmt(m.VLT, 'V')}`, '#34D399'], ['Hysteresis ΔV', fmt(m.dV, 'V'), '#34D399']);
+        items.push(['VUT / VLT (simulated)', up.length && dn.length ? `${fmt(mean(up), 'V')} / ${fmt(mean(dn), 'V')}` : 'not crossed', '#22D3EE']);
+        items.push(['Noise peak to peak', p.noise ? fmt(2 * p.noise, 'V') : 'off'], ['Transitions in the last period', String(r.nTrans), r.nTrans > 2 ? '#FBBF24' : '#22D3EE'], ['Feedback fraction k', `${(m.k).toPrecision(4)}`]);
+      } else {
+        const st = A.st;
+        if (p.wave !== 'dc') {
+          items.push(['Vo peak to peak', fmt(r.pp, 'V'), '#22D3EE'], ['Vo average (DC)', fmt(r.mean, 'V'), '#22D3EE']);
+          if (p.wave === 'sine') items.push(['Gain at f (simulated)', `${fmt(r.gain, '')} (${db(r.gain).toFixed(2)} dB)`, '#22D3EE'], ['Phase (simulated)', `${r.ph.toFixed(2)}°`, '#22D3EE']);
+          else items.push(['Ramp slope Vp/(R·C)', fmt(p.vp / (p.R * p.C), 'V/s')]);
+        } else items.push(['Ramp slope Vp/(R·C)', fmt(p.vp / (p.R * p.C), 'V/s')], ['Reaches the rail after', A.sim.tSat !== null ? fmt(A.sim.tSat, 's') : 'not in the window', '#22D3EE']);
+        items.push(['Lower corner fL', m.hasRf ? fmt(m.fL, 'Hz') : 'none (no Rf)'], ['Unity gain 1/(2π·R·C)', fmt(m.fu, 'Hz')], ['Time constant Rf·C', m.hasRf ? fmt(m.RfC, 's') : 'none (no Rf)']);
+        if (p.vos) items.push(['Offset at the output', m.hasRf ? fmt(st.dc, 'V') : 'drifts to a rail', '#A78BFA']);
+      }
+      extra.forEach(([a, b]) => items.push([a, b, '#FDBA74']));
+      $('[data-reads]').innerHTML = items.map(([a, b, c]) => `<div><span>${a}</span><b style="color:${c ?? '#fff'}">${b}</b></div>`).join('');
+    }
+
+    function setTab(t: string) {
+      tab = t; $$<HTMLButtonElement>('[data-tab]').forEach((x) => { const on = x.dataset.tab === t; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); });
+    }
+
+    const cell = (v: number, u: string) => (u === '' ? String(Math.round(v)) : u === '°' ? `${v.toFixed(3)}°` : fmt(v, u));
+    const errCell = (r: any) => (r.unit === '%' && r.kind === 'abs' ? `${r.err.toFixed(3)} %` : r.kind === 'rel' ? `${r.err < 0.0005 ? '0.000' : r.err.toFixed(3)} %` : r.kind === 'deg' ? `${r.err.toFixed(3)}°` : r.kind === 'per' ? `${r.err < 0.0005 ? '0.000' : r.err.toFixed(3)} % of T` : r.unit === '' ? String(Math.round(r.err)) : fmt(r.err, r.unit));
+
+    function run() {
+      modeControls(); setTab(tab);
+      const p = params(); P = p; showVals(p);
+      A = accuracy(p); M = A.m;
+      BODE = mode === 'int' && tab === 'xfer' ? intSimGain(p, p.f) : null;
+      const m = M, s = A.sim, badge = $('[data-badge]');
+      let state = '', warn = false;
+      if (mode === 'int') { state = s.clipped && s.slewed ? 'Clipping and slewing' : s.clipped ? 'Clipping' : s.slewed ? 'Slew limited' : m.hasRf && m.RfC < 0.5 / p.f && p.wave !== 'dc' ? 'Amplifier (Rf·C short)' : 'Integrating'; warn = state !== 'Integrating'; }
+      else { const nt = A.meas.nTransAll; state = nt === 0 ? (A.meas.hi > 0 ? 'Stuck at +Vsat' : 'Stuck at −Vsat') : nt > 2 ? 'Chatter' : 'Switching'; warn = state !== 'Switching'; }
+      badge.textContent = `${m.a.name} · ${state}`; badge.classList.toggle('warn', warn);
+      const set = (k: string, t: string) => ($(`[data-s="${k}"]`).textContent = t);
+      set('R1i', `R1 ${dec(p.R1, 'Ω')}`); set('R2i', `R2 ${dec(p.R2, 'Ω')}`); set('R1n', `R1 ${dec(p.R1, 'Ω')}`); set('R2n', `R2 ${dec(p.R2, 'Ω')}`);
+      set('vrefT', `Vref ${dec(p.vref, 'V')}`); set('vrefB', `Vref ${dec(p.vref, 'V')}`); set('vrefI', `Vref ${dec(p.vref, 'V')}`);
+      set('Ri', `R ${dec(p.R, 'Ω')}`); set('Ci', `C ${dec(p.C, 'F')}`); set('Rfi', p.Rf ? `Rf ${dec(p.Rf, 'Ω')}` : 'Rf open'); set('vosi', p.vos ? `Vos ${dec(p.vos, 'V')}` : 'Vos 0');
+      ($('[data-rfbox]') as SVGElement).style.opacity = p.Rf ? '1' : '0.25';
+      set('eq', mode === 'cmp' ? (inv ? 'Vo = +Vsat while Vin is below Vref' : 'Vo = +Vsat while Vin is above Vref')
+        : mode === 'sch' ? `VUT ${dec(m.VUT, 'V')}, VLT ${dec(m.VLT, 'V')}` : 'Vo = −(1/RC)·∫Vin dt');
+      $('[data-acc]').innerHTML = A.rows.map((r: any) => r.note
+        ? `<tr><td>${r.name}</td><td>${NOTES[r.note][0]}</td><td>${r.sim !== undefined ? cell(r.sim, r.unit) + ' · ' + NOTES[r.note][1] : NOTES[r.note][1]}</td><td>·</td><td class="sim-warn">${r.note === 'chatter' ? 'Expected with noise' : 'Outside formula range'}</td></tr>`
+        : `<tr><td>${r.name}</td><td>${cell(r.theory, r.unit)}</td><td>${cell(r.sim, r.unit)}</td><td>${errCell(r)}</td><td class="${r.pass ? 'sim-ok' : 'sim-bad'}">${r.pass ? '✓ Pass' : '✗ Fail'}</td></tr>`).join('');
+      const a = m.a, rows: [string, string][] = [
+        ['Part', a.name], ['Open loop gain A0', `${(a.A0 / 1e3).toLocaleString('en-US')} V/mV (${db(a.A0).toFixed(0)} dB)`], ['Gain bandwidth GBW', fmt(a.gbw, 'Hz')],
+        ['Slew rate SR', `${+(a.sr / 1e6).toPrecision(4)} V/µs`], ['Output swing ±Vsat', `±${fmt(m.vsat, 'V')}`],
+      ];
+      if (mode === 'cmp') rows.push(['Open loop pole time τ', fmt(m.tau, 's')], ['Linear input band ±Vsat/A0', `±${fmt(m.vsat / m.A0, 'V')}`]);
+      if (mode === 'sch') rows.push(['k = R1/(R1 + R2)', m.k.toPrecision(4)], ['Thresholds centred on', fmt(m.center, 'V')], ['Regeneration time 1/(2π·GBW·k)', fmt(1 / (2 * Math.PI * m.gbw * m.k), 's')]);
+      if (mode === 'int') rows.push(['R·C', fmt(m.RC, 's')], ['DC gain Rf/R (finite A0)', m.hasRf ? `${dec(p.Rf / p.R, '')} (${dec(-m.G, '')})` : `none, A0 = ${fmt(-m.G, '')}`]);
+      $('[data-model]').innerHTML = rows.map(([x, y]) => `<span>${x}</span><b>${y}</b>`).join('');
+      $('[data-tnote]').textContent = mode === 'cmp' ? 'Edge and timing rows need a clean input and an edge short against the period. With noise on, extra transitions are the chatter the Schmitt trigger cures.'
+        : mode === 'sch' ? 'Simulated thresholds are the input voltage at the instant the output starts to leave a rail.'
+        : 'The textbook formulas assume an infinite A0. Where the finite A0 moves a result by more than the test tolerance, the row says so.';
+      $('[data-mnote]').textContent = mode === 'int'
+        ? 'Model: inverting integrator with R, C and an optional Rf across C, on an op amp with finite gain A0, slew rate SR and output limits ±Vsat (GBW is not modelled: it only matters near GBW). When the output sits on a rail the capacitor keeps charging, so the output recovers late, as a real integrator does. Each step is the exact exponential solution, stable for any R, C and Rf.'
+        : 'Model: the standard single pole op amp (open loop gain A0, gain bandwidth GBW) with slew rate SR and output limits ±Vsat. Positive feedback in the Schmitt trigger makes the output run away from the threshold until slew rate and rails stop it. Each step uses the exact solution of the loop equation. Noise: random values at 200 points per period, joined by straight lines, the same on every run. LM741 and TL071 values are the typical figures in the TI datasheets at ±15 V. Output stage delays and input offsets are not modelled.';
+      $('[data-hint]').textContent = tab === 'time' ? (mode === 'int' ? 'Two channels with their own volts per division. Drag the cursor C1.' : 'Dashed lines on the input channel: Vref or the two thresholds. With noise on, the grey dashed trace is the clean signal. Drag the cursor C1.')
+        : mode === 'int' ? 'Cyan: gain of the integrator with finite A0. Grey dashed: the textbook formula. Purple: phase. Drag the cursor C1.'
+        : mode === 'sch' ? 'The output only changes at VUT going up and at VLT coming down. Between them it remembers its last state. Drag the cursor C1.'
+        : 'An open loop op amp flips from one rail to the other in a tiny band around Vref. Drag the cursor C1.';
+      draw();
+      const qs = new URLSearchParams({ mode, amp, wave, inv: inv ? '1' : '0', tab, ...Object.fromEntries(inputs.map((el) => [el.dataset.k!, el.value])) });
+      history.replaceState(null, '', `#opwave=${encodeURIComponent(qs.toString())}`);
+    }
+
+    let pending = 0;
+    const schedule = () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(run); };
+    inputs.forEach((el) => el.addEventListener('input', schedule));
+    $$<HTMLButtonElement>('[data-modebtn]').forEach((b) => b.addEventListener('click', () => { mode = b.dataset.modebtn!; schedule(); }));
+    $$<HTMLButtonElement>('[data-amp]').forEach((b) => b.addEventListener('click', () => { amp = b.dataset.amp!; schedule(); }));
+    $$<HTMLButtonElement>('[data-wave]').forEach((b) => b.addEventListener('click', () => { wave = b.dataset.wave!; schedule(); }));
+    $$<HTMLButtonElement>('[data-inv]').forEach((b) => b.addEventListener('click', () => { inv = b.dataset.inv === '1'; schedule(); }));
+    $$<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab!; cur = 0.3; schedule(); }));
+    $('[data-reset]').addEventListener('click', () => {
+      mode = D.mode; amp = D.amp; wave = D.wave; inv = D.inv;
+      inputs.forEach((el) => (el.value = el.dataset.def!));
+      schedule();
+    });
+    $('[data-share]').addEventListener('click', async (e) => { const b = e.currentTarget as HTMLButtonElement; try { await navigator.clipboard.writeText(location.href); b.textContent = 'Link copied'; } catch { b.textContent = 'Copy failed'; } setTimeout(() => (b.textContent = 'Copy link'), 2000); });
+    $('[data-csv]').addEventListener('click', () => {
+      const s = A.sim, m = M, head = mode === 'int' ? `time_s,vin_V,vo_V,R=${P.R},C=${P.C},Rf=${P.Rf || 'open'},Vos=${P.vos}` : `time_s,vin_V,vin_clean_V,vo_V,${mode === 'cmp' ? `Vref=${P.vref}` : `VUT=${m.VUT.toPrecision(6)},VLT=${m.VLT.toPrecision(6)}`}`;
+      const rows = [head], stride = Math.max(1, Math.ceil(s.vo.length / 4000));
+      for (let k = 0; k < s.vo.length; k += stride) rows.push((mode === 'int' ? [s.t[k], s.vin[k], s.vo[k]] : [s.t[k], s.vin[k], s.sig[k], s.vo[k]]).map((x: number) => x.toPrecision(6)).join(','));
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })); a.download = `opamp-${mode}-${amp}-${wave}.csv`; a.click();
+    });
+    $('[data-fs]').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.()));
+    root.addEventListener('fullscreenchange', () => setTimeout(draw, 50));
+
+    let drag = false;
+    const posOf = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left - 58) / (r.width - 72))); };
+    canvas.addEventListener('pointerdown', (e) => { drag = true; cur = posOf(e); canvas.setPointerCapture(e.pointerId); draw(); });
+    canvas.addEventListener('pointermove', (e) => { if (!drag) return; cur = posOf(e); draw(); });
+    canvas.addEventListener('pointerup', () => (drag = false));
+
+    new ResizeObserver(() => draw()).observe(canvas);
+    fromHash(); setTab(tab);
+    const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); run(); } }, { rootMargin: '200px' });
+    io.observe(root);
+  });
+</script>
+
+<style>
+  .sim { background: var(--bench); color: #e2e8f0; border-radius: 20px; padding: 22px; margin: 24px 0 16px; font-size: 15px; line-height: 1.5; }
+  .sim:fullscreen { overflow-y: auto; border-radius: 0; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kick { margin: 0; font-family: var(--mono); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: #fda4af; }
+  .ttl { margin: 2px 0 0; font-size: 22px; font-weight: 600; color: #fff; }
+  .topr { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .badge { background: #064e3b; color: #6ee7b7; padding: 6px 10px; border-radius: 999px; font-family: var(--mono); font-size: 12px; }
+  .badge.warn { background: #78350f; color: #fcd34d; }
+  .tb { min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334155; background: var(--bench-2); color: #e2e8f0; font: 500 13px var(--sans); cursor: pointer; }
+  .tb.on { background: var(--red); border-color: var(--red); color: #fff; }
+  .tb:disabled { cursor: not-allowed; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .body { display: flex; flex-wrap: wrap; gap: 16px; }
+  .panel { flex: 1 1 250px; min-width: 0; background: var(--bench-2); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .grp { margin: 4px 0 0; font-family: var(--mono); font-size: 12px; color: #94a3b8; text-transform: uppercase; }
+  .ctl { display: flex; flex-direction: column; gap: 2px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+  output { font-family: var(--mono); color: #fff; white-space: nowrap; }
+  input[type='range'] { width: 100%; accent-color: var(--red); height: 24px; }
+  input[type='range']:disabled { cursor: not-allowed; }
+  .seg { display: flex; gap: 4px; flex-wrap: wrap; }
+  .seg .tb { flex: 1 1 auto; padding: 0 9px; }
+  .off { opacity: 0.45; }
+  .sch { width: 100%; max-width: 320px; height: auto; font-family: var(--mono); }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .scopewrap { flex: 3 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .scope { width: 100%; height: 460px; border-radius: 12px; touch-action: none; cursor: ew-resize; display: block; }
+  .hint { margin: 0; font-size: 12px; color: #64748b; }
+  .reads { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; font-family: var(--mono); font-size: 13px; }
+  .reads :global(div) { background: var(--bench-2); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; }
+  .reads :global(span) { color: #94a3b8; font-size: 12px; }
+  .lower { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
+  .card2 { flex: 1 1 300px; min-width: 0; background: var(--bench-2); border-radius: 12px; padding: 14px 16px; }
+  .card2:first-child { flex: 1 1 100%; }
+  .tblw { overflow-x: auto; }
+  .sim :global(table) { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 13px; margin-top: 8px; }
+  .sim :global(th) { text-align: left; color: #94a3b8; font-weight: 400; padding: 6px 8px; background: none; }
+  .sim :global(td) { padding: 6px 8px; border-top: 1px solid var(--bench-line); color: #e2e8f0; white-space: nowrap; }
+  .sim :global(.sim-ok) { color: #34d399; }
+  .sim :global(.sim-bad) { color: #f87171; }
+  .sim :global(.sim-warn) { color: #fbbf24; }
+  .loss { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-family: var(--mono); font-size: 13px; margin-top: 8px; }
+  .note { margin: 12px 0 0; font-size: 12px; color: #64748b; }
+  .note2 { margin: 6px 0 0; font-size: 12px; color: #94a3b8; }
+  @media (max-width: 700px) { .scopewrap { order: -1; } .scope { height: 380px; } .sim { padding: 14px; margin-left: -8px; margin-right: -8px; } }
+</style>

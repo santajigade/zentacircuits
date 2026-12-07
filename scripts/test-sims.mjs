@@ -723,6 +723,135 @@ import * as OA from '../src/sim/opamp.js';
   if (bad) { console.error('Op amp lab tests failed.'); process.exit(1); }
 }
 
+// Op amp lab, switching and integrating modes (src/sim/opamp-wave.js, added 7 Dec 2026): comparator, Schmitt trigger
+// and integrator. Formulas are recomputed here independently, then every mode runs at typical, small and large values
+// and over a corner sweep of every slider's extremes with every theory row passing or marked outside its range.
+import * as OW from '../src/sim/opamp-wave.js';
+{
+  let bad = 0, n = 0, rowsChecked = 0, notes = 0, corners = 0;
+  const check = (ok, msg) => { n++; if (!ok) { bad++; console.error('  FAIL op amp lab (switching, integrator): ' + msg); } };
+  const D = OW.DEFAULTS, rel = (a, b) => Math.abs(a - b) / Math.abs(b);
+  const rowsPass = (p, tag) => {
+    const a = OW.accuracy(p), vs = a.m.vsat, s = a.sim;
+    a.rows.forEach((r) => {
+      if (r.note) { notes++; check(!!OW.NOTES[r.note], `${tag} ${r.name}: unknown note ${r.note}`); if (r.sim !== undefined) check(Number.isFinite(r.sim), `${tag} ${r.name}: note value ${r.sim}`); return; }
+      rowsChecked++; check(r.pass && Number.isFinite(r.sim) && Number.isFinite(r.theory), `${tag} ${r.name}: theory ${r.theory}, sim ${r.sim}, error ${r.err} (tolerance ${r.tol})`);
+    });
+    let steep = 0;
+    for (let k = 0; k < s.vo.length; k++) {
+      const v = s.vo[k];
+      if (!(Number.isFinite(v) && Math.abs(v) <= vs + 1e-9 && Number.isFinite(s.vin[k]))) { check(false, `${tag} output out of bounds ${v}`); break; }
+      if (k) steep = Math.max(steep, Math.abs(v - s.vo[k - 1]) / (s.t[k] - s.t[k - 1]));
+    }
+    check(steep <= a.m.sr * (1 + 1e-9), `${tag} output slope ${steep} above the slew rate`);
+    return a;
+  };
+  const amps = ['741', 'tl071', 'ideal'], ends = (l) => [l[0], l[l.length - 1]];
+  const vsat = (amp, vcc = 15) => vcc - OW.AMPS[amp].head;
+
+  // 1. Schmitt thresholds, recomputed from the circuit (node equation at v+ with Vo at ±Vsat and v+ = v−).
+  for (const amp of amps) for (const [R1, R2] of [[10e3, 100e3], [1e3, 1e6], [100e3, 1e3], [4.7e3, 22e3]]) for (const vref of [0, 1, -2]) {
+    const V = vsat(amp);
+    // Inverting: v+ = (Vref/R1 + Vo/R2)/(1/R1 + 1/R2); switching when vin = v+.
+    const ui = (vref / R1 + V / R2) / (1 / R1 + 1 / R2), li = (vref / R1 - V / R2) / (1 / R1 + 1 / R2);
+    // Non-inverting: v+ = (vin/R1 + Vo/R2)/(1/R1 + 1/R2) = Vref solved for vin.
+    const un = R1 * (vref * (1 / R1 + 1 / R2) + V / R2), ln = R1 * (vref * (1 / R1 + 1 / R2) - V / R2);
+    const mi = OW.model({ ...D.sch, amp, R1, R2, vref, inv: true }), mn = OW.model({ ...D.sch, amp, R1, R2, vref, inv: false });
+    // Note: the R1 to Vref, R2 to output naming follows the lab: R1 sets the feedback fraction k = R1/(R1 + R2).
+    check(Math.abs(mi.VUT - (vref * R2 + V * R1) / (R1 + R2)) < 1e-12 && Math.abs(mi.VLT - (vref * R2 - V * R1) / (R1 + R2)) < 1e-12, `${amp} inverting thresholds ${R1}/${R2}/${vref}`);
+    check(Math.abs(mn.VUT - (vref * (1 + R1 / R2) + (V * R1) / R2)) < 1e-9 && Math.abs(mn.VLT - (vref * (1 + R1 / R2) - (V * R1) / R2)) < 1e-9, `${amp} non-inverting thresholds ${R1}/${R2}/${vref}`);
+    check(Math.abs(mn.VUT - un) < 1e-9 && Math.abs(mn.VLT - ln) < 1e-9 && Math.abs(mi.dV - 2 * V * R1 / (R1 + R2)) < 1e-12 && Math.abs(mn.dV - 2 * V * R1 / R2) < 1e-9, `${amp} threshold node equations and hysteresis ${R1}/${R2}/${vref}`);
+    void ui; void li;
+  }
+  // Worked numbers: TL071 at ±15 V (Vsat 13.5 V), R1 = 10 kΩ, R2 = 100 kΩ: inverting ±1.227 V (ΔV 2.455 V), non-inverting ±1.35 V.
+  { const m = OW.model(D.sch); check(Math.abs(m.VUT - 1.2272727) < 1e-6 && Math.abs(m.dV - 2.4545454) < 1e-6, 'default Schmitt thresholds ±1.227 V'); }
+  // 2. Simulated thresholds: the input when the output leaves a rail, at 100 Hz, every op amp, both circuits, with and without noise.
+  for (const amp of amps) for (const inv of [true, false]) for (const noise of [0, 0.2]) for (const vref of [0, 0.5]) {
+    const p = { ...D.sch, amp, inv, noise, vref, f: 100, vp: 3 }, s = OW.simulateSwitch(p), m = s.m;
+    const up = s.leave.filter((e) => (inv ? e.from > 0 : e.from < 0)), dn = s.leave.filter((e) => (inv ? e.from < 0 : e.from > 0));
+    check(up.length >= 2 && dn.length >= 2, `${amp} ${inv} ${noise} switches both ways`);
+    up.forEach((e) => check(Math.abs(e.v - m.VUT) < 1e-3 + 2e-3 * Math.abs(m.VUT), `${amp} inv ${inv} noise ${noise} Vref ${vref}: leaves the rail at ${e.v}, VUT ${m.VUT}`));
+    dn.forEach((e) => check(Math.abs(e.v - m.VLT) < 1e-3 + 2e-3 * Math.abs(m.VLT), `${amp} inv ${inv} noise ${noise} Vref ${vref}: leaves the rail at ${e.v}, VLT ${m.VLT}`));
+  }
+  // 3. Comparator duty cycle against 0.5 − asin(Vref/Vp)/π (sine) and 0.5 − Vref/(2Vp) (triangle), and the inverse for the inverting input.
+  for (const amp of amps) for (const wave of ['sine', 'tri']) for (const [vp, vref] of [[2, 1], [5, -2], [1, 0], [10, 5], [0.5, 0.2]]) for (const inv of [false, true]) {
+    const p = { ...D.cmp, amp, wave, vp, vref, inv, f: 100 }, r = OW.measureSwitch(OW.simulateSwitch(p));
+    const above = wave === 'sine' ? 0.5 - Math.asin(vref / vp) / Math.PI : 0.5 - vref / (2 * vp), want = inv ? 1 - above : above;
+    check(Math.abs(r.duty - want) < 1e-3, `${amp} ${wave} ${inv ? 'inverting' : 'non-inverting'} duty ${r.duty} against ${want} (Vp ${vp}, Vref ${vref})`);
+  }
+  check(Math.abs(OW.switchTheory(D.cmp).duty - 1 / 3) < 1e-12, 'Vp 2 V, Vref 1 V: duty exactly one third');
+  // 4. Edges: an LM741 is slew limited, so its 10 to 90 % edge is 0.8 × 2Vsat/SR = 44.8 µs at ±15 V.
+  { const a = OW.accuracy(D.cmp), e = a.meas.edges; check(e.length >= 2 && e.every((x) => Math.abs(x.dt - 0.8 * 28 / 0.5e6) < 1e-9), `741 comparator edges 44.8 µs (${e.map((x) => x.dt)})`); }
+  // GBW limited edge: Vo rises as π·GBW·s·t², so 10 to 90 % takes (√(1.8 Vsat) − √(0.2 Vsat))/√(π·GBW·s).
+  { const p = { ...D.cmp, amp: 'ideal', vp: 1, vref: 0, f: 100 }, s = 2 * Math.PI * 100, V = 15, want = (Math.sqrt(1.8 * V) - Math.sqrt(0.2 * V)) / Math.sqrt(Math.PI * 1e9 * s);
+    const e = OW.measureSwitch(OW.simulateSwitch(p)).edges; check(e.length && e.every((x) => rel(x.dt, want) < 5e-3), `near ideal comparator GBW limited edge ${want} s`); }
+  // 5. Noise: the comparator chatters, the Schmitt trigger with ΔV above the noise peak to peak switches exactly twice per period.
+  for (const amp of ['tl071', 'ideal']) for (const wave of ['sine', 'tri']) for (const noise of [0.2, 0.5, 1]) {
+    const base = { amp, wave, vp: 3, f: 100, noise, vref: 0 };
+    const c = OW.measureSwitch(OW.simulateSwitch({ ...D.cmp, ...base, vp: 1 })), s = OW.simulateSwitch({ ...D.sch, ...base, R1: 10e3, R2: 100e3 }), r = OW.measureSwitch(s);
+    check(c.nTransAll > 2, `${amp} ${wave} comparator with ${noise} V noise chatters (${c.nTransAll} transitions per period)`);
+    check(2 * noise < s.m.dV && r.nTransAll === 2 && r.nTrans === 2, `${amp} ${wave} Schmitt (ΔV ${s.m.dV}) with ${noise} V noise switches cleanly (${r.nTransAll} per period)`);
+  }
+  // Without noise the comparator switches exactly twice per period.
+  check(OW.measureSwitch(OW.simulateSwitch({ ...D.cmp, f: 100 })).nTransAll === 2, 'clean comparator: 2 transitions per period');
+  // 6. Amplitude below the thresholds: the Schmitt output never leaves its rail.
+  { const p = { ...D.sch, vp: 1, noise: 0 }, s = OW.simulateSwitch(p); check(s.vo.every((v) => v === s.m.vsat) && OW.switchTheory(p).stay === s.m.vsat, 'Schmitt with 1 V peak and ±1.227 V thresholds stays at +Vsat'); }
+  // 7. Integrator: square in, triangle out. Peak to peak 2(Rf/R)·Vp·tanh(T/(4·Rf·C)), which tends to Vp·T/(2RC) for Rf·C much longer than T.
+  for (const [R, C, Rf, vp, f] of [[10e3, 10e-9, 1e6, 1, 1e3], [100e3, 100e-9, 10e6, 2, 100], [1e3, 1e-6, 10e3, 0.5, 50], [10e3, 10e-9, 0, 1, 1e3]]) {
+    const p = { ...D.int, amp: 'ideal', R, C, Rf, vp, f }, r = OW.measureInt(OW.simulateInt(p)), T = 1 / f;
+    const want = Rf ? 2 * (Rf / R) * vp * Math.tanh(T / (4 * Rf * C)) : (vp * T) / (2 * R * C);
+    check(rel(r.pp, want) < 1e-3, `integrator triangle ${R}/${C}/${Rf}: ${r.pp} V against ${want} V`);
+    if (Rf && Rf * C > 20 * T) check(rel(r.pp, (vp * T) / (2 * R * C)) < 0.01, `integrator triangle near Vp·T/(2RC) when Rf·C is long (${R}/${C}/${Rf})`);
+    check(Math.abs(r.mean) < 1e-6 * vp, `integrator triangle centred on 0 V (${r.mean})`);
+  }
+  check(Math.abs(OW.intSquareTb(D.int).pp - 4.99896) < 1e-4, 'default integrator triangle 4.999 V peak to peak');
+  // Sine: gain (Rf/R)/√(1 + (2πf·Rf·C)²), phase 180° − atan(2πf·Rf·C) (output leads by 90° for an ideal integrator).
+  for (const [R, C, Rf, f] of [[10e3, 10e-9, 1e6, 1e3], [10e3, 10e-9, 1e6, 15.9155], [1e3, 1e-6, 100e3, 10], [100e3, 1e-9, 0, 2e3]]) {
+    const p = { ...D.int, amp: 'ideal', wave: 'sine', R, C, Rf, f, vp: 0.1 }, r = OW.measureInt(OW.simulateInt(p)), x = 2 * Math.PI * f * Rf * C;
+    const g = Rf ? (Rf / R) / Math.sqrt(1 + x * x) : 1 / (2 * Math.PI * f * R * C), ph = Rf ? 180 - (Math.atan(x) * 180) / Math.PI : 90;
+    check(rel(r.gain, g) < 1e-3 && Math.abs(r.ph - ph) < 0.1, `integrator sine ${R}/${C}/${Rf} at ${f} Hz: gain ${r.gain} (${g}), phase ${r.ph} (${ph})`);
+  }
+  // Offset: Vos·(1 + Rf/R) at the output with Rf; with no Rf a ramp of Vos/(RC) that ends at the rail.
+  { const p = { ...D.int, amp: 'ideal', vos: 5e-3 }, r = OW.measureInt(OW.simulateInt(p)); check(Math.abs(r.mean - 5e-3 * 101) < 1e-4, `Vos 5 mV with Rf/R = 100 shifts the output by 0.505 V (${r.mean})`); }
+  { const d = OW.intDrift({ ...D.int, amp: 'ideal', Rf: 0, vos: 1e-3 }); check(rel(d.rate, 1e-3 / 1e-4) < 1e-3 && rel(d.tSat, 15 * 1e-4 / 1e-3) < 2e-3, `no Rf: 1 mV drifts at 10 V/s and saturates after 1.5 s (${d.rate}, ${d.tSat})`); }
+  // With no Rf the offset winds the output into the rail: the triangle is clipped flat at +Vsat (with Rf it is centred).
+  { const s = OW.simulateInt({ ...D.int, Rf: 0, vos: 5e-3 }), r = OW.measureInt(s); check(r.hi === s.m.vsat && r.mean > 0.5 * s.m.vsat, `no Rf with 5 mV offset: output pinned to +Vsat (mean ${r.mean})`); }
+  // DC step from reset: ramp −Vp/(RC) and the rail after Vsat·RC/Vp with no Rf.
+  { const p = { ...D.int, amp: 'ideal', wave: 'dc', Rf: 0, vp: 1, f: 20 }, s = OW.simulateInt(p); check(rel(s.tSat, 15 * 1e-4) < 2e-3, `DC step 1 V, RC 100 µs: rail after 1.5 ms (${s.tSat})`); }
+  // Corner frequencies: fL = 1/(2π·Rf·C) = 15.92 Hz and unity gain 1/(2π·R·C) = 1.592 kHz for the defaults.
+  { const m = OW.model(D.int); check(Math.abs(m.fL - 15.9155) < 1e-3 && Math.abs(m.fu - 1591.55) < 0.01, 'default corner frequencies'); }
+  // 8. Typical, small and large settings on every mode.
+  const typical = [
+    D.cmp, D.sch, D.int,
+    { ...D.cmp, amp: 'tl071', wave: 'tri', vp: 0.1, vref: 0.05 }, { ...D.cmp, amp: 'ideal', inv: true, vp: 10, vref: -5, f: 10 }, { ...D.cmp, f: 100e3 }, { ...D.cmp, noise: 0.5, vref: 0 },
+    { ...D.sch, inv: false, noise: 0 }, { ...D.sch, R1: 1e3, R2: 1e6, noise: 0.01, vp: 0.1 }, { ...D.sch, R1: 100e3, R2: 100e3, vp: 10 }, { ...D.sch, amp: '741', f: 20e3, noise: 0 }, { ...D.sch, vref: 2, inv: false, R1: 22e3, R2: 47e3, vp: 5 },
+    { ...D.int, wave: 'sine' }, { ...D.int, wave: 'dc' }, { ...D.int, vos: 5e-3 }, { ...D.int, Rf: 0, vos: 1e-3 }, { ...D.int, R: 1e3, C: 1e-9, f: 100e3, vp: 0.05 }, { ...D.int, R: 1e6, C: 1e-6, Rf: 10e6, f: 10, vp: 10 },
+  ];
+  typical.forEach((p, i) => rowsPass(p, `case ${i} ${p.mode}`));
+  // 9. Corner sweep: every slider and option of each mode at both extremes.
+  for (const amp of amps) for (const wave of ['sine', 'tri']) for (const inv of [false, true]) for (const vp of ends(OW.VPS)) for (const f of ends(OW.FS)) for (const vref of [...ends(OW.VREFS), 0]) for (const noise of ends(OW.NOISES)) {
+    const vcc = corners % 2 ? 5 : 18; corners++;
+    rowsPass({ ...D.cmp, amp, wave, inv, vp, f, vref, noise, vcc }, `corner cmp ${amp} ${wave} inv ${inv} vp ${vp} f ${f} vref ${vref} noise ${noise} vcc ${vcc}`);
+  }
+  for (const amp of amps) for (const wave of ['sine', 'tri']) for (const inv of [false, true]) for (const vp of ends(OW.VPS)) for (const f of ends(OW.FS)) for (const vref of ends(OW.VREFS)) for (const noise of ends(OW.NOISES)) for (const R1 of ends(OW.R1S)) for (const R2 of ends(OW.R2S)) {
+    const vcc = corners % 2 ? 5 : 18; corners++;
+    rowsPass({ ...D.sch, amp, wave, inv, vp, f, vref, noise, R1, R2, vcc }, `corner sch ${amp} ${wave} inv ${inv} vp ${vp} f ${f} vref ${vref} noise ${noise} R1 ${R1} R2 ${R2} vcc ${vcc}`);
+  }
+  for (const amp of amps) for (const wave of ['square', 'sine', 'dc']) for (const vp of ends(OW.VPS)) for (const f of ends(OW.FS)) for (const R of ends(OW.RS)) for (const C of ends(OW.CS)) for (const Rf of [...ends(OW.RFS), 1e6]) for (const vos of OW.VOSS) {
+    const vcc = corners % 2 ? 5 : 18; corners++;
+    rowsPass({ ...D.int, amp, wave, vp, f, R, C, Rf, vos, vcc }, `corner int ${amp} ${wave} vp ${vp} f ${f} R ${R} C ${C} Rf ${Rf} vos ${vos} vcc ${vcc}`);
+  }
+  // 10. Random settings from the slider lists.
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = (l) => l[Math.floor(rnd() * l.length)];
+  for (let k = 0; k < 300; k++) {
+    const mode = pick(['cmp', 'sch', 'int']), vcc = 5 + 0.5 * Math.floor(rnd() * 27);
+    const p = { ...D[mode], amp: pick(amps), vcc, vp: pick(OW.VPS), f: pick(OW.FS), vref: pick(OW.VREFS), noise: pick(OW.NOISES), inv: rnd() < 0.5, R1: pick(OW.R1S), R2: pick(OW.R2S), R: pick(OW.RS), C: pick(OW.CS), Rf: pick(OW.RFS), vos: pick(OW.VOSS), wave: pick(OW.MODE_WAVES[mode]) };
+    rowsPass(p, `random ${k} ${JSON.stringify(p)}`);
+  }
+  console.log(`${bad ? 'FAIL' : 'PASS'}  op amp lab, comparator, Schmitt trigger and integrator: 3 modes, 3 op amps, ${corners} corner settings, 300 random settings, ${rowsChecked} theory rows, ${notes} rows outside formula range, ${n} checks`);
+  if (bad) { console.error('Op amp lab (switching, integrator) tests failed.'); process.exit(1); }
+}
+
 // Electronic symbols chart (/tools/electronic-symbols/): unique ids, well formed SVG for every drawing, search and hash.
 import * as ES from '../src/sim/electronic-symbols.js';
 {
