@@ -1,0 +1,243 @@
+---
+title: 'Comparator Circuit: Working, Duty Cycle and Window Comparator'
+seoTitle: 'Comparator Circuit: Op Amp and LM393 Comparators, Duty Cycle'
+description: 'How a comparator circuit works: op amp and LM393 comparators, reference dividers, duty cycle, window comparators and noise chatter, with a live simulator.'
+focusKeyword: 'comparator circuit'
+category: analog
+subcategory: op-amp-circuits
+author: santaji-gadepatil
+pubDate: '2026-12-07T00:00:00+05:30'
+readMinutes: 13
+simulator: comparator-circuit-simulator
+shortAnswer: 'A comparator circuit compares two voltages and tells you which one is bigger. When the + input is above the − input, the output swings to its high level. When it is below, the output drops to its low level. You can build one from an op amp with no feedback or from a dedicated comparator chip such as the LM393.'
+featured:
+  kicker: 'Analog Electronics'
+  line1: 'Comparator Circuit'
+  line2: 'Which voltage is bigger, answered in one bit'
+  art: comparator
+image:
+  alt: 'Comparator circuit featured image with an op amp, a reference voltage on one input and a square wave at the output'
+prerequisites:
+  - name: 'Op amp'
+    href: '/analog/op-amp/'
+  - name: 'Voltage divider'
+    href: '/basics/voltage-divider/'
+learn:
+  - How an op amp with no feedback works as a comparator
+  - The difference between non-inverting and inverting comparators
+  - How to set the reference with a voltage divider and predict the duty cycle
+  - How zero crossing detectors and window comparators work
+  - Why noise causes chatter and when to pick an LM393 over an op amp
+interview:
+  - q: 'What is a comparator circuit?'
+    a: 'A circuit that compares two voltages and gives a two level output. If V+ is above V−, the output goes high. If V+ is below V−, it goes low. An op amp with no feedback or a dedicated comparator IC can do the job.'
+  - q: 'Why is there no feedback resistor in an op amp comparator?'
+    a: 'Without negative feedback the op amp works at its full open loop gain, about 200,000 for an LM741. A difference of a fraction of a millivolt is enough to drive the output into saturation, so the output only ever sits at +Vsat or −Vsat.'
+  - q: 'What is the difference between an inverting and a non-inverting comparator?'
+    a: 'In the non-inverting comparator the signal goes to the + input and the reference to the − input, so the output goes high when the signal rises above the reference. In the inverting comparator the two are swapped, so the output goes low when the signal rises above the reference.'
+  - q: 'Why does a dedicated comparator need a pull-up resistor?'
+    a: 'Chips like the LM393 and LM339 have an open collector output. The transistor can only pull the output low. A pull-up resistor to the logic supply makes the high level, and it lets you pick any logic voltage you like.'
+  - q: 'How do you stop a comparator from chattering on a noisy signal?'
+    a: 'Add hysteresis with positive feedback, which turns the comparator into a Schmitt trigger. The circuit then has two thresholds, and the noise must be smaller than the gap between them. Filtering the input also helps.'
+  - q: 'What limits the speed of an LM741 used as a comparator?'
+    a: 'Its slew rate of 0.5 V/µs. A swing from −14 V to +14 V takes 56 µs, and the 10 to 90 % edge alone takes 44.8 µs. A dedicated comparator like the LM393 responds in about 1.3 µs.'
+faq:
+  - q: 'What is the output of a comparator circuit?'
+    a: 'Only two levels. An op amp comparator swings close to its supply rails, about ±14 V for an LM741 on ±15 V. An open collector comparator like the LM393 gives 0 V or the voltage of its pull-up supply.'
+  - q: 'Can I use an op amp as a comparator?'
+    a: 'Yes, for slow signals where a few tens of microseconds of delay does not matter. For fast edges, logic level outputs or signals that start near the supply rails, a dedicated comparator such as the LM393 or LM339 is the better choice.'
+  - q: 'What is a window comparator?'
+    a: 'Two comparators that check whether a voltage sits between a lower and an upper limit. With LM393 outputs joined to one pull-up resistor, the output is high only when the input is inside the window.'
+  - q: 'How do you calculate the duty cycle of a comparator output?'
+    a: 'For a sine of peak Vp against a reference Vref, the output is high for 0.5 − asin(Vref/Vp)/π of each period. A 2 V peak sine against 1 V gives 33.33 %. For a triangle the formula is 0.5 − Vref/(2Vp).'
+references:
+  - text: 'Texas Instruments, LM393B, LM2903B, LM193, LM293, LM393 and LM2903 Dual Comparators datasheet'
+    url: 'https://www.ti.com/lit/gpn/LM393'
+  - text: 'Texas Instruments, LM339B, LM2901B, LM339, LM239, LM139, LM2901 Quad Differential Comparators datasheet'
+    url: 'https://ti.com/lit/gpn/lm339'
+  - text: 'Analog Devices, Ask The Applications Engineer 31: Amplifiers as Comparators?'
+    url: 'https://www.analog.com/en/resources/analog-dialogue/articles/amplifiers-as-comparators.html'
+  - text: 'Texas Instruments, LM741 operational amplifier product page'
+    url: 'https://www.ti.com/product/LM741'
+  - text: 'Wikipedia, Comparator'
+    url: 'https://en.wikipedia.org/wiki/Comparator'
+  - text: 'All About Circuits, The Op Amp Voltage Comparator Circuit'
+    url: 'https://www.allaboutcircuits.com/video-tutorials/op-amp-voltage-comparator-circuit/'
+prev:
+  name: 'Schmitt trigger'
+  href: '/analog/schmitt-trigger/'
+next:
+  name: 'Op amp integrator'
+  href: '/analog/op-amp-integrator/'
+---
+
+import OpAmpWaveSim from '../../../../components/sims/OpAmpWaveSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What is a comparator circuit?
+
+A comparator circuit answers one question: is this voltage above or below that one? The answer comes out as one of two levels, high or low. It is the simplest way to turn an analog voltage into a digital yes or no.
+
+You meet comparators everywhere. A battery charger uses one to stop at full charge. A water tank controller uses one to start the pump. Every PWM motor drive and many ADCs have comparators inside.
+
+The easiest comparator is an [op amp](/analog/op-amp/) with no feedback at all. Its gain is huge, so even a tiny difference between the inputs throws the output to one rail. Dedicated comparator chips do the same job faster, and later sections show when each one fits.
+
+## How a comparator circuit works
+
+<figure>
+  <img src="/images/figures/comparator-circuit-diagram.webp" alt="Non-inverting comparator circuit. The input Vin goes to the + input of an LM741 and a 1 V reference goes to the − input. There is no feedback. When Vin is above Vref the output is +Vsat, and when it is below Vref the output is −Vsat." width="1280" height="682" loading="lazy" />
+  <figcaption>Figure 1. A non-inverting comparator. The signal goes to the + input and the reference to the − input, with no feedback path.</figcaption>
+</figure>
+
+An op amp multiplies the difference between its inputs by its open loop gain. For an LM741 that gain is about 200,000. Feed it a difference of just 1 mV and it wants to give 200 V. It cannot, so the output stops at its saturation voltage, Vsat. On a ±15 V supply the LM741 saturates at about ±14 V.
+
+So the output has only two states. The rule is short: if V+ is above V−, the output goes to +Vsat. If V+ is below V−, it goes to −Vsat.
+
+### Non-inverting comparator
+
+Put the signal on the + input and the reference on the − input, as in Figure 1. The output goes high while the signal is above the reference. It follows the signal in the same sense, which is why it is called non-inverting.
+
+### Inverting comparator
+
+Swap the two inputs. Now the signal goes to the − input and the reference to the + input. The output goes low while the signal is above the reference. Use this version when your load needs the opposite logic, for example a relay driver that should switch on when a temperature falls.
+
+### Setting the reference with a voltage divider
+
+The reference rarely comes from a battery. Usually it comes from a [voltage divider](/basics/voltage-divider/) across the supply: Vref = Vcc × R2/(R1 + R2). A 10 kΩ and 140 kΩ pair across 15 V gives exactly 1 V. You can check other values with this [voltage divider calculator](https://zentacalculator.com/electronics/voltage-divider/).
+
+A divider moves with the supply. If the 15 V rail drifts by 5 %, your threshold moves by 5 % too. For precise trips, use a reference IC or a Zener instead.
+
+## Duty cycle of a comparator circuit
+
+Feed a sine wave into the comparator and the output becomes a rectangular wave. Its duty cycle is the fraction of each period the output stays high. It depends only on where the reference cuts the sine.
+
+For a non-inverting comparator with a sine of peak Vp, the duty cycle is:
+
+**Duty = 0.5 − asin(Vref/Vp)/π**
+
+With Vp = 2 V and Vref = 1 V, asin(0.5) is π/6, so the duty is 0.5 − 1/6 = 33.33 %. The inverting comparator gives the remainder, 66.67 %.
+
+<figure>
+  <img src="/images/figures/comparator-circuit-waveforms.webp" alt="Simulated LM741 comparator with a 2 V peak, 1 kHz sine against a 1 V reference. The output is a rectangular wave between +14 V and −14 V with a 33.33 percent duty cycle. Each edge takes 44.8 µs from 10 to 90 percent because of the 0.5 V/µs slew rate." width="1440" height="928" loading="lazy" />
+  <figcaption>Figure 2. LM741 comparator in the lab. The output is high only while the sine is above 1 V, and the sloped edges show the 0.5 V/µs slew rate.</figcaption>
+</figure>
+
+Look closely at the edges in Figure 2. They are not vertical. The LM741 can only change its output at 0.5 V/µs, its slew rate. So the 10 to 90 % part of a 28 V swing takes 0.8 × 28 V / 0.5 V/µs = 44.8 µs. Slow edges like these are one reason to use a dedicated comparator chip.
+
+<figure>
+  <img src="/images/figures/comparator-circuit-duty-vs-vref.webp" alt="Duty cycle against reference voltage for a 2 V peak input. The sine curve follows 0.5 − asin(Vref/Vp)/π and the triangle line follows 0.5 − Vref/(2Vp). Simulated LM741 points sit on both curves, with 33.33 percent marked at Vref = 1 V." width="1440" height="808" loading="lazy" />
+  <figcaption>Figure 3. Moving the reference sets the duty cycle. A triangle gives a straight line, which is how analog PWM works.</figcaption>
+</figure>
+
+With a triangle input (Figure 3) the duty cycle falls in a straight line as Vref rises: duty = 0.5 − Vref/(2Vp). This straight line is how analog PWM works: a comparator, a triangle and a control voltage give you a pulse width modulator. To turn the duty cycle into an average voltage, try the [PWM duty cycle calculator](https://zentacalculator.com/electronics/pwm-duty-cycle/).
+
+## Zero crossing detector
+
+Set Vref to 0 V and you have a zero crossing detector. The output flips every time the input passes through zero, giving a 50 % square wave from a clean sine. Power electronics uses it to time thyristor firing to the mains, and frequency counters use it to turn a sine into countable pulses.
+
+## Window comparator
+
+Sometimes you need to know if a voltage is inside a range, not just above one level. A window comparator uses two comparators. The upper one gets the upper limit on its + input and the signal on its − input. The lower one gets the signal on its + input and the lower limit on its − input.
+
+With LM393 open collector outputs, you simply join the two outputs to one pull-up resistor. Either comparator can pull the line low. So the output is high only when the input sits between the two limits. This is the classic over and under voltage monitor for a supply rail.
+
+## Op amp or dedicated comparator?
+
+A comparator chip is built for this one job. The LM393 (dual) and LM339 (quad) are the classic parts. Their [TI datasheet](https://www.ti.com/lit/gpn/LM393) gives a typical response time of 1.3 µs for a 100 mV step with 5 mV overdrive. Overdrive is how far the input goes past the threshold.
+
+Their output is open collector. The internal transistor can pull the output down to 0 V, but it cannot push it up. You add a pull-up resistor, say 4.7 kΩ, to whatever logic supply you like: 3.3 V, 5 V or 12 V. The same chip can drive logic at any of those voltages.
+
+An op amp is designed to work with negative feedback. Analog Devices lists the problems of using one open loop in its note on [amplifiers as comparators](https://www.analog.com/en/resources/analog-dialogue/articles/amplifiers-as-comparators.html): slow recovery from saturation, output levels that do not match logic, and input protection diodes that can conduct on large differential inputs. An LM741 needs 56 µs to swing rail to rail. Still, a spare op amp in a quad package works fine for slow signals like temperature or battery voltage.
+
+## Why noise causes chatter
+
+Real signals carry noise. When the signal crosses the reference slowly, the noise riding on it crosses back and forth several times. The comparator follows every one of those crossings, and the output flips many times instead of once. This is called chatter.
+
+<figure>
+  <img src="/images/figures/comparator-circuit-noise-chatter.webp" alt="Simulated TL071 comparator with a 2 V, 1 kHz sine plus 0.5 V peak noise against a 0 V reference. At one crossing the output switches five times before it settles low, giving six transitions per period instead of two." width="1440" height="908" loading="lazy" />
+  <figcaption>Figure 4. A fast TL071 follows the noise near the crossing. The output switches six times per period instead of twice.</figcaption>
+</figure>
+
+<Callout type="warning">
+A chattering output can count one event many times, or click a relay on and off at high speed. The fix is hysteresis: a little positive feedback that gives two thresholds, one for a rising input and one for a falling input. Make the gap between them bigger than the noise peak to peak. That circuit is the [Schmitt trigger](/analog/schmitt-trigger/).
+</Callout>
+
+## Comparator circuit formulas
+
+The Value column uses the lab default: an LM741 on ±15 V, a 2 V peak sine at 1 kHz, and Vref = 1 V from 140 kΩ and 10 kΩ on the 15 V rail.
+
+| Quantity | Formula | Value |
+| --- | --- | --- |
+| Output, non-inverting | +Vsat if Vin is above Vref, else −Vsat | ±14 V |
+| Reference from a divider | Vcc × R2/(R1 + R2) | 1 V |
+| Duty cycle, sine input | 0.5 − asin(Vref/Vp)/π | 33.33 % |
+| Duty cycle, triangle input | 0.5 − Vref/(2Vp) | 25 % |
+| Edge time, slew limited | 0.8 × 2Vsat / SR | 44.8 µs |
+| Rail to rail time | 2Vsat / SR | 56 µs |
+| Input crossing time | asin(Vref/Vp) / (2πf) | 83.33 µs |
+
+## Comparator circuit simulator
+
+The lab opens on an LM741 comparator with a 2 V, 1 kHz sine against a 1 V reference. The output runs at 33.33 % duty with slow 44.8 µs edges. Move Vref and watch the duty cycle change. Then pick the TL071, set the noise to 0.5 V and Vref to 0 V, and count the extra edges. The Transfer curve tab shows the sharp step at Vref.
+
+<OpAmpWaveSim mode="cmp" />
+
+## Worked example: a 1 V threshold on a sine
+
+You feed the lab default into an LM741 comparator on ±15 V. The reference comes from a divider on the +15 V rail with R2 = 10 kΩ. Find the divider resistor, the duty cycle and the exact moments the output switches.
+
+<WorkedExample
+  given={[['Input', '2 V peak sine, 1 kHz'], ['Threshold Vref', '1 V'], ['Supply', '±15 V'], ['R2 (divider to ground)', '10 kΩ'], ['LM741 Vsat', '14 V'], ['LM741 slew rate', '0.5 V/µs']]}
+  find={['Divider resistor R1', 'Duty cycle', '10 to 90 % edge time', 'Switching instants']}
+  steps={[
+    { t: 'Size the divider', math: ['R_1 = R_2 (V_{cc}/V_{ref} - 1)', 'R_1 = 10 \\times 14 = 140\\,\\text{k}\\Omega'] },
+    { t: 'Input crosses Vref', d: 'The sine starts at 0 V, rising.', math: ['t_r = \\arcsin(0.5) / 2\\pi f', 't_r = 83.33\\,\\mu\\text{s}', 't_f = 500 - 83.33 = 416.67\\,\\mu\\text{s}'] },
+    { t: 'Duty cycle', math: ['D = 0.5 - \\arcsin(0.5)/\\pi', 'D = 33.33\\,\\%'] },
+    { t: 'Edge time', d: 'The output swings 28 V at the slew rate.', math: ['t_e = 0.8 \\times 28 / 0.5', 't_e = 44.80\\,\\mu\\text{s}'] },
+    { t: 'Delay to the 0 V point', d: 'Slewing 14 V takes 28 µs; reaching full slew rate adds 3.66 µs.', math: ['t_d = 28 + 3.66', 't_d = 31.65\\,\\mu\\text{s}'] },
+    { t: 'Switching instants', math: ['t_{high} = 83.33 + 31.65 = 115.0\\,\\mu\\text{s}', 't_{low} = 416.67 + 31.65 = 448.3\\,\\mu\\text{s}'] },
+  ]}
+  answer={[['R1', '140 kΩ'], ['Duty cycle', '33.33 %'], ['Edge time', '44.80 µs'], ['Output switches high', '115.0 µs'], ['Output switches low', '448.3 µs']]}
+  note="Both edges are late by the same 31.65 µs, so the delay barely touches the duty cycle, but it is about 3 % of the period."
+/>
+
+The simulator measures the same instants, 115.0 µs and 448.3 µs, in its Theory vs simulated table. At 10 kHz the same delay is more than a quarter of the period, and the LM741 can no longer reach the rails at all.
+
+## Quick check
+
+<QuickCheck q="A non-inverting comparator gets a 2 V peak sine. The reference is −1 V. What is the duty cycle of the output?" options={['33.33 %', '50 %', '66.67 %', '75 %']} answer={2} explain="Duty = 0.5 − asin(−0.5)/π = 0.5 + 1/6 = 66.67 %. A negative reference keeps the sine above it for more than half the period." />
+
+## Applications of the comparator circuit
+
+- **Over voltage alarm:** trip an LED or a crowbar when a supply rises above a set level.
+- **Battery low indicator:** compare a divided battery voltage against a Zener or reference IC, and light a warning LED.
+- **PWM generation:** a triangle on one input and a control voltage on the other give a pulse width set by the control voltage.
+- **Flash ADC:** a resistor ladder feeds a row of comparators, and each one gives one bit of a thermometer code. The [comparator page on Wikipedia](https://en.wikipedia.org/wiki/Comparator) describes it.
+- **Industrial trips:** a 4 to 20 mA level or temperature signal crosses a set point and the comparator drives a relay or a PLC input.
+
+In plant work you will see this as a "trip amplifier" or alarm card. It is a comparator with hysteresis, a set point potentiometer and a relay output. On the bench, test it by ramping a DC input slowly and noting where the relay picks up and drops out.
+
+## Design steps
+
+<Steps items={[
+  { t: 'Choose the part', d: 'An op amp is fine for slow signals. Use an LM393 or LM339 for fast edges or logic outputs.' },
+  { t: 'Pick inverting or non-inverting', d: 'Decide whether the output should go high or low when the signal rises above the threshold.' },
+  { t: 'Set the reference', d: 'Use a divider from a stable rail, or a Zener or reference IC for precise trips.' },
+  { t: 'Add the pull-up', d: 'For open collector outputs, pick a resistor that keeps the sink current within the datasheet limit.' },
+  { t: 'Check the input range', d: 'Keep both inputs inside the common mode range given in the datasheet.' },
+  { t: 'Add hysteresis', d: 'If the signal is slow or noisy, add positive feedback so the noise cannot cross both thresholds.' },
+]} />
+
+## Common mistakes
+
+<Mistakes items={[
+  { m: 'Leaving out the pull-up resistor on an LM393 or LM339.', fix: 'The open collector output can only pull low. Add a pull-up, for example 4.7 kΩ to the logic supply.' },
+  { m: 'Feeding an LM741 output straight into a 5 V logic pin.', fix: 'It swings to about ±14 V. Use a comparator with a pull-up to 5 V, or clamp and divide the output.' },
+  { m: 'Expecting fast edges from a general purpose op amp.', fix: 'The LM741 slews at 0.5 V/µs, so a full swing takes 56 µs. Use a dedicated comparator.' },
+  { m: 'Comparing a slow, noisy signal with no hysteresis.', fix: 'The output chatters. Add positive feedback to make a Schmitt trigger, and filter the input.' },
+  { m: 'Taking the reference from an unregulated supply.', fix: 'The threshold drifts with the supply. Use a regulated rail, a Zener or a reference IC.' },
+]} />
