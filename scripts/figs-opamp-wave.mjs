@@ -103,6 +103,25 @@ const log = [];
     ],
   }));
 }
+// Figure: duty cycle against Vref for a 2 V peak sine and triangle, theory curves and simulated LM741 points.
+{
+  const vp = 2, xs = Array.from({ length: 201 }, (_, k) => -vp + (2 * vp * k) / 200);
+  const sineTh = xs.map((v) => (0.5 - Math.asin(Math.max(-1, Math.min(1, v / vp))) / Math.PI) * 100), triTh = xs.map((v) => (0.5 - v / (2 * vp)) * 100);
+  const refs = [-1.5, -1, -0.5, 0, 0.5, 1, 1.5];
+  const simPts = (wave) => refs.map((vref) => { const p = { ...DEFAULTS.cmp, wave, vref }; return [vref, measureSwitch(simulateSwitch(p)).duty * 100]; });
+  const sp = simPts('sine'), tp = simPts('tri');
+  log.push(`comparator duty vs Vref: sine ${sp.map(([v, d]) => `${v}:${d.toFixed(3)}`).join(' ')}; tri ${tp.map(([v, d]) => `${v}:${d.toFixed(3)}`).join(' ')}`);
+  const at1 = sp.find(([v]) => v === 1)[1];
+  save('comparator-circuit-duty-vs-vref.svg', panels({
+    title: 'Comparator duty cycle against Vref, 2 V peak input (LM741 simulated points)', xr: [-2, 2], xticks: [-2, -1, 0, 1, 2], xfmt: (v) => `${v} V`, xlab: 'Reference voltage Vref',
+    list: [
+      { h: 300, yr: [0, 100], yticks: [0, 25, 50, 75, 100], yfmt: (v) => `${v} %`,
+        series: [{ x: xs, y: sineTh, c: '#22D3EE', w: 2.4 }, { x: xs, y: triTh, c: '#FBBF24', w: 2, dash: true }],
+        marks: [...sp.map(([v, d]) => [v, d, '', '#F472B6']), ...tp.map(([v, d]) => [v, d, '', '#F472B6']), [1, at1, `Vref 1 V: ${at1.toFixed(2)} %`, '#E2E8F0', 10, -12]],
+        legend: [['sine: duty = 0.5 − asin(Vref/Vp)/π', '#22D3EE'], ['triangle: duty = 0.5 − Vref/(2·Vp)', '#FBBF24'], ['pink dots: simulated, 1 kHz', '#F472B6']], legRight: true },
+    ],
+  }));
+}
 
 // ================= Schmitt trigger =================
 // Figure: inverting Schmitt trigger, R1 from + to Vref, R2 from the output to +.
