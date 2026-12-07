@@ -51,19 +51,39 @@ Copy the shape of a recent article, for example `src/content/articles/analog/dio
 - `faq`: 4 questions people actually search.
 - `references`: 3 or more, with URLs.
 
-## Body structure
+## Body structure: vary it (from 7 Dec 2026, owner's request)
 
-1. `## What is <keyword>?` A direct definition, why it matters, a link to a related article.
-2. Main explanation sections with `###` subsections where useful.
-3. Figures: 3 to 5 original images per article (see Figures).
-4. A formulas or comparison table.
-5. At least one `<Callout type="insight">` or `type="warning"`.
-6. `## <Keyword> simulator`: 2 or 3 sentences telling the reader exactly what to try, then the simulator component.
-7. `## Worked example` using the `<WorkedExample>` component (see "Worked example layout" below). Numbers computed by code.
-8. `## Quick check` with one `<QuickCheck .../>`.
-9. Applications or uses (bullets allowed).
-10. `## Design steps` with `<Steps items={[...]} />` where it fits.
-11. `## Common mistakes` with `<Mistakes items={[{ m, fix }, ...]} />`. Steps take `{ t, d }` objects. Plain strings render empty rows; the content check refuses them.
+Every article gets its own structure. No fixed template, no repeated run of section headings. Up to 7 Dec every article used the same skeleton (What is, How it works, Formulas, Simulator, Worked example, Quick check, Applications, Design steps, Common mistakes). That reads as scaled content, so it stops here.
+
+### What every article must still contain
+
+These are content requirements, not sections. Put each where it serves the topic best, under a heading written for this article:
+- A direct definition of the keyword in the first 100 words, so the short answer and the page agree.
+- Figures: 3 to 5 original images (see Figures).
+- At least one table (formulas, comparison, datasheet values or measurements).
+- At least one `<Callout type="insight">` or `type="warning"`.
+- The simulator, with 2 or 3 sentences telling the reader exactly what to try. Its heading text is free, but the frontmatter `simulator` value must equal that heading's anchor id (lowercase, spaces to hyphens, punctuation removed).
+- One `<WorkedExample>` with numbers computed by code (see "Worked example layout").
+- One practical angle from real work (bench testing, industrial use, datasheet reading).
+
+### Optional blocks: choose, do not collect
+
+`<QuickCheck>`, `<Steps>` (design or test procedure), `<Mistakes>`, an applications list and a bench testing section are optional. Use only the ones that genuinely fit the topic, usually two or three of them, and place them where they help, not always at the end. Steps take `{ t, d }` objects and Mistakes take `{ m, fix }` objects; plain strings render empty rows and the content check refuses them.
+
+### How to pick the shape
+
+Before writing, read the `##` headings of the last 6 published articles (`grep "^## " src/content/articles/**/*.mdx`) and of the other articles written in the same run, then choose a shape that fits this topic and differs from them. Examples of shapes:
+- Problem first: start from what goes wrong on the bench (chatter, drift, hum), then the circuit that fixes it.
+- Design walkthrough: a spec at the top, then build the circuit decision by decision, with the simulator as the check.
+- Derivation first: for formula heavy topics, derive step by step, then test the result in the lab.
+- Comparison: two or three circuits or parts side by side, with a decision table.
+- Measurement led: what you see on the scope or meter, then why.
+- Troubleshooting: symptoms, causes and fixes, built around the lab.
+- Question led: sections that answer the real questions people search, in their words.
+
+Also vary the details: the opening (a bench scene, a number, a question, a failure, a plain definition), where the worked example and simulator sit, heading wording (no "Applications of the X", "X formulas", "X simulator" by default), and the mix of lists, tables and prose. Headings should say something specific ("Why 0.5 V of noise flips the output six times") rather than a stock label ("How it works").
+
+The content check enforces this: an article dated 8 Dec 2026 or later may share at most 2 `##` headings with any other article once the focus keyword and filler words are taken out ("Applications of the comparator circuit" and "Applications of the Schmitt trigger" count as the same heading). Frontmatter sections that the page layout shows (short answer, learn, interview, FAQ, references) stay as they are.
 
 MDX imports use `'../../../../components/...'`.
 

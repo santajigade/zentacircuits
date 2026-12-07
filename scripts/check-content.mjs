@@ -19,6 +19,7 @@ walk(join(root, 'src/content/articles'));
 const errors = [];
 const cats = readFileSync(join(root, 'src/data/categories.ts'), 'utf8');
 const seen = new Map();
+const skeletons = []; // section headings per article, for the structure variety check below
 for (const f of files) {
   const src = readFileSync(f, 'utf8');
   const rel = f.slice(root.length);
@@ -74,7 +75,24 @@ for (const f of files) {
   const st = body.match(/<Steps items=\{\[([\s\S]*?)\]\} \/>/);
   if (st && !/^\s*\{\s*t:/.test(st[1])) errors.push(`${rel}: <Steps> items must be { t: '...', d: '...' } objects`);
   if (branded && /type="example"/.test(body)) errors.push(`${rel}: use <WorkedExample>, not <Callout type="example">`);
+  // Structure variety (from 8 Dec 2026, owner's request): record the article's ## headings with the focus keyword and
+  // filler words taken out, so "Applications of the Schmitt trigger" and "Applications of the comparator circuit" match.
+  const kwSet = new Set(kw.replace(/'/g, '').split(/[\s-]+/).filter(Boolean).map(stem));
+  const heads = [...body.matchAll(/^## (.+)$/gm)].map((m) => normHead(m[1], kwSet)).filter(Boolean);
+  skeletons.push({ rel, pub, heads });
   console.log(`${rel}: ${n} words`);
+}
+// No two articles share their section structure. An article from 8 Dec 2026 on may share at most 2 normalised ##
+// headings with any other article (old or new). See "Vary the structure" in docs/WRITING-GUIDE.md.
+for (const a of skeletons) {
+  if (a.pub < '2026-12-08') continue;
+  const hits = skeletons.filter((b) => b !== a).map((b) => ({ b, shared: [...new Set(a.heads)].filter((h) => b.heads.includes(h)) })).filter((x) => x.shared.length > 2).sort((x, y) => y.shared.length - x.shared.length);
+  if (hits.length) errors.push(`${a.rel}: section headings repeat ${hits.length} other article(s), worst ${hits[0].b.rel} (${hits[0].shared.map((h) => `"${h}"`).join(', ')}); keep at most 2 shared headings and vary the structure (docs/WRITING-GUIDE.md)`);
+}
+function stem(w) { return w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w; }
+function normHead(h, kwSet) {
+  const FILL = new Set(['a', 'an', 'the', 'of', 'and', 'or', 'to', 'in', 'on', 'for', 'with', 'your', 'its', 'it', 'is', 'are', 'how', 'does', 'do', 'you', 'op', 'amp']);
+  return h.toLowerCase().replace(/[^a-z0-9\s-]/g, ' ').split(/[\s-]+/).map(stem).filter((w) => w && !FILL.has(w) && !kwSet.has(w)).join(' ');
 }
 if (errors.length) { console.error('\nContent check failed:\n' + errors.join('\n')); process.exit(1); }
 console.log(`Content check: ${files.length} articles passed.`);
