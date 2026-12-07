@@ -1,0 +1,326 @@
+---
+// Logic gate IC numbers: a dark finder bar (search by part number or gate, family and gate filters, the selected IC
+// with its pin diagram, truth table and datasheet link, share link) over the light printable chart (gate to IC table,
+// every pin diagram, truth tables and bench notes). All data and drawings come from src/sim/logic-gate-ic-numbers.js.
+import '../../styles/tool.css';
+import 'katex/dist/katex.min.css';
+import katex from 'katex';
+import { ROWS, ICS, GATES, FAMILIES, icById, gateOf, tex, truthTable, svg, perPackage, outputText, familyOf } from '../../sim/logic-gate-ic-numbers.js';
+const k = (s: string) => katex.renderToString(s, { displayMode: false, throwOnError: true, output: 'html' });
+const texMap = Object.fromEntries(ROWS.map((r) => [r.id, k(tex(r.gate, r.n))]));
+const order = ROWS.flatMap((r) => [...r.ttl, ...r.cmos]);
+const famGate = GATES.filter((g) => ROWS.some((r) => r.gate === g.id));
+const tables = ['not', 'buf', 'and', 'or', 'nand', 'nor', 'xor', 'xnor'].map((g) => ({ g: gateOf(g)!, t: truthTable(g, g === 'not' || g === 'buf' ? 1 : 2)! }));
+const n74 = ICS.filter((c) => c.fam === '74').length, n40 = ICS.length - n74;
+---
+<section class="tool" data-lg-tool data-pagefind-ignore aria-label="Logic gate IC finder" data-tex={JSON.stringify(texMap)}>
+  <div class="t-top"><div><p class="t-kick">Free download</p><p class="t-ttl">Gate to IC finder</p></div><span class="pill">{ICS.length} ICs with pin diagrams</span></div>
+  <label class="grp" for="lg-q">Search a part number or a gate</label>
+  <div class="inrow">
+    <input id="lg-q" class="inp sm" data-lg-q type="search" placeholder="Try 7400, 74HC02, CD4011, nand or schmitt" autocomplete="off" spellcheck="false" />
+  </div>
+  <p class="grp">Family</p>
+  <div class="seg" data-lg-fams>
+    <button type="button" class="tb on" data-fam="all">Both families</button>
+    {FAMILIES.map((f) => <button type="button" class="tb" data-fam={f.id}>{f.short}</button>)}
+  </div>
+  <p class="grp">Gate</p>
+  <div class="seg" data-lg-gates>
+    <button type="button" class="tb on" data-g="all">All gates</button>
+    {famGate.map((g) => <button type="button" class="tb" data-g={g.id}>{g.name}</button>)}
+  </div>
+  <p class="meta" data-lg-count aria-live="polite">Showing all {ROWS.length} gate types and {ICS.length} ICs</p>
+  <div class="lg-sel" data-lg-sel aria-live="polite">
+    <p class="lg-hint" data-lg-hint>Click any IC number in the table, or any pin diagram, to see its pins, truth table and datasheet here.</p>
+  </div>
+  <div class="btns">
+    <button type="button" class="tb" data-lg-share>Copy link to this view</button>
+    <a class="tb" href="/downloads/logic-gate-ic-numbers.pdf" download>Download PDF</a>
+    <button type="button" class="tb" data-lg-clear>Show everything</button>
+  </div>
+  <p class="note">Every pin map was checked against the TI, Nexperia or onsemi datasheet named under its diagram. Check the datasheet of the exact part on your bench too.</p>
+</section>
+
+<div class="lgc" data-print data-fam="all">
+  <div class="lgc-head">
+    <p class="lgc-brand">ZentaCircuits · Logic gate IC numbers</p>
+    <p class="lgc-sub">The IC number for every basic gate in the 74 series ({n74} parts) and the CD4000 CMOS series ({n40} parts), with a DIP-14 pin diagram (top view) for each one and the truth tables.</p>
+  </div>
+
+  <section class="lgc-sec">
+    <h2 class="lgc-h"><span>1</span>Gate to IC number table</h2>
+    <div class="lgc-tw">
+      <table class="lgc-t">
+        <thead><tr><th scope="col">Gate</th><th scope="col">Function</th><th scope="col">74 series</th><th scope="col">CMOS 4000</th><th scope="col">Gates per package</th><th scope="col">Inputs per gate</th><th scope="col">DIP pins</th></tr></thead>
+        <tbody>
+          {ROWS.map((r) => (
+            <tr data-row={r.id}>
+              <th scope="row"><button type="button" class="lgc-gn" data-pick={r.id}>{r.label}</button></th>
+              <td class="fx" data-l="Function" set:html={texMap[r.id]} />
+              <td class="c74" data-l="74 series">{r.ttl.length ? r.ttl.map((id) => <button type="button" class="lgc-ic" data-ic={id}>{id}</button>) : <span class="none">none</span>}</td>
+              <td class="c40" data-l="CMOS 4000">{r.cmos.length ? r.cmos.map((id) => <button type="button" class="lgc-ic" data-ic={id}>{id}</button>) : <span class="none">none</span>}</td>
+              <td data-l="Gates per package">{perPackage(r)}</td>
+              <td data-l="Inputs per gate">{r.n}</td>
+              <td data-l="DIP pins">14</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="lgc-fn" data-lg-empty hidden>No gate matches. Try a number such as 7408 or 4071, or a gate name such as xor.</p>
+    <p class="lgc-fn">The 74 numbers are shown without the family letters: a 7400 is sold as 74LS00, 74HC00, 74HCT00 and more, all with the same pins. In the 4000 series a B (buffered) or UB (unbuffered) follows the number, as in CD4011B. "None" means that gate has no common part in that family.</p>
+  </section>
+
+  <section class="lgc-sec lgc-tts">
+    <h2 class="lgc-h"><span>2</span>Truth tables</h2>
+    <div class="lgc-ttg">
+      {tables.map(({ g, t }) => (
+        <div class="lgc-tt" data-g={g.id}>
+          <p class="lgc-ttn">{g.name}</p>
+          <table>
+            <thead><tr>{t.heads.map((h) => <th scope="col">{h}</th>)}</tr></thead>
+            <tbody>{t.rows.map((row) => <tr>{row.map((v, i) => <td class={i === row.length - 1 ? 'y' + v : undefined}>{v}</td>)}</tr>)}</tbody>
+          </table>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="lgc-sec lgc-notes">
+    <h2 class="lgc-h"><span>3</span>Before you plug it in</h2>
+    <div class="lgc-boxes">
+      <div class="lgc-box"><b>Power pins</b><p>Pin 14 goes to the supply and pin 7 to ground on every chip here. 74LS needs 4.75 to 5.25 V. 74HC runs from 2 to 6 V. CD4000B runs from 3 to 18 V.</p></div>
+      <div class="lgc-box"><b>Same gate, different pins</b><p>A 4011 and a 7400 are both quad NAND chips, but gates 2 and 3 sit on different pins. The 7402 puts its outputs on pins 1, 4, 10 and 13. Never swap parts without checking.</p></div>
+      <div class="lgc-box"><b>Unused inputs</b><p>Tie every unused CMOS input to the supply or to ground. A floating input picks up noise and the chip draws extra current.</p></div>
+      <div class="lgc-box"><b>Open outputs</b><p>The 7407, 7417 and 74266 can only pull low. Add a pull up resistor (for example 4.7 kΩ) from each output to the supply.</p></div>
+    </div>
+  </section>
+  <section class="lgc-sec lgc-pins">
+    <h2 class="lgc-h"><span>4</span>Pin diagrams (top view, notch on the left, pin 1 at the dot)</h2>
+    <div class="lgc-grid">
+      {order.map((id) => {
+        const ic = icById(id)!, f = familyOf(ic.fam)!;
+        return (
+          <figure class="lgc-pd" data-ic={id} data-fam={ic.fam}>
+            <button type="button" class="lgc-pb" data-ic={id} aria-label={`Show the ${id} ${ic.title} in the finder`}>
+              <figcaption><b>{id}</b> <span>{ic.title}</span> <i>{f.short}</i></figcaption>
+              <span class="lgc-svg" set:html={svg(ic)} />
+            </button>
+            <p class="lgc-meta">{ic.units.length} gates, {ic.n} input{ic.n > 1 ? 's' : ''} each. Outputs: {outputText(ic).charAt(0).toLowerCase() + outputText(ic).slice(1)}. {ic.note ?? ''}</p>
+            <p class="lgc-src">Pin map: <a href={ic.src.url}>{ic.src.by} {ic.src.part} datasheet</a></p>
+          </figure>
+        );
+      })}
+    </div>
+    <p class="lgc-empty" data-lg-none hidden>No IC matches the search and filters above.</p>
+  </section>
+
+  <p class="lgc-foot">ZentaCircuits.com · Free to print and share</p>
+</div>
+
+<script>
+  import { ROWS, search, icsFor, parseHash, makeHash, icById, rowOfIc, rowById, gateOf, familyOf, truthTable, svg, twin, outputText, perPackage } from '../../sim/logic-gate-ic-numbers.js';
+  document.querySelectorAll<HTMLElement>('[data-lg-tool]').forEach((root) => {
+    const chart = root.nextElementSibling as HTMLElement;
+    const TEX: Record<string, string> = JSON.parse(root.dataset.tex || '{}');
+    const q = root.querySelector<HTMLInputElement>('[data-lg-q]')!, cnt = root.querySelector<HTMLElement>('[data-lg-count]')!;
+    const sel = root.querySelector<HTMLElement>('[data-lg-sel]')!, hint = sel.querySelector<HTMLElement>('[data-lg-hint]')!;
+    const fams = [...root.querySelectorAll<HTMLButtonElement>('[data-fam]')], gates = [...root.querySelectorAll<HTMLButtonElement>('[data-g]')];
+    const rowEls = [...chart.querySelectorAll<HTMLElement>('tr[data-row]')], figs = [...chart.querySelectorAll<HTMLElement>('figure[data-ic]')];
+    const icBtns = [...chart.querySelectorAll<HTMLButtonElement>('[data-ic]')];
+    const empty = chart.querySelector<HTMLElement>('[data-lg-empty]')!, none = chart.querySelector<HTMLElement>('[data-lg-none]')!;
+    let state = parseHash(location.hash);
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    function detail() {
+      sel.querySelectorAll('.lg-d').forEach((e) => e.remove());
+      const ic = icById(state.ic);
+      hint.hidden = !!ic;
+      if (!ic) return;
+      const r = rowOfIc(ic.id)!, g = gateOf(ic.gate)!, f = familyOf(ic.fam)!, tt = truthTable(ic.gate, ic.n)!, tw = twin(ic.id);
+      const d = document.createElement('div'); d.className = 'lg-d';
+      d.innerHTML = `<div class="lg-dh"><p class="lg-dn">${esc(ic.id)}</p><p class="lg-dt">${esc(ic.title)}<span>${esc(f.name)}</span></p></div>
+        <div class="lg-dg">
+          <div class="lg-fig">${svg(ic)}</div>
+          <div class="lg-side">
+            <p class="lg-fx">${TEX[r.id] || ''}</p>
+            <table class="lg-tt"><thead><tr>${tt.heads.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead>
+              <tbody>${tt.rows.map((row) => `<tr>${row.map((v, i) => `<td${i === row.length - 1 ? ` class="${v ? 'one' : ''} out"` : ''}>${v}</td>`).join('')}</tr>`).join('')}</tbody></table>
+          </div>
+        </div>
+        <ul class="lg-facts">
+          <li><b>Gates</b> ${perPackage(r)} per package, ${ic.n} input${ic.n > 1 ? 's' : ''} each</li>
+          <li><b>Power</b> pin 14 (${f.power}), ground pin 7 (${f.ground})</li>
+          <li><b>Supply</b> ${esc(f.supply)}</li>
+          <li><b>Outputs</b> ${esc(outputText(ic))}</li>
+        </ul>
+        ${ic.note ? `<p class="lg-note">${esc(ic.note)}</p>` : ''}
+        <p class="lg-links">Pin map from the <a href="${ic.src.url}">${esc(ic.src.by)} ${esc(ic.src.part)} datasheet</a>.${g.href ? ` New to this gate? Read the <a href="${g.href}">${esc(g.long)} lesson</a>.` : ''}</p>
+        ${tw ? `<button type="button" class="tb" data-twin="${tw}">Compare with the ${tw} (${esc(familyOf(icById(tw)!.fam)!.short)})</button>` : ''}`;
+      sel.appendChild(d);
+      d.querySelector<HTMLButtonElement>('[data-twin]')?.addEventListener('click', (e) => pick((e.currentTarget as HTMLElement).dataset.twin!, false));
+    }
+    function apply() {
+      q.value = state.q;
+      fams.forEach((b) => b.classList.toggle('on', b.dataset.fam === state.fam));
+      gates.forEach((b) => b.classList.toggle('on', b.dataset.g === state.g));
+      chart.dataset.fam = state.fam;
+      const res = search(state.q, state.fam, state.g), rows = new Set(res.rows), shown = new Set(icsFor(res.rows, state.fam));
+      rowEls.forEach((tr) => (tr.hidden = !rows.has(tr.dataset.row!)));
+      figs.forEach((f) => (f.hidden = !shown.has(f.dataset.ic!)));
+      icBtns.forEach((b) => { const on = b.dataset.ic === state.ic; b.classList.toggle('hl', on); if (b.tagName === 'BUTTON') b.setAttribute('aria-pressed', String(on)); });
+      figs.forEach((f) => f.classList.toggle('hl', f.dataset.ic === state.ic));
+      empty.hidden = rows.size > 0; none.hidden = shown.size > 0;
+      cnt.textContent = rows.size === ROWS.length && shown.size === figs.length ? `Showing all ${ROWS.length} gate types and ${figs.length} ICs`
+        : rows.size ? `Showing ${rows.size} gate type${rows.size === 1 ? '' : 's'} and ${shown.size} IC${shown.size === 1 ? '' : 's'}` : 'No matches';
+      detail();
+    }
+    function save() {
+      const h = makeHash(state);
+      history.replaceState(null, '', h ? '#' + h : location.pathname + location.search);
+    }
+    function pick(id: string, scroll = true) {
+      state = { ...state, ic: id }; apply(); save();
+      if (scroll) root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    q.addEventListener('input', () => {
+      const t = q.value.slice(0, 40), res = search(t, state.fam, state.g);
+      state = { ...state, q: t, ic: res.ic || state.ic };
+      apply(); save();
+    });
+    fams.forEach((b) => b.addEventListener('click', () => { state = { ...state, fam: b.dataset.fam as 'all' | '74' | '4000' }; apply(); save(); }));
+    gates.forEach((b) => b.addEventListener('click', () => { state = { ...state, g: b.dataset.g! }; apply(); save(); }));
+    root.querySelector('[data-lg-clear]')!.addEventListener('click', () => { state = { q: '', fam: 'all', g: 'all', ic: '' }; apply(); save(); });
+    root.querySelector<HTMLButtonElement>('[data-lg-share]')!.addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLElement, old = btn.textContent, h = makeHash(state);
+      try { await navigator.clipboard.writeText(location.origin + location.pathname + (h ? '#' + h : '')); btn.textContent = 'Copied'; } catch { btn.textContent = 'Copy failed'; }
+      setTimeout(() => (btn.textContent = old), 1400);
+    });
+    chart.querySelectorAll<HTMLButtonElement>('button[data-ic]').forEach((b) => b.addEventListener('click', () => pick(b.dataset.ic!)));
+    chart.querySelectorAll<HTMLButtonElement>('[data-pick]').forEach((b) => b.addEventListener('click', () => {
+      const r = rowById(b.dataset.pick!)!;
+      const list = state.fam === '4000' ? [...r.cmos, ...r.ttl] : [...r.ttl, ...r.cmos];
+      pick(list[0]);
+    }));
+    window.addEventListener('hashchange', () => { state = parseHash(location.hash); apply(); });
+    apply();
+  });
+</script>
+
+<style>
+  /* Selected IC inside the dark tool. */
+  .lg-sel { margin-top: 12px; background: var(--bench-2); border-radius: 12px; padding: 12px 14px; }
+  .lg-hint { margin: 0; color: #cbd5e1; font-size: 14px; }
+  .tool .note a, :global(.lg-links a) { color: #fda4af; }
+  :global(.lg-dh) { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+  :global(.lg-dn) { margin: 0; font: 700 28px var(--mono); color: #fff; }
+  :global(.lg-dt) { margin: 0; font-size: 16px; color: #e2e8f0; font-weight: 600; }
+  :global(.lg-dt span) { display: block; font: 500 12px var(--mono); color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; }
+  :global(.lg-dg) { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 12px; align-items: start; }
+  :global(.lg-fig) { background: #fff; border-radius: 10px; padding: 6px; min-width: 0; }
+  :global(.lg-fig svg) { width: 100%; height: auto; display: block; }
+  :global(.lg-side) { min-width: 0; }
+  :global(.lg-fx) { margin: 0 0 8px; background: #0e1828; border-radius: 8px; padding: 8px 10px; color: #fff; font-size: 15px; overflow-x: auto; }
+  :global(.lg-tt) { width: 100%; }
+  :global(.lg-tt td.out), :global(.lg-tt th:last-child) { background: #1a1424; }
+  :global(.lg-tt td.one) { color: #fb7185; font-weight: 700; }
+  :global(.lg-facts) { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; font-size: 14px; color: #e2e8f0; }
+  :global(.lg-facts b) { display: block; font: 600 11px var(--mono); color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; }
+  :global(.lg-note) { margin: 10px 0 0; font-size: 14px; color: #fde68a; }
+  :global(.lg-links) { margin: 8px 0 10px; font-size: 14px; color: #cbd5e1; }
+  @media (max-width: 760px) { :global(.lg-dg) { grid-template-columns: 1fr; } :global(.lg-facts) { grid-template-columns: 1fr; } }
+
+  /* Printable chart. */
+  .lgc { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin: 0 0 30px; color: var(--ink); }
+  .lgc-head { border-bottom: 2px solid var(--red); padding-bottom: 10px; margin-bottom: 8px; }
+  .lgc-brand { margin: 0; font: 700 18px var(--sans); color: var(--red-dark); }
+  .lgc-sub { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+  .lgc-sec { margin-top: 18px; min-width: 0; }
+  .lgc-h { display: flex; align-items: center; gap: 10px; font-size: 21px; margin: 0 0 8px; }
+  .lgc-h span { width: 28px; height: 28px; border-radius: 50%; background: var(--red-tint); color: var(--red-dark); font-size: 15px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .lgc-tw { min-width: 0; }
+  .lgc-t { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  .lgc-t th, .lgc-t td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: center; vertical-align: middle; }
+  .lgc-t thead th { font: 600 11.5px var(--mono); color: var(--muted); text-transform: uppercase; background: var(--paper); line-height: 1.3; }
+  .lgc-t tbody th { text-align: left; }
+  .lgc-t td.fx { text-align: left; white-space: nowrap; font-size: 14px; }
+  .lgc-t tr[hidden] { display: none; }
+  .lgc-gn { border: 0; background: none; padding: 0; font: 600 14.5px var(--sans); color: var(--ink); cursor: pointer; text-align: left; }
+  .lgc-gn:hover { color: var(--red-dark); text-decoration: underline; }
+  .lgc-ic { display: inline-block; margin: 2px; padding: 2px 9px; border-radius: 7px; border: 1px solid #fecdd3; background: #fff1f2; font: 700 14px var(--mono); color: var(--red-dark); cursor: pointer; }
+  .lgc-ic:hover { border-color: var(--red); }
+  .lgc-ic.hl { background: var(--red); color: #fff; border-color: var(--red); }
+  .none { color: var(--faint); font-size: 13px; }
+  .lgc[data-fam='74'] .c40, .lgc[data-fam='4000'] .c74 { opacity: 0.35; }
+  .lgc-fn { margin: 6px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .lgc-fn[hidden], .lgc-empty[hidden], .lgc-pd[hidden] { display: none; }
+  .lgc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .lgc-pd { margin: 0; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px 10px; background: var(--paper); min-width: 0; break-inside: avoid; }
+  .lgc-pd.hl { border-color: var(--red); box-shadow: 0 0 0 3px #fecdd3; }
+  .lgc-pb { display: block; width: 100%; border: 0; padding: 0; background: none; cursor: pointer; text-align: left; font: inherit; color: inherit; }
+  .lgc-pb figcaption { font-size: 14px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .lgc-pb figcaption b { font: 700 17px var(--mono); color: var(--red-dark); }
+  .lgc-pb figcaption i { font-style: normal; font: 500 11px var(--mono); color: var(--muted); text-transform: uppercase; margin-left: auto; }
+  .lgc-svg { display: block; background: #fff; border-radius: 8px; margin-top: 4px; }
+  .lgc-svg :global(svg) { width: 100%; height: auto; display: block; }
+  .lgc-meta { margin: 6px 0 0; font-size: 13px; color: #334155; line-height: 1.45; }
+  .lgc-src { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+  .lgc-empty { color: var(--muted); }
+  .lgc-ttg { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
+  .lgc-tt { border: 1px solid var(--line); border-radius: 10px; padding: 6px; background: var(--paper); min-width: 0; break-inside: avoid; }
+  .lgc-ttn { margin: 0 0 4px; font: 700 13px var(--mono); color: var(--red-dark); text-align: center; }
+  .lgc-tt table { width: 100%; border-collapse: collapse; font: 500 13px var(--mono); }
+  .lgc-tt th, .lgc-tt td { text-align: center; padding: 1px 2px; }
+  .lgc-tt th { color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line); }
+  .lgc-tt td.y1 { color: var(--red-dark); font-weight: 700; }
+  .lgc-tt th:last-child, .lgc-tt td:last-child { background: #fff1f2; }
+  .lgc-boxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .lgc-box { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 14px; break-inside: avoid; }
+  .lgc-box b { display: block; margin-bottom: 2px; }
+  .lgc-box p { margin: 0; color: #334155; line-height: 1.5; }
+  .lgc-foot { margin: 22px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-align: center; }
+  @media (max-width: 860px) { .lgc-ttg { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (max-width: 680px) {
+    .lgc { padding: 12px; margin-left: -8px; margin-right: -8px; }
+    .lgc-h { font-size: 18px; }
+    .lgc-grid, .lgc-boxes { grid-template-columns: 1fr; }
+    /* The table turns into one card per gate. */
+    .lgc-t thead { display: none; }
+    .lgc-t, .lgc-t tbody { display: block; }
+    .lgc-t tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+    .lgc-t tr[hidden] { display: none; }
+    .lgc-t th, .lgc-t td { border: 0; padding: 2px 0; text-align: left; }
+    .lgc-t tbody th, .lgc-t td.fx { grid-column: 1 / -1; }
+    .lgc-t td.fx { white-space: normal; overflow-x: auto; }
+    .lgc-t td[data-l]::before { content: attr(data-l); display: block; font: 600 10.5px var(--mono); color: var(--muted); text-transform: uppercase; }
+    .lgc-t td.fx::before { display: none; }
+    .lgc-t td[data-l='DIP pins'] { display: none; }
+    .lgc-ic { margin: 2px 4px 2px 0; }
+  }
+  @media (max-width: 420px) { .lgc-ttg { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media print {
+    .lgc { border: 0; padding: 0; border-radius: 0; }
+    .lgc-empty, .lgc-fn[data-lg-empty] { display: none !important; }
+    .lgc-pd[hidden] { display: block !important; } .lgc-t tr[hidden] { display: table-row !important; }
+    .lgc-pd.hl { box-shadow: none; border-color: var(--line); }
+    .lgc-ic.hl { background: #fff1f2; color: var(--red-dark); border-color: #fecdd3; }
+    .lgc[data-fam] .c40, .lgc[data-fam] .c74 { opacity: 1; }
+    .lgc-brand { font-size: 15px; } .lgc-sub { font-size: 11px; }
+    .lgc-sec { margin-top: 10px; }
+    .lgc-h { font-size: 14px; margin-bottom: 5px; break-after: avoid; } .lgc-h span { width: 20px; height: 20px; font-size: 11px; }
+    .lgc-t { font-size: 11px; } .lgc-t th, .lgc-t td { padding: 2px 6px; } .lgc-t thead th { font-size: 9px; }
+    .lgc-t td.fx { font-size: 11px; } .lgc-gn { font-size: 11px; } .lgc-ic { font-size: 11px; padding: 0 6px; margin: 1px; }
+    .lgc-fn { font-size: 9.5px; }
+    .lgc-pins { break-before: page; margin-top: 0; }
+    .lgc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .lgc-pd { padding: 5px 7px 6px; }
+    .lgc-pb figcaption { font-size: 11px; } .lgc-pb figcaption b { font-size: 13px; } .lgc-pb figcaption i { font-size: 9px; }
+    .lgc-meta { font-size: 9.5px; margin-top: 3px; } .lgc-src { font-size: 9px; }
+    .lgc-tts { break-inside: avoid; }
+    .lgc-ttg { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; }
+    .lgc-tt table { font-size: 10.5px; } .lgc-ttn { font-size: 11px; }
+    .lgc-notes { break-inside: avoid; }
+    .lgc-box { font-size: 10.5px; padding: 6px 9px; } .lgc-box p { line-height: 1.4; }
+    .lgc-foot { margin-top: 6px; padding-top: 3px; font-size: 9px; }
+  }
+</style>

@@ -1299,3 +1299,126 @@ import { QUESTIONS as BEQ, UNITS as BEU, V as BEV } from '../src/data/practice/b
   console.log(`${bad ? 'FAIL' : 'PASS'}  basic electronics interview questions: ${BEQ.length} questions in ${BEU.length} units, ${figs} circuit sketches, numbers recomputed, search, filter and hash, ${n} checks`);
   if (bad) { console.error('Basic electronics interview questions tests failed.'); process.exit(1); }
 }
+
+// Logic gate IC numbers (/tools/logic-gate-ic-numbers/): every pin map checked against the datasheet pin functions
+// tables (typed in here independently of the engine), the gate type of every part, power on 14 and ground on 7, all 14
+// pins used once, the pin diagrams (wires start on the right pin, end on the right gate, never cross or touch), truth
+// tables, expressions, search, filters and hash.
+import * as LG from '../src/sim/logic-gate-ic-numbers.js';
+{
+  let bad = 0, n = 0;
+  const is = (c, msg) => { n++; if (!c) { bad++; console.error(`  FAIL logic gate IC numbers: ${msg}`); } };
+  // Pin 1 to 14 names from the datasheets: TI SN74LS00, SN74HC02, SN74HC04, SN7407/SN7417, SN74HC08, SN74HC10, SN74HC11,
+  // SN74HC14, SN74HC20, SN74HC27, SN74HC32, SN74HC86, SN74HC266, CD4069UB, CD4070B/CD4077B, CD4093B; Nexperia HEF4001B,
+  // HEF4011B, HEF4071B, HEF4081B, HEF4073B; onsemi MC14023B and MC14025B (same layout as the 4073).
+  const HEX74 = '1A 1Y 2A 2Y 3A 3Y GND 4Y 4A 5Y 5A 6Y 6A VCC', Q74 = '1A 1B 1Y 2A 2B 2Y GND 3Y 3A 3B 4Y 4A 4B VCC';
+  const T74 = '1A 1B 2A 2B 2C 2Y GND 3Y 3A 3B 3C 1Y 1C VCC', Q40 = '1A 1B 1Y 2Y 2A 2B VSS 3A 3B 3Y 4Y 4A 4B VDD';
+  const T40 = '2A 2B 1A 1B 1C 1Y VSS 2C 2Y 3Y 3A 3B 3C VDD';
+  const DS = {
+    7400: ['nand', '1A 1B 1Y 2A 2B 2Y GND 3Y 3B 3A 4Y 4B 4A VCC'], 7402: ['nor', '1Y 1A 1B 2Y 2A 2B GND 3A 3B 3Y 4A 4B 4Y VCC'],
+    7404: ['not', HEX74], 7407: ['buf', HEX74], 7408: ['and', Q74], 7410: ['nand', T74], 7411: ['and', T74], 7414: ['not', HEX74], 7417: ['buf', HEX74],
+    7420: ['nand', '1A 1B NC 1C 1D 1Y GND 2Y 2A 2B NC 2C 2D VCC'], 7427: ['nor', T74], 7432: ['or', Q74], 7486: ['xor', Q74],
+    74266: ['xnor', '1A 1B 1Y 2Y 2A 2B GND 3A 3B 3Y 4Y 4A 4B VCC'],
+    4001: ['nor', Q40], 4011: ['nand', Q40], 4023: ['nand', T40], 4025: ['nor', T40], 4069: ['not', '1A 1Y 2A 2Y 3A 3Y VSS 4Y 4A 5Y 5A 6Y 6A VDD'],
+    4070: ['xor', Q40], 4071: ['or', Q40], 4073: ['and', T40], 4077: ['xnor', Q40], 4081: ['and', Q40], 4093: ['nand', Q40],
+  };
+  is(LG.ICS.length === Object.keys(DS).length && LG.ICS.every((c) => DS[c.id]), `every IC has a datasheet table (${LG.ICS.length} ICs)`);
+  for (const ic of LG.ICS) {
+    const [gate, table] = DS[ic.id], want = table.split(' '), got = LG.pinNames(ic).slice(1);
+    is(ic.gate === gate, `${ic.id} is a ${gate} part`);
+    is(got.join(' ') === table, `${ic.id} pin map matches the datasheet (got ${got.join(' ')})`);
+    is(ic.vcc === 14 && ic.gnd === 7 && want[13] === (ic.fam === '74' ? 'VCC' : 'VDD') && want[6] === (ic.fam === '74' ? 'GND' : 'VSS'), `${ic.id} power 14, ground 7`);
+    const used = [...ic.units.flatMap((u) => [...u.in, u.out]), ic.vcc, ic.gnd, ...ic.nc];
+    is(used.length === 14 && new Set(used).size === 14 && used.every((p) => Number.isInteger(p) && p >= 1 && p <= 14), `${ic.id} uses every pin 1 to 14 exactly once`);
+    // Each output is driven by the inputs with the same gate number in the datasheet table.
+    ic.units.forEach((u, k) => {
+      const tag = String(k + 1);
+      is(want[u.out - 1] === tag + 'Y' && u.in.every((p, j) => want[p - 1] === tag + 'ABCD'[j]) && want.filter((x) => x.startsWith(tag) && x !== tag + 'Y').length === u.in.length,
+        `${ic.id} gate ${tag}: output pin ${u.out} driven by pins ${u.in.join(', ')}`);
+    });
+    is(ic.units.every((u) => u.in.length === ic.n), `${ic.id} has ${ic.n} inputs per gate`);
+    const row = LG.rowOfIc(ic.id);
+    is(row && row.gate === ic.gate && row.n === ic.n && !!row.schmitt === !!ic.schmitt && (ic.fam === '74' ? row.ttl : row.cmos).includes(ic.id), `${ic.id} sits in the right table row and column`);
+    is(ic.src && /^https:\/\/(www\.ti\.com|assets\.nexperia\.com|www\.onsemi\.com)\//.test(ic.src.url), `${ic.id} cites a manufacturer datasheet`);
+  }
+  // Facts students look for.
+  const outs = (id) => LG.icById(id).units.map((u) => u.out).sort((a, b) => a - b).join();
+  is(outs('7402') === '1,4,10,13' && outs('7400') === '3,6,8,11' && outs('4011') === '3,4,10,11' && outs('4001') === '3,4,10,11' && outs('74266') === '3,4,10,11', 'output pins of 7400, 7402, 4011, 4001, 74266');
+  is(LG.icById('7420').nc.join() === '3,11' && LG.icById('7407').oc === 'collector' && LG.icById('74266').oc === 'drain' && !LG.icById('4077').oc, 'NC pins and open collector or drain parts');
+  is(LG.twin('7400') === '4011' && LG.twin('4011') === '7400' && LG.twin('7414') === '' && LG.twin('4093') === '' && LG.twin('74266') === '4077', 'twins across families');
+  is(LG.ROWS.length === 14 && new Set(LG.ROWS.map((r) => r.id)).size === 14 && LG.ROWS.every((r) => r.ttl.length + r.cmos.length > 0), '14 table rows, each with a part');
+  is(LG.ROWS.every((r) => [...r.ttl, ...r.cmos].every((id) => LG.icById(id).units.length === LG.perPackage(r))), 'gates per package agree across a row');
+  // Truth tables.
+  const tt = (g, k) => LG.truthTable(g, k).rows.map((r) => r[r.length - 1]).join('');
+  is(tt('not', 1) === '10' && tt('buf', 1) === '01' && tt('and', 2) === '0001' && tt('or', 2) === '0111' && tt('nand', 2) === '1110' && tt('nor', 2) === '1000' && tt('xor', 2) === '0110' && tt('xnor', 2) === '1001', '2 input truth tables');
+  is(tt('nand', 3) === '11111110' && tt('and', 3) === '00000001' && tt('nor', 3) === '10000000' && tt('nand', 4) === '1'.repeat(15) + '0', '3 and 4 input truth tables');
+  is(LG.truthTable('and', 2).heads.join() === 'A,B,Y' && LG.truthTable('zzz', 2) === null && LG.truthTable('and', 0) === null && LG.truthTable('and', 5) === null, 'truth table heads and bad input');
+  // Expressions: inverted forms use a separate bar over each letter.
+  is(LG.tex('nor', 2) === 'Y = \\overline{A + B} = \\overline{A} \\cdot \\overline{B}' && LG.tex('nand', 2) === 'Y = \\overline{A \\cdot B} = \\overline{A} + \\overline{B}', 'De Morgan forms of NOR and NAND');
+  is(LG.tex('nand', 3).includes('\\overline{A \\cdot B \\cdot C}') && LG.tex('xnor').includes('\\overline{A} \\cdot \\overline{B}'), '3 input NAND and XNOR expressions');
+  for (const r of LG.ROWS) is(LG.tex(r.gate, r.n).startsWith('Y = ') && !/undefined|NaN|null/.test(LG.tex(r.gate, r.n) + LG.plain(r.gate, r.n)), `${r.id} expression is clean`);
+  // Search, filters and hash.
+  const S = (q, f, g) => LG.search(q, f, g);
+  is(S('74LS00').ic === '7400' && S('SN74HC02N').ic === '7402' && S('cd4011be').ic === '4011' && S('HEF4001B').ic === '4001' && S('74hc266').ic === '74266' && S('CD4069UBE').ic === '4069', 'part numbers with prefixes and suffixes');
+  is(S('nand').rows.join() === 'nand2,nand3,nand4,nand-st' && S('schmitt').rows.join() === 'not-st,nand-st' && S('open collector').rows.join() === 'buf-oc,xnor', 'search by words');
+  is(S('').rows.length === 14 && S('', '4000').rows.length === 11 && S('', '74').rows.length === 13 && S('', 'all', 'xor').rows.join() === 'xor', 'family and gate filters');
+  is(S('740').rows.length === 5 && S('zzz').rows.length === 0 && S('7400', '4000').rows.length === 0 && S('7400', '4000').ic === '', 'number prefixes and misses');
+  is(LG.icsFor(['nand2'], 'all').join() === '7400,4011' && LG.icsFor(['nand2'], '4000').join() === '4011' && LG.icsFor(LG.ROWS.map((r) => r.id)).length === LG.ICS.length, 'ICs for rows');
+  const h = LG.parseHash('#' + LG.makeHash({ q: 'nand', fam: '4000', g: 'nand', ic: '4011' }));
+  is(h.q === 'nand' && h.fam === '4000' && h.g === 'nand' && h.ic === '4011', 'hash round trip');
+  is(LG.makeHash({}) === '' && LG.parseHash('#fam=x&g=y&ic=9999').fam === 'all' && LG.parseHash('#g=y').g === 'all' && LG.parseHash('#ic=9999').ic === '', 'hash defaults and bad values');
+  // Pin diagrams.
+  const segs = (pts) => pts.slice(1).map((p, i) => [pts[i], p]);
+  const dSeg = ([a, b], [c, d]) => {
+    // Distance between two axis aligned segments (0 when they cross or touch).
+    const [x0, x1] = [Math.min(a[0], b[0]), Math.max(a[0], b[0])], [y0, y1] = [Math.min(a[1], b[1]), Math.max(a[1], b[1])];
+    const [u0, u1] = [Math.min(c[0], d[0]), Math.max(c[0], d[0])], [v0, v1] = [Math.min(c[1], d[1]), Math.max(c[1], d[1])];
+    return Math.hypot(Math.max(0, u0 - x1, x0 - u1), Math.max(0, v0 - y1, y0 - v1));
+  };
+  let wires = 0, pairs = 0;
+  for (const ic of LG.ICS) {
+    const lay = LG.layout(ic), s = LG.svg(ic);
+    is(s.startsWith('<svg ') && s.endsWith('</svg>') && !/NaN|undefined|null|Infinity|\[object/.test(s), `${ic.id} svg is clean`);
+    is((s.match(/<rect /g) || []).length === 15 && (s.match(/<title>/g) || []).length === 1, `${ic.id} svg has a body and 14 pins`);
+    for (let p = 1; p <= 14; p++) is(s.includes(`font-weight="700" text-anchor="middle" fill="#0f172a">${p}</text>`), `${ic.id} pin number ${p} drawn`);
+    is(lay.length === ic.units.length, `${ic.id} draws every gate`);
+    const nets = [];
+    lay.forEach((g, k) => {
+      const u = ic.units[k];
+      is(g.inputs.map((w) => w.pin).join() === u.in.join() && g.output.pin === u.out, `${ic.id} gate ${k + 1} wired to its own pins`);
+      for (const w of [...g.inputs, g.output]) {
+        wires++;
+        const first = w === g.output ? w.pts[w.pts.length - 1] : w.pts[0];
+        is(first[0] === LG.pinX(w.pin) && first[1] === (LG.pinSide(w.pin) === 'T' ? LG.GEO.yT : LG.GEO.yB), `${ic.id} pin ${w.pin} wire starts on pin ${w.pin}`);
+        is(segs(w.pts).every(([a, b]) => (a[0] === b[0]) !== (a[1] === b[1])), `${ic.id} pin ${w.pin} wire is made of straight horizontal and vertical runs`);
+        is(w.pts.flat().every(Number.isFinite) && w.pts.every(([x, y]) => x > LG.GEO.bx && x < LG.GEO.bx + LG.GEO.bw && y >= LG.GEO.yT && y <= LG.GEO.yB), `${ic.id} pin ${w.pin} wire stays inside the body`);
+        nets.push({ g, w, isOut: w === g.output });
+      }
+      // Inputs end on the back of the gate, the output leaves from the front.
+      const backX = g.inputs.map((w) => w.pts[w.pts.length - 1][0]);
+      is(backX.every((x) => Math.abs(x - g.gb) <= 18.5) && g.output.pts[0][0] === g.gf && Math.abs(g.gf - g.gb) === g.size.w, `${ic.id} gate ${k + 1} inputs meet its back and the output its front`);
+      const ys = g.inputs.map((w) => w.pts[w.pts.length - 1][1]);
+      is(new Set(ys).size === ys.length && ys.every((y) => y > g.yc - g.h / 2 && y < g.yc + g.h / 2), `${ic.id} gate ${k + 1} input terminals are separate and on the gate`);
+    });
+    // No two wires of different nets cross or come closer than 5 px; no wire runs through another gate.
+    for (let i = 0; i < nets.length; i++) for (let j = i + 1; j < nets.length; j++) {
+      pairs++;
+      let dmin = Infinity;
+      for (const a of segs(nets[i].w.pts)) for (const b of segs(nets[j].w.pts)) dmin = Math.min(dmin, dSeg(a, b));
+      is(dmin >= 5, `${ic.id} wires of pins ${nets[i].w.pin} and ${nets[j].w.pin} keep apart (${dmin.toFixed(1)} px)`);
+    }
+    for (const { g: own, w, isOut } of nets) for (const g of lay) {
+      const box = { x0: g.x0 + 1, x1: g.x1 - 1, y0: g.yc - g.h / 2 + 1, y1: g.yc + g.h / 2 - 1 };
+      const ss = segs(w.pts).filter((_, i, arr) => g !== own || (isOut ? i > 0 : i < arr.length - 1));
+      is(!ss.some((sg) => LG.segHits(sg, box)), `${ic.id} wire of pin ${w.pin} does not run through gate ${g.unit}`);
+    }
+    for (let a = 0; a < lay.length; a++) for (let b = a + 1; b < lay.length; b++) {
+      const A = lay[a], B = lay[b];
+      is(A.x1 + 4 < B.x0 || B.x1 + 4 < A.x0 || Math.abs(A.yc - B.yc) > (A.h + B.h) / 2 + 4, `${ic.id} gates ${A.unit} and ${B.unit} do not overlap`);
+    }
+    const lb = LG.labelBox(ic);
+    if (lb) is(!nets.some(({ w }) => segs(w.pts).some((sg) => LG.segHits(sg, lb))) && !lay.some((g) => LG.segHits([[g.x0, g.yc - g.h / 2], [g.x1, g.yc + g.h / 2]], lb)), `${ic.id} chip label clear of wires`);
+  }
+  console.log(`${bad ? 'FAIL' : 'PASS'}  logic gate IC numbers: ${LG.ICS.length} ICs checked pin by pin against datasheets, ${LG.ROWS.length} table rows, ${wires} wires and ${pairs} wire pairs routed without crossings, truth tables, search and hash, ${n} checks`);
+  if (bad) { console.error('Logic gate IC numbers tests failed.'); process.exit(1); }
+}
