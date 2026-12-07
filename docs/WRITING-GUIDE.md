@@ -119,7 +119,12 @@ Rules:
 
 - Humanized, plain English. Short sentences (under 25 words), short paragraphs (2 or 3 sentences).
 - Conversational and student friendly (from 4 Dec 2026, owner's request): write the way a good lab teacher explains at the bench. Talk to the reader as "you", use everyday words before technical ones, define every term the first time it appears, and keep one idea per sentence. Engineers should still find it precise; nobody should need a dictionary.
-- After drafting, run the humanize-writing skill (`humanize-writing:humanize-writing`) over the body, FAQ, interview answers and tool guide text, without changing facts, numbers, links or component props. Remove stock AI phrasing ("delve", "crucial", "in today's world", "it is important to note", "plays a vital role").
+- Every article and tool guide goes through the humanize-writing plugin (owner's decision, 7 Dec 2026). After drafting, load it with the Skill tool (`humanize-writing:humanize-writing`) and follow its steps over the body, short answer, FAQ, interview answers and tool guide text:
+  - Its first rule is ours too: add nothing. No new facts, numbers, examples, steps or claims in the humanize pass, and no claim made stronger than the draft made it. Facts, figures, links, code, LaTeX, MDX components and their props stay exactly as they are.
+  - Edit as its "Articles" row says: cut signposting ("In this article we will"), an intro that announces and a conclusion that restates, a summary line closing each section, inflated significance. Technical parts (steps, tables, formulas, warnings) follow its "Technical" row: keep every step, condition and value, drop decoration.
+  - Body headings should not default to questions. Keep question form for the FAQ and interview lists, and for at most one body heading where a direct question is the real search.
+  - Remove stock AI phrasing ("delve", "crucial", "in today's world", "it is important to note", "plays a vital role") and do not add roughness to look human.
+  - Finish with its two way check against the draft: nothing added, nothing dropped.
 - Explain from the reader's point of view: what they see, measure or calculate.
 - SI units with a space (12 V, 470 µF, 1.59 kHz). Use × for multiplication in prose.
 - No emoji, no hype words, no "In this article we will".

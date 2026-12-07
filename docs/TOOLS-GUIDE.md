@@ -21,7 +21,7 @@ with the next free date, and say so in the summary. Never ship a thin or templat
 6. Mark the row `published` in docs/tools-plan.csv. A row that could not ship moves to the next day with fewer than 2 rows.
 
 ## Guide text (below the tool)
-600 to 900 words plus the FAQ, built only from the light blocks in `src/styles/guide.css`, never long paragraphs:
+Written in plain conversational English and passed through the humanize-writing plugin (`humanize-writing:humanize-writing`) as docs/WRITING-GUIDE.md describes. 600 to 900 words plus the FAQ, built only from the light blocks in `src/styles/guide.css`, never long paragraphs:
 - `g-steps` numbered how to use list
 - `g-cards` with `g-card c-red|c-blue|c-green|c-amber|c-violet|c-slate` (rows of 2, 3 or 4 cards)
 - `g-tabs` with `data-gtabs` for worked examples (2 or 3 tabs), `g-math` for formulas
