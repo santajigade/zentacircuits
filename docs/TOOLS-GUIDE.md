@@ -47,7 +47,7 @@ Written in plain conversational English and passed through the humanize-writing 
 
 ## Order (set by Santaji on 3 Dec 2026)
 - 4 to 18 Dec: one Download and one Practice page a day. Solvers and Simulators start on 19 Dec. Follow the dates in docs/tools-plan.csv.
-- Changed 8 Dec 2026 (owner: more useful free downloads, Excel or PDF): high volume downloads moved up (8051 pin diagram, ESP32, Arduino Uno and Raspberry Pi pinouts, cable size chart, breadboard diagram, standard resistor values, RTD Pt100 table), and from 19 Dec each day pairs one Download (thermocouple table, BOM template and the rest) with one Solver until the downloads run out.
+- Changed 8 Dec 2026 (owner: more useful free downloads, Excel or PDF, 2 a day): from 9 Dec both daily tools are Downloads, highest search volume first (pinouts, cable size chart, breadboard diagram, standard resistor values, RTD and thermocouple tables, BOM template), until the download rows run out on 18 Dec. Practice pages follow at 2 a day, then Solvers and Simulators. Follow the dates in docs/tools-plan.csv.
 
 ## Reusable parts (build once, then reuse; never copy and paste a whole page)
 - Downloads: the first download builds `src/components/tools/DownloadCard.astro` (file name, format, size, pages, a big Download button, "Print this page" button) and every later download reuses it. The HTML version on the page must hold all the content of the file.
