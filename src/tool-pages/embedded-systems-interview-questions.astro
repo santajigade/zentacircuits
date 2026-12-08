@@ -1,0 +1,97 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import QAList from '../components/tools/QAList.astro';
+import { QUESTIONS, UNITS, V } from '../data/practice/embedded-systems-interview-questions';
+import { num as n, hex, toggleBit } from '../sim/embedded-systems-interview-questions.js';
+const items = QUESTIONS;
+const N = QUESTIONS.length;
+const nCode = QUESTIONS.filter((q) => q.a.some((b) => typeof b === 'object' && 'code' in b)).length;
+// Worked answers. Every number below comes from the engine through V.
+const B = V.b16, BX = V.b16x, P = V.pwm1k, F = V.i2cFast;
+const quizAns = hex(toggleBit(0x3c, 1));
+const faq = [
+  { q: 'What questions are asked in an embedded systems interview?', a: 'Most interviews start with embedded C: volatile, static, pointers and bit manipulation. Then come microcontroller basics such as memory types, the reset sequence and interrupts, followed by timers and PWM, the serial buses UART, SPI, I2C and CAN, and RTOS ideas like mutexes and priority inversion. Product companies finish with a debugging story from your own project.' },
+  { q: 'Do I need to write code in an embedded interview?', a: `Usually yes, but only short pieces. Expect to write a bit set or clear macro, a ring buffer index, an ISR that fills a buffer or an endianness check on paper or a whiteboard. ${nCode} answers on this page include a snippet of that size.` },
+  { q: 'Is this list useful for freshers and for experienced engineers?', a: 'Freshers should master the Embedded C, interrupts and buses units first, because campus interviews rarely go past them. Engineers with a few years of work should expect the RTOS and debugging units, plus calculations such as baud rate error, timer values and pull-up sizing.' },
+  { q: 'Are the answers checked?', a: `Every number in the ${N} answers, from register values and struct sizes to baud rate errors and battery life, is calculated by code each time the site builds, and the build fails if any value changes. Bus facts follow the NXP I2C specification and manufacturer application notes.` },
+];
+---
+<ToolLayout
+  slug="embedded-systems-interview-questions"
+  title="Embedded Systems Interview Questions | ZentaCircuits"
+  description={`${N} embedded systems interview questions with checked answers and C code: volatile, bit masks, interrupts, timers, UART, SPI, I2C, CAN and RTOS.`}
+  h1="Embedded Systems Interview Questions"
+  lead={`${N} questions firmware interviewers really ask, each with a model answer, short C snippets and worked numbers. Search them, filter by unit, or share a link to one question.`}
+  updated="2026-12-08"
+  faq={faq}
+>
+  <QAList slot="tool" items={items} units={UNITS} name={`Browse ${N} embedded interview questions`} kicker="Free firmware interview practice" placeholder="Search a word, such as volatile, SPI or mutex" />
+
+  <p class="g-intro">Embedded interviews mix C, hardware and timing. A good answer covers what the code does, what the chip does, and a number that shows you have set it up before.</p>
+
+  <h2>Find the right question fast</h2>
+  <ol class="g-steps">
+    <li><b>Search a keyword</b> such as "volatile", "CPHA" or "priority". The search also looks inside the code snippets.</li>
+    <li><b>Filter by unit</b> when you revise one subject, for example only the RTOS questions the evening before a second round.</li>
+    <li><b>Say your answer out loud first</b>, then open the model answer. If there is code, write it on paper before you look.</li>
+    <li><b>Copy the link</b> under any answer to send that one question to a friend or save it for later.</li>
+  </ol>
+
+  <h2>What firmware interviewers listen for</h2>
+  <div class="g-cards">
+    <div class="g-card c-blue"><b class="h">C that touches hardware</b><p>volatile, bit masks and read modify write come up in almost every round. Know why each one exists, not only the syntax.</p></div>
+    <div class="g-card c-green"><b class="h">A register value, worked out</b><p>"PSC 71, ARR 999" or "UBRR 8 gives 3.5 % error" tells them you have configured a real timer or UART.</p></div>
+    <div class="g-card c-amber"><b class="h">Timing awareness</b><p>How long does the ISR take? What happens if an interrupt lands in the middle of a read? Mention latency before they ask.</p></div>
+    <div class="g-card c-violet"><b class="h">A bug you fixed</b><p>A stuck I2C bus or a stack overflow you tracked down is worth more than any definition. Keep one story ready.</p></div>
+  </div>
+  <p>Hardware questions often start from the basics. If transistors, op amps or decoupling feel rusty, go through our <a href="/tools/basic-electronics-interview-questions/">basic electronics interview questions</a> first. For gates, flip flops and number systems, the <a href="/tools/digital-electronics-viva-questions/">digital electronics viva questions</a> cover what this page leaves out.</p>
+
+  <h2>Three calculations to do in front of them</h2>
+  <p>These come up in written tests and whiteboard rounds. Each tab shows the working, and the same code that checks the list checks every number here.</p>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">UART baud error</button><button type="button" role="tab">PWM timer values</button><button type="button" role="tab">I2C pull-up range</button></div>
+    <div class="g-panel" role="tabpanel">
+      <p>"An AVR runs at 16 MHz. Can it talk at 115200 baud?" The divider is 16 × (UBRR + 1).</p>
+      <p class="g-math">UBRR = 16 MHz / (16 × 115200) − 1 = {n(B.exact, 3)}</p>
+      <p class="g-math">UBRR = {B.ubrr}: {Math.round(B.actual)} baud, error {n(B.errPct, 3)} %</p>
+      <p class="g-math">U2X on: UBRR = {BX.ubrr}, error {n(BX.errPct, 3)} %</p>
+      <p>Finish with the limit: keep the error under about 2 %, or choose a 14.7456 MHz crystal, which divides exactly. The baud rate tables in <a href="https://onlinedocs.microchip.com/oxy/GUID-80B1922D-872B-40C8-A8A5-0CBE009FD908-en-US-3/GUID-B5911240-0DB8-4455-947F-C68BBE4EE964.html">Microchip's AVR data sheet</a> show the same −3.5 % figure.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>"From a 72 MHz timer clock, make 1 kHz PWM at 25 % duty." Choose 1000 steps per period, so ARR = 999.</p>
+      <p class="g-math">f = 72 MHz / ((PSC + 1)(ARR + 1))</p>
+      <p class="g-math">PSC = {P.psc}, ARR = {P.arr}, f = {n(P.f)} Hz</p>
+      <p class="g-math">CCR = 0.25 × 1000 = {V.ccr25}</p>
+      <p>A motor drive wants a frequency above hearing, so 20 kHz uses PSC = {V.pwm20k.psc} and ARR = {V.pwm20k.arr}. Our <a href="/power-electronics/buck-converter/">buck converter</a> page shows what that duty cycle does to a power stage.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>"Fast mode I2C at 3.3 V with 200 pF of bus capacitance. Which pull-up?"</p>
+      <p class="g-math">Rp(min) = (3.3 − 0.4) / 3 mA = {n(F.min)} Ω</p>
+      <p class="g-math">Rp(max) = 300 ns / (0.8473 × 200 pF) = {n(F.max)} Ω</p>
+      <p>A 1.5 kΩ resistor fits. The popular 4.7 kΩ gives a {n(V.rise47 * 1e9, 3)} ns rise time, which only suits 100 kHz. TI's application note on <a href="https://ti.com/lit/SLVA689">I2C pull-up resistor calculation</a> works the same case, and the limits come from the <a href="https://www.nxp.com/docs/en/user-guide/UM10204.pdf">NXP I2C-bus specification</a>.</p>
+    </div>
+  </div>
+  <div class="g-try"><span>Open the full answer in the list.</span><a class="g-trybtn" data-try href="#id=uart-baud-error">Baud error ↑</a><a class="g-trybtn" data-try href="#id=timer-pwm-values">Timer PWM ↑</a><a class="g-trybtn" data-try href="#id=i2c-pullup">I2C pull-up ↑</a><a class="g-trybtn" data-try href="#u=rtos">RTOS unit ↑</a><a class="g-trybtn" data-try href="#q=volatile">Everything on volatile ↑</a></div>
+
+  <h2>Snippets worth knowing by heart</h2>
+  <div class="g-ops">
+    <div class="g-op"><b>Bits</b><code>r |= 1u &lt;&lt; n</code><code>r &amp;= ~(1u &lt;&lt; n)</code><code>r ^= 1u &lt;&lt; n</code></div>
+    <div class="g-op"><b>Power of two</b><code>x &amp;&amp; !(x &amp; (x - 1))</code></div>
+    <div class="g-op"><b>Ring buffer</b><code>i = (i + 1) &amp; (N - 1)</code></div>
+    <div class="g-op"><b>Shared flag</b><code>volatile uint8_t flag;</code></div>
+    <div class="g-op"><b>I2C address byte</b><code>(addr &lt;&lt; 1) | rw</code></div>
+  </div>
+
+  <h2>Where good candidates still slip</h2>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h">volatile as a lock</b><p>volatile stops the compiler caching a value. It does not make a 32 bit read atomic on an 8 bit chip. You still need a critical section.</p></div>
+    <div class="g-card c-red"><b class="h">Slow work in an ISR</b><p>printf, delays or a mutex inside an interrupt handler. Grab the data, set a flag, and leave.</p></div>
+    <div class="g-card c-red"><b class="h">Semaphore and mutex mixed up</b><p>A mutex has an owner and fixes priority inversion. A semaphore signals an event, often from an ISR.</p></div>
+  </div>
+  <p>Many embedded roles also ask about the logic chips around the microcontroller. Keep the <a href="/tools/logic-gate-ic-numbers/">logic gate IC numbers</a> list handy for glue logic questions, and revise the open drain idea from the <a href="/digital/logic-gates/">logic gates</a> guide before an I2C round. For the priority inversion story, the <a href="https://en.wikipedia.org/wiki/Priority_inversion">Wikipedia article on priority inversion</a> tells the Mars Pathfinder case in detail.</p>
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>A register holds 0x3C. What does it hold after <code>r ^= 1u &lt;&lt; 1;</code>?</p>
+    <details><summary>Show answer</summary><p>XOR flips bit 1. 0x3C is 0011 1100, so bit 1 goes from 0 to 1 and the register holds {quizAns}.</p></details>
+  </div>
+</ToolLayout>

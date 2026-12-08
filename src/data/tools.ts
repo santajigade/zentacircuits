@@ -47,6 +47,12 @@ export const TOOLS: Tool[] = [
   { slug: 'digital-electronics-viva-questions', name: 'Digital Electronics Viva Questions', short: 'Digital electronics viva', sub: 'Questions with answers', group: 'practice', live: '2026-12-07T00:00:00+05:30',
     blurb: '77 viva questions in six units, from number systems and K maps to flip flops, counters and logic families, each with a checked answer.',
     icon: 'M4 8h5a4 4 0 0 1 0 8H4zM2 10h2M2 14h2M13 12h3M16 6h5M16 18h5M16 6v12' },
+  { slug: 'internship-report-format', name: 'Internship Report Format', short: 'Internship report format', sub: 'For ECE and EEE, editable', group: 'downloads', live: '2026-12-08T00:00:00+05:30', fmt: 'DOCX',
+    blurb: 'An editable Word template with all 16 sections, electronics examples, and a tool that fills your cover page and certificates.',
+    icon: 'M6 3h9l4 4v14H6zM14 3v5h5M9 11h7M9 14h7M9 17h4' },
+  { slug: 'embedded-systems-interview-questions', name: 'Embedded Systems Interview Questions', short: 'Embedded systems interview', sub: 'Questions with C code', group: 'practice', live: '2026-12-08T00:00:00+05:30',
+    blurb: '56 interview questions in six units, from volatile and bit masks to timers, I2C, CAN and RTOS, with C snippets and checked numbers.',
+    icon: 'M7 7h10v10H7zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4M11 10l-2 2 2 2M13 10l2 2-2 2' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live

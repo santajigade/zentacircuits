@@ -1,0 +1,230 @@
+---
+title: 'Flyback Converter: Drain Waveform, Turns Ratio and RCD Clamp'
+seoTitle: 'Flyback Converter: Drain Waveform, Turns Ratio and RCD Clamp'
+description: 'Learn the flyback converter from its drain waveform: the reflected voltage, leakage spike and DCM ringing, turns ratio choice, an RCD clamp and a live lab.'
+focusKeyword: 'flyback converter'
+category: power-electronics
+subcategory: smps
+author: santaji-gadepatil
+pubDate: '2026-12-08T00:00:00+05:30'
+readMinutes: 13
+simulator: probe-the-drain-in-the-flyback-lab
+shortAnswer: 'A flyback converter is an isolated switching power supply that stores energy in a coupled inductor (the flyback transformer) while its MOSFET is on, then releases it to the output through a diode while the MOSFET is off. In continuous conduction, Vout = Vin × (Ns/Np) × D/(1 − D), and the MOSFET drain sees Vin plus the reflected output voltage plus a leakage spike.'
+featured:
+  kicker: 'Power Electronics'
+  line1: 'Flyback Converter'
+  line2: 'Read the drain, size the clamp'
+  art: flyback
+image:
+  alt: 'Flyback converter featured image with a coupled inductor transformer, a switch, an output diode and drain voltage and current waveforms'
+prerequisites:
+  - name: 'Switched mode power supply'
+    href: '/power-electronics/switched-mode-power-supply/'
+  - name: 'Boost converter'
+    href: '/power-electronics/boost-converter/'
+learn:
+  - How to read every part of a flyback MOSFET drain waveform on a scope
+  - Why the flyback transformer is really a coupled inductor that stores energy
+  - How the turns ratio trades duty cycle against MOSFET voltage stress
+  - How to size an RCD clamp for the leakage inductance spike
+  - How to probe an offline flyback safely and check the Vds margin
+interview:
+  - q: 'Why is a flyback transformer not a normal transformer?'
+    a: 'A normal transformer passes power from primary to secondary at the same instant and stores very little energy. A flyback transformer stores energy in its magnetizing inductance while the switch is on, and the secondary delivers it only after the switch turns off. Its core is usually gapped to hold that energy without saturating.'
+  - q: 'What is the reflected voltage in a flyback converter?'
+    a: 'While the output diode conducts, the secondary voltage is clamped at Vout + Vf. The primary sees it scaled by the turns ratio, Vor = (Np/Ns) × (Vout + Vf). The MOSFET drain then sits at Vin + Vor.'
+  - q: 'What causes the voltage spike on a flyback MOSFET at turn-off?'
+    a: 'The leakage inductance, the part of the primary inductance that does not couple to the secondary. Its current has nowhere to go when the MOSFET turns off, so it charges the drain capacitance to a high voltage unless a clamp or snubber absorbs the energy.'
+  - q: 'What does an RCD clamp do in a flyback converter?'
+    a: 'The diode steers the leakage current into a capacitor that holds a voltage above the reflected voltage. The resistor burns off the leakage energy each cycle, so the drain peak stays near Vin plus the clamp voltage.'
+  - q: 'What is the output voltage of a flyback converter in CCM?'
+    a: 'Vout = Vin × (Ns/Np) × D/(1 − D). It is the buck-boost gain multiplied by the turns ratio Ns/Np.'
+  - q: 'Why does the drain ring in DCM?'
+    a: 'Once the secondary current reaches zero, no winding is clamped. The magnetizing inductance and the drain capacitance form a resonant circuit, so the drain rings around Vin with an amplitude close to the reflected voltage. Quasi-resonant controllers turn the MOSFET on at a valley of this ring to cut switching loss.'
+faq:
+  - q: 'Where are flyback converters used?'
+    a: 'Phone and laptop chargers, standby supplies inside TVs and PCs, auxiliary supplies in inverters and drives, isolated gate driver supplies and many 24 V industrial modules. They suit outputs up to roughly 100 W, and multiple outputs are easy to add.'
+  - q: 'Is a flyback converter isolated?'
+    a: 'Yes. The primary and secondary windings share a core but no copper, so the output is galvanically isolated from the input. Feedback crosses the barrier through an optocoupler or is sensed on the primary side.'
+  - q: 'What is the difference between a flyback and a forward converter?'
+    a: 'A flyback stores energy in the transformer during the on time and delivers it during the off time. A forward converter transfers energy while the switch is on, uses a true transformer and needs a separate output inductor. Forward converters suit higher power.'
+  - q: 'How do I choose the MOSFET voltage rating for a flyback?'
+    a: 'Add the maximum DC input, the reflected voltage and the clamp overshoot, then keep a margin of about 20 % or more below the rated drain to source voltage. Measure the real peak on a scope at maximum input and full load before you sign off.'
+references:
+  - text: 'Wikipedia, Flyback converter'
+    url: 'https://en.wikipedia.org/wiki/Flyback_converter'
+  - text: 'Texas Instruments (Unitrode U-165), Design Review: Isolated 50 Watt Flyback Converter Using the UCC3809 and UC3965'
+    url: 'https://www.ti.com/lit/an/slua086/slua086.pdf'
+  - text: 'Texas Instruments, How to Design an Isolated Flyback Using the LM5155 (SNVA866)'
+    url: 'https://www.ti.com/lit/pdf/snva866'
+  - text: 'Analog Devices, Snubber Circuits Suppress Voltage Transient Spikes in Multiple Output DC-DC Flyback Converter Power Supplies'
+    url: 'https://www.analog.com/en/resources/technical-articles/snubber-circuits-suppress-voltage-transient-spikes.html'
+  - text: 'STMicroelectronics, AN1262: Offline Flyback Converters Design Methodology with the L6590 Family'
+    url: 'https://st.com/st-web-ui/static/active/en/resource/technical/document/application_note/CD00004190.pdf'
+prev:
+  name: 'Switched mode power supply'
+  href: '/power-electronics/switched-mode-power-supply/'
+---
+
+import BuckSim from '../../../../components/sims/BuckSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## What the scope shows on a flyback drain
+
+Clip a probe onto the drain of the MOSFET in a 48 V telecom supply and you get a square wave with a strange top. It sits near 0 V, jumps to about 98 V, holds there flat, and drops again. Right after each jump there is a sharp spike and a burst of fast ringing.
+
+That trace belongs to a flyback converter. A flyback converter is an isolated switching power supply that stores energy in a coupled inductor while its switch is on, then dumps that energy into the output through a diode while the switch is off. Each part of the trace comes from one of those two jobs.
+
+<figure>
+  <img src="/images/figures/flyback-converter-drain-waveform.webp" alt="Simulated flyback drain voltage and winding currents over two 10 µs periods. The drain is near 0 V for 5.09 µs, then sits at 97.67 V. A dashed red overlay shows a leakage spike clamped at 128 V followed by ringing. Primary current ramps from about 0.46 A to 1.568 A during the on time; the secondary current jumps to 6.274 A and ramps down during the off time." width="1440" height="1008" loading="lazy" />
+  <figcaption>Figure 1. Drain voltage and winding currents at 48 V in, 12 V and 2 A out, Np:Ns = 4:1. The solid traces come from the lab engine; the dashed spike is a separate model of a 4.4 µH leakage inductance and a clamp set to 80 V.</figcaption>
+</figure>
+
+## Four features of the drain trace
+
+### The low part: the switch is on
+
+While the MOSFET conducts, the drain is pulled almost to ground, leaving only the current times RDS(on), the on resistance of the MOSFET. The full input voltage sits across the primary winding.
+
+Current in the primary ramps up at a slope of Vin/Lm. Lm is the magnetizing inductance, the inductance you measure on the primary with the secondary open. In Figure 1 it climbs from 0.46 A to 1.568 A in 5.09 µs as energy fills the core.
+
+### The flat shelf: the output is reflected back
+
+When the MOSFET turns off, the winding voltages flip. The secondary pushes current through the output diode, which pins the secondary voltage at Vout + Vf, where Vf is the diode drop.
+
+The primary sees that pinned voltage scaled up by the turns ratio. This is the reflected voltage, Vor = (Np/Ns) × (Vout + Vf). With a 4:1 ratio and 12.45 V on the secondary, Vor is about 50 V. So the drain sits at Vin + Vor, the 97.67 V shelf you see in Figure 1.
+
+### The spike: leakage inductance has nowhere to go
+
+No transformer couples perfectly. A small part of the primary inductance, called leakage inductance, links no turns of the secondary, so its current cannot transfer to the output at turn-off. It charges the small capacitance at the drain and kicks the voltage far above the shelf.
+
+The lab model has no leakage inductance, so it shows a clean shelf. A real board always has the spike. The dashed trace in Figure 1 shows it held at 128 V by a clamp; without one, it keeps rising until the MOSFET breaks down.
+
+### The ring: the secondary runs dry
+
+At light load the secondary current reaches zero before the next turn-on. This is discontinuous conduction mode, DCM. With nothing clamping the winding, the magnetizing inductance and the drain capacitance form a tuned circuit, and the drain rings around Vin.
+
+<figure>
+  <img src="/images/figures/flyback-converter-dcm-ringing.webp" alt="Simulated light load flyback, R 50 Ω and D 0.235. The drain sits at 96.99 V while the secondary conducts, then drops to the 48 V input. A dashed red overlay shows a decaying 1.07 MHz ring around 48 V from the 220 µH magnetizing inductance and 100 pF of drain capacitance. The secondary current falls to zero about 2.3 µs after turn-off." width="1440" height="948" loading="lazy" />
+  <figcaption>Figure 2. DCM at light load. The lab shows the drain falling straight to Vin; the dashed ring models 220 µH with 100 pF at the drain, which rings at about 1.07 MHz.</figcaption>
+</figure>
+
+With 220 µH and 100 pF, the ring runs at about 1.07 MHz. Its first valley in Figure 2 dips to about 6.1 V. Quasi-resonant controllers wait for that valley before turning the MOSFET on, so less stored charge is dumped into the switch.
+
+| What you see on the drain | What sets it | Value in Figure 1 or 2 |
+| --- | --- | --- |
+| Near 0 V | Switch on, I × RDS(on) | Tens of mV |
+| Flat shelf | Vin + Vor, with Vor = (Np/Ns)(Vout + Vf) | 97.67 V |
+| Turn-off spike | Leakage inductance and clamp level | 128 V with an 80 V clamp |
+| Ring after the shelf (DCM) | Lm with drain capacitance | About 1.07 MHz |
+| Primary current ramp | Vin/Lm | 1.568 A peak |
+
+## Energy in, then energy out: the coupled inductor
+
+A mains transformer moves power from primary to secondary at the same moment. A flyback transformer does not: the two windings never carry current together. The primary fills the core, and only after it lets go does the secondary empty it.
+
+That makes the part a coupled inductor, two windings on one gapped core. Most of the energy is stored in the air gap, and the gap stops the core from saturating at the peak current.
+
+<figure>
+  <img src="/images/figures/flyback-converter-circuit.webp" alt="Flyback converter circuit with a 48 V input, primary winding Np, MOSFET Q1 and an RCD clamp of D1, R and C across the primary. A gapped coupled inductor links to secondary winding Ns, output diode D2, capacitor Cout and the load. The primary dot is at the top and the secondary dot at the bottom, and a dashed line marks the isolation barrier." width="1400" height="712" loading="lazy" />
+  <figcaption>Figure 3. A flyback converter with an RCD clamp. Opposite dots mean D2 is reverse biased while Q1 is on, so energy waits in Lm.</figcaption>
+</figure>
+
+Look at the dots in Figure 3. They sit at opposite ends, so the secondary is wound in the opposite sense. When Q1 is on, the dotted end of the secondary goes positive and D2 blocks. When Q1 turns off, the polarity flips and D2 conducts.
+
+Electrically, this is a [buck-boost converter](/power-electronics/buck-boost-converter/) with its inductor split into two windings. The volt-second balance on Lm gives the output in continuous conduction:
+
+$$
+V_{out} = V_{in}\,\frac{N_s}{N_p}\,\frac{D}{1 - D}
+$$
+
+As in the [boost converter](/power-electronics/boost-converter/), the output gets current only while the diode conducts. In the flyback that current comes through the secondary, which adds isolation and a voltage step set by the turns ratio.
+
+## Choosing Np:Ns without overstressing the MOSFET
+
+The turns ratio is your biggest lever. A higher Np:Ns raises the reflected voltage, which lets the converter run a longer on time, but the drain shelf climbs with it.
+
+<figure>
+  <img src="/images/figures/flyback-converter-turns-ratio.webp" alt="Chart of turns ratio Np:Ns from 2:1 to 10:1 for a 36 V to 72 V input and 12 V output. The drain plateau at 72 V rises from about 97 V to about 197 V. The duty cycle at 36 V rises from about 0.41 to about 0.78. At 4:1 the plateau is 121.8 V and the duty cycle is 0.580." width="1440" height="812" loading="lazy" />
+  <figcaption>Figure 4. The turns ratio trade off for a 36 V to 72 V telecom input. Each step up in Np:Ns raises the duty cycle at low line and the drain stress at high line.</figcaption>
+</figure>
+
+For a 36 V to 72 V input and 12 V out, at 3:1 the shelf at high line is 109.35 V and the duty cycle at low line is 0.509. At 4:1 they are 121.8 V and 0.580. At 5:1 they are 134.25 V and 0.634.
+
+Two limits box you in. Above a duty cycle of 0.5, a current mode controller in CCM needs slope compensation, which TI's [LM5155 flyback design note](https://www.ti.com/lit/pdf/snva866) avoids by aiming for 40 %. And the shelf plus the spike must stay under the MOSFET rating. For quick turns ratio sums, the [ZentaCalculator flyback transformer calculator](https://zentacalculator.com/electronics/flyback-transformer/) works out the first numbers.
+
+<QuickCheck q="A flyback has Np:Ns = 5:1, a 12 V output and a 0.5 V diode drop. The DC input is 60 V. Ignoring the spike, what is the drain shelf voltage?" options={['62.5 V', '72.5 V', '122.5 V', '360 V']} answer={2} explain="Vor = 5 × (12 + 0.5) = 62.5 V, and the shelf is Vin + Vor = 60 + 62.5 = 122.5 V. 62.5 V is only the reflected part; 360 V would multiply instead of add." />
+
+## Probe the drain in the flyback lab
+
+The lab opens on the worked example below: 48 V in, Np:Ns = 4:1 (Ns/Np = 0.25), Lm = 220 µH and a 6 Ω load. Set D to 0.51 and read the drain shelf, the 12 V output and the primary current peak. Then slide the load to 50 Ω and watch the badge switch to DCM as the secondary current stops before the next cycle; with no feedback loop, the output climbs too. Finally put the load back to 6 Ω and change Ns/Np to 0.5. The output doubles, yet the drain shelf barely moves, because in CCM the reflected voltage is Vin × D/(1 − D) at a fixed duty cycle.
+
+<BuckSim topo="flyback" />
+
+The Theory vs simulated table checks Vout, ΔIm, the magnetizing current, the drain peak and the ripple against the formulas. The drain trace shows no spike or ringing, because the model has no leakage inductance or drain capacitance.
+
+## Worked example: 12 V at 2 A from a 48 V telecom bus
+
+Telecom gear runs from a 48 V battery bus, and the converter is usually specified for 36 V to 72 V. You want an isolated 12 V, 2 A output, about 24 W. Take Np:Ns = 4:1, Lm = 220 µH, 100 kHz and a 0.45 V output diode.
+
+<WorkedExample
+  given={[['Input range', '36 V to 72 V'], ['Output', '12 V, 2 A'], ['Diode drop Vf', '0.45 V'], ['Turns ratio Np:Ns', '4:1'], ['Magnetizing inductance Lm', '220 µH'], ['Switching frequency', '100 kHz']]}
+  find={['Duty cycle across the input range', 'Drain shelf at 72 V', 'Primary current peak at 48 V', 'Whether it stays in CCM']}
+  steps={[
+    { t: 'Reflected voltage', math: ['V_{or} = 4 \\times (12 + 0.45)', 'V_{or} = 49.8\\,\\text{V}'] },
+    { t: 'Duty cycle', d: 'Rearrange the CCM gain as D = Vor/(Vin + Vor).', math: ['D_{36} = 0.5804', 'D_{48} = 0.5092', 'D_{72} = 0.4089'] },
+    { t: 'Drain shelf at high line', math: ['V_{DS} = 72 + 49.8', 'V_{DS} = 121.8\\,\\text{V}'] },
+    { t: 'Magnetizing ripple at 48 V', math: ['\\Delta I_m = \\frac{48 \\times 0.5092}{220\\,\\mu \\times 100\\,\\text{k}}', '\\Delta I_m = 1.111\\,\\text{A}'] },
+    { t: 'Primary peak at 48 V', d: 'Input power is 12.45 V × 2 A = 24.9 W.', math: ['I_{in} = 24.9/48 = 0.5187\\,\\text{A}', 'I_{m,avg} = I_{in}/D = 1.019\\,\\text{A}', 'I_{m,pk} = 1.019 + 0.556 = 1.574\\,\\text{A}'] },
+    { t: 'CCM check at 72 V', d: 'Reflect the 6 Ω load: R prime = 6 × 16 = 96 Ω.', math: ['L_{crit} = \\frac{(1 - 0.4089)^2 \\times 96}{2 \\times 100\\,\\text{k}}', 'L_{crit} = 167.7\\,\\mu\\text{H}'] },
+  ]}
+  answer={[['Duty cycle', '0.4089 to 0.5804'], ['Drain shelf at 72 V', '121.8 V'], ['Primary peak at 48 V', '1.574 A'], ['Secondary peak at 48 V', '6.297 A'], ['Mode', 'CCM, since 220 µH is above 167.7 µH']]}
+  note="The lab at 48 V and D = 0.51 gives 12.01 V, a 1.576 A peak and a 97.99 V drain, with real RDS(on) and DCR losses included."
+/>
+
+High line is the worst case for CCM, because the critical inductance grows as D falls. Low line is the worst case for peak current, 1.667 A at 36 V.
+
+## Holding the spike down with an RCD clamp
+
+The shelf at 72 V is 121.8 V, and the spike sits on top. Say the leakage inductance measures 4.4 µH, 2 % of Lm, and the clamp capacitor is allowed to sit at 80 V. The drain then peaks near 72 + 80 = 152 V.
+
+The clamp absorbs the leakage energy every cycle, plus some extra, because it briefly takes current from the secondary while the leakage current dies away. The [Analog Devices snubber note](https://www.analog.com/en/resources/technical-articles/snubber-circuits-suppress-voltage-transient-spikes.html) has formulas that reduce to ½ × Llk × Ipk² × fs × Vclamp/(Vclamp − Vor).
+
+| Clamp quantity | Formula | Value at 72 V in |
+| --- | --- | --- |
+| Primary peak current | From the CCM ripple sums | 1.515 A |
+| Leakage energy per cycle | ½ × Llk × Ipk² | 5.049 µJ |
+| Clamp power | Energy × fs × Vclamp/(Vclamp − Vor) | 1.337 W |
+| Clamp resistor | Vclamp²/P | 4.785 kΩ, use 4.7 kΩ, 3 W |
+| Clamp capacitor | Vclamp/(ΔV × R × fs), 8 V ripple | 20.9 nF, use 22 nF |
+| Drain peak | Vin(max) + Vclamp | 152 V |
+
+<Callout type="warning">
+A clamp set too close to Vor eats into the energy meant for the output. Here Vclamp/(Vclamp − Vor) is 2.649, so the clamp burns 2.649 times the bare leakage energy. Raise the clamp voltage and the loss falls, but the drain peak climbs. A 200 V MOSFET at 152 V keeps about 48 V of margin, close to the 200 V part the TI 48 V flyback design in [Unitrode U-165](https://www.ti.com/lit/an/slua086/slua086.pdf) settled on.
+</Callout>
+
+### Probing it safely on the bench
+
+On a 48 V board, a normal ground clip on the source pin is fine. On an offline supply it is not. The bulk capacitor holds about 325 V from 230 V mains, and the primary ground connects to the line through the bridge rectifier, so an earthed scope ground clipped there shorts the line.
+
+Use a differential probe rated for the voltage, or power the board through an isolation transformer. Keep the ground lead short, ideally a spring tip: a long lead picks up the fast spike and shows ringing that is not on the drain.
+
+### Measuring the Vds margin
+
+Run the supply at maximum input and full load, where the shelf and the spike are both highest, and capture the worst spike with peak detect on. Repeat at start-up and during a load step, which often push higher than steady state. Keep the worst reading at least 10 % to 20 % below the rated drain to source breakdown.
+
+## A design order that works on the bench
+
+<Steps items={[
+  { t: 'Fix the input range and output', d: 'Write down the minimum and maximum DC input, Vout, Iout and the isolation you need.' },
+  { t: 'Pick the turns ratio', d: 'Balance duty cycle at low line against the drain shelf at high line, as in Figure 4.' },
+  { t: 'Choose Lm and the mode', d: 'Set the ripple you want, then check CCM or DCM at the highest input.' },
+  { t: 'Rate the MOSFET and diode', d: 'Use the shelf plus the clamp voltage for the MOSFET, and Vout + Vin(max)/(Np/Ns) for the diode.' },
+  { t: 'Size the clamp', d: 'Measure the leakage inductance with the secondary shorted, then set Vclamp, R and C.' },
+  { t: 'Prove it on the scope', d: 'Probe the drain safely and confirm the worst case peak keeps your margin.' },
+]} />
+
+Later, the same drain trace helps with faults. A shelf that drifts means the output has moved, and a taller spike means the leakage grew or the clamp resistor has failed open. The [switched mode power supply](/power-electronics/switched-mode-power-supply/) overview shows where the flyback fits among other topologies, and the [transformer turns ratio calculator](https://zentacalculator.com/electrical/transformer-turns-ratio/) checks winding counts once you settle on a ratio.

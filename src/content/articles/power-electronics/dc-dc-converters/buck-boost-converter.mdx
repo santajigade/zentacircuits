@@ -1,0 +1,211 @@
+---
+title: 'Buck Boost Converter: Inverting Circuit, Gain Formula and Design'
+seoTitle: 'Buck Boost Converter: Inverting Circuit, Formula and Example'
+description: 'How an inverting buck boost converter makes a negative rail above or below Vin: volt-second derivation, gain curve, part stress and a −12 V design.'
+focusKeyword: 'buck boost converter'
+category: power-electronics
+subcategory: dc-dc-converters
+author: santaji-gadepatil
+pubDate: '2026-12-08T00:00:00+05:30'
+readMinutes: 14
+simulator: build-it-in-the-buck-boost-lab
+shortAnswer: 'A buck boost converter is a switching DC-DC converter whose output can be lower or higher than its input. In the classic inverting version, a switch charges an inductor from the input, then the inductor dumps its energy into the output through a diode, which makes the output negative. In continuous conduction Vout = −Vin × D/(1 − D), so it steps down below D = 0.5 and steps up above it.'
+featured:
+  kicker: 'Power Electronics'
+  line1: 'Buck Boost Converter'
+  line2: 'One inductor, a negative rail'
+  art: buckboost
+image:
+  alt: 'Buck boost converter featured image with a switch, an inductor to ground, a reversed diode and an output capacitor feeding a negative rail'
+prerequisites:
+  - name: 'Buck converter'
+    href: '/power-electronics/buck-converter/'
+  - name: 'Boost converter'
+    href: '/power-electronics/boost-converter/'
+learn:
+  - How one inductor, one switch and one diode give a negative output above or below the input
+  - How to derive Vout = −Vin × D/(1 − D) from volt-second balance
+  - Why the inductor carries the input and output current added together
+  - Why the switch and diode both see Vin plus the output voltage
+  - How to size L and C for a −12 V rail and check it in a simulator
+interview:
+  - q: 'Why is the output of an inverting buck boost converter negative?'
+    a: 'The inductor sits between the switch node and ground. When the switch opens, the inductor keeps its current flowing down to ground, so it has to pull that current up through the diode from the output capacitor. That drains charge out of the capacitor''s top plate, and the output goes below ground.'
+  - q: 'Derive the output voltage of a buck boost converter.'
+    a: 'During the on time the inductor sees Vin for D × T. During the off time it sees Vout, which is negative, for (1 − D) × T. In steady state the average inductor voltage is zero, so Vin × D + Vout × (1 − D) = 0, which gives Vout = −Vin × D/(1 − D).'
+  - q: 'What is the average inductor current in a buck boost converter?'
+    a: 'The inductor feeds the output only during the off time, so its average current is Iout/(1 − D). It also equals the input current plus the output current. At D = 0.5 the inductor carries twice the load current.'
+  - q: 'What voltage stress does the MOSFET see?'
+    a: 'When the switch is off, its source is pulled down to Vout minus the diode drop while its drain stays at Vin. So it must block Vin + |Vout| + Vf. The diode blocks the same voltage while the switch is on.'
+  - q: 'Why is the output ripple of a buck boost higher than that of a buck converter?'
+    a: 'The output capacitor gets current only during the off time. While the switch is on, it alone supplies the load, so it sees pulsed current and the ripple is about Iout × D/(fs × C), like in a boost converter.'
+  - q: 'How does a buck boost converter differ from a SEPIC?'
+    a: 'Both can step up and down. The inverting buck boost uses one inductor and gives a negative output. A SEPIC adds a second inductor and a coupling capacitor to give a positive output, and its input current does not pulse.'
+faq:
+  - q: 'Can a buck boost converter give a positive output?'
+    a: 'The single inductor version cannot, because its output is always inverted. For a positive output that goes above and below the input, use a four-switch buck boost IC, a SEPIC or a flyback converter.'
+  - q: 'What is the buck boost converter formula?'
+    a: 'In continuous conduction, Vout = −Vin × D/(1 − D), and the duty cycle for a target output is D = |Vout|/(Vin + |Vout|). With a real diode, add its drop to |Vout| in both formulas.'
+  - q: 'At what duty cycle does a buck boost converter step up?'
+    a: 'Above D = 0.5. At exactly 0.5 the output magnitude equals the input, below it the output is smaller, and above it the output is larger.'
+  - q: 'Where are inverting buck boost converters used?'
+    a: 'They make negative rails for op amps, LCD and OLED bias, audio circuits and sensor front ends, often from a single positive supply such as 5 V or 12 V.'
+references:
+  - text: 'Texas Instruments, SLVA721, Basic Calculation of an Inverting Buck-Boost Power Stage'
+    url: 'https://ti.com/lit/pdf/SLVA721'
+  - text: 'Texas Instruments, SLVA059, Understanding Inverting Buck-Boost Power Stages in Switch Mode Power Supplies'
+    url: 'https://ti.com/lit/pdf/SLVA059'
+  - text: 'Wikipedia, Buck-boost converter'
+    url: 'https://en.wikipedia.org/wiki/Buck%E2%80%93boost_converter'
+  - text: 'Wikipedia, Single-ended primary-inductor converter (SEPIC)'
+    url: 'https://en.wikipedia.org/wiki/Single-ended_primary-inductor_converter'
+  - text: 'Erickson and Maksimović, Fundamentals of Power Electronics, 3rd edition, Springer, 2020'
+    url: 'https://link.springer.com/book/10.1007/978-3-030-43881-4'
+prev:
+  name: 'Boost converter'
+  href: '/power-electronics/boost-converter/'
+next:
+  name: 'Pulse width modulation'
+  href: '/power-electronics/pulse-width-modulation/'
+---
+
+import BuckSim from '../../../../components/sims/BuckSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## One inductor, two switch states, a negative output
+
+A buck boost converter is a switching DC-DC converter whose output can be smaller or larger than its input. The classic version uses the same parts as a [buck converter](/power-electronics/buck-converter/): a switch, an inductor, a diode and a capacitor. Only the inductor moves. It now runs from the switch node straight to ground.
+
+That one change does two things. The converter can now step down or step up, set only by the duty cycle. And the output comes out negative. Feed it 12 V and it can give you −5 V, −12 V or −30 V.
+
+This is why the circuit is also called an inverting converter. It is the standard way to make a negative rail for op amps, LCD bias or audio circuits when your board only has a positive supply.
+
+<figure>
+  <img src="/images/figures/buck-boost-converter-circuit.webp" alt="Inverting buck boost converter circuit. A 12 V source feeds switch Q1 to the switch node. Inductor L runs from the switch node to ground. Diode D points from the output towards the switch node. Capacitor C and load R sit between the negative output and ground. A blue dashed loop shows the on state through Q1 and L, and a green dashed loop shows the off state through L, ground, the load and the diode." width="1320" height="652" loading="lazy" />
+  <figcaption>Figure 1. The inverting buck boost converter. Blue: Q1 on, the input charges the inductor. Green: Q1 off, the inductor pulls current up from ground through the load and the diode.</figcaption>
+</figure>
+
+Follow the two loops in Figure 1. When Q1 is on, the input is connected straight across the inductor. Current builds up in L and energy goes into its magnetic field. The diode is reverse biased, so the output capacitor feeds the load on its own.
+
+When Q1 turns off, the inductor current cannot stop. It keeps flowing down into ground. The only way to keep it going is to pull current up through the load and the diode from the output side. That current drains the top plate of the capacitor, so the output settles below ground.
+
+## Deriving the gain from volt-second balance
+
+You only need one rule. In steady state the inductor current ends each period where it started. For that to happen, the average voltage across the inductor must be zero. This is called volt-second balance.
+
+Now write the inductor voltage for each state, assuming ideal parts:
+
+- **Switch on, for D × T:** the inductor sees +Vin.
+- **Switch off, for (1 − D) × T:** the inductor sees Vout, which is negative.
+
+Set the average to zero:
+
+**Vin × D + Vout × (1 − D) = 0**
+
+Solve it and you get the buck boost converter formula:
+
+**Vout = −Vin × D/(1 − D)**
+
+Turn it around to find the duty cycle for a target output: **D = |Vout|/(Vin + |Vout|)**. For 12 V in and −12 V out, D is 0.5. A real diode drops Vf in the off state, so add it to |Vout| when you calculate D. TI does exactly this in its [inverting buck-boost power stage note](https://ti.com/lit/pdf/SLVA721).
+
+The current follows from power. The inductor delivers to the output only during the off time, so its average current must be **IL = Iout/(1 − D)**. In an ideal converter the input current is Iout × D/(1 − D), so the inductor current is also the input current plus the output current.
+
+## Reading the gain curve
+
+Plot D/(1 − D) against duty cycle and you get the solid line in Figure 2. It passes 1 at D = 0.5. Below that the converter steps down, above it steps up. At D = 0.75 the ideal gain is 3, and at D = 0.8 it is 4.
+
+<figure>
+  <img src="/images/figures/buck-boost-converter-gain.webp" alt="Gain of the buck boost converter, output magnitude over input, against duty cycle from 0.1 to 0.85. The ideal curve D over 1 minus D crosses 1 at D 0.5 and reaches 5.67 at D 0.85. The lab result with real parts follows it closely at low duty and falls to 4.73 at D 0.85." width="1440" height="852" loading="lazy" />
+  <figcaption>Figure 2. Gain against duty cycle for 12 V in and a 12 Ω load. The dashed curve comes from the lab engine with a 25 mΩ MOSFET, a 0.45 V diode and 30 mΩ of inductor resistance.</figcaption>
+</figure>
+
+The real curve sags as D grows. At D = 0.85 the ideal gain is 5.67, but the lab with ordinary parts gives 4.73. Two things cause it. The diode drop is a bigger share of a small output at low D. At high D the inductor current is large, and every milliohm in the switch, diode and coil burns more of it.
+
+<QuickCheck q="An ideal inverting buck boost converter runs from 9 V. What duty cycle gives −15 V?" options={['0.625', '0.375', '0.6', '1.667']} answer={0} explain="D = |Vout|/(Vin + |Vout|) = 15/(9 + 15) = 0.625. 0.375 is the answer for −5.4 V, and 1.667 is the gain, not the duty cycle." />
+
+## What the switch, diode and inductor must survive
+
+Figure 3 shows the waveforms of the design you will do below. Look at the switch node first. It sits at +12 V while Q1 conducts, then drops to −12 V when the diode takes over. That 24 V swing tells you the stress on both semiconductors.
+
+<figure>
+  <img src="/images/figures/buck-boost-converter-waveforms.webp" alt="Simulated buck boost waveforms over two periods at 100 kHz. The switch node alternates between plus 12 V and minus 12 V. The inductor current ramps from 1.7 A to 2.3 A and back. The diode current is zero during the on time and follows the inductor current during the off time. The output ripples by 49.99 mV around minus 12 V." width="1440" height="1056" loading="lazy" />
+  <figcaption>Figure 3. Lab engine waveforms for 12 V in, D = 0.5, 100 µH, 100 µF and 12 Ω. The diode current pulses, so the output capacitor carries the full load for half of every period.</figcaption>
+</figure>
+
+| Part | What it sees | Formula | Value in Figure 3 |
+| --- | --- | --- | --- |
+| MOSFET | Off state voltage | Vin + \|Vout\| + Vf | 24 V (ideal diode) |
+| MOSFET | Peak current | IL + ΔIL/2 | 2.3 A |
+| Diode | Reverse voltage | Vin + \|Vout\| | 24 V |
+| Diode | Average current | Iout | 1 A |
+| Inductor | Average current | Iout/(1 − D) | 2 A |
+| Inductor | Ripple current | Vin × D/(L × fs) | 0.6 A |
+| Output capacitor | Ripple voltage | Iout × D/(fs × C) | 50 mV |
+
+The inductor current is twice the load current here. A buck converter at the same load would carry only 1 A in its inductor. So a buck boost needs a bigger coil and a stronger switch than a buck or boost making the same power.
+
+<Callout type="warning">
+The MOSFET must block the input plus the output, not just the input. A 12 V to −12 V design puts 24 V across the switch before any ringing. Pick a part rated for at least 30 V, and look at the drain with a scope before you trust a 30 V part at higher input.
+</Callout>
+
+The switch also has no terminal tied to ground. Its source moves with the switch node, so you need a P-channel MOSFET or a gate driver with a floating supply. Inverting converter ICs hide this inside the chip.
+
+## When the inductor current hits zero
+
+At light load the inductor current falls to zero before the period ends. The converter has entered discontinuous conduction mode (DCM). The diode stops, the switch node rests at 0 V, and the gain formula above no longer holds.
+
+The boundary is the critical inductance, **Lcrit = (1 − D)² × R/(2 × fs)**. For the Figure 3 design it is 15 µH, so 100 µH keeps you well inside continuous mode. Raise the load resistance to 100 Ω with the lab's 47 µH coil and Lcrit climbs to 125 µH. With ideal parts the output then runs away to −19.57 V at D = 0.5 instead of −12 V. In DCM the gain becomes D × √(R/(2 × L × fs)), so it depends on the load, and the control loop has to correct for it.
+
+## Build it in the buck-boost lab
+
+The lab opens on 12 V in, D = 0.5, 47 µH, 100 µF and a 12 Ω load, with real parts. Move the duty cycle from 0.3 to 0.7 and watch Vout go from about −4.7 V to about −26 V while the switch node swing grows with it. Then set the load to 100 Ω: the badge turns to DCM and the inductor current sits at zero for part of each period. Finally tick Synchronous, which forces continuous conduction, and compare the efficiency with the diode version.
+
+<BuckSim topo="buckboost" />
+
+## Design example: −12 V at 1 A from a 12 V rail
+
+You need −12 V at 1 A for an op amp board that has only a 12 V supply. You choose 100 kHz switching, inductor ripple of 30 % of the average inductor current, and 50 mV of output ripple.
+
+<WorkedExample
+  given={[['Input Vin', '12 V'], ['Output Vout', '−12 V'], ['Load current Iout', '1 A'], ['Switching frequency', '100 kHz'], ['Diode drop Vf', '0.45 V']]}
+  find={['Duty cycle', 'Inductor L and its peak current', 'Output capacitor C', 'Switch voltage rating']}
+  steps={[
+    { t: 'Ideal duty cycle', math: ['D = 12/(12 + 12)', 'D = 0.5'] },
+    { t: 'Duty cycle with the diode', d: 'Add Vf to the output magnitude.', math: ['D = 12.45/24.45', 'D = 0.5092'] },
+    { t: 'Average inductor current', math: ['I_L = 1/(1 - 0.5)', 'I_L = 2\\,\\text{A}'] },
+    { t: 'Size the inductor', d: 'Ripple target is 30 % of 2 A, so 0.6 A.', math: ['L = \\frac{12 \\times 0.5}{0.6 \\times 10^5}', 'L = 100\\,\\mu\\text{H}', 'I_{pk} = 2 + 0.3 = 2.3\\,\\text{A}'] },
+    { t: 'Size the capacitor', d: 'Use the 50 mV ripple target.', math: ['C = \\frac{1 \\times 0.5}{10^5 \\times 0.05}', 'C = 100\\,\\mu\\text{F}'] },
+    { t: 'Switch and diode voltage', math: ['V_{DS} = 12 + 12 + 0.45', 'V_{DS} = 24.45\\,\\text{V}'] },
+    { t: 'Check in the lab', d: 'Ideal parts, then the default real parts.', math: ['V_{out} = -11.999\\,\\text{V}', '\\Delta V = 49.99\\,\\text{mV}', 'D_{real} = 0.513', '\\eta = 94.6\\,\\%'] },
+  ]}
+  answer={[['Duty cycle', '0.5 ideal, 0.513 with real parts'], ['Inductor', '100 µH, 2.3 A peak'], ['Output capacitor', '100 µF'], ['MOSFET and diode', '30 V or more']]}
+  note="With the real parts the lab needs D = 0.513 to reach −12 V, a little more than the 0.509 the diode alone predicts, because the switch and coil resistance also eat some voltage."
+/>
+
+Pick an inductor whose saturation current is above 2.3 A with some margin, such as 3 A. Use a low ESR capacitor too, because every 10 mΩ of ESR adds 23 mV of step at the 2.3 A peak. To try other operating points quickly, use the [ZentaCalculator buck boost converter calculator](https://zentacalculator.com/electronics/buck-boost-converter/).
+
+## Inverting, SEPIC, Ćuk or four-switch
+
+The single inductor circuit is the simplest buck boost, but not the only one. When you need a positive output, or a quiet input current, look at the alternatives. The [SEPIC](https://en.wikipedia.org/wiki/Single-ended_primary-inductor_converter) and the [Ćuk converter](https://en.wikipedia.org/wiki/%C4%86uk_converter) add a second inductor and a coupling capacitor, and they share the same D/(1 − D) gain.
+
+| Topology | Output polarity | Inductors | Input current | Typical use |
+| --- | --- | --- | --- | --- |
+| Inverting buck boost | Negative | 1 | Pulsed | Negative bias rails |
+| SEPIC | Positive | 2 | Continuous | Automotive and battery inputs |
+| Ćuk | Negative | 2 | Continuous | Low noise negative rails |
+| Four-switch buck boost | Positive | 1 | Pulsed in boost mode | Single cell Li-ion to 3.3 V |
+| Flyback | Either, isolated | 1 coupled pair | Pulsed | Mains adapters |
+
+The [flyback converter](/power-electronics/flyback-converter/) is the inverting buck boost with its inductor split into two windings. The extra winding gives isolation and lets you pick the output polarity.
+
+## Checking a negative rail on the bench
+
+A negative rail trips people up on the bench. Clip the scope ground to the converter's ground, not to the output, and expect the output trace to sit below zero. On a multimeter, keep the black lead on ground. A reading of −11.8 V is correct.
+
+Watch the output capacitor's polarity. Its positive lead goes to ground and its negative lead to the output. Fit it the usual way round and it will be reverse biased, run hot and can fail.
+
+The feedback loop needs care too. Many regulator chips compare a positive feedback voltage with their reference, and a negative output cannot reach them directly. Use a controller made for inverting rails, or a small level shifting circuit. TI covers both the power stage and the control loop in [Understanding Inverting Buck-Boost Power Stages](https://ti.com/lit/pdf/SLVA059).
+
+At start-up, measure the switch node with a short ground spring rather than the long ground lead. The long lead adds ringing that is not really there and makes you think the MOSFET is overstressed.

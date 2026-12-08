@@ -1,4 +1,6 @@
-// DC-DC converter time domain engine (buck and boost; set p.topo = 'boost' for boost). Plain JS so the browser and the Node test script share it.
+// DC-DC converter time domain engine: p.topo = 'buck' (default), 'boost', 'buckboost' (inverting) or 'flyback'.
+// Buck-boost and flyback keep vC as the output magnitude; the buck-boost output is reported negative.
+// Flyback: p.n = Ns/Np, L is the magnetizing inductance seen from the primary, iL is the magnetizing current. Plain JS so the browser and the Node test script share it.
 // Model: switch (RDS(on)), diode (Vf) or synchronous FET, inductor with DCR, capacitor with ESR, resistive load.
 // RK4 integration, 400 steps per switching period. DCM is handled by clamping inductor current at zero.
 
@@ -10,11 +12,25 @@ export const IDEAL = { esr: 0, dcr: 0, rds: 0, vf: 0, trf: 0 };
 const N = 400; // steps per period
 
 // Current delivered to the output node (capacitor plus load): buck = iL, boost = iL only while the diode or top FET conducts.
-function iNode(p, on, iL) { return p.topo === 'boost' ? (on ? 0 : (p.sync ? iL : Math.max(iL, 0))) : iL; }
+const isBB = (p) => p.topo === 'buckboost' || p.topo === 'flyback';
+const ratio = (p) => (p.topo === 'flyback' ? p.n : 1);
+function iNode(p, on, iL) {
+  if (isBB(p)) return on ? 0 : (p.sync ? iL : Math.max(iL, 0)) / ratio(p);
+  return p.topo === 'boost' ? (on ? 0 : (p.sync ? iL : Math.max(iL, 0))) : iL;
+}
 function vout(p, iL, vC, on = false) { const i = iNode(p, on, iL); return p.esr > 0 ? (vC + p.esr * i) / (1 + p.esr / p.R) : vC; }
 
 // Switch node voltage for the present state. Returns [vsw, phase] where phase 0 = switch on, 1 = diode/low FET, 2 = DCM idle.
 function vsw(p, on, iL, vo) {
+  if (isBB(p)) {
+    const n = ratio(p), fly = p.topo === 'flyback';
+    // Voltage across the winding while the output diode (or synchronous FET) conducts, seen from the primary.
+    const refl = p.sync ? (vo + iL / n * p.rds) / n : (vo + p.vf) / n;
+    if (fly) { if (on) return [iL * p.rds, 0]; if (p.sync || iL > 0) return [p.vin + refl, 1]; return [p.vin, 2]; }
+    if (on) return [p.vin - iL * p.rds, 0];
+    if (p.sync || iL > 0) return [-refl, 1];
+    return [0, 2];
+  }
   if (p.topo === 'boost') {
     if (on) return [iL * p.rds, 0];
     if (p.sync) return [vo + iL * p.rds, 1];
@@ -31,10 +47,59 @@ function deriv(p, on, iL, vC) {
   const vo = vout(p, iL, vC, on);
   const [vs, ph] = vsw(p, on, iL, vo);
   // Inductor voltage: buck = vsw - vout, boost = vin - vsw.
-  let diL = (p.topo === 'boost' ? p.vin - iL * p.dcr - vs : vs - iL * p.dcr - vo) / p.L;
+  // Inductor voltage: buck = vsw - vout, boost and flyback = vin - vsw, inverting buck-boost = vsw.
+  const vL = p.topo === 'boost' || p.topo === 'flyback' ? p.vin - vs : p.topo === 'buckboost' ? vs : vs - vo;
+  let diL = (vL - iL * p.dcr) / p.L;
   if (!on && !p.sync && iL <= 0 && diL < 0) diL = 0;
   return [diL, (iNode(p, on, iL) - vo / p.R) / p.C, ph];
 }
+
+// Buck-boost and flyback derivative for a fixed conduction state (no clamping inside the RK4 stages):
+// on = switch conducts, idle = DCM dead time (both switches off, no current), otherwise the output diode or FET conducts.
+function derivBB(p, o, idle, iL, vC) {
+  const n = ratio(p), iN = o || idle ? 0 : iL / n;
+  const vo = p.esr > 0 ? (vC + p.esr * iN) / (1 + p.esr / p.R) : vC;
+  const vL = o ? p.vin - iL * p.rds : idle ? 0 : -(p.sync ? vo + iN * p.rds : vo + p.vf) / n;
+  return [idle ? 0 : (vL - iL * p.dcr) / p.L, (iN - vo / p.R) / p.C];
+}
+function rk4(p, o, idle, iL, vC, hh) {
+  const a = derivBB(p, o, idle, iL, vC);
+  const b = derivBB(p, o, idle, iL + hh / 2 * a[0], vC + hh / 2 * a[1]);
+  const c = derivBB(p, o, idle, iL + hh / 2 * b[0], vC + hh / 2 * b[1]);
+  const e = derivBB(p, o, idle, iL + hh * c[0], vC + hh * c[1]);
+  return [iL + hh / 6 * (a[0] + 2 * b[0] + 2 * c[0] + e[0]), vC + hh / 6 * (a[1] + 2 * b[1] + 2 * c[1] + e[1])];
+}
+
+// Buck-boost and flyback step with step control: substeps keep RK4 well inside its stability limit for the stiffest
+// L/R and LC time constants (the secondary's resistances and capacitor are reflected by 1/n^2 and n^2), and the
+// instant the diode current reaches zero is found by interpolation and refined, so short demagnetizing intervals stay exact.
+function stepBB(p, o, iL, vC, hh) {
+  const n = ratio(p), Rp = p.rds + p.dcr + (p.rds + p.esr) / (n * n);
+  const hmax = Math.min(Rp > 0 ? p.L / Rp / 2 : Infinity, Math.sqrt(p.L * p.C) * n / 8);
+  const m = Math.min(400, Math.max(1, Math.ceil(hh / hmax))), hs = hh / m;
+  const diode = !o && !p.sync;
+  for (let k = 0; k < m; k++) {
+    const idle = diode && iL <= 0;
+    let [i2, v2] = rk4(p, o, idle, idle ? 0 : iL, vC, hs);
+    if (diode && !idle && i2 < 0) {
+      // Find the zero crossing (secant on the step fraction), then coast in the idle state for the rest of the step.
+      let lo = 0, hi = 1, flo = iL, fhi = i2, th = 1;
+      for (let it = 0; it < 30; it++) {
+        th = lo + (hi - lo) * flo / (flo - fhi);
+        const f = rk4(p, o, false, iL, vC, hs * th)[0];
+        if (Math.abs(f) < 1e-12 * (1 + Math.abs(iL))) break;
+        if (f > 0) { lo = th; flo = f; } else { hi = th; fhi = f; }
+      }
+      [, v2] = rk4(p, o, false, iL, vC, hs * th);
+      [, v2] = rk4(p, o, true, 0, v2, hs * (1 - th));
+      i2 = 0;
+    }
+    iL = i2; vC = v2;
+  }
+  return [iL, vC];
+}
+
+const sgn = (p) => (p.topo === 'buckboost' ? -1 : 1);
 
 /** Run n periods from state s. If rec, returns samples for every step. */
 export function runPeriods(p, s, n, rec = false, bucket = 0) {
@@ -52,6 +117,7 @@ export function runPeriods(p, s, n, rec = false, bucket = 0) {
       const ts = j * h, te = ts + h, on = te <= ton + 1e-15;
       const parts = !on && ts < ton ? [[ton - ts, true], [te - ton, false]] : [[h, on]];
       for (const [hh, o] of parts) {
+        if (isBB(p)) { [iL, vC] = stepBB(p, o, iL, vC, hh); continue; }
         const a = deriv(p, o, iL, vC);
         const b = deriv(p, o, iL + hh / 2 * a[0], vC + hh / 2 * a[1]);
         const c = deriv(p, o, iL + hh / 2 * b[0], vC + hh / 2 * b[1]);
@@ -59,13 +125,13 @@ export function runPeriods(p, s, n, rec = false, bucket = 0) {
         iL += hh / 6 * (a[0] + 2 * b[0] + 2 * c[0] + e[0]);
         vC += hh / 6 * (a[1] + 2 * b[1] + 2 * c[1] + e[1]);
         if (!o && !p.sync && iL < 0) iL = 0;
-        if (out && !bucket && parts.length === 2 && o) { const vo = vout(p, iL, vC, true); const [vs] = vsw(p, true, iL, vo); out.t.push(t + hh); out.vsw.push(vs); out.iL.push(iL); out.iD.push(0); out.vo.push(vo); }
+        if (out && !bucket && parts.length === 2 && o) { const vo = vout(p, iL, vC, true); const [vs] = vsw(p, true, iL, vo); out.t.push(t + hh); out.vsw.push(vs); out.iL.push(iL); out.iD.push(0); out.vo.push(sgn(p) * vo); }
       }
       t += h;
       if (out) {
         const vo = vout(p, iL, vC, on);
         const [vs] = vsw(p, on, iL, vo);
-        const v = { vsw: vs, iL, iD: on ? 0 : (p.sync ? iL : Math.max(iL, 0)), vo };
+        const v = { vsw: vs, iL, iD: isBB(p) ? iNode(p, on, iL) : on ? 0 : (p.sync ? iL : Math.max(iL, 0)), vo: sgn(p) * vo };
         if (!bucket) { out.t.push(t); K.forEach((k) => out[k].push(v[k])); }
         else {
           if (cnt === 0) K.forEach((k) => { mn[k] = Infinity; mx[k] = -Infinity; });
@@ -81,8 +147,8 @@ export function runPeriods(p, s, n, rec = false, bucket = 0) {
 
 /** Steady state: start near the ideal operating point, settle, then record two periods. */
 export function steadyState(p) {
-  const vo0 = theory(p).vo;
-  let st = { iL: p.topo === 'boost' ? vo0 * vo0 / (p.R * p.vin) : vo0 / p.R, vC: vo0, t: 0 };
+  const vo0 = Math.abs(theory(p).vo);
+  let st = { iL: p.topo === 'boost' ? vo0 * vo0 / (p.R * p.vin) : isBB(p) ? vo0 * vo0 / (p.R * p.vin * p.d) : vo0 / p.R, vC: vo0, t: 0 };
   // Periodic steady state by shooting: solve x = F(x) for the one-period map F with Newton's method
   // (finite-difference Jacobian). Exact and fast; falls back to plain settling if it does not converge.
   st = runPeriods(p, st, 20).s;
@@ -121,10 +187,13 @@ export function measure(p, r) {
   const iOut = voAvg / p.R;
   const pOut = avg(vo.map((v) => v * v / p.R));
   const condQ = avg(iL.map((i, k) => (k < on ? i * i * p.rds : 0)));
-  const condLow = avg(iL.map((i, k) => (k >= on ? (p.sync ? i * i * p.rds : Math.max(i, 0) * p.vf) : 0)));
+  const n2 = ratio(p);
+  const condLow = avg(iL.map((i, k) => (k >= on ? (p.sync ? (i / n2) ** 2 * p.rds : Math.max(i / n2, 0) * p.vf) : 0)));
   const dcr = avg(iL.map((i) => i * i * p.dcr));
   const iLavg = avg(iL);
-  const sw = p.topo === 'boost' ? 0.5 * voAvg * iLavg * p.trf * p.fs : 0.5 * p.vin * iOut * p.trf * p.fs;
+  const sw = p.topo === 'boost' ? 0.5 * voAvg * iLavg * p.trf * p.fs
+    : isBB(p) ? 0.5 * (p.vin + Math.abs(voAvg) / n2) * iLavg * p.trf * p.fs
+    : 0.5 * p.vin * iOut * p.trf * p.fs;
   const loss = condQ + condLow + dcr + sw;
   return {
     voAvg, iOut, dIL: iLmax - iLmin, iLpk: iLmax, iLmin, ripple: Math.max(...vo) - Math.min(...vo),
@@ -136,6 +205,16 @@ export function measure(p, r) {
 /** Textbook values for ideal parts (CCM and DCM). */
 export function theory(p) {
   const T = 1 / p.fs, K = 2 * p.L / (p.R * T);
+  if (isBB(p)) {
+    // Flyback = buck-boost with the load reflected to the primary: R' = R / n^2, V' = V / n.
+    const n = ratio(p), Rr = p.R / (n * n), Kr = 2 * p.L / (Rr * T);
+    const Lcrit = (1 - p.d) ** 2 * Rr / (2 * p.fs);
+    const natural = p.L >= Lcrit, ccm = p.sync || natural;
+    const M = ccm ? p.d / (1 - p.d) : p.d / Math.sqrt(Kr);
+    const vmag = n * M * p.vin, io = vmag / p.R, iin = vmag * io / p.vin;
+    const dIL = p.vin * p.d / (p.L * p.fs), iLavg = iin / p.d;
+    return { vo: sgn(p) * vmag, io, iin, iLavg, dIL, iLpk: ccm ? iLavg + dIL / 2 : dIL, Lcrit, ccm, ripple: natural ? io * p.d / (p.fs * p.C) : NaN, vsw: p.vin + vmag / n };
+  }
   if (p.topo === 'boost') {
     const Lcrit = p.d * (1 - p.d) ** 2 * p.R / (2 * p.fs);
     const ccm = p.sync || p.L >= Lcrit;
@@ -158,8 +237,12 @@ export function accuracy(p) {
   const ip = { ...p, ...IDEAL };
   const th = theory(ip), sim = steadyState(ip);
   const row = (name, a, b, unit, tol) => ({ name, theory: a, sim: b, unit, err: Math.abs(b - a) / Math.abs(a) * 100, tol, pass: Math.abs(b - a) / Math.abs(a) * 100 <= tol });
-  const rows = [row('Vout', th.vo, sim.voAvg, 'V', 0.5), row('ΔIL', th.dIL, sim.dIL, 'A', 1), row('IL peak', th.iLpk, sim.iLpk, 'A', 1)];
+  const fly = ip.topo === 'flyback';
+  const rows = [row('Vout', th.vo, sim.voAvg, 'V', 0.5), row(fly ? 'ΔIm' : 'ΔIL', th.dIL, sim.dIL, 'A', 1), row(fly ? 'Im peak' : 'IL peak', th.iLpk, sim.iLpk, 'A', 1)];
   if (ip.topo === 'boost' && th.ccm) rows.push(row('IL average', th.iin, sim.iLavg, 'A', 1));
-  if (th.ccm) rows.push(row('ΔVout', th.ripple, sim.ripple, 'V', 3));
+  if (isBB(ip) && th.ccm) rows.push(row(ip.topo === 'flyback' ? 'Im average' : 'IL average', th.iLavg, sim.iLavg, 'A', 1));
+  // Off state switch voltage: Vin plus the reflected output at its ripple peak.
+  if (isBB(ip) && th.ccm) rows.push(row(fly ? 'Drain peak' : 'Switch stress', ip.vin + (Math.abs(th.vo) + (Number.isFinite(th.ripple) ? th.ripple / 2 : 0)) / ratio(ip), sim.vdsPk, 'V', 2));
+  if (th.ccm && Number.isFinite(th.ripple)) rows.push(row('ΔVout', th.ripple, sim.ripple, 'V', 3));
   return { rows, ccm: th.ccm };
 }

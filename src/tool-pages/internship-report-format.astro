@@ -1,0 +1,97 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import DownloadCard from '../components/tools/DownloadCard.astro';
+import InternshipReportTool from '../components/tools/InternshipReportTool.astro';
+import { EXAMPLES, duration, budget, academicYear, fmtDate, CHECKS, SECTIONS } from '../sim/internship-report-format.js';
+// Every number in the worked examples below comes from the engine.
+const ex = (id: string) => EXAMPLES.find((x) => x.id === id)!.st;
+const pcb = ex('pcb'), fw = ex('fw'), sem = ex('sem');
+const dP = duration(pcb.s, pcb.e)!, dF = duration(fw.s, fw.e)!, dS = duration(sem.s, sem.e)!;
+const bP = budget(pcb.p, dP.weeks), bF = budget(fw.p, dF.weeks), bS = budget(sem.p, dS.weeks);
+const ch = (b: ReturnType<typeof budget>, n: number) => b.body[n - 1];
+const logP = (b: ReturnType<typeof budget>) => b.back.find((x) => x.id === 'log')!.pages;
+const nSec = SECTIONS.length;
+const faq = [
+  { q: 'What is the format of an internship report?', a: 'It has three parts. The front matter holds the cover page, the company certificate, the department certificate, the declaration, the acknowledgement, the abstract, the contents and the lists of figures and tables, numbered i, ii, iii. Then come five chapters: company profile, introduction and objectives, work done, results and learning outcomes, and conclusion. References and appendices with your weekly log close it.' },
+  { q: 'How many pages should an internship report be?', a: 'Your department decides, and there is no single national rule. IIST, for example, caps the main content at 30 pages. Type your target into the tool and it splits the pages across the chapters, with the work done chapter getting the largest share.' },
+  { q: 'Which font and spacing should I use?', a: 'Times New Roman 12 pt with 1.5 line spacing is the most common rule, on A4 paper with a wider left margin for binding. Chapter headings are larger and bold. If your college gives a format sheet, follow it over any template.' },
+  { q: 'Can I open the template in Google Docs or LibreOffice?', a: 'Yes. It is a normal .docx file. Word offers to update the table of contents when you open it. In Google Docs or LibreOffice, refresh the table of contents yourself once you have written the chapters.' },
+];
+---
+<ToolLayout
+  slug="internship-report-format"
+  title="Internship Report Format for ECE and EEE (DOCX)"
+  description="Internship report format with an editable DOCX template, each section explained with electronics examples, and a tool that fills your cover and certificates."
+  h1="Internship Report Format"
+  lead={`A ready to edit Word template for your internship report, with all ${nSec} sections in the order examiners expect. Type your details once and the tool fills the cover page, both certificates and the declaration, splits your page target across the chapters and hands you a filled DOCX.`}
+  updated="2026-12-08"
+  faq={faq}
+>
+  <Fragment slot="tool">
+    <DownloadCard file="/downloads/internship-report-format.docx" format="DOCX" title="Internship report template (editable)" paper="A4" note="Every section with guidance and electronics examples, page numbering already set up, and a weekly log table." includes={['Cover and certificates', 'Five chapters', 'Roman and Arabic page numbers', 'Weekly log']} />
+    <InternshipReportTool />
+  </Fragment>
+
+  <h2>From blank form to filled DOCX</h2>
+  <ol class="g-steps">
+    <li>Type your details into the form: your name, roll number, college, company, both guides, the title and the dates. The preview updates as you type, and anything still yellow is a placeholder.</li>
+    <li>Enter the page count your department asks for. The budget table shows how many pages and words each chapter should get.</li>
+    <li>Press Download filled DOCX. Your browser fills the template, so your details never leave your computer.</li>
+    <li>Open the file in Word, delete the grey guidance as you write each chapter, then right click the contents and choose Update Field.</li>
+  </ol>
+  <p>The page link keeps everything you typed. Bookmark it and you can come back next week without retyping.</p>
+
+  <h2>Three parts, three numbering styles</h2>
+  <div class="g-cards">
+    <div class="g-card c-blue"><b class="h">Front matter</b><p>Cover, certificates, declaration, acknowledgement, abstract, contents and lists. The cover carries no number. The rest run i, ii, iii in small Roman numerals.</p></div>
+    <div class="g-card c-green"><b class="h">Chapters</b><p>Company profile, objectives, work done, results, conclusion. Page 1 starts at Chapter 1. The template already has a section break there, so the numbering restarts on its own.</p></div>
+    <div class="g-card c-amber"><b class="h">Back matter</b><p>References in IEEE style, then appendices: your weekly log and signed daily diary first, then schematics, code and datasheet extracts.</p></div>
+  </div>
+  <p>The <a href="https://aicte.gov.in/sites/default/files/AICTE%20Internship%20Policy.pdf">AICTE internship policy</a> asks for a daily diary signed by your supervisor and a report signed by your supervisor, training and placement officer and faculty mentor. The template keeps a place for both.</p>
+
+  <h2>One internship, worked through</h2>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">The dates</button><button type="button" role="tab">The page split</button><button type="button" role="tab">A longer internship</button></div>
+    <div class="g-panel" role="tabpanel">
+      <p>Priya did a PCB design internship from {fmtDate(pcb.s)} to {fmtDate(pcb.e)}. Count both the first and the last day.</p>
+      <p class="g-math">{dP.days} days = {dP.text}. Academic year {academicYear(pcb.s)}.</p>
+      <p>The certificate and the declaration both print this period, so they always agree. An internship starting in June belongs to the academic year that starts that June.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>Her department wants {pcb.p} pages. The front matter takes {bP.frontPages}, and references with appendices take {bP.backPages}, including {logP(bP)} pages of weekly log for {dP.weeks} weeks.</p>
+      <p class="g-math">Chapters: {pcb.p} − {bP.frontPages} − {bP.backPages} = {bP.bodyPages} pages. Chapter 3: {ch(bP, 3).pages} pages, about {ch(bP, 3).words} words.</p>
+      <p>Chapter 3 is the work you did, so it gets 45% of the chapter pages. Chapter 4 gets {ch(bP, 4).pages} and the conclusion {ch(bP, 5).pages}.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>Sneha did a semester internship from {fmtDate(sem.s)} to {fmtDate(sem.e)}, and her report target is {sem.p} pages.</p>
+      <p class="g-math">{dS.days} days = {dS.text}. Weekly log: {logP(bS)} pages. Chapter 3: {ch(bS, 3).pages} pages.</p>
+      <p>A short firmware internship of {dF.text} with a {fw.p} page target gives Chapter 3 only {ch(bF, 3).pages} pages. Plan your figures with that in mind.</p>
+    </div>
+  </div>
+  <div class="g-try"><span>Load each example into the form above.</span><a class="g-trybtn" data-try href="#ex=pcb">PCB design ↑</a><a class="g-trybtn" data-try href="#ex=fw">ESP32 firmware ↑</a><a class="g-trybtn" data-try href="#ex=sem">Semester internship ↑</a><a class="g-trybtn" data-try href="#ex=pcb&amp;p=60">PCB at 60 pages ↑</a></div>
+
+  <h2>Formatting rules that cost marks</h2>
+  <div class="g-ops">
+    <div class="g-op"><b>Body text</b><code>Times New Roman</code><code>12 pt</code><code>1.5 spacing</code></div>
+    <div class="g-op"><b>Margins</b><code>left 1.5 in</code><code>others 1 in</code></div>
+    <div class="g-op"><b>Figures</b><code>Fig. 3.1</code><code>caption below</code></div>
+    <div class="g-op"><b>Tables</b><code>Table 4.1</code><code>caption above</code></div>
+    <div class="g-op"><b>Equations</b><code>(3.1)</code><code>right margin</code></div>
+    <div class="g-op"><b>References</b><code>[1]</code><code>IEEE style</code></div>
+  </div>
+  <p>Margins vary between colleges. <a href="https://www.iist.ac.in/sites/default/files/projectinternship/Internship%20Report%20Format_3.pdf">IIST's internship report format</a>, for example, sets out its own sizes for the title and certificate pages. Wherever your department's sheet differs, follow the sheet. For reference layouts, IEEE links its reference guide from the <a href="https://journals.ieeeauthorcenter.ieee.org/create-your-ieee-journal-article/create-the-text-of-your-article/ieee-editorial-style-manual/">IEEE editorial style manual</a> page.</p>
+
+  <h2>What examiners read first</h2>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h">Your own contribution</b><p>Chapter 3 must say what you did, not what the company does. Write "I routed the SPI lines", not "the SPI lines were routed".</p></div>
+    <div class="g-card c-violet"><b class="h">Objectives with numbers</b><p>A ripple target of 30 mV in Chapter 2 needs a measured value in Chapter 4. A table with target and result side by side makes this easy to check.</p></div>
+    <div class="g-card c-slate"><b class="h">Clean diagrams</b><p>Redraw block diagrams and schematics yourself with standard <a href="/tools/electronic-symbols/">electronic symbols</a> rather than pasting a phone photo of a whiteboard.</p></div>
+  </div>
+  <p>Purdue's ECE school asks its interns for a short report that covers prior coursework and the new skills they gained, as its <a href="https://engineering.purdue.edu/ECE/Academics/Undergraduates/Enrichment/Internships/ECE47000-Report">internship report requirements</a> show. Chapter 4 of this template has a section for exactly that.</p>
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>Your report has {pcb.p} pages and the front matter takes {bP.frontPages}. On which printed page number does Chapter 1 start?</p>
+    <details><summary>Show answer</summary><p>Page 1. The front matter is numbered separately in Roman numerals, so Chapter 1 restarts the count. It is sheet number {bP.frontPages + 1} in the stack, but its printed number is 1.</p></details>
+  </div>
+  <p>If you have an internship coming up, revise with the <a href="/tools/basic-electronics-interview-questions/">basic electronics interview questions</a> before you join. If your degree needs a final year project after the internship, the <a href="/tools/final-year-projects-for-ece/">final year projects for ECE</a> list shows 25 builds with block diagrams. A power supply internship pairs well with the <a href="/power-electronics/buck-converter/">buck converter</a> lab for the theory in Chapter 3. The checklist in the tool has {CHECKS.length} items to tick before you print.</p>
+</ToolLayout>

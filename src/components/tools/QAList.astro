@@ -1,19 +1,22 @@
 ---
 // Reusable question and answer list for every viva and interview page. Questions come in as data
-// (id, unit, question, answer blocks, optional SVG sketch with caption). Search box, unit chips with counts,
+// (id, unit, question, answer blocks, optional SVG sketch with caption). Answer blocks are paragraphs (strings),
+// formula lines ({ m }) or short code snippets ({ code }, shown as a scrolling <pre> block). Search box, unit chips with counts,
 // expand all, share link and g-acc style accordions in light colours. State lives in the URL hash
 // (#u=diodes&q=zener&id=zener-regulator) and is read back on hashchange, so "Try it" links and shared links work.
 // Every answer is plain HTML inside <details>, so all of it is indexable. Engine: src/sim/qalist.js.
 import '../../styles/tool.css';
-type Block = string | { m: string };
+type Block = string | { m: string } | { code: string };
 interface Item { id: string; u: string; q: string; a: Block[]; tags?: string[]; svg?: string; cap?: string }
 interface Props { items: Item[]; units: { id: string; name: string }[]; name: string; kicker?: string; placeholder?: string }
 const { items, units, name, kicker = 'Free interview practice', placeholder = 'Search a word, such as Zener, slew rate or flip flop' } = Astro.props;
+// Code is escaped and passed as raw HTML so its line breaks and indentation survive HTML compression.
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const num = Object.fromEntries(items.map((it, i) => [it.id, i + 1]));
 // Keep a number and its unit on one line ("50 Hz", "99.3 %") on narrow screens.
 const nb = (s: string) => s.replace(/(\d) (?=(?:[kMmµnp]?[ΩVAWFHs]|Hz|kHz|MHz|%|°C|dB)\b|[kMmµnp]?Ω|%)/g, '$1 ').replace(/V\/µs/g, 'V/⁠µs');
 const data = JSON.stringify({
-  items: items.map(({ id, u, q, a, tags }) => ({ id, u, q, a: a.map((b) => (typeof b === 'string' ? b : b.m)), tags })),
+  items: items.map(({ id, u, q, a, tags }) => ({ id, u, q, a: a.map((b) => (typeof b === 'string' ? b : 'code' in b ? b.code : b.m)), tags })),
   units,
 });
 ---
@@ -52,7 +55,7 @@ const data = JSON.stringify({
             <details class="qa-item" id={`q-${it.id}`} data-id={it.id}>
               <summary><span class="qa-n">Q{num[it.id]}</span>{it.q}</summary>
               <div class="qa-ans">
-                {it.a.map((b) => (typeof b === 'string' ? <p>{nb(b)}</p> : <p class="qa-m">{b.m}</p>))}
+                {it.a.map((b) => (typeof b === 'string' ? <p>{nb(b)}</p> : 'code' in b ? <pre class="qa-code" tabindex="0"><code set:html={esc(b.code)} /></pre> : <p class="qa-m">{b.m}</p>))}
                 {it.svg && (
                   <figure class="qa-fig">
                     <Fragment set:html={it.svg} />
@@ -186,8 +189,14 @@ const data = JSON.stringify({
   .tool.qa .qa-acc summary { display: flex; gap: 10px; align-items: baseline; line-height: 1.45; color: var(--ink); font-weight: 600; }
   .qa-n { flex: none; font: 600 12px var(--mono); color: var(--red-dark); background: var(--red-tint); border-radius: 999px; padding: 1px 8px; }
   .qa-ans { padding: 0 0 14px; }
+  /* Long code lines scroll inside their block; they must not widen the answer, the list or the page on a phone. */
+  .tool.qa, .tool.qa .qa-list, .tool.qa .qa-acc, .tool.qa .qa-acc details { min-width: 0; max-width: 100%; }
+  .tool.qa .qa-ans { contain: inline-size; }
   .qa-ans p { margin: 0 0 10px; font-size: 16px; line-height: 1.6; color: var(--text); }
   .tool.qa .qa-ans p.qa-m { font: 600 15.5px var(--mono); background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; color: var(--ink); overflow-wrap: anywhere; }
+  .tool.qa .qa-code { margin: 0 0 10px; background: #0f172a; color: #e2e8f0; border-radius: 10px; padding: 10px 12px; overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; box-sizing: border-box; }
+  .tool.qa .qa-code code { display: block; font: 500 13.5px/1.55 var(--mono); white-space: pre; background: none; color: inherit; padding: 0; border: 0; }
+  .tool.qa .qa-code:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
   .qa-fig { margin: 4px 0 12px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
   .qa-fig svg { display: block; width: 100%; max-width: 400px; height: auto; margin: 0 auto; }
   .qa-fig figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; text-align: center; line-height: 1.45; }

@@ -29,9 +29,9 @@ date,focus_keyword,url,category,subcategory,simulator,lab,notes,status
 2026-12-07,schmitt trigger,/analog/schmitt-trigger/,analog,op-amp-circuits,Op amp lab,Extend,Add hysteresis mode,published
 2026-12-07,comparator circuit,/analog/comparator-circuit/,analog,op-amp-circuits,Op amp lab,Extend,,published
 2026-12-07,op amp integrator,/analog/op-amp-integrator/,analog,op-amp-circuits,Op amp lab,Extend,,published
-2026-12-08,buck boost converter,/power-electronics/buck-boost-converter/,power-electronics,dc-dc-converters,DC-DC lab,Extend,Add buck-boost topology to src/sim/buck.js with tests,planned
-2026-12-08,flyback converter,/power-electronics/flyback-converter/,power-electronics,smps,DC-DC lab,Extend,Buck-boost plus turns ratio,planned
-2026-12-08,pulse width modulation,/power-electronics/pulse-width-modulation/,power-electronics,dc-dc-converters,DC-DC lab,Ready,"Full form in URL, PWM in title. Link PWM duty cycle calculator",planned
+2026-12-08,buck boost converter,/power-electronics/buck-boost-converter/,power-electronics,dc-dc-converters,DC-DC lab,Extend,Add buck-boost topology to src/sim/buck.js with tests,published
+2026-12-08,flyback converter,/power-electronics/flyback-converter/,power-electronics,smps,DC-DC lab,Extend,Buck-boost plus turns ratio,published
+2026-12-08,pulse width modulation,/power-electronics/pulse-width-modulation/,power-electronics,dc-dc-converters,DC-DC lab,Ready,"Full form in URL, PWM in title. Link PWM duty cycle calculator",published
 2026-12-09,flip flop,/digital/flip-flop/,digital,sequential,Sequential logic lab,New,Pillar page. Build the sequential logic lab in this run,planned
 2026-12-09,sr flip flop,/digital/sr-flip-flop/,digital,sequential,Sequential logic lab,New,Cover SR latch too,planned
 2026-12-09,d flip flop,/digital/d-flip-flop/,digital,sequential,Sequential logic lab,New,,planned

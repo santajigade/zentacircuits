@@ -1,0 +1,364 @@
+---
+// Internship report format: a dark form (student and internship details, page target) with a live preview of the
+// cover page, the two certificates and the declaration, the page and word budget per chapter, the submission checklist,
+// a share link, copy to clipboard and a "Download filled DOCX" that fills public/downloads/internship-report-format.docx
+// in the browser. Below it, the light printable template with every section. All content comes from
+// src/sim/internship-report-format.js.
+import '../../styles/tool.css';
+import { FIELDS, EXAMPLES, PAGES, SECTIONS, FORMAT, CHECKS, CHAPTERS, blank, frontPages, budget, duration, DEFAULT_PAGES, MIN_PAGES, MAX_PAGES } from '../../sim/internship-report-format.js';
+const groups = [
+  { name: 'About you', keys: ['n', 'r', 'deg', 'd', 'c', 'u'] },
+  { name: 'About the internship', keys: ['co', 'cl', 'cg', 'cgd', 'fg', 'hod', 't', 's', 'e'] },
+];
+const f = (k: string) => FIELDS.find((x) => x.k === k)!;
+const pages0 = frontPages(blank());
+const b0 = budget(DEFAULT_PAGES, 0);
+const ex = EXAMPLES[0], exDur = duration(ex.st.s, ex.st.e)!, exB = budget(ex.st.p, exDur.weeks);
+const front = SECTIONS.filter((s) => s.part === 'front'), backS = SECTIONS.filter((s) => s.part === 'back');
+const roman = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'];
+const marks = (t: string) => t.split(/(\[[A-Z ]+\])/).filter(Boolean);
+---
+<section class="tool" data-ir-tool data-pagefind-ignore aria-label="Internship report front page filler">
+  <div class="t-top"><div><p class="t-kick">Free DOCX template</p><p class="t-ttl">Fill your front pages</p></div><span class="pill">Saved in the link, not on a server</span></div>
+  <div class="ex"><span>Load an example:</span>{EXAMPLES.map((x) => <button type="button" data-ir-ex={x.id}>{x.name}</button>)}<button type="button" data-ir-clear>Clear all</button></div>
+
+  <div class="ir-form">
+    {groups.map((g) => (
+      <fieldset class="ir-fs">
+        <legend class="grp">{g.name}</legend>
+        <div class="ir-grid">
+          {g.keys.map((k) => (
+            <label class={`ir-f${k === 't' ? ' wide' : ''}`}>
+              <span>{f(k).label}</span>
+              <input class="inp sm" data-k={k} type={f(k).date ? 'date' : 'text'} maxlength={f(k).max} placeholder={f(k).hint || undefined} autocomplete="off" min={f(k).date ? '2000-01-01' : undefined} max={f(k).date ? '2100-12-31' : undefined} />
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    ))}
+    <div class="ir-row">
+      <label class="ir-f ir-p"><span>Target length (pages)</span><input class="inp sm" data-ir-pages type="number" min={MIN_PAGES} max={MAX_PAGES} step="1" value={DEFAULT_PAGES} /></label>
+      <p class="ir-dur" data-ir-dur aria-live="polite">Pick both dates to see the length of your internship.</p>
+    </div>
+    <div class="err" data-ir-err aria-live="polite"></div>
+  </div>
+
+  <div class="ir-tabs" role="tablist" aria-label="Front page preview">
+    {PAGES.map((p, i) => <button type="button" role="tab" class={`tb${i === 0 ? ' on' : ''}`} data-ir-tab={p.id} aria-selected={i === 0 ? 'true' : 'false'}>{p.name}</button>)}
+  </div>
+  <div class="ir-sheetw">
+    <div class="ir-sheet" data-ir-sheet>
+      {pages0.map((p, i) => (
+        <div class="ir-pg" data-pg={p.id} hidden={i !== 0}>
+          {p.lines.map(({ k, t }) => k === 'sign'
+            ? <div class="ir-sign">{t.split('||').map((bk) => <div>{bk.split('|').map((x) => <span>{marks(x).map((m) => (/^\[[A-Z ]+\]$/.test(m) ? <mark>{m}</mark> : m))}</span>)}</div>)}</div>
+            : k === 'gap' ? <div class="ir-gap" aria-hidden="true"></div>
+            : k === 'logo' ? <span class="ir-logo">College logo</span>
+            : <p class={`l-${k}`}>{marks(t).map((m) => (/^\[[A-Z ]+\]$/.test(m) ? <mark>{m}</mark> : m))}</p>)}
+        </div>
+      ))}
+    </div>
+  </div>
+  <p class="meta">Yellow text is still a placeholder. The DOCX keeps a placeholder wherever a field is empty, so nothing goes missing.</p>
+
+  <div class="btns">
+    <button type="button" class="tb go" data-ir-docx>Download filled DOCX</button>
+    <button type="button" class="tb" data-ir-copy>Copy front pages as text</button>
+    <button type="button" class="tb" data-ir-share>Copy link to this form</button>
+    <a class="tb" href="/downloads/internship-report-format.docx" download>Blank template</a>
+  </div>
+  <div class="err" data-ir-msg aria-live="polite"></div>
+
+  <div class="cards ir-cards">
+    <div class="card2">
+      <p class="grp">Page and word budget</p>
+      <p class="res sm" data-ir-btot>{b0.total} pages: {b0.frontPages} front, {b0.bodyPages} chapters, {b0.backPages} back</p>
+      <div class="tblw ir-bw">
+        <table class="ir-bt">
+          <thead><tr><th scope="col">Part</th><th scope="col">Pages</th><th scope="col">Words</th><th scope="col">Figures</th></tr></thead>
+          <tbody data-ir-btab>
+            <tr><td>Front matter (i, ii, iii)</td><td>{b0.frontPages}</td><td>fixed</td><td>none</td></tr>
+            {b0.body.map((c) => <tr><td>{c.title}</td><td>{c.pages}</td><td>{c.words}</td><td>{c.figs || 'none'}</td></tr>)}
+            {b0.back.map((c) => <tr><td>{c.title}</td><td>{c.pages}</td><td>not counted</td><td>none</td></tr>)}
+          </tbody>
+        </table>
+      </div>
+      <p class="meta" data-ir-bnote>About 350 words fill a page of Times New Roman 12 pt at 1.5 spacing. Words assume part of each chapter is figures and tables.</p>
+    </div>
+    <div class="card2">
+      <p class="grp">Before you submit</p>
+      <p class="res sm" data-ir-ckn>0 of {CHECKS.length} done</p>
+      <ul class="ir-ck">
+        {CHECKS.map((c, i) => <li><label class="chk"><input type="checkbox" data-ck={i} /><span>{c}</span></label></li>)}
+      </ul>
+    </div>
+  </div>
+  <p class="note">Sample names in the examples are made up. Your details stay in your browser and in the page link; nothing is uploaded. Check your own department's format rules, which win over any template.</p>
+</section>
+
+<div class="irc" data-print>
+  <div class="irc-head">
+    <p class="irc-brand">ZentaCircuits · Internship report format</p>
+    <p class="irc-sub">A section by section template for an internship report in electronics, ECE and EEE, with the formatting rules, the front page wording, a page budget and a weekly log.</p>
+  </div>
+
+  <section class="irc-sec">
+    <h2 class="irc-h"><span>1</span>Formatting rules</h2>
+    <table class="irc-t">
+      <thead><tr><th scope="col">Item</th><th scope="col">Rule</th></tr></thead>
+      <tbody>{FORMAT.map(([a, b]) => <tr><th scope="row">{a}</th><td>{b}</td></tr>)}</tbody>
+    </table>
+  </section>
+
+  <section class="irc-sec">
+    <h2 class="irc-h"><span>2</span>Front matter (pages numbered i, ii, iii)</h2>
+    <div class="irc-list">
+      {front.map((s, i) => (
+        <div class="irc-item">
+          <p class="irc-it"><b>{s.title}</b><i>{i === 0 ? 'no number' : `page ${roman[i - 1]}`}</i></p>
+          <p>{s.what}</p>
+          <p class="irc-ex"><b>Example:</b> {s.sample}</p>
+          <ul>{s.tips.map((t) => <li>{t}</li>)}</ul>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="irc-sec">
+    <h2 class="irc-h"><span>3</span>Chapters (pages numbered 1, 2, 3)</h2>
+    <div class="irc-list">
+      {CHAPTERS.map((c) => (
+        <div class="irc-item">
+          <p class="irc-it"><b>Chapter {c.n}: {c.title}</b><i>about {c.pct}% of the chapter pages</i></p>
+          <p class="irc-subs">{c.subs.map((s, j) => <span>{c.n}.{j + 1} {s}</span>)}</p>
+          <p>{c.what}</p>
+          <p class="irc-ex"><b>Example:</b> {c.sample}</p>
+          <ul>{c.tips.map((t) => <li>{t}</li>)}</ul>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="irc-sec">
+    <h2 class="irc-h"><span>4</span>References and appendices</h2>
+    <div class="irc-list">
+      {backS.map((s) => (
+        <div class="irc-item">
+          <p class="irc-it"><b>{s.title}</b></p>
+          <p>{s.what}</p>
+          <p class="irc-ex"><b>Example:</b> {s.sample}</p>
+          <ul>{s.tips.map((t) => <li>{t}</li>)}</ul>
+        </div>
+      ))}
+    </div>
+    <p class="irc-cap">Table A.1 Weekly log (one row per week, signed by your supervisor)</p>
+    <table class="irc-t irc-log">
+      <thead><tr><th scope="col">Week</th><th scope="col">Dates</th><th scope="col">Work done</th><th scope="col">What I learned</th><th scope="col">Supervisor</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>1 to 7 June</td><td>Induction, safety training, IPC design rules and the STM32 datasheet</td><td>How a design review is run</td><td>Signature</td></tr>
+        <tr><td>2</td><td>8 to 14 June</td><td>Schematic capture of the power and sensor sections</td><td>Your entry</td><td>Signature</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="irc-sec">
+    <h2 class="irc-h"><span>5</span>Page budget for a {ex.st.p} page report</h2>
+    <table class="irc-t">
+      <thead><tr><th scope="col">Part</th><th scope="col">Pages</th><th scope="col">Words</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Front matter</th><td>{exB.frontPages}</td><td>fixed</td></tr>
+        {exB.body.map((c) => <tr><th scope="row">{c.title}</th><td>{c.pages}</td><td>{c.words}</td></tr>)}
+        <tr><th scope="row">References and appendices</th><td>{exB.backPages}</td><td>not counted</td></tr>
+        <tr class="tot"><th scope="row">Total</th><td>{exB.total}</td><td>{exB.words}</td></tr>
+      </tbody>
+    </table>
+    <p class="irc-fn">For an internship of {exDur.text}. The tool above works this out for any length.</p>
+  </section>
+
+  <section class="irc-sec">
+    <h2 class="irc-h"><span>6</span>Checklist before you submit</h2>
+    <ul class="irc-ck">{CHECKS.map((c) => <li>{c}</li>)}</ul>
+  </section>
+
+  <p class="irc-foot">ZentaCircuits.com · Free to print and share</p>
+</div>
+
+<script>
+  import { FIELDS, EXAMPLES, CHECKS, parseHash, makeHash, normalize, validate, frontPages, frontText, budget, duration, academicYear, isChecked, toggleCheck, fillDocx, fileName, blank } from '../../sim/internship-report-format.js';
+  document.querySelectorAll<HTMLElement>('[data-ir-tool]').forEach((root) => {
+    const inputs = [...root.querySelectorAll<HTMLInputElement>('input[data-k]')];
+    const pagesIn = root.querySelector<HTMLInputElement>('[data-ir-pages]')!;
+    const err = root.querySelector<HTMLElement>('[data-ir-err]')!, msg = root.querySelector<HTMLElement>('[data-ir-msg]')!, dur = root.querySelector<HTMLElement>('[data-ir-dur]')!;
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-ir-tab]')], pgs = [...root.querySelectorAll<HTMLElement>('.ir-pg')];
+    const btab = root.querySelector<HTMLElement>('[data-ir-btab]')!, btot = root.querySelector<HTMLElement>('[data-ir-btot]')!;
+    const cks = [...root.querySelectorAll<HTMLInputElement>('[data-ck]')], ckn = root.querySelector<HTMLElement>('[data-ir-ckn]')!;
+    let st = parseHash(location.hash);
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const mark = (s: string) => esc(s).replace(/\[[A-Z ]+\]/g, (m) => `<mark>${m}</mark>`);
+
+    function preview() {
+      const pages = frontPages(st);
+      pages.forEach((p) => {
+        const el = pgs.find((x) => x.dataset.pg === p.id)!;
+        el.innerHTML = p.lines.map(({ k, t }) => k === 'sign'
+          ? `<div class="ir-sign">${t.split('||').map((b) => `<div>${b.split('|').map((x) => `<span>${mark(x)}</span>`).join('')}</div>`).join('')}</div>`
+          : k === 'gap' ? '<div class="ir-gap" aria-hidden="true"></div>'
+          : k === 'logo' ? '<span class="ir-logo">College logo</span>'
+          : `<p class="l-${k}">${mark(t)}</p>`).join('');
+      });
+    }
+    function plan() {
+      const d = duration(st.s, st.e), b = budget(st.p, d ? d.weeks : 0);
+      btot.textContent = `${b.total} pages: ${b.frontPages} front, ${b.bodyPages} chapters, ${b.backPages} back`;
+      btab.innerHTML = `<tr><td>Front matter (i, ii, iii)</td><td>${b.frontPages}</td><td>fixed</td><td>none</td></tr>`
+        + b.body.map((c) => `<tr><td>${esc(c.title)}</td><td>${c.pages}</td><td>${c.words}</td><td>${c.figs || 'none'}</td></tr>`).join('')
+        + b.back.map((c) => `<tr><td>${esc(c.title)}</td><td>${c.pages}</td><td>not counted</td><td>none</td></tr>`).join('');
+      return b.warnings;
+    }
+    function render() {
+      const v = validate(st), warn = plan(), d = v.dur;
+      dur.textContent = d ? `${d.text} (${d.days} days), academic year ${academicYear(st.s)}` : 'Pick both dates to see the length of your internship.';
+      const lines = [...v.errors, ...v.warnings, ...warn];
+      if (v.missing.length && v.missing.length < FIELDS.length) lines.push(`Still empty: ${v.missing.join(', ')}.`);
+      err.textContent = lines.join(' ');
+      inputs.forEach((i) => i.toggleAttribute('aria-invalid', (i.dataset.k === 'e' && v.errors.some((x) => /end date/.test(x))) || (i.dataset.k === 's' && v.errors.some((x) => /start date is/.test(x)))));
+      preview();
+      cks.forEach((c, i) => (c.checked = isChecked(st.ck, i)));
+      ckn.textContent = `${cks.filter((c) => c.checked).length} of ${CHECKS.length} done`;
+    }
+    function fillForm() {
+      inputs.forEach((i) => (i.value = (st as any)[i.dataset.k!] || ''));
+      pagesIn.value = String(st.p);
+    }
+    function save() {
+      const h = makeHash(st);
+      history.replaceState(null, '', h ? '#' + h : location.pathname + location.search);
+    }
+    inputs.forEach((i) => i.addEventListener('input', () => { st = normalize({ ...st, [i.dataset.k!]: i.value }); render(); save(); }));
+    pagesIn.addEventListener('change', () => { st = normalize({ ...st, p: pagesIn.value }); render(); save(); });
+    pagesIn.addEventListener('input', () => { const p = Number(pagesIn.value); if (p >= 1) { st = normalize({ ...st, p }); render(); save(); } });
+    cks.forEach((c, i) => c.addEventListener('change', () => { st = { ...st, ck: toggleCheck(st.ck, i) }; render(); save(); }));
+    tabs.forEach((t) => t.addEventListener('click', () => {
+      tabs.forEach((x) => { const on = x === t; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); });
+      pgs.forEach((p) => (p.hidden = p.dataset.pg !== t.dataset.irTab));
+    }));
+    root.querySelectorAll<HTMLButtonElement>('[data-ir-ex]').forEach((b) => b.addEventListener('click', () => {
+      st = parseHash('#ex=' + b.dataset.irEx); fillForm(); render(); save();
+    }));
+    root.querySelector('[data-ir-clear]')!.addEventListener('click', () => { st = blank(); fillForm(); render(); save(); });
+    const flash = (btn: HTMLElement, text: string) => { const old = btn.textContent; btn.textContent = text; setTimeout(() => (btn.textContent = old), 1400); };
+    root.querySelector<HTMLButtonElement>('[data-ir-copy]')!.addEventListener('click', async (e) => {
+      try { await navigator.clipboard.writeText(frontText(st)); flash(e.currentTarget as HTMLElement, 'Copied'); } catch { flash(e.currentTarget as HTMLElement, 'Copy failed'); }
+    });
+    root.querySelector<HTMLButtonElement>('[data-ir-share]')!.addEventListener('click', async (e) => {
+      const h = makeHash(st);
+      try { await navigator.clipboard.writeText(location.origin + location.pathname + (h ? '#' + h : '')); flash(e.currentTarget as HTMLElement, 'Copied'); } catch { flash(e.currentTarget as HTMLElement, 'Copy failed'); }
+    });
+    root.querySelector<HTMLButtonElement>('[data-ir-docx]')!.addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLButtonElement;
+      btn.disabled = true; msg.textContent = '';
+      try {
+        const res = await fetch('/downloads/internship-report-format.docx');
+        if (!res.ok) throw new Error('fetch');
+        const { bytes } = await fillDocx(new Uint8Array(await res.arrayBuffer()), st);
+        const url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
+        const a = document.createElement('a'); a.href = url; a.download = fileName(st); document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        flash(btn, 'Downloaded');
+      } catch {
+        msg.textContent = 'This browser could not build the file. Download the blank template and use "Copy front pages as text" instead.';
+      }
+      btn.disabled = false;
+    });
+    window.addEventListener('hashchange', () => { st = parseHash(location.hash); fillForm(); render(); });
+    fillForm(); render();
+    if (/(^|[#&])ex=/.test(location.hash)) save();
+  });
+</script>
+
+<style>
+  .ir-form { margin-top: 10px; }
+  .ir-fs { border: 0; padding: 0; margin: 0 0 8px; min-width: 0; }
+  .ir-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+  .ir-f { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 13px; color: #cbd5e1; }
+  .ir-f.wide { grid-column: 1 / -1; }
+  .ir-f .inp { flex: none; width: 100%; min-width: 0; box-sizing: border-box; }
+  .ir-f .inp[aria-invalid] { border-color: #f87171; }
+  .ir-f input[type='date'] { color-scheme: dark; }
+  .ir-row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-top: 4px; }
+  .ir-p { width: 190px; }
+  .ir-dur { margin: 0 0 8px; font: 500 14px var(--mono); color: #6ee7b7; flex: 1 1 220px; }
+  .ir-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 16px; }
+  .ir-sheetw { margin-top: 10px; background: #0e1828; border-radius: 12px; padding: 16px; }
+  .ir-sheet { max-width: 560px; margin: 0 auto; background: #fff; color: #0f172a; border-radius: 4px; box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.6); padding: 32px 30px 32px 40px; min-height: 520px; font-family: 'Times New Roman', Times, serif; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+  .ir-sheet :global(p) { margin: 0 0 6px; }
+  .ir-sheet :global(mark) { background: #fef3c7; color: #92400e; padding: 0 2px; border-radius: 2px; }
+  .ir-pg :global(.l-small) { text-align: center; font-style: italic; font-size: 13px; color: #334155; }
+  .ir-pg :global(.l-title) { text-align: center; font-weight: 700; font-size: 19px; text-transform: uppercase; margin: 4px 0 10px; line-height: 1.3; }
+  .ir-pg :global(.l-big) { text-align: center; font-weight: 700; font-size: 15px; }
+  .ir-pg :global(.l-name) { text-align: center; font-weight: 700; font-size: 17px; }
+  .ir-pg :global(.l-text) { text-align: justify; }
+  .ir-pg[data-pg='cover'] :global(.l-text) { text-align: center; }
+  .ir-pg :global(.ir-gap) { height: 12px; }
+  .ir-pg :global(.ir-logo) { display: block; width: 74px; height: 74px; margin: 4px auto 8px; border: 1.5px dashed #94a3b8; border-radius: 50%; font: 11px var(--sans); color: #64748b; display: flex; align-items: center; justify-content: center; text-align: center; }
+  .ir-pg :global(.ir-sign) { display: flex; justify-content: space-between; gap: 16px; margin: 28px 0 10px; }
+  .ir-pg :global(.ir-sign > div) { display: flex; flex-direction: column; min-width: 0; }
+  .ir-pg :global(.ir-sign > div:last-child) { text-align: right; margin-left: auto; }
+  .ir-pg :global(.ir-sign span:first-child) { font-weight: 700; }
+  .ir-pg[hidden] { display: none; }
+  .ir-cards { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .ir-bw { max-height: none; overflow: visible; }
+  .ir-bt :global(td), .ir-bt th { white-space: normal; padding: 6px 8px; }
+  .ir-bt :global(td:first-child), .ir-bt th:first-child { text-align: left; }
+  .ir-bt :global(td:not(:first-child)) { width: 15%; }
+  .ir-ck { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+  .ir-ck .chk { align-items: flex-start; }
+  .ir-ck .chk input { flex: none; margin-top: 2px; }
+  @media (max-width: 700px) {
+    .ir-grid { grid-template-columns: 1fr; }
+    .ir-sheetw { padding: 8px; }
+    .ir-sheet { padding: 20px 16px; min-height: 0; font-size: 13px; }
+    .ir-p { width: 100%; }
+    .ir-cards { grid-template-columns: 1fr; }
+    .ir-bt { font-size: 12.5px; }
+    .ir-bt :global(td), .ir-bt th { padding: 5px 4px; }
+  }
+
+  /* Printable template. */
+  .irc { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin: 0 0 30px; color: var(--ink); }
+  .irc-head { border-bottom: 2px solid var(--red); padding-bottom: 10px; margin-bottom: 8px; }
+  .irc-brand { margin: 0; font: 700 18px var(--sans); color: var(--red-dark); }
+  .irc-sub { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+  .irc-sec { margin-top: 18px; min-width: 0; }
+  .irc-h { display: flex; align-items: center; gap: 10px; font-size: 21px; margin: 0 0 8px; }
+  .irc-h span { width: 28px; height: 28px; border-radius: 50%; background: var(--red-tint); color: var(--red-dark); font-size: 15px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .irc-t { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  .irc-t th, .irc-t td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  .irc-t thead th { font: 600 11.5px var(--mono); color: var(--muted); text-transform: uppercase; background: var(--paper); }
+  .irc-t tbody th { font-weight: 600; width: 34%; }
+  .irc-t tr.tot th, .irc-t tr.tot td { font-weight: 700; border-top: 2px solid var(--ink); }
+  .irc-log td:first-child { width: 48px; }
+  .irc-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .irc-item { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 14.5px; line-height: 1.5; break-inside: avoid; min-width: 0; }
+  .irc-item p { margin: 0 0 6px; }
+  .irc-item ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13.5px; }
+  .irc-it { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .irc-it b { color: var(--ink); font-size: 15.5px; }
+  .irc-it i { font: 500 12px var(--mono); color: var(--red-dark); font-style: normal; }
+  .irc-ex { background: #fff7ed; border-left: 3px solid #fdba74; padding: 6px 10px; border-radius: 0 8px 8px 0; font-size: 13.5px; }
+  .irc-subs { display: flex; flex-wrap: wrap; gap: 4px; }
+  .irc-subs span { font: 500 12.5px var(--mono); background: var(--paper); border-radius: 6px; padding: 1px 7px; }
+  .irc-cap { margin: 14px 0 4px; font-weight: 700; font-size: 14px; text-align: center; }
+  .irc-fn { margin: 6px 0 0; font-size: 13.5px; color: var(--muted); }
+  .irc-ck { columns: 2; column-gap: 24px; margin: 0; padding-left: 20px; font-size: 14.5px; }
+  .irc-ck li { margin-bottom: 4px; break-inside: avoid; }
+  .irc-foot { margin: 18px 0 0; text-align: center; font-size: 12px; color: var(--faint); }
+  @media (max-width: 700px) {
+    .irc { padding: 14px; }
+    .irc-list { grid-template-columns: 1fr; }
+    .irc-ck { columns: 1; }
+    .irc-t { font-size: 13.5px; }
+    .irc-log { font-size: 12.5px; }
+    .irc-log th, .irc-log td { padding: 5px 4px; }
+  }
+</style>

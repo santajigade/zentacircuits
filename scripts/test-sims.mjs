@@ -8,6 +8,19 @@ const cases = [
   { name: 'Boost 12 V to 24 V, 47 µH, 100 µF, 24 Ω, 100 kHz', p: { ...DEFAULTS, topo: 'boost', vin: 12, d: 0.5, R: 24 } },
   { name: 'Boost 5 V to 12 V, 22 µH, 220 µF, 12 Ω, 300 kHz', p: { ...DEFAULTS, topo: 'boost', vin: 5, d: 7 / 12, L: 22e-6, C: 220e-6, R: 12, fs: 300e3 } },
   { name: 'Boost DCM: 12 V, D 0.4, 4.7 µH, 100 µF, 200 Ω', p: { ...DEFAULTS, topo: 'boost', vin: 12, d: 0.4, L: 4.7e-6, R: 200 } },
+  // Inverting buck-boost: Vout = -D/(1-D) Vin in CCM, D/sqrt(K) in DCM.
+  { name: 'Buck-boost 12 V to -12 V, 47 µH, 100 µF, 12 Ω', p: { ...DEFAULTS, topo: 'buckboost', vin: 12, d: 0.5, R: 12 } },
+  { name: 'Buck-boost 12 V to -5 V (step down), D 5/17, 22 µH, 220 µF, 5 Ω, 200 kHz', p: { ...DEFAULTS, topo: 'buckboost', vin: 12, d: 5 / 17, L: 22e-6, C: 220e-6, R: 5, fs: 200e3 } },
+  { name: 'Small: buck-boost 3.3 V, D 0.2, 10 µH, 47 µF, 2 Ω, 1 MHz', p: { ...DEFAULTS, topo: 'buckboost', vin: 3.3, d: 0.2, L: 10e-6, C: 47e-6, R: 2, fs: 1e6 } },
+  { name: 'Large: buck-boost 48 V, D 0.8, 1 mH, 2.2 mF, 100 Ω, 20 kHz', p: { ...DEFAULTS, topo: 'buckboost', vin: 48, d: 0.8, L: 1e-3, C: 2.2e-3, R: 100, fs: 20e3 } },
+  { name: 'Buck-boost DCM: 12 V, D 0.3, 4.7 µH, 100 µF, 100 Ω', p: { ...DEFAULTS, topo: 'buckboost', vin: 12, d: 0.3, L: 4.7e-6, R: 100 } },
+  { name: 'Buck-boost synchronous at light load (forced CCM)', p: { ...DEFAULTS, topo: 'buckboost', vin: 12, d: 0.4, L: 10e-6, R: 200, sync: true } },
+  // Flyback: Vout = n D/(1-D) Vin with n = Ns/Np; magnetizing current referred to the primary.
+  { name: 'Flyback 48 V to 12 V, n 0.25, D 0.5, 220 µH, 100 µF, 6 Ω', p: { ...DEFAULTS, topo: 'flyback', vin: 48, d: 0.5, n: 0.25, L: 220e-6, C: 100e-6, R: 6 } },
+  { name: 'Flyback offline 325 V, n 0.1, D 0.27, 1 mH, 470 µF, 12 Ω, 65 kHz (DCM)', p: { ...DEFAULTS, topo: 'flyback', vin: 325, d: 12 / 44.5, n: 0.1, L: 1e-3, C: 470e-6, R: 12, fs: 65e3 } },
+  { name: 'Small: flyback 12 V, n 1, D 0.2, 47 µH, 47 µF, 10 Ω, 500 kHz', p: { ...DEFAULTS, topo: 'flyback', vin: 12, d: 0.2, n: 1, L: 47e-6, C: 47e-6, R: 10, fs: 500e3 } },
+  { name: 'Large: flyback 24 V, n 2, D 0.75, 1 mH, 2.2 mF, 500 Ω (144 V out)', p: { ...DEFAULTS, topo: 'flyback', vin: 24, d: 0.75, n: 2, L: 1e-3, C: 2.2e-3, R: 500, fs: 50e3 } },
+  { name: 'Flyback DCM: 48 V, n 0.25, D 0.3, 22 µH, 100 µF, 20 Ω', p: { ...DEFAULTS, topo: 'flyback', vin: 48, d: 0.3, n: 0.25, L: 22e-6, R: 20 } },
 ];
 import * as rect from '../src/sim/rectifier.js';
 const R0 = rect.DEFAULTS;
@@ -23,6 +36,27 @@ const rcases = [
   { name: 'Bridge with 9.1 V Zener regulator', p: { ...R0, C: 470e-6, zen: true, rser: 100, R: 220 } },
 ];
 let fail = 0;
+// DC-DC lab corner sweep (buck-boost and flyback modes): every slider at both ends. Outputs finite, efficiency in (0, 1],
+// the output magnitude never above the ideal lossless value and the switch voltage bounded by Vin plus the reflected output.
+{
+  const { steadyState: steady, theory } = await import('../src/sim/buck.js');
+  let bad = 0, n = 0;
+  for (const topo of ['buckboost', 'flyback']) for (const vin of topo === 'flyback' ? [12, 400] : [3, 48]) for (const d of [0.05, topo === 'flyback' ? 0.8 : 0.85]) for (const fs of [10e3, 2e6])
+    for (const L of topo === 'flyback' ? [10e-6, 10e-3] : [1e-6, 1e-3]) for (const C of topo === 'flyback' ? [22e-6, 2.2e-3] : [10e-6, 2.2e-3]) for (const R of [0.5, 500])
+      for (const nr of topo === 'flyback' ? [0.05, 2] : [1]) for (const real of [false, true]) for (const sync of [false, true]) {
+        const p = { ...DEFAULTS, topo, vin, d, fs, L, C, R, n: nr, sync, ...(real ? { rds: 0.2, vf: 1, dcr: 0.2, esr: 0.2 } : { rds: 0, vf: 0, dcr: 0, esr: 0 }) };
+        const s = steady(p); n++;
+        // Bounds: with a diode the output can never exceed the lossless CCM or DCM value (plus its ripple); the switch sees
+        // at most Vin plus the reflected output peak and diode drop (a synchronous stage can pull the output both ways, so twice that).
+        const th = Math.abs(theory({ ...p, rds: 0, vf: 0, dcr: 0, esr: 0 }).vo), vpk = Math.max(...s.rec.vo.map(Math.abs));
+        const vals = [s.voAvg, s.dIL, s.iLpk, s.ripple, s.eff, s.vdsPk, s.loss.total, ...s.rec.vo, ...s.rec.iL, ...s.rec.vsw];
+        const ok = vals.every(Number.isFinite) && s.eff > 0 && s.eff <= 1.0001
+          && (sync || (Math.abs(s.voAvg) <= th * 1.05 + s.ripple && (topo !== 'buckboost' || s.voAvg <= 1e-9)))
+          && s.vdsPk <= vin + (sync ? 2 : 1) * (vpk + (real ? 1 + 0.2 * Math.abs(s.iLpk) / nr : 0)) / nr + Math.abs(s.iLpk) * (real ? 0.2 : 0) + 1e-6;
+        if (!ok) { bad++; console.log(`FAIL  DC-DC corner ${JSON.stringify(p)} vo ${s.voAvg} eff ${s.eff} vds ${s.vdsPk}`); }
+      }
+  console.log(`${bad ? 'FAIL' : 'PASS'}  DC-DC lab corner sweep (buck-boost, flyback): ${n} combinations, ${bad} bad`); fail += bad;
+}
 for (const c of rcases) {
   for (const r of rect.accuracy(c.p).rows) {
     console.log(`${r.pass ? 'PASS' : 'FAIL'}  ${c.name}  ${r.name}: theory ${r.theory.toPrecision(5)} ${r.unit}, sim ${r.sim.toPrecision(5)} ${r.unit}, error ${r.err.toFixed(3)}% (limit ${r.tol}%)`);
@@ -285,6 +319,103 @@ for (const c of cases) {
     console.log(line);
     if (!r.pass) fail++;
   }
+}
+// Internship report format (/tools/internship-report-format/): dates and durations, validation, the page budget
+// (always adds up, clamps bad targets), filled front pages, hash round trips on random input, CRC-32 check value, ZIP
+// round trip, and filling the real DOCX template with awkward characters.
+{
+  const IR = await import('../src/sim/internship-report-format.js');
+  const { readFileSync: irRead } = await import('node:fs');
+  let bad = 0, n = 0;
+  const is = (c, msg) => { n++; if (!c) { bad++; console.error(`  FAIL internship report format: ${msg}`); } };
+  // Dates.
+  is(IR.dayNumber('2028-02-29') !== null && IR.dayNumber('2026-02-29') === null && IR.dayNumber('2026-02-30') === null && IR.dayNumber('2026-13-01') === null, 'leap years and impossible dates');
+  is(IR.dayNumber('1999-12-31') === null && IR.dayNumber('2101-01-01') === null && IR.dayNumber('abc') === null && IR.dayNumber('') === null && IR.dayNumber('2026-6-1') === null, 'out of range and malformed dates');
+  const d1 = IR.duration('2026-06-01', '2026-07-12'), d2 = IR.duration('2026-06-01', '2026-06-01'), d3 = IR.duration('2026-01-05', '2026-06-26');
+  is(d1.days === 42 && d1.weeks === 6 && d1.text === '6 weeks', '1 June to 12 July is 42 days, 6 weeks');
+  is(d2.days === 1 && d2.text === '1 day' && d3.days === 173 && d3.text === '24 weeks and 5 days', 'one day and a semester internship');
+  is(IR.duration('2026-07-12', '2026-06-01') === null && IR.duration('2026-02-30', '2026-03-10') === null && IR.duration('', '') === null, 'end before start and invalid dates give no duration');
+  is(IR.duration('2028-02-28', '2028-03-01').days === 3 && IR.duration('2026-12-25', '2027-01-07').days === 14, 'durations across a leap day and a year end');
+  is(IR.academicYear('2026-06-01') === '2026-27' && IR.academicYear('2026-05-18') === '2025-26' && IR.academicYear('2026-01-05') === '2025-26' && IR.academicYear('2099-07-01') === '2099-00' && IR.academicYear('x') === '', 'academic years');
+  is(IR.fmtDate('2026-06-01') === '1 June 2026' && IR.fmtDate('2026-12-31') === '31 December 2026' && IR.fmtDate('2026-02-30') === '', 'date formatting');
+  // Validation and cleaning.
+  const v0 = IR.validate({});
+  is(!v0.ok && v0.missing.length === IR.FIELDS.length && !v0.errors.length, 'empty form: every field missing, no errors');
+  const pcb = IR.parseHash('#ex=pcb');
+  is(IR.validate(pcb).ok && !IR.validate(pcb).warnings.length, 'PCB example is complete and valid');
+  is(IR.validate({ ...pcb, e: '2026-05-01' }).errors.some((x) => /before the start/.test(x)), 'end before start is an error');
+  is(IR.validate({ ...pcb, s: '2026-02-30' }).errors.some((x) => /start date is not a real date/.test(x)), 'impossible start date is an error');
+  is(IR.validate({ ...pcb, e: '2026-06-05' }).warnings.length === 1 && IR.validate({ ...pcb, e: '2027-12-31' }).warnings.some((x) => /more than a year/.test(x)), 'very short and very long internships warn');
+  const long = IR.normalize({ n: 'A'.repeat(500), t: 'x\u0000y\n\tz  ' + 'w'.repeat(300) });
+  is(long.n.length === 60 && long.t.startsWith('x y z w') && long.t.length <= 140, 'long names are cut and control characters removed');
+  is(IR.normalize({ s: '1 June', p: 'abc', ck: -3 }).s === '' && IR.normalize({ p: 'abc' }).p === IR.DEFAULT_PAGES && IR.normalize({ ck: -3 }).ck === 0, 'bad date text, page target and checklist value');
+  // Page budget: front + chapters + back always equals the (clamped) target.
+  for (let t = IR.MIN_PAGES; t <= IR.MAX_PAGES; t++) for (const w of [0, 1, 4, 6, 26, 60]) {
+    const b = IR.budget(t, w), sum = b.frontPages + b.bodyPages + b.backPages;
+    if (sum !== t || b.body.some((c) => c.pages < 1 || c.words < 0) || b.bodyPages < 10 || b.warnings.length) is(false, `budget ${t} pages, ${w} weeks adds up (${sum})`);
+    else n++;
+  }
+  const bp = IR.budget(40, 6);
+  is(bp.frontPages === 8 && bp.bodyPages === 28 && bp.backPages === 4 && bp.body.map((c) => c.pages).join() === '3,3,13,7,2' && bp.body[2].words === 2750, '40 page PCB budget: 8 + 28 + 4, Chapter 3 13 pages, 2750 words');
+  is(IR.budget(70, 24).body[2].pages === 24 && IR.budget(70, 24).back.find((x) => x.id === 'log').pages === 6 && IR.budget(30, 4).body[2].pages === 9, 'semester and firmware budgets');
+  for (const [t, want] of [[0, 40], [-5, 40], [NaN, 40], ['abc', 40], [10, 20], [1e6, 150], [Infinity, 40]]) {
+    const b = IR.budget(t, 6);
+    is(b.total === want && b.warnings.length === 1 && b.frontPages + b.bodyPages + b.backPages === want, `bad target ${t} clamps to ${want}`);
+  }
+  is(IR.budget(20, 60).bodyPages === 10 && IR.budget(150, 6).body.every((c, i, a) => i === 2 || c.pages < a[2].pages), 'smallest report keeps 10 chapter pages, Chapter 3 is always the largest');
+  // Front pages.
+  const blankTxt = IR.frontText(IR.blank()), pcbTxt = IR.frontText(pcb);
+  is(IR.FIELDS.every((f) => blankTxt.includes(f.ph)) && blankTxt.includes('[DURATION]') && blankTxt.includes('[ACADEMIC YEAR]'), 'empty form shows every placeholder');
+  is(!/\[[A-Z ]+\]/.test(pcbTxt) && !/undefined|NaN|null|\[object/.test(pcbTxt), 'filled PCB front pages have no placeholders left');
+  is(pcbTxt.includes('from 1 June 2026 to 12 July 2026, a period of 6 weeks') && pcbTxt.includes('Academic year 2026-27') && pcbTxt.includes('Roll No. 21EC045'), 'certificate wording with dates and duration');
+  is(IR.frontPages(pcb).length === 4 && IR.frontPages(pcb).every((p) => p.lines.length > 3), 'four front pages');
+  // Hash round trips on random input, including characters that need escaping.
+  const pool = 'abcXYZ 019&=#%+?/\\"\'<>[]éअ€ .,-:;';
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const rstr = (k) => Array.from({ length: Math.floor(rnd() * k) }, () => pool[Math.floor(rnd() * pool.length)]).join('');
+  let rt = 0;
+  for (let i = 0; i < 300; i++) {
+    const raw = { p: Math.floor(rnd() * 400) - 50, ck: Math.floor(rnd() * 5000) };
+    for (const f of IR.FIELDS) raw[f.k] = f.date ? (rnd() < 0.8 ? `20${String(Math.floor(rnd() * 100)).padStart(2, '0')}-0${1 + Math.floor(rnd() * 9)}-1${Math.floor(rnd() * 10)}` : rstr(12)) : rstr(f.max + 30);
+    const want = IR.normalize(raw), got = IR.parseHash('#' + IR.makeHash(raw));
+    if (JSON.stringify(want) === JSON.stringify(got)) rt++; else is(false, `hash round trip ${JSON.stringify(raw).slice(0, 80)}`);
+  }
+  is(rt === 300, `300 random hash round trips`);
+  is(IR.makeHash(IR.blank()) === '' && IR.parseHash('').n === '' && IR.parseHash('#ex=nope').n === '', 'empty hash and unknown example');
+  is(IR.parseHash('#ex=pcb&p=60').p === 60 && IR.parseHash('#ex=pcb&p=60').n === 'Priya Kulkarni' && IR.parseHash('#ex=fw&n=Ravi').n === 'Ravi', 'hash keys override an example');
+  let ck = 0; ck = IR.toggleCheck(ck, 0); ck = IR.toggleCheck(ck, 11); ck = IR.toggleCheck(ck, 0);
+  is(ck === 2048 && IR.isChecked(ck, 11) && !IR.isChecked(ck, 0) && IR.parseHash('#' + IR.makeHash({ ck })).ck === 2048 && IR.parseHash('#ck=zzzzzz').ck < 4096, 'checklist bits and hash');
+  // ZIP and DOCX.
+  is(IR.crc32(new TextEncoder().encode('123456789')) === 0xcbf43926 && IR.crc32(new Uint8Array(0)) === 0, 'CRC-32 check value of "123456789" is CBF43926');
+  const ents = [{ name: 'a.txt', data: new TextEncoder().encode('hello') }, { name: '[Content_Types].xml', data: new TextEncoder().encode('<x/>') }, { name: 'e', data: new Uint8Array(0) }];
+  const back = await IR.readZip(IR.writeZip(ents));
+  is(back[0].name === '[Content_Types].xml' && back.length === 3 && new TextDecoder().decode(back.find((e) => e.name === 'a.txt').data) === 'hello' && back.find((e) => e.name === 'e').data.length === 0, 'ZIP write and read round trip');
+  let threw = false; try { await IR.readZip(new Uint8Array([1, 2, 3])); } catch { threw = true; }
+  is(threw, 'reading a file that is not a ZIP throws');
+  const tpl = new Uint8Array(irRead('public/downloads/internship-report-format.docx'));
+  const parts = await IR.readZip(tpl), doc = new TextDecoder().decode(parts.find((e) => e.name === 'word/document.xml').data);
+  is(IR.FIELDS.every((f) => doc.includes(f.ph)) && doc.includes('[DURATION]') && doc.includes('[ACADEMIC YEAR]'), 'template holds every placeholder, each inside one run');
+  is((doc.match(/<w:sectPr/g) || []).length === 3 && /w:fmt="lowerRoman"/.test(doc) && /w:fmt="decimal"/.test(doc) && /TOC \\h \\o/.test(doc), 'template has cover, roman and arabic sections and a TOC field');
+  is(!parts.some((e) => e.name.endsWith('/')) && parts.some((e) => e.name === '[Content_Types].xml'), 'template has no folder entries');
+  is(IR.SECTIONS.filter((s) => s.part === 'body').every((c) => doc.includes(`Chapter ${c.n}: ${c.title}`)) && doc.includes('Appendix A: Weekly log'), 'template has every chapter and the weekly log');
+  const odd = { ...pcb, n: 'Priya <K> & "Co" [X]', co: 'A&B Labs' };
+  const { bytes, replaced } = await IR.fillDocx(tpl, odd);
+  const fdoc = new TextDecoder().decode((await IR.readZip(bytes)).find((e) => e.name === 'word/document.xml').data);
+  const left = [...new Set(fdoc.match(/\[[A-Z ]+\]/g) || [])];
+  is(replaced > 40 && left.sort().join() === '[PLACEHOLDER],[X]', `filled template keeps no field placeholder (left: ${left.join(' ')})`);
+  is(fdoc.includes('Priya &lt;K&gt; &amp; &quot;Co&quot; [X]') && fdoc.includes('A&amp;B Labs') && !fdoc.includes('<K>'), 'filled values are XML escaped');
+  const empty = await IR.fillDocx(tpl, IR.blank());
+  is(empty.replaced === 0 && IR.fileName(pcb) === '21ec045-internship-report.docx' && IR.fileName({ r: '../x y' }) === 'x-y-internship-report.docx' && IR.fileName({}) === 'internship-report.docx', 'empty form changes nothing, safe file names');
+  // Page, component and tools.ts.
+  const page = irRead('src/tool-pages/internship-report-format.astro', 'utf8'), comp = irRead('src/components/tools/InternshipReportTool.astro', 'utf8'), eng = irRead('src/sim/internship-report-format.js', 'utf8');
+  const tries = [...page.matchAll(/data-try href="#([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, '&'));
+  is(tries.length >= 3 && tries.every((h) => IR.validate(IR.parseHash('#' + h)).ok), `${tries.length} Try it links load complete examples`);
+  is(![page, comp, eng].some((s) => /[–—]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(s)), 'no en or em dash or emoji');
+  const tl = irRead('src/data/tools.ts', 'utf8').split('\n'), row = tl.findIndex((l) => l.includes("slug: 'internship-report-format', name: 'Internship"));
+  is(row >= 0 && tl[row + 1].includes(`all ${IR.SECTIONS.length} sections`), 'tool blurb states the real section count');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  internship report format: dates, budget for every target from ${IR.MIN_PAGES} to ${IR.MAX_PAGES} pages, ${rt} hash round trips, CRC-32, ZIP and DOCX fill, ${n} checks`);
+  if (bad) fail++;
 }
 if (fail) { console.error(`\nSimulator tests failed: ${fail}`); process.exit(1); }
 console.log('\nSimulator tests: all passed.');
@@ -1580,4 +1711,142 @@ import { QUESTIONS as DVQ, UNITS as DVU, V as DVV } from '../src/data/practice/d
   check(row >= 0 && tl[row + 1].includes(`'${DVQ.length} viva questions`), 'tool blurb states the real question count');
   console.log(`${bad ? 'FAIL' : 'PASS'}  digital electronics viva questions: ${DVQ.length} questions in ${DVU.length} units, ${figs} logic sketches, numbers recomputed, K maps and counters brute forced, ${n} checks`);
   if (bad) { console.error('Digital electronics viva questions tests failed.'); process.exit(1); }
+}
+// Embedded systems interview questions (src/sim/embedded-systems-interview-questions.js with src/sim/qalist.js):
+// 40 or more questions in six units, none repeated from the basic electronics or digital viva pages, every
+// quoted number recomputed here without the engine (bit masks, struct layout, baud error, timer values, I2C
+// pull-ups, CAN timing, ADC, RTOS bounds, battery life), the C snippets' logic run in JS, code blocks
+// searchable, and the page's Try it links opening real questions.
+import * as EMB from '../src/sim/embedded-systems-interview-questions.js';
+import { QUESTIONS as EMQ, UNITS as EMU, V as EMV } from '../src/data/practice/embedded-systems-interview-questions.ts';
+{
+  let bad = 0, n = 0;
+  const check = (ok, msg) => { n++; if (!ok) { bad++; fail++; console.error('  embedded systems interview questions: ' + msg); } };
+  const DASH_EMOJI = /[–—]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+  const text = (q) => QL.answerText(q);
+  const near = (a, b, tol = 1e-9) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
+  const H = (v, d = 2) => '0x' + v.toString(16).toUpperCase().padStart(d, '0');
+  check(EMQ.length >= 40, `40 or more questions (found ${EMQ.length})`);
+  check(new Set(EMQ.map((q) => q.id)).size === EMQ.length, 'question ids are unique');
+  check(EMU.length === 6 && new Set(EMU.map((u) => u.id)).size === 6, 'six units with unique ids');
+  for (const u of EMU) check(EMQ.filter((q) => q.u === u.id).length >= 6, `unit ${u.id} has 6 or more questions`);
+  check(new Set(EMQ.map((q) => QL.norm(q.q))).size === EMQ.length, 'no duplicate questions');
+  const other = [...BEQ, ...DVQ], oIds = new Set(other.map((q) => q.id)), oQ = new Set(other.map((q) => QL.norm(q.q)));
+  for (const q of EMQ) check(!oIds.has(q.id) && !oQ.has(QL.norm(q.q)), `${q.id}: not repeated from the basic electronics or digital viva pages`);
+  let codes = 0;
+  for (const q of EMQ) {
+    const t = q.id, js = JSON.stringify(q);
+    check(/^[a-z0-9]+(-[a-z0-9]+)*$/.test(q.id), `${t}: id is lowercase with hyphens`);
+    check(EMU.some((u) => u.id === q.u), `${t}: has a known unit`);
+    check(typeof q.q === 'string' && q.q.length >= 10 && /[?.]$/.test(q.q), `${t}: question is a full sentence`);
+    check(Array.isArray(q.a) && q.a.length >= 2 && q.a.every((b) => (typeof b === 'string' ? b.trim().length >= 10 : typeof b.m === 'string' ? b.m.trim().length >= 3 : typeof b.code === 'string' && b.code.trim().length >= 10 && Object.keys(b).length === 1)), `${t}: answer blocks are filled`);
+    const words = text(q).split(/\s+/).filter(Boolean).length;
+    check(words >= 35 && words <= 170, `${t}: answer of real length (${words} words)`);
+    check(!DASH_EMOJI.test(js), `${t}: no en or em dash or emoji`);
+    check(!/\bundefined\b(?! behaviour)|NaN|Infinity|\[object Object\]|\bnull\b/.test(js), `${t}: no bad values`);
+    check(!/(^|[\s(=])-\d/.test(q.a.filter((b) => typeof b === 'string' || b.m).map((b) => (typeof b === 'string' ? b : b.m)).join(' ')), `${t}: negative numbers use the minus sign`);
+    check(q.tags === undefined || q.tags.every((x) => typeof x === 'string' && x.trim()), `${t}: tags filled`);
+    for (const b of q.a) {
+      if (typeof b !== 'string' && b.m) check(b.m.length <= 32, `${t}: formula line fits a phone (${b.m})`);
+      if (typeof b !== 'string' && b.code) {
+        codes++;
+        const lines = b.code.split('\n');
+        check(lines.every((l) => l.length <= 52 && !/\t|\s$/.test(l)), `${t}: code lines short, no tabs or trailing spaces`);
+        const open = (s, a, z) => [...s].filter((ch) => ch === a).length === [...s].filter((ch) => ch === z).length;
+        const noCmt = b.code.replace(/\/\*[\s\S]*?\*\//g, '');
+        check(open(noCmt, '(', ')') && open(noCmt, '{', '}') && open(noCmt, '[', ']') && (b.code.match(/\/\*/g) || []).length === (b.code.match(/\*\//g) || []).length, `${t}: brackets and comments balanced in code`);
+        check(!/[–—“”‘’]/.test(b.code), `${t}: code uses plain ASCII quotes and minus`);
+      }
+    }
+  }
+  check(codes >= 12, `12 or more code snippets (found ${codes})`);
+  const has = (id, s) => { const q = EMQ.find((x) => x.id === id); check(q && text(q).includes(s), `${id}: answer quotes "${s}"`); };
+  // Embedded C, with the snippet logic run in JS.
+  const BIT = (k) => (1 << k) >>> 0, SET = (r, k) => (r | BIT(k)) & 255, CLR = (r, k) => (r & ~BIT(k)) & 255, TGL = (r, k) => (r ^ BIT(k)) & 255, TST = (r, k) => (r >> k) & 1;
+  check(0x5a === 0b01011010 && EMV.regBin === '0101 1010', '0x5A in binary');
+  check(EMV.set0 === H(SET(0x5a, 0)) && EMV.set0 === '0x5B' && EMV.clr3 === H(CLR(0x5a, 3)) && EMV.clr3 === '0x52' && EMV.tgl7 === H(TGL(0x5a, 7)) && EMV.tgl7 === '0xDA' && EMV.tst4 === TST(0x5a, 4) && EMV.tst4 === 1, 'set, clear, toggle, test on 0x5A');
+  has('bit-set-clear-toggle', 'SET bit 0 → 0x5B'); has('bit-set-clear-toggle', 'CLR bit 3 → 0x52'); has('bit-set-clear-toggle', 'TGL bit 7 → 0xDA'); has('bit-set-clear-toggle', 'TST bit 4 → 1');
+  for (let i = 0; i < 300; i++) { const r = Math.floor(Math.random() * 256), k = Math.floor(Math.random() * 8); check(EMB.setBit(r, k) === SET(r, k) && EMB.clearBit(r, k) === CLR(r, k) && EMB.toggleBit(r, k) === TGL(r, k) && EMB.testBit(r, k) === TST(r, k) && EMB.toggleBit(EMB.toggleBit(r, k), k) === r, `bit ops random ${r} bit ${k}`); }
+  const fld = ((0x12345678 & ~(0xf << 8)) | (0xa << 8)) >>> 0;
+  check(EMV.field === '0x12345A78' && fld === 0x12345a78, 'field write 0xA into bits 11 to 8'); has('register-field-write', '0x12345A78');
+  for (let i = 0; i < 200; i++) { const r = Math.floor(Math.random() * 2 ** 32) >>> 0, v = Math.floor(Math.random() * 16), pos = Math.floor(Math.random() * 29); const w = EMB.writeField(r, pos, 4, v, 32); check(((w >>> pos) & 15) === v && ((w ^ r) & ~(15 << pos)) >>> 0 === 0, `field write keeps other bits (${r}, ${pos})`); }
+  const pow2 = (x) => x !== 0 && (x & (x - 1)) === 0, ones = (x) => { let c = 0; while (x) { x &= x - 1; c++; } return c; };
+  check(EMV.pow2.a === true && EMV.pow2.b === false && pow2(64) && !pow2(96) && !pow2(0) && EMV.pop === 8 && ones(0xf0f0) === 8, 'power of two and set bits');
+  for (let x = 1; x < 5000; x++) check(EMB.isPow2(x) === Number.isInteger(Math.log2(x)) && EMB.popcount(x) === x.toString(2).split('').filter((ch) => ch === '1').length, `pow2 and popcount ${x}`);
+  has('power-of-two-check', 'is_pow2(64) is true'); has('power-of-two-check', 'is_pow2(96) is false'); has('power-of-two-check', 'returns 8');
+  const dv = new DataView(new ArrayBuffer(4)); dv.setUint32(0, 0x12345678, true);
+  check(EMV.le === [0, 1, 2, 3].map((i) => H(dv.getUint8(i))).join(' ') && EMV.le === '0x78 0x56 0x34 0x12' && EMV.be === '0x12 0x34 0x56 0x78', 'endian byte order');
+  has('endianness-check', 'LE: 0x78 0x56 0x34 0x12'); has('endianness-check', '(*p == 0x78)');
+  // struct { char; int; char; }: char at 0, int aligned to 4, char at 8, size rounded to 12. Reordered: 4 + 1 + 1 = 6, rounded to 8.
+  check(EMV.sBad.size === 12 && EMV.sBad.padding === 6 && EMV.sBad.fields.map((f) => f.offset).join() === '0,4,8' && EMV.sGood.size === 8 && EMV.sGood.padding === 2, 'struct padding');
+  check(EMB.structLayout([{ size: 8 }, { size: 1 }]).size === 16 && EMB.structLayout([{ size: 2 }, { size: 1 }]).size === 4 && EMB.structLayout([{ size: 1 }, { size: 1 }, { size: 1 }]).size === 3, 'struct layout edge cases');
+  has('struct-padding', 'sizeof(struct a) = 12'); has('struct-padding', 'sizeof(struct b) = 8'); has('struct-padding', '6 bytes of padding');
+  // Architecture.
+  check(EMV.bitband === H(0x22000000 + 0x300 * 32 + 2 * 4, 8) && EMV.bitband === '0x22006008' && EMB.bitband(0x40000000, 0) === 0x42000000 && EMB.bitband(0x08000000, 1) === null, 'bit-band alias');
+  has('bit-banding', '0x22006008'); check(EMV.pll === 72e6, 'PLL 8 MHz × 9'); has('pll-wait-states', '= 72 MHz');
+  // Interrupts and timers.
+  check(near(EMV.lat72, 12 / 72e6 * 1e9) && EMB.num(EMV.lat72) === '166.7' && EMB.num(EMV.lat48m0) === '333.3', 'interrupt latency in ns'); has('interrupt-entry', '166.7 ns'); has('interrupt-entry', '333.3 ns');
+  check(EMV.ring63 === 0 && EMB.ringNext(10, 64) === 11 && (63 + 1) % 64 === 0, 'ring buffer wrap'); has('isr-rules', 'back to 0');
+  let hist = 0, at = -1; [1, 0, 1, 1, 1, 1, 1].forEach((s, i) => { hist = ((hist << 1) | s) & 255; if (at < 0 && (hist & 15) === 15) at = i; });
+  check(near(EMV.deb, 0.02) && EMV.debAt === at && at === 5 && EMB.debounceRun([1, 0, 1, 0, 1, 0]) === -1, 'debounce'); has('switch-debounce', '= 20 ms'); has('switch-debounce', 'accepted at sample 6');
+  const pf = (psc, arr) => 72e6 / ((psc + 1) * (arr + 1));
+  check(EMV.pwm1k.psc === 71 && EMV.pwm1k.arr === 999 && pf(71, 999) === 1000 && EMV.ccr25 === 250, '1 kHz PWM at 25 %');
+  check(EMV.pwm20k.psc === 0 && EMV.pwm20k.arr === 3599 && pf(0, 3599) === 20000, '20 kHz PWM');
+  check(EMV.servo.psc === 71 && EMV.servo.arr === 19999 && pf(71, 19999) === 50 && EMV.servoMid === 1500 && EMV.servoMin === 1000 && EMV.servoMax === 2000, 'servo 50 Hz');
+  has('timer-pwm-values', 'PSC = 71, ARR = 999'); has('timer-pwm-values', 'CCR = 0.25 × 1000 = 250'); has('timer-pwm-values', 'PSC = 0 and ARR = 3599'); has('servo-pwm', 'PSC = 71, and ARR = 19999'); has('servo-pwm', 'CCR = 1500');
+  check(EMV.cap === 400 && EMV.wdt === 1 && 32 * 1000 / 32000 === 1, 'input capture and watchdog'); has('input-capture', '= 400 Hz'); has('watchdog-timer', '= 1 s');
+  // Buses.
+  check(EMV.bps === 11520 && EMB.num(EMV.byteTime, 3) === '86.8', 'UART throughput'); has('uart-frame', '11520 bytes/s'); has('uart-frame', '86.8 µs');
+  const u = (f, b, d) => { const r = Math.round(f / (d * b) - 1); return { r, e: (f / (d * (r + 1)) / b - 1) * 100 }; };
+  check(EMV.b16.ubrr === 8 && EMV.b16.ubrr === u(16e6, 115200, 16).r && near(EMV.b16.errPct, u(16e6, 115200, 16).e) && EMB.num(EMV.b16.errPct, 3) === '−3.55', '16 MHz 115200 error −3.55 %');
+  check(EMV.b16x.ubrr === 16 && EMB.num(EMV.b16x.errPct, 3) === '2.12' && EMV.b9600.ubrr === 103 && EMB.num(EMV.b9600.errPct, 2) === '0.16' && EMV.bXtal.ubrr === 7 && Math.abs(EMV.bXtal.errPct) < 1e-9, 'U2X, 9600 and 14.7456 MHz (match the Microchip tables: −3.5 %, 2.1 %, 0.2 %, 0.0 %)');
+  has('uart-baud-error', '= 7.68'); has('uart-baud-error', 'UBRR = 8 → 111111 baud'); check(Math.round(EMV.b16.actual) === Math.round(16e6 / (16 * 9)), 'actual baud 111111'); has('uart-baud-error', 'error = −3.55 %'); has('uart-baud-error', 'UBRR 16 with 2.12 %'); has('uart-baud-error', '0.16 %');
+  const modes = ['idle low, rising', 'idle low, falling', 'idle high, falling', 'idle high, rising'];
+  check(EMV.spi.every((s, i) => `idle ${s.idle}, ${s.sample}` === modes[i] && s.cpol === i >> 1 && s.cpha === (i & 1)), 'SPI mode table');
+  for (let i = 0; i < 4; i++) has('spi-modes', `Mode ${i}: ${modes[i]} edge`);
+  check(EMV.addrW === '0xD0' && EMV.addrR === '0xD1' && (0x68 << 1) === 0xd0, 'I2C address byte'); has('i2c-addressing', '0x68 write → 0xD0'); has('i2c-addressing', '0x68 read → 0xD1');
+  const k = Math.log(7 / 3);
+  check(near(k, 0.8473, 1e-4) && near(EMV.i2cFast.min, 2.9 / 3e-3) && near(EMV.i2cFast.max, 300e-9 / (k * 200e-12)) && EMB.num(EMV.i2cFast.min) === '966.7' && EMB.num(EMV.i2cFast.max) === '1770' && EMB.num(EMV.i2cStd.max) === '5901', 'I2C pull-up range (TI SLVA689 example: 966.7 Ω to 1.77 kΩ)');
+  check(EMB.num(EMV.rise47 * 1e9, 3) === '796' && EMV.rise47 > 300e-9 && EMV.rise47 < 1000e-9 && 1500 > EMV.i2cFast.min && 1500 < EMV.i2cFast.max, '4.7 kΩ rise time and 1.5 kΩ fits');
+  has('i2c-pullup', '966.7 Ω to 1770 Ω'); has('i2c-pullup', '5901 Ω'); has('i2c-pullup', '796 ns');
+  check(EMV.canWin === 0x64 && EMB.canArbitrate([0x7ff, 0x000]) === 0 && EMB.canArbitrate([0x100, 0x0ff]) === 0x0ff, 'CAN arbitration lowest ID wins');
+  for (let i = 0; i < 200; i++) { const ids = [...new Set(Array.from({ length: 4 }, () => Math.floor(Math.random() * 2048)))]; check(EMB.canArbitrate(ids) === Math.min(...ids), `CAN arbitration random ${ids}`); }
+  check(EMV.canTerm === 60 && EMV.can.nTq === 16 && near(EMV.can.tq, 125e-9) && near(EMV.can.bitrate, 500e3) && EMV.can.samplePct === 87.5 && 1 / (16 * 125e-9) === 500e3, 'CAN timing');
+  has('can-arbitration', '→ 0x064'); has('can-arbitration', '60 Ω'); has('can-bit-timing', '125 ns'); has('can-bit-timing', '500 kbit/s'); has('can-bit-timing', '87.5 %');
+  // RTOS: utilisation, Liu and Layland bound and response times worked by hand.
+  check(near(EMV.u3, 0.6) && near(EMV.rm3, 3 * (Math.cbrt(2) - 1)) && EMB.num(EMV.rm3) === '0.7798' && EMV.rt3.join() === '1,3,7', 'rate monotonic');
+  let r3 = 3; for (let i = 0; i < 10; i++) r3 = 3 + Math.ceil(r3 / 4) * 1 + Math.ceil(r3 / 10) * 2;
+  check(r3 === 7 && EMB.responseTimes([{ c: 2, t: 4 }, { c: 3, t: 6 }]).some((t) => !t.ok), 'response time analysis by hand, and an overloaded set fails');
+  has('rate-monotonic', 'U = 1/4 + 2/10 + 3/20 = 0.6'); has('rate-monotonic', '= 0.7798'); has('rate-monotonic', '0.693'); has('rate-monotonic', '1, 3, 7 ms');
+  // Hardware and power.
+  check(EMB.num(EMV.lsb12 * 1e3) === '0.8057' && near(EMV.bat, 2600 * 3.3 / 4096 * 2) && EMB.num(EMV.bat) === '4.189', 'ADC LSB and battery reading');
+  check(Math.abs(2600 * 3.3 / 4095 - 2600 * 3.3 / 4096) < 3.3 / 4096, '4095 against 4096 differs by less than one LSB');
+  has('adc-battery-reading', '0.8057 mV'); has('adc-battery-reading', '4.189 V');
+  check(EMV.os2 === 16 && EMV.os4 === 256 && (16 * 4095) >> 2 === 16380 && (16 * 4095) >> 2 < 2 ** 14, 'oversampling 16 samples gives 14 bits'); has('adc-oversampling', '= 16 samples'); has('adc-oversampling', '= 256 samples');
+  check(EMB.num(EMV.rcFc) === '15.92' && 20e3 / EMV.rcFc > 1000, 'RC filter cutoff'); has('pwm-as-dac', '15.92 Hz');
+  check(near(EMV.avgI, 0.519) && EMB.num(EMV.days) === '160.6' && EMB.num(EMV.awake, 3) === '8.33', 'battery life'); has('battery-life', '= 0.519 mA'); has('battery-life', '160.6 days'); has('battery-life', '8.33 days');
+  // Edge cases of the engine.
+  check(EMB.adcCode(3.3, 3.3, 12) === 4095 && EMB.adcCode(0, 3.3, 12) === 0 && EMB.adcCode(1.65, 3.3, 12) === 2048, 'ADC code clamps at full scale');
+  check(EMB.hex(0) === '0x00' && EMB.bin(0x5a) === '0101 1010' && EMB.memBytes(0x1234, 2, true).join() === '52,18', 'formatting helpers');
+  let threw = false; try { EMB.num(NaN); } catch { threw = true; } check(threw, 'num refuses NaN');
+  // Search reaches into code, unit filter and hash through the shared QAList engine.
+  const cnt = (st) => QL.filterQA(EMQ, st, EMU).length, ids = (st) => QL.filterQA(EMQ, st, EMU).map((q) => q.id);
+  check(cnt({}) === EMQ.length && EMU.reduce((t, x) => t + cnt({ u: x.id }), 0) === EMQ.length, 'units cover every question once');
+  check(ids({ q: 'volatile' }).includes('volatile-keyword') && ids({ q: 'VOLATILE' }).length === ids({ q: 'volatile' }).length, 'search volatile');
+  check(ids({ q: 'xQueueSendFromISR' }).includes('queue-from-isr') && ids({ q: 'portMAX_DELAY' }).includes('deadlock') && ids({ q: 'cpha' }).includes('spi-modes'), 'search finds words inside code snippets');
+  check(cnt({ q: 'zzqx nonsense' }) === 0 && cnt({ q: 'priority', u: 'rtos' }) < cnt({ q: 'priority' }), 'search with unit filter');
+  const opts = { units: EMU, ids: EMQ.map((q) => q.id) };
+  for (const q of EMQ) check(QL.parseHash(QL.buildHash({ id: q.id }), opts).id === q.id, `hash round trip for ${q.id}`);
+  const page = efRead('src/tool-pages/embedded-systems-interview-questions.astro', 'utf8');
+  const tries = [...page.matchAll(/data-try href="#([^"]+)"/g)];
+  check(tries.length >= 4, 'four or more Try it links');
+  for (const m of tries) { const st = QL.parseHash(m[1], opts), raw = new URLSearchParams(m[1]); check((!raw.get('u') || st.u === raw.get('u')) && (!raw.get('id') || st.id === raw.get('id')) && cnt(st) > 0, `Try it link #${m[1]} opens something`); }
+  check(!DASH_EMOJI.test(page), 'page has no en or em dash or emoji');
+  check(EMB.hex(EMB.toggleBit(0x3c, 1)) === '0x3E' && (0x3c ^ 2) === 0x3e, 'quick check 0x3C toggle bit 1');
+  const qal = efRead('src/components/tools/QAList.astro', 'utf8');
+  check(/class="qa-code"/.test(qal) && /\.qa-code \{[^}]*overflow-x: auto/.test(qal), 'QAList renders code blocks in a scrolling pre');
+  const tl = efRead('src/data/tools.ts', 'utf8').split('\n'), row = tl.findIndex((l) => l.includes("slug: 'embedded-systems-interview-questions', name: 'Embedded"));
+  check(row >= 0 && tl[row + 1].includes(`'${EMQ.length} interview questions`), 'tool blurb states the real question count');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  embedded systems interview questions: ${EMQ.length} questions in ${EMU.length} units, ${codes} code snippets, numbers recomputed, bit ops, CAN arbitration and pow2 brute forced, search into code, ${n} checks`);
+  if (bad) { console.error('Embedded systems interview questions tests failed.'); process.exit(1); }
 }

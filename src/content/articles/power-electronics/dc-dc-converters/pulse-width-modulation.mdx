@@ -1,0 +1,253 @@
+---
+title: 'Pulse Width Modulation (PWM): Duty Cycle, Generation and Filtering'
+seoTitle: 'Pulse Width Modulation (PWM): Duty Cycle, Frequency and Filtering'
+description: 'Pulse width modulation explained: duty cycle, average and RMS, how PWM is made, choosing the frequency, RC filtering to DC and a live buck lab.'
+focusKeyword: 'pulse width modulation'
+category: power-electronics
+subcategory: dc-dc-converters
+author: santaji-gadepatil
+pubDate: '2026-12-08T00:00:00+05:30'
+readMinutes: 12
+simulator: watch-the-switch-node-in-the-buck-lab
+shortAnswer: 'Pulse width modulation (PWM) controls power by switching a voltage fully on and fully off at a fixed frequency and changing how long it stays on in each cycle. The fraction of on time is the duty cycle, D = ton/T. The average output is D × Vpeak and the RMS value is √D × Vpeak, so a 12 V supply at D = 0.25 gives an average of 3 V.'
+featured:
+  kicker: 'Power Electronics'
+  line1: 'Pulse Width Modulation'
+  line2: 'Duty cycle, frequency and filtering'
+  art: pwm
+image:
+  alt: 'Pulse width modulation featured image with a pulse train whose pulses grow wider and a filtered output curve rising with them'
+prerequisites:
+  - name: 'Buck converter'
+    href: '/power-electronics/buck-converter/'
+  - name: 'Comparator circuit'
+    href: '/analog/comparator-circuit/'
+learn:
+  - What duty cycle means and how it sets the average and RMS value of a PWM signal
+  - Three ways to generate PWM, from a comparator and triangle wave to a microcontroller timer
+  - How to choose the PWM frequency for LEDs, DC motors, fans and switching converters
+  - How to turn PWM into a smooth DC voltage with an RC filter, with the ripple worked out
+  - How a buck converter uses PWM to set Vout = D × Vin, and how to measure duty cycle on the bench
+interview:
+  - q: 'What is pulse width modulation?'
+    a: 'A way to control average power by switching a signal fully on and off at a fixed frequency and varying the on time in each period. The ratio of on time to period is the duty cycle.'
+  - q: 'What is the average and RMS value of a PWM signal?'
+    a: 'For pulses between 0 and Vpeak, the average is D × Vpeak and the RMS is √D × Vpeak. At D = 0.5 and 5 V that gives 2.5 V average and 3.536 V RMS.'
+  - q: 'Why is PWM more efficient than a linear control?'
+    a: 'The switch is either fully on, with little voltage across it, or fully off, with no current through it. In both states the power lost in the switch is small, while a linear pass element drops the extra voltage as heat.'
+  - q: 'How does a comparator generate PWM?'
+    a: 'A triangle or sawtooth carrier goes to one input and the control voltage to the other. The output is high while the control voltage is above the carrier, so a higher control voltage gives a wider pulse.'
+  - q: 'What limits the resolution of a microcontroller PWM?'
+    a: 'The number of timer counts in one period, fclk/fpwm. The resolution in bits is log2 of that count, so raising the PWM frequency with the same clock costs resolution.'
+  - q: 'How does PWM set the output of a buck converter?'
+    a: 'The switch node is a PWM wave between Vin and about 0 V. The LC filter passes its average, so in continuous conduction Vout = D × Vin.'
+faq:
+  - q: 'What is the full form of PWM?'
+    a: 'PWM stands for pulse width modulation. It controls the average power to a load by changing the width of fixed frequency pulses.'
+  - q: 'What is a good PWM frequency for an LED?'
+    a: 'IEEE 1789 treats full on and off modulation as low risk at 1250 Hz and above. Many LED drivers run in the kHz range or higher. The Arduino default of 490 Hz is below that line.'
+  - q: 'How do I convert PWM to an analog voltage?'
+    a: 'Pass it through a low pass filter, usually an RC network, and buffer the output. The DC level is D × Vpeak and the peak to peak ripple is about Vpeak × D(1 − D)/(f × R × C) when RC is much longer than the period.'
+  - q: 'What PWM frequency does a 4 pin PC fan use?'
+    a: 'The 4 wire fan specification uses a 25 kHz control signal on pin 4, which is above human hearing. The input is open drain or open collector, with a pull up inside the fan.'
+references:
+  - text: 'Wikipedia, Pulse-width modulation'
+    url: 'https://en.wikipedia.org/wiki/Pulse-width_modulation'
+  - text: 'Arduino, analogWrite() language reference (PWM pins and frequencies)'
+    url: 'https://reference.arduino.cc/reference/en/language/functions/analog-io/analogwrite/'
+  - text: 'Texas Instruments, Using PWM Output as a Digital-to-Analog Converter on a TMS320F280x (SPRAA88A)'
+    url: 'https://www.ti.com/lit/pdf/spraa88'
+  - text: 'Analog Devices, Why and How to Control Fan Speed for Cooling Electronic Equipment'
+    url: 'https://www.analog.com/en/analog-dialogue/articles/how-to-control-fan-speed.html'
+  - text: 'U.S. Department of Energy, Flicker: Understanding the New IEEE Recommended Practice (IEEE 1789)'
+    url: 'https://www.energy.gov/sites/default/files/2022-11/ssl-miller-lehman_flicker_lightfair2015.pdf'
+  - text: 'Wikipedia, Computer fan control (4 wire PWM fans)'
+    url: 'https://en.wikipedia.org/wiki/Computer_fan_control'
+prev:
+  name: 'Buck-boost converter'
+  href: '/power-electronics/buck-boost-converter/'
+---
+
+import BuckSim from '../../../../components/sims/BuckSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+Pulse width modulation, or PWM, controls power by switching a voltage fully on and fully off, over and over, at a fixed frequency. You never set the voltage itself. You set how long it stays on in each cycle. Long pulses deliver a lot of power and short pulses deliver a little.
+
+It dims the LED backlight in a phone, sets the speed of a PC fan, and runs every buck converter on a laptop motherboard. On an Arduino, `analogWrite()` gives you PWM, not a real analog voltage.
+
+## Duty cycle sets the average, and the RMS too
+
+A PWM signal repeats every period, T. Inside each period it is high for a time ton and low for the rest. The duty cycle, D, is the fraction of the period spent high:
+
+$$
+D = \frac{t_{on}}{T}
+$$
+
+D runs from 0 (always off) to 1 (always on). People often quote it in percent, so D = 0.25 is 25 %. If you want to try numbers, the [PWM duty cycle calculator](https://zentacalculator.com/electronics/pwm-duty-cycle/) on our sister site does the arithmetic for you.
+
+For pulses that swing from 0 to Vpeak, two values matter:
+
+$$
+V_{avg} = D \, V_{peak} \qquad V_{rms} = \sqrt{D} \, V_{peak}
+$$
+
+A motor or a filter responds to the average. Heating in a resistor follows the RMS value. Mixing the two up is a common slip.
+
+<figure>
+  <img src="/images/figures/pulse-width-modulation-duty-cycles.webp" alt="Three 5 V, 1 kHz PWM waveforms. At D = 0.2 the pulse is on for 200 µs per 1 ms, average 1 V, RMS 2.236 V. At D = 0.5 it is on for 500 µs, average 2.5 V, RMS 3.536 V. At D = 0.8 it is on for 800 µs, average 4 V, RMS 4.472 V. A dashed line marks each average." width="1440" height="936" loading="lazy" />
+  <figcaption>Figure 1. Same height, same frequency, three duty cycles. Only the pulse width changes, and the average (dashed) follows it in a straight line.</figcaption>
+</figure>
+
+Here is a 12 V supply switched into a 10 Ω heater. Power is Vrms² / R, which works out to D × Vpeak² / R.
+
+| Duty cycle D | Average voltage | RMS voltage | Power in 10 Ω |
+| --- | --- | --- | --- |
+| 0.10 | 1.2 V | 3.795 V | 1.44 W |
+| 0.25 | 3 V | 6 V | 3.6 W |
+| 0.50 | 6 V | 8.485 V | 7.2 W |
+| 0.75 | 9 V | 10.392 V | 10.8 W |
+| 0.90 | 10.8 V | 11.384 V | 12.96 W |
+
+The power rises in a straight line with D, because the heater sees full power for a fraction D of the time.
+
+<QuickCheck q="A 12 V PWM signal at D = 0.25 drives a 10 Ω heater. How much power does the heater take?" options={['3.6 W', '0.9 W', '14.4 W', '7.2 W']} answer={0} explain="P = D × Vpeak² / R = 0.25 × 144 / 10 = 3.6 W. 0.9 W is the wrong answer you get from the 3 V average, (3 V)² / 10 Ω. The heater sees the full 12 V for a quarter of the time." />
+
+## Three ways to make a PWM signal
+
+### A comparator and a triangle wave
+
+The classic analog method uses one [comparator circuit](/analog/comparator-circuit/). Feed a triangle or sawtooth wave, called the carrier, into one input. Feed your control voltage into the other. The output is high whenever the control voltage is above the carrier.
+
+Raise the control voltage and it stays above the carrier for longer, so the pulses get wider. The frequency stays locked to the carrier. Motor drives and class D amplifiers still use this idea.
+
+<figure>
+  <img src="/images/figures/pulse-width-modulation-comparator.webp" alt="A 10 kHz triangle carrier from 0 to 5 V and a slow control voltage swinging from 0.5 V to 4.5 V. Below them, the comparator output is high while the control voltage is above the carrier. The pulses are wide where the control voltage is high and narrow where it is low, with duty from 12 % to 90 %." width="1440" height="712" loading="lazy" />
+  <figcaption>Figure 2. The comparator method. Each carrier period gives one pulse, and its width tracks the control voltage, from 12 % to 90 % here.</figcaption>
+</figure>
+
+### A 555 timer
+
+A 555 in astable mode makes a square wave. Add two diodes so the timing capacitor charges through one half of a potentiometer and discharges through the other half. Turning the pot then changes the duty cycle while the frequency stays nearly fixed. It is a cheap way to dim a 12 V LED strip with no code at all.
+
+### A microcontroller timer
+
+Inside a microcontroller, a timer counts clock pulses from 0 up to a top value and then starts again. A compare register holds a threshold. The pin goes high at the start of the count and low when the count passes the threshold. It is the comparator method again, done with numbers.
+
+The number of counts in one period sets the resolution:
+
+$$
+\text{bits} = \log_2 \left( \frac{f_{clk}}{f_{PWM}} \right)
+$$
+
+TI's [PWM DAC application report](https://www.ti.com/lit/pdf/spraa88) gives an example: a 100 MHz clock at 100 kHz PWM gives about 1000 steps, close to 10 bits. Halve the PWM frequency and you get twice the steps.
+
+On an Arduino Uno, `analogWrite()` takes 0 to 255, so you get 8 bits. The [Arduino analogWrite reference](https://reference.arduino.cc/reference/en/language/functions/analog-io/analogwrite/) lists the frequency: 490 Hz on pins 3, 9, 10 and 11, and 980 Hz on pins 5 and 6.
+
+## Picking a PWM frequency for LEDs, motors and converters
+
+Duty cycle sets the power. Frequency decides what the load notices about the switching: too low and you see flicker or hear a whine, too high and the switch wastes energy each time it turns on and off.
+
+| Load | Frequency to aim for | What limits it |
+| --- | --- | --- |
+| LED lighting | 1250 Hz or more | Flicker. IEEE 1789 treats 100 % modulation as low risk from 1250 Hz |
+| Brushed DC motor | Above 20 kHz for quiet running | Audible whine; motor inductance smooths the current |
+| 4 wire PC fan | 25 kHz | Fan specification; above hearing |
+| Arduino Uno analogWrite | 490 Hz or 980 Hz | Fixed by the timer prescaler |
+| Buck or boost converter | Tens of kHz to a few MHz | Inductor and capacitor size against switching loss |
+
+For LEDs, the U.S. Department of Energy summary of [IEEE 1789](https://www.energy.gov/sites/default/files/2022-11/ssl-miller-lehman_flicker_lightfair2015.pdf) gives the low risk limit as percent flicker ≤ 0.08 × frequency. Plain PWM is 100 % flicker, so it needs 1250 Hz or more. At the Arduino's 490 Hz, the limit is 39.2 %, which is well below 100 %.
+
+For motors and fans, the winding is an inductor, so the current ripple shrinks as the frequency rises. The sound matters too. Analog Devices notes in its [fan speed control article](https://www.analog.com/en/analog-dialogue/articles/how-to-control-fan-speed.html) that driving the coils above 20 kHz moves the noise out of the range you can hear.
+
+## Turning PWM back into a DC voltage
+
+Sometimes you want a real DC voltage, for example a 0 to 5 V set point for another board. The fix is a [low pass filter](/analog/low-pass-filter/). The simplest one is a resistor in series and a capacitor to ground.
+
+The capacitor charges during each pulse and discharges between pulses. If the time constant τ = RC is much longer than the period, it settles at the average, D × Vpeak, with a small ripple on top. The [RC circuit](/basics/rc-circuit/) page shows the charging curve itself.
+
+When τ is much longer than T, the peak to peak ripple is close to:
+
+$$
+\Delta V \approx \frac{V_{peak} \, D \, (1 - D)}{f \, R \, C}
+$$
+
+The worst case is D = 0.5. A bigger RC gives less ripple but a slower response. You can't escape that trade with a single RC stage.
+
+<figure>
+  <img src="/images/figures/pulse-width-modulation-rc-filter.webp" alt="Arduino pin 9 PWM at 490.2 Hz and D = 0.502 filtered two ways. With 10 kΩ and 1 µF, tau 10 ms, the output reaches 2.51 V within about 50 ms but carries 254.8 mV of ripple. With 10 kΩ and 15 µF, tau 150 ms, the ripple is 17 mV but it takes most of 800 ms to settle." width="1440" height="828" loading="lazy" />
+  <figcaption>Figure 3. The exact RC response to PWM. The 1 µF filter is fast but noisy. The 15 µF filter is smooth but slow. Both settle on the same 2.51 V average.</figcaption>
+</figure>
+
+<Callout type="insight">
+The average and the RMS of PWM are different numbers, and the load decides which one counts. A filter, a motor's speed and a DC voltmeter respond to the average, D × Vpeak. A heater or a resistor heats with the RMS, √D × Vpeak. At D = 0.25 the 12 V heater in the table sees 3 V average but 6 V RMS, and the power follows the 6 V.
+</Callout>
+
+## Designing a PWM DAC for an Arduino pin
+
+Say you want a steady 2.5 V from pin 9 of an Uno. You also want the ripple below one step of the 8 bit output, so it never hides a change of one count. This is how you size the capacitor.
+
+<WorkedExample
+  given={[['PWM frequency (pin 9)', '490.2 Hz'], ['Pulse high level', '5 V'], ['analogWrite value', '128 of 255'], ['Filter resistor R', '10 kΩ'], ['Ripple target', 'below 1 LSB']]}
+  find={['Average output voltage', 'Smallest standard C that meets the ripple target', 'Ripple and settling time with that C']}
+  steps={[
+    { t: 'Find the period', math: 'T = \\frac{1}{490.2\\,\\text{Hz}} = 2.04\\,\\text{ms}' },
+    { t: 'Find duty and average', math: ['D = \\frac{128}{255} = 0.502', 'V_{avg} = 0.502 \\times 5 = 2.510\\,\\text{V}'] },
+    { t: 'Find one step (LSB)', math: '\\text{LSB} = \\frac{5\\,\\text{V}}{255} = 19.61\\,\\text{mV}' },
+    { t: 'Find the time constant needed', d: 'Set the ripple formula equal to one LSB, times in seconds.', math: ['\\tau \\geq \\frac{5 \\times 0.502 \\times 0.498 \\times T}{0.01961}', '\\tau \\geq 0.130\\,\\text{s}'] },
+    { t: 'Choose C', d: 'C must be at least 13.0 µF, so take the next E6 value.', math: ['C = 15\\,\\mu\\text{F}', '\\tau = RC = 150\\,\\text{ms}', 'f_c = \\frac{1}{2\\pi RC} = 1.061\\,\\text{Hz}'] },
+    { t: 'Check the exact ripple', d: 'The exact RC result over one period confirms the estimate.', math: '\\Delta V = 17.0\\,\\text{mV}' },
+    { t: 'Find the settling time to 1 %', math: 't = \\tau \\ln 100 = 0.691\\,\\text{s}' },
+  ]}
+  answer={[['Average output', '2.510 V'], ['Capacitor', '15 µF with 10 kΩ'], ['Ripple', '17.0 mV p-p'], ['Cutoff frequency', '1.061 Hz'], ['Settling to 1 %', '0.691 s']]}
+  note="Nearly 0.7 s to settle is slow; a second order filter or a faster PWM gives the same ripple with a quicker response."
+/>
+
+<figure>
+  <img src="/images/figures/pulse-width-modulation-rc-dac.webp" alt="Circuit: Arduino Uno pin 9 PWM at 490.2 Hz, 0 to 5 V, through a 10 kΩ resistor to a 15 µF capacitor to ground. The capacitor node drives the + input of an op amp wired as a voltage follower. The output is 2.51 V DC with 17.0 mV peak to peak ripple." width="1280" height="596" loading="lazy" />
+  <figcaption>Figure 4. The finished PWM DAC. The op amp follower lets the next circuit draw current without pulling down the capacitor.</figcaption>
+</figure>
+
+## PWM inside a buck converter
+
+A [buck converter](/power-electronics/buck-converter/) is PWM with a power stage. The MOSFET connects the switch node to Vin for D × T and lets it drop near 0 V for the rest. That switch node is a PWM wave tens of volts high. An inductor and capacitor then filter it, just as the RC did above, but with almost no loss.
+
+In continuous conduction the output follows the average:
+
+$$
+V_{out} = D \, V_{in}
+$$
+
+At 24 V and D = 0.5 that is 12 V. The [boost converter](/power-electronics/boost-converter/) uses the same PWM switch in a different place and steps the voltage up instead. If you want the converter formulas in one place, the free [electronics formula sheet](/tools/electronics-formulas/) lists the duty cycle and ripple equations.
+
+## Watch the switch node in the buck lab
+
+The lab below runs a real buck converter at 24 V in, D = 0.5 and 100 kHz. The purple trace is the PWM switch node, cyan is the inductor current and pink is the filtered output.
+
+<BuckSim />
+
+First, drag the duty cycle from 0.5 to 0.25. The purple pulses get narrower and Vout falls from 11.69 V to about 5.63 V, a little below the ideal 6 V because of switch and diode losses. Next, set D back to 0.5 and move the frequency from 50 kHz to 200 kHz. Vout stays at 11.69 V, but the output ripple drops from 65.0 mV to 4.06 mV and the inductor ripple from 2.60 A to 0.649 A. Frequency changes the ripple, not the average. Then open the Startup tab to watch the output climb from zero.
+
+## Why does my multimeter read the wrong PWM voltage?
+
+Put a meter on a PWM pin and the number often looks odd. The meter is usually right; it is measuring something other than what you expected.
+
+- **DC volts range.** Most meters average the input, so they show something close to D × Vpeak. That is the same value the RC filter gives you.
+- **AC volts range.** Many meters block DC on this range, so they show only the AC part of the wave. For a 5 V wave at D = 0.5 that part is 2.5 V RMS, and it changes with D in a way that confuses people.
+- **Duty cycle function.** Many meters have a Hz or % button that reads the duty cycle directly. It works well on clean logic level PWM.
+
+An oscilloscope is the better tool. Put cursors on the rising edge, the falling edge and the next rising edge, then divide ton by T. Most scopes also have an automatic duty measurement. On a buck switch node, clip the probe ground close to the converter's ground, not across the board, or ringing will hide the edges.
+
+A good real world check is a 4 pin PC fan. Its control pin takes a 25 kHz PWM signal, and as the [computer fan control](https://en.wikipedia.org/wiki/Computer_fan_control) page notes, the input is open drain with a pull up inside the fan. Scope that pin while you change the fan speed in the BIOS and you can watch the pulses widen.
+
+## PWM slip-ups that waste a lab session
+
+<Mistakes items={[
+  { m: 'Working out heater or LED power from the average voltage.', fix: 'Use RMS. P = D × Vpeak² / R, which is 3.6 W, not 0.9 W, for 12 V at D = 0.25 into 10 Ω.' },
+  { m: 'Loading the RC filter directly.', fix: 'Any load current discharges the capacitor and drags the DC level down. Buffer it with an op amp follower.' },
+  { m: 'Dimming room lighting at the Arduino default of 490 Hz.', fix: 'Raise the PWM frequency to 1250 Hz or more, the IEEE 1789 low risk line for full on and off PWM.' },
+  { m: 'Driving a motor straight from a microcontroller pin.', fix: 'Use a logic level MOSFET and a flyback diode across the motor. A pin can only supply tens of milliamps.' },
+  { m: 'Expecting more resolution from a faster PWM.', fix: 'Counts per period are fclk/fpwm. With the same clock, a higher PWM frequency always gives fewer steps.' },
+]} />

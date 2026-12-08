@@ -1,12 +1,12 @@
 // Reusable engine for viva and interview question pages (src/components/tools/QAList.astro):
 // search, unit filter, chip counts and URL hash state. Plain JS, no DOM, shared with scripts/test-sims.mjs.
-// An item is { id, u, q, a, tags? } where a is a list of answer blocks (strings or { m: 'formula' }).
+// An item is { id, u, q, a, tags? } where a is a list of answer blocks (strings, { m: 'formula' } or { code: 'C snippet' }).
 
 // Micro sign (U+00B5) and Greek mu both read as u, so "100 µF" and "100 uF" find the same answers.
 export const norm = (s) => String(s ?? '').replace(/[µμ]/g, 'u').replace(/Ω/g, ' ohm ').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
-// Plain text of an answer: paragraphs and formula lines joined.
-export const answerText = (item) => (item.a || []).map((b) => (typeof b === 'string' ? b : b.m)).join(' ');
+// Plain text of an answer: paragraphs, formula lines and code joined.
+export const answerText = (item) => (item.a || []).map((b) => (typeof b === 'string' ? b : b.code ?? b.m)).join(' ');
 
 export function searchText(item, units = []) {
   const un = units.find((x) => x.id === item.u)?.name ?? '';
