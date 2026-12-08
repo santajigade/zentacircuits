@@ -188,7 +188,7 @@ Pick an inductor whose saturation current is above 2.3 A with some margin, such 
 
 ## Inverting, SEPIC, Ćuk or four-switch
 
-The single inductor circuit is the simplest buck boost, but not the only one. When you need a positive output, or a quiet input current, look at the alternatives. The [SEPIC](https://en.wikipedia.org/wiki/Single-ended_primary-inductor_converter) and the [Ćuk converter](https://en.wikipedia.org/wiki/%C4%86uk_converter) add a second inductor and a coupling capacitor, and they share the same D/(1 − D) gain.
+The single inductor circuit is the simplest buck boost, but not the only one. When you need a positive output, or a quiet input current, look at the alternatives. The [SEPIC](https://en.wikipedia.org/wiki/Single-ended_primary-inductor_converter) and the [Ćuk converter](https://en.wikipedia.org/wiki/%C4%86uk_converter) add a second inductor and a coupling capacitor, and they share the same D/(1 − D) gain. For a step by step SEPIC build with a 9 V to 12 V example, see this [SEPIC design guide](https://www.instrumentationblog.in/sepic-converter-working-design/).
 
 | Topology | Output polarity | Inductors | Input current | Typical use |
 | --- | --- | --- | --- | --- |

@@ -93,7 +93,7 @@ Make the anode more positive than the cathode and the external voltage pushes ag
 
 ### Reverse bias
 
-Make the cathode more positive and the depletion region widens. Only a tiny leakage current flows, nanoamps in a small silicon diode at room temperature. If the reverse voltage keeps rising, the junction finally breaks down and conducts hard. A [Zener diode](/components/zener-diode/) is built to use that breakdown on purpose.
+Make the cathode more positive and the depletion region widens. Only a tiny leakage current flows, nanoamps in a small silicon diode at room temperature. If the reverse voltage keeps rising, the junction finally breaks down and conducts hard. A [Zener diode](/components/zener-diode/) is built to use that breakdown on purpose. Two PN junctions back to back make a bipolar transistor, and the same forward and reverse bias ideas decide how it works, as these [transistor biasing basics](https://www.instrumentationblog.in/basics-of-transistors/) explain.
 
 ## The diode I-V characteristic
 
@@ -127,7 +127,7 @@ The same idea comes in many forms. The forward voltages below are computed by th
 | Schottky | 1N5819 | 122.9 mV | 203.6 mV | 289.3 mV | Low drop rectifiers, converters |
 | Zener | 1N4733A | 581.3 mV | 693.9 mV | 887.6 mV | 5.1 V reference in reverse |
 
-The [Schottky diode](/components/schottky-diode/) trades higher leakage for a much lower drop. The [light emitting diode](/components/light-emitting-diode/) uses a wider bandgap material, so it drops 2 to 3 V and gives off light. The [photodiode](/components/photodiode/) runs the other way, turning light into current. Rectifier diodes such as the 1N4007 block up to 1000 V, as the [Vishay 1N4007 datasheet](https://www.vishay.com/docs/88503/1n4001.pdf) lists, while a 1N5819 blocks only 40 V.
+The [Schottky diode](/components/schottky-diode/) trades higher leakage for a much lower drop. The [light emitting diode](/components/light-emitting-diode/) uses a wider bandgap material, so it drops 2 to 3 V and gives off light. The [photodiode](/components/photodiode/) runs the other way, turning light into current. Rectifier diodes such as the 1N4007 block up to 1000 V, as the [Vishay 1N4007 datasheet](https://www.vishay.com/docs/88503/1n4001.pdf) lists, while a 1N5819 blocks only 40 V. For each type with what to check before you pick one, see this [diode selection guide](https://www.instrumentationblog.in/diode-types-explained/).
 
 ## Load line and the Q point
 

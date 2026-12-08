@@ -106,7 +106,7 @@ $$
 (V_{in} - V_{out})\,D\,T = V_{out}\,(1 - D)\,T \quad\Rightarrow\quad V_{out} = D \, V_{in}
 $$
 
-A 24 V input at 50% [duty cycle](https://zentacalculator.com/electronics/pwm-duty-cycle/) therefore gives 12 V. In a real circuit, switch resistance and the diode drop pull the output slightly lower, and the feedback loop raises D a little to correct it.
+A 24 V input at 50% [duty cycle](https://zentacalculator.com/electronics/pwm-duty-cycle/) therefore gives 12 V. In a real circuit, switch resistance and the diode drop pull the output slightly lower, and the feedback loop raises D a little to correct it. This [buck converter design example with a duty cycle calculator](https://www.instrumentationblog.in/buck-converter-working-principle/) takes 12 V down to 5 V at 2 A.
 
 <Callout type="insight">
 The output voltage depends only on the duty cycle and the input voltage, not on the inductor, capacitor or load, as long as the converter stays in CCM. L and C only set how much ripple rides on top.

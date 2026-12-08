@@ -125,7 +125,7 @@ XNOR is XOR followed by NOT. The output is 1 when the inputs are equal, so it wo
 
 Inside a circuit, 0 and 1 are voltage ranges. A gate's datasheet guarantees that a high output is at least VOH and a low output at most VOL, and that it will read any input above VIH as 1 and any input below VIL as 0. Voltages between VIL and VIH are undefined.
 
-The gap between what an output guarantees and what an input needs is the noise margin: NMH = VOH − VIH and NML = VIL − VOL. For 74HC logic at 5 V that is roughly 0.9 V at the high side and 1.2 V at the low side, so a signal can pick up that much noise and still be read correctly. 74LS TTL has smaller margins of about 0.7 V and 0.3 V, which is one reason CMOS replaced it.
+The gap between what an output guarantees and what an input needs is the noise margin: NMH = VOH − VIH and NML = VIL − VOL. For 74HC logic at 5 V that is roughly 0.9 V at the high side and 1.2 V at the low side, so a signal can pick up that much noise and still be read correctly. 74LS TTL has smaller margins of about 0.7 V and 0.3 V, which is one reason CMOS replaced it. For the other differences, such as power, speed and fan out, see this [TTL vs CMOS comparison](https://www.instrumentationblog.in/ttl-vs-cmos-logic-families/).
 
 <Callout type="warning">
 Never leave a CMOS input unconnected. A floating input can sit in the undefined region, making the output oscillate and drawing extra supply current. Tie unused inputs to VCC or ground, directly or through a resistor.
