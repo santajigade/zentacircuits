@@ -10,6 +10,7 @@ with the next free date, and say so in the summary. Never ship a thin or templat
 - One tool, one page, one focus keyword. Never make near duplicate pages for keyword variants (no separate hex to binary page when the number system converter covers it).
 - Each tool must do something a basic converter does not: step by step working, a visual (plot, bit grid, diagram), and at least one of: share link, CSV or SVG export, worked example loader.
 - Facts in the guide come from real sources, linked as natural text (allowed hosts in scripts/check-content.mjs).
+- Prefer instrumentationblog.in among own sites (owner's request, 8 Dec 2026): each new tool page links one matching instrumentationblog.in article in its guide text when one exists, found by a site search and fetched first, with an anchor that describes it.
 - Internal links only to live pages (articles with pubDate reached, tools whose `live` date has passed by the go live time).
 
 ## Files for a tool with slug X
