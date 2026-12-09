@@ -6,7 +6,7 @@ Built in stages with Santaji (not by the daily task). Not linked anywhere on the
 |---|---|---|
 | 1 | Engine: modified nodal analysis, DC operating point, transient (trapezoidal, backward Euler restart after every discontinuity, adaptive step by step doubling, steps land on waveform corners), AC small signal. Parts: R, V and I sources (DC, sine, pulse), battery with internal resistance, potentiometer, C, L, coupled inductors (transformer), switch, ammeter, lamp, fuse. Plain language errors for floating parts, source loops, shorted sources, DC singular circuits. | Done 9 Dec 2026 |
 | 2 | Nonlinear parts: diode, LED (5 colours), Zener, Schottky, NPN and PNP (Gummel Poon DC), N and P MOSFET (level 1 with body diode), op amp (ideal, or 741, TL081, LM358 macro models with gain bandwidth, slew rate and rails). Equations copied from the ngspice source (dio, bjt, mos1, devsup limiting). Newton Raphson in SPICE order (limit, then accept only if nothing was limited), gmin stepping and source stepping for hard DC points, DC sweeps. | Done 9 Dec 2026 |
-| 3 | Editor: drag and drop, wires, rotate, undo, phone layout. | |
+| 3 | Editor: drag and drop, wires, rotate, undo, phone layout. | Done 9 Dec: 28 parts, 6 examples, T junction netlist, undo, autosave, phone drawer. 47 editor checks. |
 | 4 | Animated current, probes, scope, share and embed links. | |
 | 5 | Guide page, browser tests, launch. | |
 

@@ -5,8 +5,8 @@ import '../styles/guide.css';
 import AuthorBox from '../components/AuthorBox.astro';
 import { SITE, AUTHORS } from '../data/site';
 import { TOOLS, liveTools } from '../data/tools';
-interface Props { slug: string; title: string; description: string; h1: string; lead: string; updated: string; faq: { q: string; a: string }[] }
-const { slug, title, description, h1, lead, updated, faq } = Astro.props;
+interface Props { slug: string; title: string; description: string; h1: string; lead: string; updated: string; faq: { q: string; a: string }[]; wide?: boolean }
+const { slug, title, description, h1, lead, updated, faq, wide = false } = Astro.props;
 const abs = (p: string) => new URL(p, SITE.url).href;
 const url = `/tools/${slug}/`;
 const au = AUTHORS['santaji-gadepatil'];
@@ -27,7 +27,7 @@ const schema = [
 ];
 ---
 <Base title={title} description={description} schema={schema}>
-  <div class="wrap tl">
+  <div class={`wrap tl${wide ? ' wide' : ''}`}>
     <nav aria-label="Breadcrumb" class="crumbs"><a href="/">Home</a><span>›</span><a href="/tools/">Free Tools</a><span>›</span><span>{tool.name}</span></nav>
     <div data-pagefind-body>
       <p class="eyebrow" style="color:var(--red-dark)">Free tool · No signup · Runs in your browser</p>
@@ -72,6 +72,7 @@ const schema = [
 </script>
 <style>
   .tl { max-width: 980px; padding-top: 22px; padding-bottom: 40px; }
+  .tl.wide { max-width: 1280px; }
   .crumbs { font-size: 14px; color: var(--faint); display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
   .crumbs a { color: var(--muted); }
   h1 { font-size: 40px; line-height: 1.15; margin: 0 0 10px; }

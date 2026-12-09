@@ -1,0 +1,16 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import CircuitSim from '../components/tools/CircuitSim.astro';
+const faq = [
+  { q: 'How accurate is the circuit simulator?', a: 'Every part model uses the same equations as ngspice, and 94 reference circuits are compared with ngspice before each release. The largest difference is 0.03 percent.' },
+  { q: 'Do I need to sign up?', a: 'No. It runs in your browser, nothing is uploaded, and your last circuit is kept on your device.' },
+  { q: 'Why does my circuit say a part is not connected to ground?', a: 'Every circuit needs a ground symbol as its 0 V reference, and every part must connect to it through the circuit.' },
+  { q: 'Which parts are included?', a: 'Sources, resistors, potentiometers, capacitors, inductors, transformers, lamps, fuses, diodes, LEDs, Zeners, Schottkys, NPN and PNP transistors, MOSFETs, op amps, switches and meters.' },
+];
+---
+<ToolLayout slug="circuit-simulator" wide title="Circuit Simulator Online: Free, No Signup | ZentaCircuits" description="Free online circuit simulator. Draw a circuit with real parts, press Run and read every voltage and current, checked against ngspice."
+  h1="Circuit Simulator" lead="Draw a circuit, press Run and read every voltage and current. Every part model is checked against ngspice." updated="2026-12-09" faq={faq}>
+  <CircuitSim slot="tool" />
+  <h2>Guide coming with the launch</h2>
+  <p>This page is a preview build.</p>
+</ToolLayout>

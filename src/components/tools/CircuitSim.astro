@@ -1,0 +1,535 @@
+---
+// Circuit simulator editor. Engine: src/sim/circuit (engine.js, models.js, schematic.js).
+import { CATALOGUE, GROUP_ORDER, EXAMPLES, GRID } from '../../sim/circuit/schematic.js';
+const groups = GROUP_ORDER.map((g) => ({ g, items: Object.entries(CATALOGUE).filter(([, d]) => d.group === g) }));
+const icon = (type: string) => {
+  const d = CATALOGUE[type], p = { colour: 'Red', closed: false, up: true };
+  const big = ['XFMR', 'OA', 'NPN', 'PNP', 'NMOS', 'PMOS', 'POT', 'SPDT'].includes(type);
+  const vb = big ? '-64 -44 128 88' : type === 'GND' ? '-30 -6 60 34' : '-44 -22 88 44';
+  return `<svg viewBox="${vb}" class="pic" aria-hidden="true">${d.draw(p)}</svg>`;
+};
+---
+<section class="csim" data-csim data-pagefind-ignore aria-label="Circuit simulator">
+  <div class="cs-bar">
+    <label class="cs-sel"><span class="sr">Example circuits</span>
+      <select data-ex><option value="">Examples</option>{Object.keys(EXAMPLES).map((k) => <option value={k}>{k}</option>)}</select>
+    </label>
+    <span class="sep"></span>
+    <button type="button" class="b run" data-run>▶ Run</button>
+    <span class="sep"></span>
+    <button type="button" class="b" data-undo title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+    <button type="button" class="b" data-redo title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
+    <button type="button" class="b" data-rot title="Rotate (R)">⟳<span class="tl"> Rotate</span></button>
+    <button type="button" class="b" data-flip title="Flip (F)">⇋<span class="tl"> Flip</span></button>
+    <button type="button" class="b" data-del title="Delete (Del)">✕<span class="tl"> Delete</span></button>
+    <span class="sep"></span>
+    <button type="button" class="b" data-zin aria-label="Zoom in">+</button>
+    <button type="button" class="b" data-zout aria-label="Zoom out">−</button>
+    <button type="button" class="b" data-fit>Fit</button>
+    <span class="grow"></span>
+    <button type="button" class="b" data-clear>New</button>
+  </div>
+  <div class="cs-main">
+    <aside class="cs-pal" data-pal>
+      <div class="tabs m-only"><button type="button" class="on" data-tab="parts">Parts</button><button type="button" data-tab="sel">Selected</button></div>
+      <div data-pane="parts">
+        {groups.map(({ g, items }) => (
+          <>
+            <p class="ph">{g}</p>
+            <div class="pg">{items.map(([type, d]) => <button type="button" class="pi" data-add={type} title={`${d.name}: drag onto the board, or tap then tap the board`}><Fragment set:html={icon(type)} /><span>{d.name.replace(' transistor', '').replace(' MOSFET', '').replace(' source', '')}</span></button>)}</div>
+          </>
+        ))}
+      </div>
+    </aside>
+    <div class="cs-cv" data-cv>
+      <svg data-svg class="board" role="application" aria-label="Circuit board. Drag parts here, drag from a pin to draw a wire.">
+        <defs><pattern id="cs-grid" width={GRID} height={GRID} patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r="1.1" fill="#26324a" /></pattern></defs>
+        <g data-view><rect data-gridbg x="-100000" y="-100000" width="200000" height="200000" fill="url(#cs-grid)" /><g data-wires></g><g data-parts></g><g data-over></g></g>
+      </svg>
+      <div class="tip" data-tip hidden></div>
+      <div class="hint" data-hint>Drag a part onto the board. Drag from a pin (dot) to draw a wire. Every circuit needs a ground.</div>
+    </div>
+    <aside class="cs-insp" data-insp>
+      <div class="tabs m-only"><button type="button" data-tab="parts">Parts</button><button type="button" class="on" data-tab="sel">Selected</button><button type="button" data-tab="none">Close</button></div>
+      <div data-pane="sel" data-insp-body></div>
+    </aside>
+  </div>
+  <div class="cs-status" data-status role="status">Ready. Load an example or build your own circuit.</div>
+</section>
+
+<script>
+  import { CATALOGUE, EXAMPLES, GRID, newPart, pinPoints, netlist, key } from '../../sim/circuit/schematic.js';
+  import { Circuit, CircuitError } from '../../sim/circuit/engine.js';
+  import { fmtSI } from '../../sim/format.js';
+
+  const PRE = [['G', 1e9], ['M', 1e6], ['k', 1e3], ['', 1], ['m', 1e-3], ['µ', 1e-6], ['n', 1e-9], ['p', 1e-12]] as const;
+  /** "4k7", "10k", "2.2u", "100n", "0.5" to a number. */
+  function parseSI(s: string): number {
+    const t = String(s).trim().replace(/\s+/g, '').replace('u', 'µ').replace(/^(\d+)([kKmMµnpG])(\d+)$/, '$1.$3$2');
+    const m = t.match(/^([-+]?\d*\.?\d+(?:e[-+]?\d+)?)([GMkKmµnp]?)/);
+    if (!m) return NaN;
+    const mult: Record<string, number> = { G: 1e9, M: 1e6, k: 1e3, K: 1e3, '': 1, m: 1e-3, µ: 1e-6, n: 1e-9, p: 1e-12 };
+    return parseFloat(m[1]) * mult[m[2]];
+  }
+  const short = (v: number, unit: string) => fmtSI(v, unit).replace(/(\.\d*?)0+ /, '$1 ').replace(/\. /, ' ');
+  /** Compact value for an input box: 330, 4.7k, 250m, 1µ. */
+  const compact = (v: number) => { const m = fmtSI(v, '').match(/^(-?[\d.]+)\s*(\S*)$/); return m ? `${parseFloat(m[1])}${m[2]}` : String(v); };
+
+  document.querySelectorAll<HTMLElement>('[data-csim]').forEach((root) => {
+    const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector(s) as unknown as T;
+    const svg = $<SVGSVGElement>('[data-svg]'), view = $<SVGGElement>('[data-view]');
+    const gW = $<SVGGElement>('[data-wires]'), gP = $<SVGGElement>('[data-parts]'), gO = $<SVGGElement>('[data-over]');
+    const status = $('[data-status]'), tip = $('[data-tip]'), hint = $('[data-hint]'), insp = $('[data-insp-body]');
+
+    type Part = any;
+    let doc: { parts: Part[]; wires: number[][] } = { parts: [], wires: [] };
+    let sel: { kind: 'part' | 'wire'; id: string | number } | null = null;
+    let undo: string[] = [], redo: string[] = [];
+    let cam = { x: -120, y: -80, s: 1 };
+    let sol: any = null, nl: any = null, errParts = new Set<string>(), running = false;
+    let armed: string | null = null;
+
+    // ---------- persistence ----------
+    const save = () => { try { localStorage.setItem('zc-circuit', JSON.stringify(doc)); } catch { /* private mode */ } };
+    const load = () => { try { const s = localStorage.getItem('zc-circuit'); if (s) return JSON.parse(s); } catch { /* ignore */ } return null; };
+    const snap = () => { undo.push(JSON.stringify(doc)); if (undo.length > 200) undo.shift(); redo = []; };
+    const changed = () => { save(); if (running) solve(); else { sol = null; } render(); };
+
+    // ---------- camera ----------
+    const applyCam = () => view.setAttribute('transform', `scale(${cam.s}) translate(${-cam.x} ${-cam.y})`);
+    const toWorld = (e: { clientX: number; clientY: number }) => { const r = svg.getBoundingClientRect(); return [(e.clientX - r.left) / cam.s + cam.x, (e.clientY - r.top) / cam.s + cam.y]; };
+    const snapG = ([x, y]: number[]) => [Math.round(x / GRID), Math.round(y / GRID)];
+    function fit() {
+      const pts = doc.parts.flatMap((p) => pinPoints(p)).concat(doc.wires.flatMap((w) => [[w[0], w[1]], [w[2], w[3]]]));
+      const r = svg.getBoundingClientRect();
+      if (!pts.length) { cam = { x: -r.width / 2, y: -r.height / 2, s: 1 }; applyCam(); return; }
+      const xs = pts.map((p) => p[0] * GRID), ys = pts.map((p) => p[1] * GRID);
+      const x0 = Math.min(...xs) - 80, x1 = Math.max(...xs) + 80, y0 = Math.min(...ys) - 80, y1 = Math.max(...ys) + 80;
+      const s = Math.min(1.6, Math.max(0.3, Math.min(r.width / (x1 - x0), r.height / (y1 - y0))));
+      cam = { s, x: (x0 + x1) / 2 - r.width / 2 / s, y: (y0 + y1) / 2 - r.height / 2 / s };
+      applyCam();
+    }
+    const zoomAt = (f: number, cx: number, cy: number) => {
+      const r = svg.getBoundingClientRect(), s2 = Math.min(3, Math.max(0.25, cam.s * f));
+      const wx = (cx - r.left) / cam.s + cam.x, wy = (cy - r.top) / cam.s + cam.y;
+      cam = { s: s2, x: wx - (cx - r.left) / s2, y: wy - (cy - r.top) / s2 };
+      applyCam();
+    };
+
+    // ---------- solving ----------
+    function solve() {
+      errParts = new Set(); sol = null;
+      nl = netlist(doc);
+      if (!doc.parts.length) { status.textContent = 'The board is empty. Load an example or add parts.'; return; }
+      if (!doc.parts.some((p) => p.type === 'GND')) { status.innerHTML = '<b class="bad">Add a ground symbol.</b> Every circuit needs one reference point at 0 V.'; return; }
+      try {
+        const c = new Circuit(nl.parts);
+        c.op();
+        sol = c;
+        const loose = nl.dangling.filter((d: any) => !['VM'].includes(doc.parts.find((p) => p.id === d.id)?.type));
+        status.innerHTML = loose.length
+          ? `<b class="warn">Solved, but ${[...new Set(loose.map((d: any) => d.id))].join(', ')} ${loose.length > 1 ? 'have' : 'has'} a pin with nothing connected.</b>`
+          : `<b class="ok">Solved.</b> DC operating point · Kirchhoff check ${c.kclError() < 1e-6 ? 'passed' : 'off'} · hover a wire to read its voltage.`;
+      } catch (e: any) {
+        if (e instanceof CircuitError) { (e.parts || []).forEach((p: string) => errParts.add(p.split('#')[0])); status.innerHTML = `<b class="bad">${e.message}</b>`; }
+        else { status.innerHTML = '<b class="bad">Something went wrong solving this circuit.</b>'; console.error(e); }
+      }
+    }
+
+    // ---------- rendering ----------
+    const esc = (s: string) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+    function partXform(p: Part) { return `translate(${p.x * GRID} ${p.y * GRID}) rotate(${(p.rot || 0) * 90}) scale(${p.flip ? -1 : 1} 1)`; }
+    function labelPos(p: Part) {
+      const pts = pinPoints(p), xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+      const vertical = Math.max(...ys) - Math.min(...ys) > Math.max(...xs) - Math.min(...xs);
+      return vertical ? [p.x * GRID + 28, p.y * GRID + 5, 'start'] : [p.x * GRID, p.y * GRID - 24, 'middle'];
+    }
+    function render() {
+      applyCam();
+      hint.hidden = doc.parts.length > 0;
+      gW.innerHTML = doc.wires.map((w, i) => `<line x1="${w[0] * GRID}" y1="${w[1] * GRID}" x2="${w[2] * GRID}" y2="${w[3] * GRID}" class="w${sel?.kind === 'wire' && sel.id === i ? ' sel' : ''}" data-wire="${i}"/>`).join('');
+      gP.innerHTML = doc.parts.map((p) => {
+        const d = CATALOGUE[p.type], [lx, ly, anchor] = labelPos(p);
+        const cls = `p${sel?.kind === 'part' && sel.id === p.id ? ' sel' : ''}${errParts.has(p.id) ? ' err' : ''}`;
+        const meter = d.meter && sol ? meterText(p) : '';
+        const lbl = d.noLabel ? '' : `<text x="${lx}" y="${ly}" text-anchor="${anchor}" class="lbl"><tspan class="id">${p.id}</tspan> ${esc(d.label(p, short))}</text>`;
+        return `<g class="${cls}" data-part="${p.id}"><g transform="${partXform(p)}"><rect x="-44" y="-26" width="88" height="52" class="hit"/>${d.draw(p)}</g>${lbl}${meter}</g>`;
+      }).join('');
+      // pins, junction dots, voltages
+      nl = netlist(doc);
+      let over = nl.junctions.map(([x, y]: number[]) => `<circle cx="${x * GRID}" cy="${y * GRID}" r="4" class="jn"/>`).join('');
+      const loose = new Set(nl.dangling.map((d: any) => key(...d.at)));
+      for (const p of doc.parts) pinPoints(p).forEach(([x, y]) => { over += `<circle cx="${x * GRID}" cy="${y * GRID}" r="${loose.has(key(x, y)) ? 4 : 3}" class="pin${loose.has(key(x, y)) ? ' loose' : ''}" data-pin="${x},${y}"/>`; });
+      gO.innerHTML = over;
+      renderInspector();
+    }
+    function meterText(p: Part) {
+      try {
+        const v = p.type === 'VM' ? sol.voltage(p.id) : sol.current(p.id), txt = p.type === 'VM' ? fmtSI(v, 'V', 1e-12) : fmtSI(v, 'A', 1e-15);
+        const [x, y] = [p.x * GRID, p.y * GRID];
+        return `<g class="mt"><rect x="${x - 46}" y="${y + 22}" width="92" height="22" rx="6"/><text x="${x}" y="${y + 37}" text-anchor="middle">${txt}</text></g>`;
+      } catch { return ''; }
+    }
+
+    // ---------- inspector ----------
+    function renderInspector() {
+      if (!sel || sel.kind !== 'part') {
+        insp.innerHTML = sel?.kind === 'wire'
+          ? `<p class="ih">Selected</p><p class="it">Wire</p>${sol ? `<div class="rd"><span>Voltage</span><b>${wireV(sel.id as number)}</b></div>` : ''}<button type="button" class="b wide" data-act="del">Delete wire</button>`
+          : `<p class="ih">How to</p><ul class="howto"><li>Drag a part onto the board, or tap it and then tap the board.</li><li>Drag from a pin to draw a wire. Release on another pin or on a wire.</li><li>Click a part to change its value. R rotates, F flips, Delete removes.</li><li>Press <b>Run</b> to solve. Hover any wire to read its voltage.</li></ul>`;
+        return;
+      }
+      const p = doc.parts.find((q) => q.id === sel!.id);
+      if (!p) { insp.innerHTML = ''; return; }
+      const d = CATALOGUE[p.type];
+      let h = `<p class="ih">Selected part</p><p class="it">${p.id} · ${d.name}</p>`;
+      for (const [k, pr] of Object.entries<any>(d.props)) {
+        if (pr.kind === 'select') h += `<label class="f"><span>${pr.label}</span><select data-prop="${k}">${pr.options.map((o: string) => `<option${o === p[k] ? ' selected' : ''}>${o}</option>`).join('')}</select></label>`;
+        else if (pr.kind === 'bool') h += `<label class="f chk"><input type="checkbox" data-prop="${k}"${p[k] ? ' checked' : ''}/> <span>${pr.label}</span></label>`;
+        else if (pr.slider) h += `<label class="f"><span>${pr.label}: <b data-sv="${k}">${Math.round(p[k])}${pr.unit}</b></span><input type="range" min="${pr.slider[0]}" max="${pr.slider[1]}" value="${p[k]}" data-prop="${k}" data-num/></label>`;
+        else h += `<label class="f"><span>${pr.label}</span><span class="in"><input type="text" inputmode="decimal" value="${pr.plain ? p[k] : compact(p[k])}" data-prop="${k}" data-num${pr.plain ? ' data-plain' : ''}/><em>${pr.unit}</em></span></label>`;
+      }
+      if (sol && !['GND'].includes(p.type)) h += readings(p);
+      if (d.clickable) h += `<p class="note">Tip: while running, click the ${d.momentary ? 'button and hold it' : 'switch'} on the board to operate it.</p>`;
+      h += `<button type="button" class="b wide" data-act="del">Delete part</button>`;
+      insp.innerHTML = h;
+    }
+    function readings(p: Part) {
+      const rows: string[][] = [];
+      try {
+        const two = CATALOGUE[p.type].pins.length === 2 && p.type !== 'GND';
+        if (two) {
+          const v = sol.voltage(p.id), i = ['VM'].includes(p.type) ? v / 10e6 : sol.current(p.id);
+          rows.push(['Voltage across', fmtSI(v, 'V', 1e-9)], ['Current', fmtSI(i, 'A', 1e-12)], ['Power', fmtSI(Math.abs(v * i), 'W', 1e-12)]);
+          if (p.type === 'R' && p.rating) { const pct = (100 * Math.abs(v * i)) / p.rating; rows.push(['Rating used', `<span class="${pct > 100 ? 'bad' : 'ok'}">${pct.toFixed(1)}%</span>`]); }
+          if (p.type === 'LED') rows.push(['LED is', Math.abs(i) > 1e-4 ? (Math.abs(i) > 0.03 ? '<span class="bad">overloaded</span>' : '<span class="ok">on</span>') : 'off']);
+        } else if (['NPN', 'PNP'].includes(p.type)) {
+          const [c, b, e] = nl.pinNodes[p.id].map((n: string) => sol.nodeV(n));
+          const ic = sol.probe(`ic(${p.id})`), ib = sol.probe(`ib(${p.id})`);
+          rows.push(['V base to emitter', fmtSI(b - e, 'V')], ['V collector to emitter', fmtSI(c - e, 'V')], ['Collector current', fmtSI(ic, 'A', 1e-12)], ['Base current', fmtSI(ib, 'A', 1e-12)], ['Current gain', Math.abs(ib) > 1e-12 ? (ic / ib).toFixed(1) : 'n/a']);
+        } else if (['NMOS', 'PMOS'].includes(p.type)) {
+          const [d, g, s] = nl.pinNodes[p.id].map((n: string) => sol.nodeV(n));
+          rows.push(['V gate to source', fmtSI(g - s, 'V')], ['V drain to source', fmtSI(d - s, 'V')], ['Drain current', fmtSI(sol.current(p.id), 'A', 1e-12)]);
+        } else if (p.type === 'OA') {
+          const [ip, im, o] = nl.pinNodes[p.id].map((n: string) => sol.nodeV(n));
+          rows.push(['V+ minus V−', fmtSI(ip - im, 'V', 1e-12)], ['Output', fmtSI(o, 'V')], ['Output current', fmtSI(sol.current(p.id), 'A', 1e-12)]);
+        } else {
+          (nl.pinNodes[p.id] || []).forEach((n: string, j: number) => rows.push([`Pin ${CATALOGUE[p.type].pinNames?.[j] ?? j + 1}`, fmtSI(sol.nodeV(n), 'V')]));
+        }
+      } catch { /* part not in the solved circuit */ }
+      return rows.length ? `<p class="ih">Live readings</p><div class="rd">${rows.map(([a, b]) => `<span>${a}</span><b>${b}</b>`).join('')}</div>` : '';
+    }
+    const wireV = (i: number) => { try { const w = doc.wires[i]; const n = nodeAt(w[0], w[1]); return n ? fmtSI(sol.nodeV(n), 'V') : 'n/a'; } catch { return 'n/a'; } };
+    function nodeAt(x: number, y: number) { for (const [n, pts] of Object.entries<any>(nl.nodePoints)) if (pts.some((q: number[]) => q[0] === x && q[1] === y)) return n; return null; }
+
+    insp.addEventListener('input', (e) => {
+      const t = e.target as HTMLInputElement, k = t.dataset.prop;
+      if (!k || !sel || sel.kind !== 'part') return;
+      const p = doc.parts.find((q) => q.id === sel!.id), pr = CATALOGUE[p.type].props[k];
+      if (t.type === 'range') { const sv = insp.querySelector(`[data-sv="${k}"]`); if (sv) sv.textContent = `${t.value}${pr.unit}`; }
+    });
+    insp.addEventListener('change', (e) => {
+      const t = e.target as HTMLInputElement, k = t.dataset.prop;
+      if (!k || !sel || sel.kind !== 'part') return;
+      const p = doc.parts.find((q) => q.id === sel!.id), pr = CATALOGUE[p.type].props[k];
+      let v: any;
+      if (t.type === 'checkbox') v = t.checked;
+      else if (t.tagName === 'SELECT') v = t.value;
+      else { v = t.dataset.plain || t.type === 'range' ? parseFloat(t.value) : parseSI(t.value); if (!Number.isFinite(v)) { status.innerHTML = `<b class="bad">"${esc(t.value)}" is not a number. Try 4.7k, 100n or 2.2u.</b>`; renderInspector(); return; } }
+      if (typeof v === 'number' && !pr.plain && !['offset', 'v', 'ic', 'lo', 'hi', 'amp', 'i'].includes(k) && v <= 0) { status.innerHTML = '<b class="bad">This value must be above zero.</b>'; renderInspector(); return; }
+      snap(); p[k] = v; changed();
+    });
+    insp.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-act="del"]')) del(); });
+
+    // ---------- editing actions ----------
+    function del() {
+      if (!sel) return;
+      snap();
+      if (sel.kind === 'part') doc.parts = doc.parts.filter((p) => p.id !== sel!.id);
+      else doc.wires.splice(sel.id as number, 1);
+      sel = null; changed();
+    }
+    function rot(flip = false) {
+      if (sel?.kind !== 'part') return;
+      const p = doc.parts.find((q) => q.id === sel!.id);
+      snap(); if (flip) p.flip = !p.flip; else p.rot = ((p.rot || 0) + 1) & 3; changed();
+    }
+    function addWire(a: number[], b: number[]) {
+      // L shaped route: along the longer direction first
+      if (a[0] === b[0] && a[1] === b[1]) return;
+      const segs: number[][] = [];
+      if (a[0] === b[0] || a[1] === b[1]) segs.push([a[0], a[1], b[0], b[1]]);
+      else if (Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1])) segs.push([a[0], a[1], b[0], a[1]], [b[0], a[1], b[0], b[1]]);
+      else segs.push([a[0], a[1], a[0], b[1]], [a[0], b[1], b[0], b[1]]);
+      doc.wires.push(...segs);
+    }
+    function place(type: string, x: number, y: number) {
+      snap();
+      const p = newPart(type, x, y, doc.parts);
+      doc.parts.push(p); sel = { kind: 'part', id: p.id }; changed();
+    }
+    function loadDoc(d: any) { doc = JSON.parse(JSON.stringify(d)); sel = null; sol = null; errParts = new Set(); render(); fit(); if (running) { solve(); render(); } }
+
+    // ---------- pointer handling ----------
+    type Drag = { mode: 'pan' | 'move' | 'wire' | 'ghost'; sx: number; sy: number; cam?: any; id?: string; orig?: number[]; start?: number[]; cur?: number[]; type?: string; moved?: boolean };
+    let drag: Drag | null = null;
+    const pointers = new Map<number, PointerEvent>();
+    let pinch: { d: number; s: number; cx: number; cy: number } | null = null;
+
+    function hitPin(w: number[]) {
+      const g = snapG(w), d = Math.hypot(w[0] - g[0] * GRID, w[1] - g[1] * GRID);
+      if (d > 9 / Math.min(cam.s, 1)) return null;
+      const k = key(g[0], g[1]);
+      for (const p of doc.parts) if (pinPoints(p).some((q) => key(q[0], q[1]) === k)) return g;
+      for (const w2 of doc.wires) if (key(w2[0], w2[1]) === k || key(w2[2], w2[3]) === k) return g;
+      return null;
+    }
+    svg.addEventListener('pointerdown', (e) => {
+      pointers.set(e.pointerId, e);
+      svg.setPointerCapture(e.pointerId);
+      if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s: cam.s, cx: (a.clientX + b.clientX) / 2, cy: (a.clientY + b.clientY) / 2 }; drag = null; return; }
+      const w = toWorld(e), t = e.target as Element;
+      if (armed) { const [gx, gy] = snapG(w); place(armed, gx, gy); armed = null; root.querySelectorAll('.pi.arm').forEach((b) => b.classList.remove('arm')); return; }
+      const pin = hitPin(w);
+      const partEl = t.closest('[data-part]'), wireEl = t.closest('[data-wire]');
+      if (pin) { drag = { mode: 'wire', sx: e.clientX, sy: e.clientY, start: pin, cur: pin }; return; }
+      if (partEl) {
+        const id = partEl.getAttribute('data-part')!, p = doc.parts.find((q) => q.id === id);
+        if (running && CATALOGUE[p.type].clickable) {
+          snap();
+          if (p.type === 'SW') p.closed = !p.closed; else if (p.type === 'SPDT') p.up = !p.up; else if (p.type === 'PB') p.pressed = true;
+          sel = { kind: 'part', id }; changed(); drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, cam: { ...cam }, id: p.type === 'PB' ? id : undefined, moved: true }; return;
+        }
+        sel = { kind: 'part', id }; drag = { mode: 'move', sx: e.clientX, sy: e.clientY, id, orig: [p.x, p.y] }; render(); return;
+      }
+      if (wireEl) { sel = { kind: 'wire', id: +wireEl.getAttribute('data-wire')! }; const g = snapG(w); drag = { mode: 'wire', sx: e.clientX, sy: e.clientY, start: g, cur: g }; render(); return; }
+      sel = null; drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, cam: { ...cam } }; render();
+    });
+    svg.addEventListener('pointermove', (e) => {
+      if (pointers.has(e.pointerId)) pointers.set(e.pointerId, e);
+      if (pinch && pointers.size === 2) {
+        const [a, b] = [...pointers.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+        zoomAt((pinch.s * d) / pinch.d / cam.s, pinch.cx, pinch.cy); return;
+      }
+      const w = toWorld(e);
+      if (!drag) { hover(e, w); return; }
+      const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+      if (Math.hypot(dx, dy) > 3) drag.moved = true;
+      if (drag.mode === 'pan') { cam = { ...drag.cam, x: drag.cam.x - dx / cam.s, y: drag.cam.y - dy / cam.s }; applyCam(); }
+      else if (drag.mode === 'move' && drag.moved) {
+        const p = doc.parts.find((q) => q.id === drag!.id);
+        const nx = drag.orig![0] + Math.round(dx / cam.s / GRID), ny = drag.orig![1] + Math.round(dy / cam.s / GRID);
+        if (nx !== p.x || ny !== p.y) { if (!drag.cur) { snap(); drag.cur = [1]; } p.x = nx; p.y = ny; render(); }
+      } else if (drag.mode === 'wire') {
+        drag.cur = snapG(w);
+        const a = drag.start!, b = drag.cur;
+        const pts = a[0] === b[0] || a[1] === b[1] ? [a, b] : Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]) ? [a, [b[0], a[1]], b] : [a, [a[0], b[1]], b];
+        const ghost = `<polyline points="${pts.map((q) => `${q[0] * GRID},${q[1] * GRID}`).join(' ')}" class="ghostw"/>`;
+        gO.querySelector('.ghostw')?.remove();
+        gO.insertAdjacentHTML('beforeend', ghost);
+      }
+    });
+    const end = (e: PointerEvent) => {
+      pointers.delete(e.pointerId);
+      if (pointers.size < 2) pinch = null;
+      if (!drag) return;
+      const d = drag; drag = null;
+      if (d.mode === 'wire' && d.cur && (d.cur[0] !== d.start![0] || d.cur[1] !== d.start![1])) { snap(); addWire(d.start!, d.cur); sel = null; changed(); }
+      else if (d.mode === 'wire') render();
+      else if (d.mode === 'move' && d.moved) changed();
+      else if (d.mode === 'move' && matchMedia('(max-width: 760px)').matches) showTab('sel');
+      if (d.id && d.mode === 'pan') { const p = doc.parts.find((q) => q.id === d.id); if (p?.type === 'PB') { p.pressed = false; changed(); } }
+    };
+    svg.addEventListener('pointerup', end);
+    svg.addEventListener('pointercancel', end);
+    svg.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+
+    function hover(e: PointerEvent, w: number[]) {
+      if (!sol) { tip.hidden = true; return; }
+      const t = e.target as Element, wireEl = t.closest('[data-wire]');
+      const g = snapG(w);
+      let n: string | null = null;
+      if (wireEl) { const ww = doc.wires[+wireEl.getAttribute('data-wire')!]; n = nodeAt(ww[0], ww[1]); }
+      else { const pin = hitPin(w); if (pin) n = nodeAt(g[0], g[1]); }
+      if (!n) { tip.hidden = true; return; }
+      const r = svg.getBoundingClientRect();
+      tip.hidden = false;
+      tip.innerHTML = `<span>Node voltage</span><b>${fmtSI(sol.nodeV(n), 'V')}</b>`;
+      tip.style.left = `${e.clientX - r.left + 14}px`; tip.style.top = `${e.clientY - r.top - 44}px`;
+    }
+
+    // palette: drag from a part button onto the board, or tap to arm then tap the board
+    root.querySelectorAll<HTMLButtonElement>('[data-add]').forEach((b) => {
+      b.addEventListener('pointerdown', (e) => {
+        const type = b.dataset.add!;
+        const ghost = document.createElement('div');
+        ghost.className = 'cs-ghost'; ghost.innerHTML = b.querySelector('svg')!.outerHTML;
+        let movedOut = false;
+        const mv = (ev: PointerEvent) => {
+          if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > 8 && !movedOut) { movedOut = true; document.body.appendChild(ghost); }
+          ghost.style.left = `${ev.clientX - 30}px`; ghost.style.top = `${ev.clientY - 20}px`;
+        };
+        const up = (ev: PointerEvent) => {
+          window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up);
+          ghost.remove();
+          const r = svg.getBoundingClientRect();
+          if (movedOut && ev.clientX > r.left && ev.clientX < r.right && ev.clientY > r.top && ev.clientY < r.bottom) {
+            const [gx, gy] = snapG(toWorld(ev)); place(type, gx, gy); showTab('sel');
+          } else if (!movedOut) {
+            armed = armed === type ? null : type;
+            root.querySelectorAll('.pi').forEach((x) => x.classList.toggle('arm', (x as HTMLElement).dataset.add === armed));
+            status.textContent = armed ? `Tap the board to place a ${CATALOGUE[type].name.toLowerCase()}.` : 'Ready.';
+            if (armed && matchMedia('(max-width: 760px)').matches) showTab('none');
+          }
+        };
+        window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+      });
+    });
+
+    // toolbar and keys
+    const btn = (s: string, f: () => void) => $(s).addEventListener('click', f);
+    btn('[data-undo]', () => { if (!undo.length) return; redo.push(JSON.stringify(doc)); doc = JSON.parse(undo.pop()!); sel = null; changed(); });
+    btn('[data-redo]', () => { if (!redo.length) return; undo.push(JSON.stringify(doc)); doc = JSON.parse(redo.pop()!); sel = null; changed(); });
+    btn('[data-rot]', () => rot()); btn('[data-flip]', () => rot(true)); btn('[data-del]', del);
+    btn('[data-zin]', () => { const r = svg.getBoundingClientRect(); zoomAt(1.25, r.left + r.width / 2, r.top + r.height / 2); });
+    btn('[data-zout]', () => { const r = svg.getBoundingClientRect(); zoomAt(0.8, r.left + r.width / 2, r.top + r.height / 2); });
+    btn('[data-fit]', fit);
+    btn('[data-clear]', () => { if (doc.parts.length && !confirmClear()) return; snap(); doc = { parts: [], wires: [] }; sel = null; changed(); });
+    function confirmClear() { status.innerHTML = 'Board cleared. Press <b>↶</b> to undo.'; return true; }
+    btn('[data-run]', () => {
+      running = !running;
+      const b = $('[data-run]');
+      b.textContent = running ? '■ Stop' : '▶ Run'; b.classList.toggle('on', running);
+      if (running) solve(); else { sol = null; status.textContent = 'Stopped. Edit freely, then press Run.'; }
+      render();
+    });
+    $<HTMLSelectElement>('[data-ex]').addEventListener('change', (e) => {
+      const k = (e.target as HTMLSelectElement).value; if (!k) return;
+      snap(); loadDoc(EXAMPLES[k]); (e.target as HTMLSelectElement).value = '';
+      if (!running) status.innerHTML = `Loaded <b>${k}</b>. Press Run to solve it.`;
+    });
+    root.addEventListener('keydown', (e) => {
+      const tag = (e.target as HTMLElement).tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); $('[data-undo]').click(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); $('[data-redo]').click(); }
+      else if (e.key === 'r' || e.key === 'R') rot();
+      else if (e.key === 'f' || e.key === 'F') rot(true);
+      else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); del(); }
+      else if (e.key === 'Escape') { sel = null; armed = null; render(); }
+    });
+    svg.setAttribute('tabindex', '0');
+
+    // phone drawer tabs
+    function showTab(t: string) {
+      root.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+      root.classList.toggle('show-parts', t === 'parts'); root.classList.toggle('show-sel', t === 'sel');
+    }
+    root.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab!)));
+
+    // start: saved board, else the first example
+    const saved = load();
+    doc = saved && saved.parts ? saved : JSON.parse(JSON.stringify(EXAMPLES['LED with a resistor']));
+    render();
+    requestAnimationFrame(fit);
+    addEventListener('resize', () => applyCam());
+  });
+</script>
+
+<style>
+  .csim { background: #0b1220; color: #cbd5e1; border-radius: 18px; overflow: hidden; margin: 12px 0 28px; font-size: 13px; box-shadow: 0 20px 50px rgba(15, 23, 42, .18); }
+  .cs-bar { display: flex; align-items: center; gap: 6px; padding: 9px 12px; background: #111a2c; border-bottom: 1px solid #1e293b; overflow-x: auto; }
+  .csim :global(.b), .cs-sel select { height: 34px; padding: 0 11px; border-radius: 8px; border: 1px solid #2b3a52; background: #16213a; color: #e2e8f0; font: 500 13px var(--sans); cursor: pointer; white-space: nowrap; }
+  .csim :global(.b:hover) { border-color: #475569; }
+  .csim :global(.b.wide) { width: 100%; margin-top: 12px; }
+  .b.run { background: #0f2a1f; border-color: #14532d; color: #34d399; font-weight: 600; }
+  .b.run.on { background: #e11d48; border-color: #e11d48; color: #fff; }
+  .sep { width: 1px; height: 24px; background: #2b3a52; margin: 0 2px; flex: 0 0 1px; }
+  .grow { flex: 1; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .cs-main { display: grid; grid-template-columns: 196px 1fr 250px; height: min(72vh, 620px); }
+  .cs-pal { background: #0e1626; border-right: 1px solid #1e293b; padding: 8px 10px 14px; overflow-y: auto; }
+  .ph { font: 700 10px var(--sans); letter-spacing: .08em; color: #64748b; text-transform: uppercase; margin: 10px 2px 6px; }
+  .pg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .pi { background: #16213a; border: 1px solid #22314b; border-radius: 8px; padding: 5px 3px 4px; text-align: center; font: 500 10.5px var(--sans); color: #cbd5e1; cursor: grab; touch-action: none; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+  .pi:hover { border-color: #475569; }
+  .pi.arm { border-color: #e11d48; background: #2a1222; }
+  .pi :global(.pic) { width: 52px; height: 26px; }
+  .csim :global(.pic path), .csim :global(.pic circle), .csim :global(.pic rect) { fill: none; stroke: #cbd5e1; stroke-width: 3; }
+  .csim :global(.pic .fill) { fill: #cbd5e1; }
+  .csim :global(.pic text) { display: none; }
+  .cs-cv { position: relative; overflow: hidden; }
+  .board { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; outline: none; background: #0b1220; }
+  .csim :global(.w) { stroke: #64748b; stroke-width: 2.5; stroke-linecap: round; cursor: pointer; }
+  .csim :global(.w:hover) { stroke: #94a3b8; }
+  .csim :global(.w.sel) { stroke: #fb7185; }
+  .csim :global(.ghostw) { fill: none; stroke: #fbbf24; stroke-width: 2.5; stroke-dasharray: 5 4; }
+  .csim :global(.p path), .csim :global(.p circle), .csim :global(.p rect:not(.hit)) { fill: none; stroke: #e2e8f0; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+  .csim :global(.p .fill) { fill: #e2e8f0; }
+  .csim :global(.p .thin) { stroke-width: 1.6; }
+  .csim :global(.p .meter) { stroke: #34d399; }
+  .csim :global(.p .hot) { stroke: #f87171; }
+  .csim :global(.p .hit) { fill: transparent; stroke: none; cursor: move; }
+  .csim :global(.p .pl) { fill: #e2e8f0; font: 600 13px var(--mono); }
+  .csim :global(.p.sel path), .csim :global(.p.sel circle:not(.pin)), .csim :global(.p.sel rect:not(.hit)) { stroke: #fb7185; }
+  .csim :global(.p.sel .fill) { fill: #fb7185; }
+  .csim :global(.p.err path), .csim :global(.p.err circle) { stroke: #f87171; }
+  .csim :global(.lbl) { fill: #94a3b8; font: 500 12px var(--sans); pointer-events: none; }
+  .csim :global(.lbl .id) { fill: #e2e8f0; font-weight: 600; }
+  .csim :global(.pin) { fill: #0b1220; stroke: #64748b; stroke-width: 1.5; cursor: crosshair; }
+  .csim :global(.pin:hover) { fill: #fbbf24; stroke: #fbbf24; }
+  .csim :global(.pin.loose) { stroke: #f87171; }
+  .csim :global(.jn) { fill: #94a3b8; }
+  .csim :global(.mt rect) { fill: #0f2a1f; stroke: #34d399; }
+  .csim :global(.mt text) { fill: #34d399; font: 700 12.5px var(--mono); }
+  .tip { position: absolute; background: #111c2e; border: 1px solid #22d3ee; border-radius: 9px; padding: 6px 10px; pointer-events: none; display: flex; flex-direction: column; }
+  .tip :global(span) { font-size: 11px; color: #94a3b8; }
+  .tip :global(b) { color: #22d3ee; font: 700 15px var(--mono); }
+  .hint { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); color: #64748b; text-align: center; max-width: 320px; pointer-events: none; font-size: 14px; }
+  .cs-insp { background: #0e1626; border-left: 1px solid #1e293b; padding: 14px; overflow-y: auto; }
+  .csim :global(.ih) { font: 700 10px var(--sans); letter-spacing: .08em; color: #64748b; text-transform: uppercase; margin: 14px 0 6px; }
+  .csim :global(.ih:first-child) { margin-top: 0; }
+  .csim :global(.it) { font-size: 16px; font-weight: 600; color: #fff; margin: 0 0 10px; }
+  .csim :global(.f) { display: block; margin-bottom: 10px; }
+  .csim :global(.f > span:first-child) { display: block; font-size: 11.5px; color: #94a3b8; margin-bottom: 4px; }
+  .csim :global(.f.chk) { display: flex; gap: 8px; align-items: center; }
+  .csim :global(.f.chk span) { margin: 0; font-size: 13px; color: #e2e8f0; }
+  .csim :global(.in) { display: flex; gap: 6px; }
+  .csim :global(.in input), .csim :global(.f select) { flex: 1; width: 100%; min-width: 0; height: 34px; background: #16213a; border: 1px solid #2b3a52; border-radius: 7px; color: #fff; padding: 0 9px; font: 500 14px var(--mono); }
+  .csim :global(.in em) { font-style: normal; display: flex; align-items: center; padding: 0 8px; background: #16213a; border: 1px solid #2b3a52; border-radius: 7px; min-width: 30px; justify-content: center; }
+  .csim :global(.f input[type=range]) { width: 100%; accent-color: #e11d48; }
+  .csim :global(.rd) { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; background: #111c2e; border-radius: 10px; padding: 10px 12px; font-size: 12.5px; }
+  .csim :global(.rd span) { color: #94a3b8; }
+  .csim :global(.rd b) { color: #fff; font: 600 12.5px var(--mono); text-align: right; }
+  .csim :global(.ok) { color: #34d399; }
+  .csim :global(.bad) { color: #f87171; }
+  .csim :global(.warn) { color: #fbbf24; }
+  .csim :global(.note) { font-size: 12px; color: #64748b; margin: 10px 0 0; }
+  .csim :global(.howto) { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.55; color: #94a3b8; }
+  .csim :global(.howto li) { margin-bottom: 6px; }
+  .cs-status { padding: 9px 14px; background: #0c1424; border-top: 1px solid #1e293b; font-size: 12.5px; color: #94a3b8; min-height: 36px; }
+  :global(.cs-ghost) { position: fixed; z-index: 1000; width: 60px; height: 40px; pointer-events: none; opacity: .9; }
+  :global(.cs-ghost svg) { width: 60px; height: 40px; }
+  :global(.cs-ghost svg path), :global(.cs-ghost svg circle), :global(.cs-ghost svg rect) { fill: none; stroke: #fb7185; stroke-width: 3; }
+  .tabs { display: none; }
+  @media (max-width: 760px) {
+    .csim { margin-left: -8px; margin-right: -8px; border-radius: 14px; }
+    .cs-main { display: block; position: relative; height: 70vh; }
+    .cs-cv { height: 100%; }
+    .cs-pal, .cs-insp { position: absolute; left: 0; right: 0; bottom: 0; max-height: 55%; border: 0; border-top: 1px solid #2b3a52; border-radius: 16px 16px 0 0; background: #111a2c; z-index: 5; transform: translateY(calc(100% - 44px)); transition: transform .2s; }
+    .cs-insp { transform: translateY(100%); }
+    .csim.show-parts .cs-pal { transform: none; }
+    .csim.show-sel .cs-insp { transform: none; z-index: 6; }
+    .csim.show-sel .cs-pal { transform: translateY(100%); }
+    .tabs { display: flex; gap: 6px; margin: 0 0 6px; position: sticky; top: -8px; background: #111a2c; padding: 4px 0; z-index: 1; }
+    .tabs button { font: 600 12px var(--sans); padding: 6px 12px; border-radius: 99px; background: #16213a; color: #94a3b8; border: 0; }
+    .tabs button.on { background: #e11d48; color: #fff; }
+    .pg { grid-template-columns: repeat(4, 1fr); }
+    .cs-main { overflow: hidden; }
+    .tl { display: none; }
+    .cs-bar { gap: 4px; padding: 8px; }
+    [data-zin], [data-zout], [data-clear] { display: none; }
+    .cs-sel select { max-width: 112px; padding: 0 6px; }
+    .hint { top: 35%; }
+  }
+</style>

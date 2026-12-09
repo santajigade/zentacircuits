@@ -2242,3 +2242,38 @@ import { readFileSync as icpRead } from 'node:fs';
   console.log(`${bad ? 'FAIL' : 'PASS'}  Circuit simulator engine: ${CASES.length} ngspice cases and ${n - CASES.length} analytic checks`);
   if (bad) { console.error('Circuit engine tests failed.'); process.exit(1); }
 }
+
+// Circuit editor: netlist extraction from the schematic (wires, T junctions, crossings, ground, rotation) and examples.
+{
+  const S = await import('../src/sim/circuit/schematic.js');
+  const { Circuit } = await import('../src/sim/circuit/engine.js');
+  let bad = 0, n = 0;
+  const ok = (c, m) => { n++; if (!c) { bad++; console.log(`FAIL  Editor: ${m}`); } };
+  const R = (id, x, y, rot = 0) => ({ ...S.newPart('R', x, y), id, rot });
+  // rotation: a resistor at (5,5) turned 90 degrees has pins at (5,3) and (5,7)
+  ok(JSON.stringify(S.pinPoints(R('R1', 5, 5, 1))) === '[[5,3],[5,7]]', 'rotated pins');
+  ok(JSON.stringify(S.pinPoints({ ...S.newPart('NPN', 0, 0), flip: true })) === '[[-1,-2],[2,0],[-1,2]]', 'flipped transistor pins');
+  // T junction: a wire ending in the middle of another wire joins it; crossing wires do not
+  {
+    const nl = S.netlist({ parts: [R('R1', 0, 0), R('R2', 10, 0), { ...S.newPart('GND', 4, 6), id: 'G1' }],
+      wires: [[2, 0, 8, 0], [4, 0, 4, 6], [6, -3, 6, 3]] });
+    ok(nl.pinNodes.R1[1] === nl.pinNodes.R2[0] && nl.pinNodes.R1[1] === '0', 'T junction joins and ground names the node 0');
+    ok(!nl.junctions.some(([x, y]) => x === 6 && y === 0), 'crossing wire is not a junction');
+  }
+  {
+    const nl = S.netlist({ parts: [R('R1', 0, 0), R('R2', 0, 4)], wires: [[2, -3, 2, 7]] });
+    ok(nl.pinNodes.R1[1] === nl.pinNodes.R2[1], 'pins lying on a wire join it');
+    ok(nl.pinNodes.R1[0] !== nl.pinNodes.R2[0] && nl.dangling.length === 2, 'unconnected pins are reported');
+  }
+  // every example converts, has no loose pins and solves
+  for (const [name, ex] of Object.entries(S.EXAMPLES)) {
+    const nl = S.netlist(ex);
+    ok(!nl.dangling.length, `${name}: no loose pins`);
+    try { new Circuit(nl.parts).op(); ok(true, ''); } catch (e) { ok(false, `${name}: ${e.message}`); }
+  }
+  { const nl = S.netlist(S.EXAMPLES['LED with a resistor']), c = new Circuit(nl.parts); c.op(); ok(Math.abs(c.current('D1') - (9 - 2.0) / 330) < 0.001, 'LED example current near 21 mA'); }
+  // every catalogue part can be placed and converted
+  for (const type of Object.keys(S.CATALOGUE)) { const p = S.newPart(type, 0, 0); ok(typeof S.CATALOGUE[type].draw(p) === 'string' && S.netlist({ parts: [p], wires: [] }).parts.length >= 0, `${type} places`); }
+  console.log(`${bad ? 'FAIL' : 'PASS'}  Circuit editor: ${n} netlist and example checks`);
+  if (bad) process.exit(1);
+}

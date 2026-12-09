@@ -15,6 +15,10 @@ export const GROUPS: { id: Group; name: string; all: string }[] = [
 ];
 
 export const TOOLS: Tool[] = [
+  // Circuit simulator: built in stages, hidden (live date far ahead) until every stage passes. Visible in PREVIEW builds.
+  { slug: 'circuit-simulator', name: 'Circuit Simulator', short: 'Circuit simulator', sub: 'Draw, run, watch current flow', group: 'simulators', live: '2099-01-01T00:00:00+05:30',
+    blurb: 'Draw any circuit with real parts, press Run and read every voltage and current. Checked against ngspice.',
+    icon: 'M3 12h4l2-5 3 10 3-10 2 5h4' },
   { slug: 'truth-table-generator', name: 'Truth Table Generator', short: 'Truth table generator', sub: 'Any Boolean expression', group: 'solvers', live: '2026-12-03T06:00:00+05:30',
     blurb: 'Type any Boolean expression and get the full truth table with step columns, minterms and a CSV download.',
     icon: 'M4 5h16v14H4zM4 10h16M10 5v14' },
