@@ -3,6 +3,7 @@
 import Base from './Base.astro';
 import '../styles/guide.css';
 import AuthorBox from '../components/AuthorBox.astro';
+import ShareBar from '../components/ShareBar.astro';
 import { SITE, AUTHORS } from '../data/site';
 import { TOOLS, liveTools } from '../data/tools';
 interface Props { slug: string; title: string; description: string; h1: string; lead: string; updated: string; faq: { q: string; a: string }[]; wide?: boolean }
@@ -34,6 +35,7 @@ const schema = [
       <h1>{h1}</h1>
       <p class="lead">{lead}</p>
       <p class="by">By <a href={`/author/${au.slug}/`}>{au.name}</a> · Updated {fmt}</p>
+      <ShareBar url={abs(url)} title={h1} image={abs('/og-default.png')} />
       <div class="prose intro"><slot name="intro" /></div>
       <slot name="tool" />
       <div class="prose" data-tool-body>
