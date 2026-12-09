@@ -8,7 +8,7 @@ Built in stages with Santaji (not by the daily task). Not linked anywhere on the
 | 2 | Nonlinear parts: diode, LED (5 colours), Zener, Schottky, NPN and PNP (Gummel Poon DC), N and P MOSFET (level 1 with body diode), op amp (ideal, or 741, TL081, LM358 macro models with gain bandwidth, slew rate and rails). Equations copied from the ngspice source (dio, bjt, mos1, devsup limiting). Newton Raphson in SPICE order (limit, then accept only if nothing was limited), gmin stepping and source stepping for hard DC points, DC sweeps. | Done 9 Dec 2026 |
 | 3 | Editor: drag and drop, wires, rotate, undo, phone layout. | Done 9 Dec: 28 parts, 6 examples, T junction netlist, undo, autosave, phone drawer. 47 editor checks. |
 | 4 | Animated current, probes, scope, share and embed links. | Done 9 Dec: transient run with live 2-channel scope, probes, moving current dots (Kirchhoff checked), frequency response, share links, embed page, PNG export. |
-| 5 | Guide page, browser tests, launch. | Done 9 Dec: guide (640 words, 5 one-click examples), desktop and phone browser tests. Goes live 19 Dec 06:00 IST, the first simulators day. |
+| 5 | Guide page, browser tests, launch. | Done 9 Dec: guide (640 words, 5 one-click examples), desktop and phone browser tests. Published 9 Dec 16:40 IST at the owner's request. |
 
 ## Verification
 - `scripts/circuit-cases.mjs` holds the reference circuits (hand made plus 16 random networks with a fixed seed).
