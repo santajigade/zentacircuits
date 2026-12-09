@@ -2,6 +2,10 @@
 import Logo from './Logo.astro';
 import { CATEGORIES } from '../data/categories';
 import { SITE } from '../data/site';
+import { liveArticles } from '../lib/content';
+const liveCat = new Set((await liveArticles()).map((a) => a.data.category));
+const cats = CATEGORIES.filter((c) => liveCat.has(c.slug));
+const half = Math.ceil(cats.length / 2);
 ---
 <footer class="ftr">
   <div class="wrap cols">
@@ -10,8 +14,8 @@ import { SITE } from '../data/site';
       <p>{SITE.description}</p>
       <p><a href={`mailto:${SITE.email}`}>{SITE.email}</a></p>
     </div>
-    <div class="col"><span>Learn</span>{CATEGORIES.slice(0, 6).map((c) => <a href={`/${c.slug}/`}>{c.name}</a>)}</div>
-    <div class="col"><span>More</span>{CATEGORIES.slice(6).map((c) => <a href={`/${c.slug}/`}>{c.name}</a>)}</div>
+    <div class="col"><span>Learn</span>{cats.slice(0, half).map((c) => <a href={`/${c.slug}/`}>{c.name}</a>)}</div>
+    <div class="col"><span>More</span>{cats.slice(half).map((c) => <a href={`/${c.slug}/`}>{c.name}</a>)}</div>
     <div class="col"><span>About</span><a href="/about/">About us</a><a href="/editorial-policy/">Editorial policy</a><a href="/contact/">Contact</a><a href="/privacy-policy/">Privacy policy</a><a href="/terms-of-use/">Terms of use</a><a href="/disclaimer/">Disclaimer</a></div>
   </div>
   <div class="wrap base">© {new Date().getFullYear()} {SITE.name}. Free electronics learning.</div>

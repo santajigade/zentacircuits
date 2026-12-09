@@ -76,8 +76,8 @@ export const LABS = [
   { name: 'Logic gate lab', href: '/digital/logic-gates/', blurb: 'Gates, NAND builds and propagation delay', sub: 'Truth tables and timing' },
 ];
 
-// Planned items, in build order (see docs/tools-plan.csv). Shown in the menu as plain text with a Soon badge
-// and never linked. An item disappears from here automatically once a live tool has the same slug.
+// Planned items, in build order (see docs/tools-plan.csv). Reference only: never shown on the site.
+// Santaji's rule (9 Dec 2026): no "coming soon" items anywhere, only pages that exist.
 export const PLANNED: { slug: string; name: string; sub: string; group: Group; fmt?: Fmt }[] = [
   { slug: 'electronics-formulas', name: 'Electronics formula sheet', sub: 'Basics to power electronics', group: 'downloads', fmt: 'PDF' },
   { slug: 'control-systems-mcq', name: 'Control systems MCQ', sub: 'Scored quiz with explanations', group: 'practice' },

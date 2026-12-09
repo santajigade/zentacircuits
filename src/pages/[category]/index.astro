@@ -4,7 +4,11 @@ import ArticleCard from '../../components/ArticleCard.astro';
 import { CATEGORIES, type Category } from '../../data/categories';
 import { SITE } from '../../data/site';
 import { liveArticles } from '../../lib/content';
-export function getStaticPaths() { return CATEGORIES.map((c) => ({ params: { category: c.slug }, props: { c } })); }
+// Only categories that have live articles get a page (no empty "being written" pages).
+export async function getStaticPaths() {
+  const live = await liveArticles();
+  return CATEGORIES.filter((c) => live.some((a) => a.data.category === c.slug)).map((c) => ({ params: { category: c.slug }, props: { c } }));
+}
 const { c } = Astro.props as { c: Category };
 const list = (await liveArticles()).filter((a) => a.data.category === c.slug);
 const subsWith = c.subs.map((s) => ({ ...s, n: list.filter((a) => a.data.subcategory === s.slug).length }));
@@ -17,11 +21,9 @@ const subsWith = c.subs.map((s) => ({ ...s, n: list.filter((a) => a.data.subcate
       <div><h1>{c.name}</h1><p class="d">{c.desc}</p></div>
     </div>
     <div class="subs">
-      {subsWith.map((s) => s.n > 0
-        ? <a class="sub card" href={`/${c.slug}/${s.slug}/`}><b>{s.name}</b><span style={`color:${c.color}`}>{s.n} topics</span></a>
-        : <div class="sub card off"><b>{s.name}</b><span>Coming soon</span></div>)}
+      {subsWith.filter((s) => s.n > 0).map((s) => <a class="sub card" href={`/${c.slug}/${s.slug}/`}><b>{s.name}</b><span style={`color:${c.color}`}>{s.n} topic{s.n === 1 ? '' : 's'}</span></a>)}
     </div>
-    {list.length > 0 ? <div class="grid">{list.map((a) => <ArticleCard a={a} />)}</div> : <p class="d">Lessons for this category are being written. New topics go live every day.</p>}
+    {list.length > 0 ? <div class="grid">{list.map((a) => <ArticleCard a={a} />)}</div> : null}
   </div>
 </Base>
 <style>
