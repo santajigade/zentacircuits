@@ -752,7 +752,11 @@ const icon = (type: string) => {
     requestAnimationFrame(fit);
     const hashDoc = async () => {
       const m = location.hash.match(/[#&]c=([\w-]+)/); if (!m) return;
-      try { snap(); loadDoc(await decodeDoc(m[1])); save(); status.innerHTML = '<b class="ok">Shared circuit loaded.</b> Press Run to start it.'; }
+      try {
+        snap(); loadDoc(await decodeDoc(m[1])); save();
+        if (/[#&]run=1/.test(location.hash)) { if (!running) $('[data-run]').click(); }
+        else status.innerHTML = '<b class="ok">Shared circuit loaded.</b> Press Run to start it.';
+      }
       catch { status.innerHTML = '<b class="bad">This share link is damaged, so the circuit could not be opened.</b>'; }
     };
     hashDoc(); addEventListener('hashchange', hashDoc);

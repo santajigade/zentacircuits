@@ -1,16 +1,64 @@
 ---
 import ToolLayout from '../layouts/ToolLayout.astro';
 import CircuitSim from '../components/tools/CircuitSim.astro';
+import { EXAMPLES } from '../sim/circuit/schematic.js';
+// "Try it" links: the example circuit packed into the link, loaded and started by the simulator above.
+const tryLink = (name: string) => { const d = (EXAMPLES as any)[name]; return `#c=0${Buffer.from(JSON.stringify({ parts: d.parts, wires: d.wires })).toString('base64url')}&run=1`; };
 const faq = [
   { q: 'How accurate is the circuit simulator?', a: 'Every part model uses the same equations as ngspice, and 94 reference circuits are compared with ngspice before each release. The largest difference is 0.03 percent.' },
-  { q: 'Do I need to sign up?', a: 'No. It runs in your browser, nothing is uploaded, and your last circuit is kept on your device.' },
-  { q: 'Why does my circuit say a part is not connected to ground?', a: 'Every circuit needs a ground symbol as its 0 V reference, and every part must connect to it through the circuit.' },
-  { q: 'Which parts are included?', a: 'Sources, resistors, potentiometers, capacitors, inductors, transformers, lamps, fuses, diodes, LEDs, Zeners, Schottkys, NPN and PNP transistors, MOSFETs, op amps, switches and meters.' },
+  { q: 'Do I need to sign up or install anything?', a: 'No. It runs in your browser, nothing is uploaded, and your last circuit stays on your device for next time.' },
+  { q: 'Why does it say a part is not connected to ground?', a: 'Every circuit needs a ground symbol as its 0 V reference, and every part must reach it through the circuit. A capacitor or a switch alone does not count as a path for DC.' },
+  { q: 'Can I share or embed a circuit?', a: 'Yes. Share copies a link that opens your exact circuit. Embed gives iframe code for your own site or class notes. PNG saves a picture of the schematic.' },
+  { q: 'Which parts are included?', a: 'Batteries, DC, AC, square wave and current sources, resistors, potentiometers, capacitors, inductors, transformers, lamps, fuses, diodes, LEDs, Zeners, Schottkys, NPN and PNP transistors, MOSFETs, op amps, switches and meters.' },
 ];
 ---
-<ToolLayout slug="circuit-simulator" wide title="Circuit Simulator Online: Free, No Signup | ZentaCircuits" description="Free online circuit simulator. Draw a circuit with real parts, press Run and read every voltage and current, checked against ngspice."
-  h1="Circuit Simulator" lead="Draw a circuit, press Run and read every voltage and current. Every part model is checked against ngspice." updated="2026-12-09" faq={faq}>
+<ToolLayout slug="circuit-simulator" wide title="Circuit Simulator Online: Free, No Signup | ZentaCircuits" description="Free online circuit simulator. Draw a circuit with real parts, press Run, watch current flow and read every voltage on a live scope. Checked against ngspice."
+  h1="Circuit Simulator" lead="Draw a circuit, press Run and watch it work. Live readings, moving current, a two channel scope and a frequency plot, all checked against ngspice." updated="2026-12-09" faq={faq}>
   <CircuitSim slot="tool" />
-  <h2>Guide coming with the launch</h2>
-  <p>This page is a preview build.</p>
+
+  <h2>Your first circuit in four steps</h2>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h">1. Place parts</b><p>Drag a part from the left onto the board. On a phone, tap the part, then tap the board.</p></div>
+    <div class="g-card c-blue"><b class="h">2. Wire them</b><p>Drag from one pin to another. A wire that ends on another wire joins it with a dot.</p></div>
+    <div class="g-card c-violet"><b class="h">3. Add a ground</b><p>One ground symbol sets 0 V. Without it nothing can be measured.</p></div>
+    <div class="g-card c-green"><b class="h">4. Press Run</b><p>Values appear at once. Change any value while it runs and watch the result move.</p></div>
+  </div>
+  <p>Click a part to set its value. Type 4k7, 100n or 2.2u and the units sort themselves out. <b>R</b> rotates, <b>F</b> flips and <b>Ctrl+Z</b> undoes. Your board is saved on this device, so you can close the tab and carry on later.</p>
+
+  <h2>Four ways to read a circuit</h2>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">Live readings</button><button type="button" role="tab">Moving current</button><button type="button" role="tab">Scope</button><button type="button" role="tab">Frequency</button></div>
+    <div class="g-panel" role="tabpanel"><p>Select any part to see the voltage across it, the current through it and the power it uses. Transistors show V<sub>BE</sub>, V<sub>CE</sub> and the actual current gain. Hover over a wire to read its voltage.</p></div>
+    <div class="g-panel" role="tabpanel"><p>Yellow dots flow along the wires in the direction of conventional current. Faster dots mean more current. A wire with no dots carries almost nothing, which is a quick way to spot a broken path.</p></div>
+    <div class="g-panel" role="tabpanel"><p>Select a wire or part and press <b>A</b> or <b>B</b> to put it on the scope. Channel A is yellow and channel B is cyan. The time base picks itself from your circuit, and you can change it.</p><p class="g-math">AC sources and capacitors run in time · DC circuits show real time</p></div>
+    <div class="g-panel" role="tabpanel"><p>Add an AC source and open <b>Frequency</b>. You get gain in dB and phase from 1 Hz to 1 MHz for both channels, with the −3 dB point marked. This is how you check a filter or an amplifier's bandwidth.</p></div>
+  </div>
+
+  <h2>Try these circuits</h2>
+  <div class="g-try"><span><b>LED with a resistor.</b> 330 Ω sets about 21 mA. Change it to 1k and the current drops to about 7 mA.</span><a class="g-trybtn" data-try href={tryLink('LED with a resistor')}>Run it ↑</a></div>
+  <div class="g-try"><span><b>RC charging.</b> Click the switch and watch the capacitor reach 63 percent after one time constant, RC = 1 s.</span><a class="g-trybtn" data-try href={tryLink('RC charging')}>Run it ↑</a></div>
+  <div class="g-try"><span><b>Half wave rectifier.</b> The capacitor holds the peak, and the small sag between peaks is the ripple.</span><a class="g-trybtn" data-try href={tryLink('Half wave rectifier')}>Run it ↑</a></div>
+  <div class="g-try"><span><b>Transistor switch.</b> Close the switch and the BC547 saturates, so the LED turns on.</span><a class="g-trybtn" data-try href={tryLink('Transistor switch with LED')}>Run it ↑</a></div>
+  <div class="g-try"><span><b>Op amp inverting amplifier.</b> Gain is 47k / 10k = 4.7, and the output is upside down.</span><a class="g-trybtn" data-try href={tryLink('Op amp inverting amplifier')}>Run it ↑</a></div>
+  <p>Each one has a full article behind it: <a href="/basics/ohms-law/">Ohm's law</a>, the <a href="/basics/rc-circuit/">RC circuit</a>, the <a href="/analog/half-wave-rectifier/">half wave rectifier</a>, <a href="/analog/smoothing-capacitor/">smoothing capacitors</a> and <a href="/analog/op-amp/">op amps</a>.</p>
+
+  <h2>How accurate is it?</h2>
+  <div class="g-cards">
+    <div class="g-card c-green"><b class="h">Checked against ngspice</b><p>94 reference circuits are run in both. The largest gap is 0.03 percent.</p></div>
+    <div class="g-card c-blue"><b class="h">Real part models</b><p>1N4148, 1N4007, BC547, 2N2222, 2N7000, IRF540N, 741, TL081 and more, with datasheet behaviour.</p></div>
+    <div class="g-card c-violet"><b class="h">Checks itself</b><p>Every solution is tested for <a href="/basics/kirchhoffs-law/">Kirchhoff's current law</a> and power balance.</p></div>
+  </div>
+  <div class="g-card c-slate"><b class="h">Under the hood</b><p>The engine uses modified nodal analysis, the method inside <a href="https://ngspice.sourceforge.io/">ngspice</a> and every SPICE program. Diodes and transistors are solved with Newton's method and voltage limiting, and time steps shrink automatically wherever the waveform changes fast. It is the same maths a professional simulator uses, running in your browser.</p></div>
+
+  <h2>Common mistakes</h2>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h">No ground</b><p>Add one ground symbol. The status bar tells you when it is missing.</p></div>
+    <div class="g-card c-red"><b class="h">Loose pins</b><p>A red ring marks a pin with nothing on it. Wire it or delete the part.</p></div>
+    <div class="g-card c-red"><b class="h">LED straight on a battery</b><p>The current shoots up and the LED shows as overloaded. Always add a series resistor.</p></div>
+  </div>
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>In the LED example, which carries more current: the wire from the battery to the resistor, or the wire from the LED back to the battery?</p>
+    <details><summary>Show answer</summary><p>Neither. It is one series loop, so every wire carries the same 21 mA. Run it and watch the dots: they move at the same speed all the way round.</p></details>
+  </div>
 </ToolLayout>
