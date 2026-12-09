@@ -149,7 +149,7 @@ With LM393 open collector outputs, you simply join the two outputs to one pull-u
 
 A comparator chip is built for this one job. The LM393 (dual) and LM339 (quad) are the classic parts. Their [TI datasheet](https://www.ti.com/lit/gpn/LM393) gives a typical response time of 1.3 µs for a 100 mV step with 5 mV overdrive. Overdrive is how far the input goes past the threshold.
 
-Their output is open collector. The internal transistor can pull the output down to 0 V, but it cannot push it up. You add a pull-up resistor, say 4.7 kΩ, to whatever logic supply you like: 3.3 V, 5 V or 12 V. The same chip can drive logic at any of those voltages.
+Their output is open collector. The internal transistor can pull the output down to 0 V, but it cannot push it up. You add a pull-up resistor, say 4.7 kΩ, to whatever logic supply you like: 3.3 V, 5 V or 12 V. The same chip can drive logic at any of those voltages. Before you wire an LM339, check its pins: the supply goes on pin 3 and ground on pin 12, as the [IC pin diagram](/tools/ic-pin-diagram/) chart shows.
 
 An op amp is designed to work with negative feedback. Analog Devices lists the problems of using one open loop in its note on [amplifiers as comparators](https://www.analog.com/en/resources/analog-dialogue/articles/amplifiers-as-comparators.html): slow recovery from saturation, output levels that do not match logic, and input protection diodes that can conduct on large differential inputs. An LM741 needs 56 µs to swing rail to rail. Still, a spare op amp in a quad package works fine for slow signals like temperature or battery voltage. For more design examples of both, see this [op amp vs comparator IC guide](https://www.instrumentationblog.in/comparator-circuits-explained/).
 

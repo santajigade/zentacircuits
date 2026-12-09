@@ -54,6 +54,9 @@ export const TOOLS: Tool[] = [
   { slug: 'embedded-systems-interview-questions', name: 'Embedded Systems Interview Questions', short: 'Embedded systems interview', sub: 'Questions with C code', group: 'practice', live: '2026-12-08T00:00:00+05:30',
     blurb: '56 interview questions in six units, from volatile and bit masks to timers, I2C, CAN and RTOS, with C snippets and checked numbers.',
     icon: 'M7 7h10v10H7zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4M11 10l-2 2 2 2M13 10l2 2-2 2' },
+  { slug: 'ic-pin-diagram', name: 'IC Pin Diagrams', short: 'IC pin diagrams', sub: '555, 741, 7805, LM317 and more', group: 'downloads', live: '2026-12-09T00:00:00+05:30', fmt: 'PDF',
+    blurb: 'Pinouts of 19 common ICs from timers to motor drivers, every pin explained, key ratings from the datasheets and a free PDF.',
+    icon: 'M8 4h8v16H8zM5 7h3M5 11h3M5 15h3M16 7h3M16 11h3M16 15h3M11 4a1 1 0 0 0 2 0' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live

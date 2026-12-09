@@ -1850,3 +1850,106 @@ import { QUESTIONS as EMQ, UNITS as EMU, V as EMV } from '../src/data/practice/e
   console.log(`${bad ? 'FAIL' : 'PASS'}  embedded systems interview questions: ${EMQ.length} questions in ${EMU.length} units, ${codes} code snippets, numbers recomputed, bit ops, CAN arbitration and pow2 brute forced, search into code, ${n} checks`);
   if (bad) { console.error('Embedded systems interview questions tests failed.'); process.exit(1); }
 }
+// IC pin diagram (/tools/ic-pin-diagram/): every pin map checked against the datasheet pin functions tables (typed in
+// here independently of the engine), pin counts against the package, pins 1 to N named once each, supply and ground pins
+// present, datasheet sources, the spot checks students look for, the worked examples, the drawings, search and hash.
+import * as ICP from '../src/sim/ic-pin-diagram.js';
+import { readFileSync as icpRead } from 'node:fs';
+{
+  let bad = 0, n = 0;
+  const is = (c, msg) => { n++; if (!c) { bad++; console.error(`  FAIL IC pin diagram: ${msg}`); } };
+  const M = '−';
+  // Pin 1 to N from TI NE555, NA556, LM741, LM358, LM324, TL072, LM111/LM311, LM339, LM7800, LM317, LM386, ULN2003A, L293,
+  // SN74HC595, MAX232, LM35; onsemi MC7900; Nexperia HEF4017B; Vishay and onsemi 4N35.
+  const DS = {
+    ne555: 'GND TRIG OUT RESET CONT THRES DISCH VCC',
+    ne556: '1DISCH 1THRES 1CONT 1RESET 1OUT 1TRIG GND 2TRIG 2OUT 2RESET 2CONT 2THRES 2DISCH VCC',
+    lm741: `OFFSET_N1 IN${M} IN+ V${M} OFFSET_N2 OUTPUT V+ NC`,
+    lm358: `OUT1 IN1${M} IN1+ V${M} IN2+ IN2${M} OUT2 V+`,
+    lm324: `1OUT 1IN${M} 1IN+ VCC+ 2IN+ 2IN${M} 2OUT 3OUT 3IN${M} 3IN+ VCC${M} 4IN+ 4IN${M} 4OUT`,
+    tl072: `1OUT 1IN${M} 1IN+ VCC${M} 2IN+ 2IN${M} 2OUT VCC+`,
+    lm311: `EMIT_OUT IN+ IN${M} VCC${M} BALANCE BAL/STRB COL_OUT VCC+`,
+    lm339: `OUT1 OUT2 VCC IN2${M} IN2+ IN1${M} IN1+ IN3${M} IN3+ IN4${M} IN4+ GND OUT4 OUT3`,
+    lm7805: 'INPUT GND OUTPUT', mc7905: 'GND INPUT OUTPUT', lm317: 'ADJUST OUTPUT INPUT',
+    lm386: `GAIN ${M}INPUT +INPUT GND VOUT VS BYPASS GAIN`,
+    uln2003: '1B 2B 3B 4B 5B 6B 7B E COM 7C 6C 5C 4C 3C 2C 1C',
+    l293d: '1,2EN 1A 1Y GND GND 2Y 2A VCC2 3,4EN 3A 3Y GND GND 4Y 4A VCC1',
+    cd4017: 'Q5 Q1 Q0 Q2 Q6 Q7 Q3 VSS Q8 Q4 Q9 Q5-9 CP1 CP0 MR VDD',
+    hc595: "QB QC QD QE QF QG QH GND QH' SRCLR SRCLK RCLK OE SER QA VCC",
+    max232: `C1+ VS+ C1${M} C2+ C2${M} VS${M} T2OUT R2IN R2OUT T2IN T1IN R1OUT R1IN T1OUT GND VCC`,
+    '4n35': 'A K NC E C B', lm35: '+VS VOUT GND',
+  };
+  const PK = { 'DIP-6': 6, 'DIP-8': 8, 'DIP-14': 14, 'DIP-16': 16, 'TO-220': 3, 'TO-92': 3 };
+  const escS = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  is(ICP.ICS.length === Object.keys(DS).length && ICP.ICS.every((c) => DS[c.id]), `every IC has a datasheet table (${ICP.ICS.length} ICs)`);
+  is(ICP.ICS.length >= 15 && ICP.ICS.length <= 20 && new Set(ICP.ICS.map((c) => c.id)).size === ICP.ICS.length, '15 to 20 distinct ICs');
+  for (const ic of ICP.ICS) {
+    const want = DS[ic.id].split(' ').map((s) => s.replace(/_/g, ' ')), got = ic.pins.map((p) => p.name);
+    is(ic.n === PK[ic.pkg] && ic.pins.length === PK[ic.pkg] && ICP.PACKAGES[ic.pkg].pins === ic.n, `${ic.id} has ${PK[ic.pkg]} pins for ${ic.pkg}`);
+    is(got.join('|') === want.join('|'), `${ic.id} pin map matches the datasheet (got ${got.join(' ')})`);
+    is(ic.pins.every((p) => p.name && p.desc && p.desc.length > 2 && ICP.TYPES[p.type]), `${ic.id} every pin named, typed and described`);
+    const nums = ic.pins.map((_, i) => i + 1);
+    is(nums.length === ic.n && new Set(nums).size === ic.n && nums[0] === 1 && nums[ic.n - 1] === ic.n, `${ic.id} pins 1 to ${ic.n} each once`);
+    is(ic.id === '4n35' ? ICP.pinsOfType(ic, 'pwr').length + ICP.pinsOfType(ic, 'gnd').length === 0 : (ICP.pinsOfType(ic, 'gnd').length >= 1 || ic.id === 'lm317') && ICP.pinsOfType(ic, 'pwr').length >= 1, `${ic.id} has its supply and ground pins (the 4N35 has none, the LM317 no ground pin)`);
+    is(ic.src && /^https:\/\/(www\.ti\.com|www\.onsemi\.com|assets\.nexperia\.com|www\.vishay\.com)\//.test(ic.src.url) && ic.src.by && ic.src.part, `${ic.id} cites a manufacturer datasheet`);
+    is(ic.specs.length >= 2 && ic.specs.every(([a, b]) => a && b && !/undefined|NaN/.test(a + b)), `${ic.id} has key ratings`);
+    is(ICP.catOf(ic.cat) && ic.title && ic.name && ic.range, `${ic.id} category and title`);
+    if (ICP.PACKAGES[ic.pkg].kind === 'to220') is(['GND', 'INPUT', 'OUTPUT'].includes(ic.tab) && ic.pins.some((p) => p.name === ic.tab), `${ic.id} names its tab`);
+    for (const t of ['pwr', 'gnd']) for (const p of ICP.pinsOfType(ic, t)) is(/V|GND|COM|^E$|INPUT/.test(ic.pins[p - 1].name), `${ic.id} pin ${p} is a real ${t} pin`);
+    // Drawing.
+    const s = ICP.svg(ic);
+    is(s.startsWith('<svg ') && s.endsWith('</svg>') && !/NaN|undefined|null|Infinity|\[object/.test(s) && (s.match(/<title>/g) || []).length === 1, `${ic.id} svg is clean`);
+    for (let p = 1; p <= ic.n; p++) is(new RegExp(`font-weight="700" text-anchor="(middle|start|end)" fill="#0f172a">${p}</text>`).test(s), `${ic.id} pin number ${p} drawn`);
+    is(ic.pins.every((p) => s.includes(`>${escS(p.name)}</text>`)), `${ic.id} every pin name drawn`);
+    const [, W, H] = s.match(/viewBox="0 0 (\d+) (\d+)"/).map(Number);
+    const xs = [...s.matchAll(/<text x="([\d.]+)" y="([\d.]+)"/g)].map((m) => [+m[1], +m[2]]);
+    is(xs.length > ic.n && xs.every(([x, y]) => x > 20 && x < W - 20 && y > 10 && y < H), `${ic.id} labels inside the drawing`);
+    if (ICP.PACKAGES[ic.pkg].kind === 'dip') {
+      const p1 = ICP.dipPinPos(ic, 1), pn = ICP.dipPinPos(ic, ic.n), ph = ICP.dipPinPos(ic, ic.n / 2), ph1 = ICP.dipPinPos(ic, ic.n / 2 + 1);
+      is(p1.left && p1.y === pn.y && !pn.left && ph.y === ph1.y && ph.left && !ph1.left, `${ic.id} DIP counts down the left and back up the right`);
+    }
+  }
+  // Spot checks.
+  const pin = (id, k) => ICP.pinName(ICP.icById(id), k);
+  is(pin('ne555', 8) === 'VCC' && pin('ne555', 1) === 'GND' && pin('ne555', 3) === 'OUT' && pin('ne555', 2) === 'TRIG' && pin('ne555', 6) === 'THRES' && pin('ne555', 7) === 'DISCH', 'NE555 pins 1, 2, 3, 6, 7, 8');
+  is(pin('lm358', 8) === 'V+' && pin('lm358', 4) === `V${M}` && pin('lm358', 1) === 'OUT1', 'LM358 pin 8 V+, pin 4 V− (ground)');
+  is(pin('lm7805', 1) === 'INPUT' && pin('lm7805', 2) === 'GND' && pin('lm7805', 3) === 'OUTPUT' && ICP.icById('lm7805').tab === 'GND', '7805 pin 1 IN, 2 GND, 3 OUT, tab GND');
+  is(pin('mc7905', 1) === 'GND' && pin('mc7905', 2) === 'INPUT' && ICP.icById('mc7905').tab === 'INPUT', '7905 pin 1 GND, 2 IN, tab IN');
+  is(pin('lm317', 1) === 'ADJUST' && pin('lm317', 2) === 'OUTPUT' && pin('lm317', 3) === 'INPUT' && ICP.icById('lm317').tab === 'OUTPUT', 'LM317 ADJ OUT IN, tab OUT');
+  is(pin('l293d', 8) === 'VCC2' && pin('l293d', 16) === 'VCC1' && [4, 5, 12, 13].every((k) => pin('l293d', k) === 'GND'), 'L293D pin 8 VCC2, pin 16 VCC1, four grounds');
+  is(pin('lm741', 7) === 'V+' && pin('lm741', 4) === `V${M}` && pin('lm741', 6) === 'OUTPUT' && pin('lm741', 8) === 'NC', 'LM741 pins 4, 6, 7, 8');
+  is(pin('lm324', 4) === 'VCC+' && pin('lm324', 11) === `VCC${M}`, 'LM324 supply on 4, ground on 11');
+  is(pin('cd4017', 3) === 'Q0' && pin('cd4017', 14) === 'CP0' && pin('cd4017', 15) === 'MR' && pin('cd4017', 16) === 'VDD' && pin('cd4017', 8) === 'VSS', 'CD4017 Q0 on 3, clock 14, reset 15');
+  is(pin('hc595', 14) === 'SER' && pin('hc595', 11) === 'SRCLK' && pin('hc595', 12) === 'RCLK' && pin('hc595', 15) === 'QA' && pin('hc595', 9) === "QH'", '74HC595 data, clocks and QA');
+  is(pin('uln2003', 1) === '1B' && pin('uln2003', 16) === '1C' && pin('uln2003', 8) === 'E' && pin('uln2003', 9) === 'COM', 'ULN2003A pin 1 drives pin 16');
+  is(pin('lm35', 1) === '+VS' && pin('lm35', 2) === 'VOUT' && pin('lm35', 3) === 'GND', 'LM35 +VS, VOUT, GND');
+  is(pin('4n35', 1) === 'A' && pin('4n35', 2) === 'K' && pin('4n35', 5) === 'C' && pin('4n35', 4) === 'E' && pin('4n35', 6) === 'B', '4N35 LED on 1 and 2, transistor on 4, 5, 6');
+  is(pin('ne555', 0) === '' && pin('ne555', 9) === '' && ICP.icById('zzz') === null && ICP.icById('NE555').id === 'ne555', 'pin and IC lookups outside the range');
+  // Worked examples: 555 astable with RA 1 kΩ, RB 10 kΩ, C 10 µF, and LM317 with 240 Ω and 720 Ω.
+  const a = ICP.astable555(1e3, 10e3, 10e-6);
+  is(Math.abs(a.f - 6.857) < 0.001 && Math.abs(a.duty - 0.5238) < 0.0001 && Math.abs(a.tH - 0.07623) < 1e-6 && Math.abs(a.tL - 0.0693) < 1e-6, '555 astable 6.857 Hz, 52.38 % duty');
+  is(Math.abs(1 / a.T - a.f) / a.f < 0.01, 'period from the two times agrees with 1.44 / ((RA + 2RB) C) within 1 %');
+  is(ICP.astable555(0, 1, 1) === null && ICP.astable555(1, 1, -1) === null && ICP.astable555(NaN, 1, 1) === null, 'astable refuses bad values');
+  is(ICP.lm317Vout(240, 720) === 5 && Math.abs(ICP.lm317Vout(240, 0) - 1.25) < 1e-12 && ICP.lm317Vout(0, 100) === null, 'LM317 5.000 V from 240 Ω and 720 Ω');
+  is(Math.abs(ICP.lm35Vout(25) - 0.25) < 1e-12 && ICP.lm35Vout(0) === 0, 'LM35 250 mV at 25 °C');
+  // Search, filters and hash.
+  const S = (q, c) => ICP.search(q, c);
+  is(S('NE555P').ic === 'ne555' && S('LM358N').ic === 'lm358' && S('lm35').ic === 'lm35' && S('LM35DZ').ic === 'lm35' && S('SN74HC595N').ic === 'hc595' && S('cd4017be').ic === 'cd4017', 'part numbers with prefixes and suffixes');
+  is(S('L7805CV').ic === 'lm7805' && S('uA741CN').ic === 'lm741' && S('ULN2003AN').ic === 'uln2003' && S('LM 317').ic === 'lm317' && S('TL072CP').ic === 'tl072', 'more part number forms');
+  is(S('op amp').ids.join() === 'lm741,lm358,lm324,tl072' && S('op amp').ic === '' && S('regulator').ids.length === 3 && S('motor').ids.join() === 'l293d', 'search by words');
+  is(S('').ids.length === ICP.ICS.length && S('', 'reg').ids.join() === 'lm7805,mc7905,lm317' && S('555', 'opamp').ids.length === 0 && S('zzz').ids.length === 0 && S('   ').ids.length === ICP.ICS.length, 'filters, misses and blank search');
+  is(ICP.CATS.reduce((t, c) => t + S('', c.id).ids.length, 0) === ICP.ICS.length, 'categories cover every IC once');
+  const h = ICP.parseHash('#' + ICP.makeHash({ q: 'timer', cat: 'timer', ic: 'ne556' }));
+  is(h.q === 'timer' && h.cat === 'timer' && h.ic === 'ne556' && ICP.makeHash({}) === '', 'hash round trip');
+  is(ICP.parseHash('#cat=x&ic=zz').cat === 'all' && ICP.parseHash('#ic=zz').ic === '' && ICP.parseHash('#ic=NE555').ic === 'ne555' && ICP.parseHash('#q=' + 'x'.repeat(60)).q.length === 40, 'hash defaults and bad values');
+  for (const ic of ICP.ICS) is(ICP.parseHash('#' + ICP.makeHash({ ic: ic.id })).ic === ic.id, `hash round trip for ${ic.id}`);
+  // The page.
+  const page = icpRead('src/tool-pages/ic-pin-diagram.astro', 'utf8');
+  const tries = [...page.matchAll(/data-try href="#([^"]+)"/g)];
+  is(tries.length >= 3, 'three or more Try it links');
+  for (const m of tries) { const st = ICP.parseHash(m[1]); is(S(st.q, st.cat).ids.length > 0 && (!new URLSearchParams(m[1]).get('ic') || st.ic), `Try it link #${m[1]} opens something`); }
+  is(!/[–—]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(page) && !/[–—]/.test(icpRead('src/sim/ic-pin-diagram.js', 'utf8')), 'page and engine have no en or em dash or emoji');
+  is(page.includes('6.857 Hz') && page.includes('52.38') && page.includes('5.000 V'), 'page states the worked example answers');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  IC pin diagram: ${ICP.ICS.length} ICs checked pin by pin against datasheets, packages, supply pins, spot checks, 555 and LM317 examples, drawings, search and hash, ${n} checks`);
+  if (bad) { console.error('IC pin diagram tests failed.'); process.exit(1); }
+}
