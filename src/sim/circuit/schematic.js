@@ -231,6 +231,89 @@ export function netlist({ parts, wires }) {
   return { parts: out, pinNodes, nodePoints, junctions, dangling };
 }
 
+/**
+ * Current along every wire piece, for the moving dots. Wires are split where another wire or a pin touches them,
+ * each net is walked as a tree from a ground pin (or any point), and the current each part pushes into the net at
+ * its pins is passed up the tree. Returns [{ a:[x,y], b:[x,y], i }], i > 0 meaning current flows from a to b.
+ * pinCur: Map `${partId}|${node}` to the current flowing from that node into the part (Circuit.pinCurrents()).
+ */
+export function wireFlows({ parts, wires }, nl, pinCur) {
+  const pts = [];
+  parts.forEach((p) => pinPoints(p).forEach((q) => pts.push(q)));
+  wires.forEach((w) => pts.push([w[0], w[1]], [w[2], w[3]]));
+  const edges = [];
+  for (const w of wires) {
+    const on = [[w[0], w[1]], [w[2], w[3]]];
+    for (const q of pts) if (onSegment(q, w)) on.push(q);
+    const t = (q) => Math.abs(q[0] - w[0]) + Math.abs(q[1] - w[1]);
+    const u = [...new Map(on.map((q) => [key(...q), q])).values()].sort((a, b) => t(a) - t(b));
+    for (let i = 1; i < u.length; i++) edges.push({ a: u[i - 1], b: u[i], i: 0 });
+  }
+  // Injection at each point: current leaving parts into the net there, shared among a part's pins on the same node.
+  const inj = new Map(), roots = [];
+  parts.forEach((p) => {
+    const ps = pinPoints(p), ns = nl.pinNodes[p.id] || [];
+    if (p.type === 'GND') { roots.push(key(...ps[0])); return; }
+    ps.forEach((q, j) => {
+      const n = ns[j], same = ns.filter((m) => m === n).length;
+      const i = -(pinCur.get(`${p.id}|${n}`) || 0) / same;
+      inj.set(key(...q), (inj.get(key(...q)) || 0) + i);
+    });
+  });
+  const adj = new Map(), link = (k, e) => { if (!adj.has(k)) adj.set(k, []); adj.get(k).push(e); };
+  edges.forEach((e) => { link(key(...e.a), e); link(key(...e.b), e); });
+  const seen = new Set();
+  const walk = (r) => {
+    // breadth first spanning tree, then pass the injected current from the leaves toward the root
+    const order = [r], par = new Map([[r, null]]);
+    seen.add(r);
+    for (let h = 0; h < order.length; h++) for (const e of adj.get(order[h]) || []) {
+      const ka = key(...e.a), kb = key(...e.b), o = ka === order[h] ? kb : ka;
+      if (seen.has(o)) continue;
+      seen.add(o); par.set(o, e); order.push(o);
+    }
+    const acc = new Map(order.map((k) => [k, inj.get(k) || 0]));
+    for (let h = order.length - 1; h > 0; h--) {
+      const k = order[h], e = par.get(k), up = key(...e.a) === k ? key(...e.b) : key(...e.a);
+      e.i = key(...e.a) === k ? acc.get(k) : -acc.get(k);
+      acc.set(up, acc.get(up) + acc.get(k));
+    }
+  };
+  roots.forEach((r) => { if (!seen.has(r)) walk(r); });
+  for (const k of adj.keys()) if (!seen.has(k)) walk(k);
+  return edges;
+}
+
+/** Default scope channels for a board: the first source's + pin and the most interesting output. */
+export function autoProbes({ parts }) {
+  const src = parts.find((p) => ['VAC', 'VSQ', 'VDC', 'BAT'].includes(p.type));
+  const out = [...parts].reverse().find((p) => p.type === 'VM') || parts.find((p) => ['C', 'CE'].includes(p.type))
+    || parts.find((p) => p.type === 'OA') || parts.find((p) => p.type === 'LED') || [...parts].reverse().find((p) => p.type === 'R');
+  const pin = (p, j) => ({ kind: 'v', at: pinPoints(p)[j] });
+  return {
+    A: src ? pin(src, 0) : null,
+    B: !out ? null : out.type === 'OA' ? pin(out, 2) : out.type === 'LED' ? { kind: 'i', id: out.id } : { kind: 'vp', id: out.id },
+  };
+}
+
+/** Does the board change with time (needs a transient run rather than a DC solve)? */
+export const isDynamic = ({ parts }) => parts.some((p) => ['VAC', 'VSQ', 'C', 'CE', 'L', 'XFMR'].includes(p.type));
+
+/** A good scope time per division: four cycles of the fastest source, else a few time constants. */
+export function autoTimeDiv({ parts }) {
+  const nice = (v) => { const e = Math.floor(Math.log10(v)), m = v / 10 ** e; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * 10 ** e; };
+  const f = Math.max(0, ...parts.filter((p) => ['VAC', 'VSQ'].includes(p.type)).map((p) => p.freq));
+  if (f > 0) return nice(0.4 / f);
+  const rs = parts.filter((p) => ['R', 'POT', 'LAMP'].includes(p.type)).map((p) => (p.type === 'LAMP' ? (p.volts * p.volts) / p.watts : p.value));
+  const rmin = rs.length ? Math.min(...rs) : 1000, rmax = rs.length ? Math.max(...rs) : 1000;
+  let tau = 0;
+  for (const p of parts) {
+    if (p.type === 'C' || p.type === 'CE') tau = Math.max(tau, p.value * rmin);
+    if (p.type === 'L') tau = Math.max(tau, p.value / rmax);
+  }
+  return nice(tau > 0 ? tau / 2 : 1e-3);
+}
+
 // ---------- example circuits ----------
 const P = (type, id, x, y, rot = 0, extra = {}) => ({ ...newPart(type, x, y), id, rot, ...extra });
 export const EXAMPLES = {
@@ -247,8 +330,8 @@ export const EXAMPLES = {
     wires: [[0, 2, 0, 0], [0, 0, 2, 0], [6, 0, 8, 0], [12, 0, 14, 0], [14, 0, 14, 2], [14, 0, 18, 0], [18, 0, 18, 2], [14, 6, 14, 8], [18, 6, 18, 8], [18, 8, 0, 8], [0, 8, 0, 6], [0, 8, 0, 10]],
   },
   'Half wave rectifier': {
-    parts: [P('VAC', 'V1', 0, 4, 1, { amp: 12, freq: 50 }), P('D', 'D1', 4, 0, 0, { model: '1N4007' }), P('CE', 'C1', 8, 4, 1, { value: 470e-6 }), P('R', 'R1', 12, 4, 1, { value: 1000 }), P('GND', 'G1', 0, 10)],
-    wires: [[0, 2, 0, 0], [0, 0, 2, 0], [6, 0, 8, 0], [8, 0, 8, 2], [8, 0, 12, 0], [12, 0, 12, 2], [8, 6, 8, 8], [12, 6, 12, 8], [12, 8, 0, 8], [0, 8, 0, 6], [0, 8, 0, 10]],
+    parts: [P('VAC', 'V1', 0, 4, 1, { amp: 12, freq: 50 }), P('D', 'D1', 4, 0, 0, { model: '1N4007' }), P('CE', 'C1', 8, 4, 1, { value: 470e-6 }), P('R', 'R1', 14, 4, 1, { value: 1000 }), P('GND', 'G1', 0, 10)],
+    wires: [[0, 2, 0, 0], [0, 0, 2, 0], [6, 0, 8, 0], [8, 0, 8, 2], [8, 0, 14, 0], [14, 0, 14, 2], [8, 6, 8, 8], [14, 6, 14, 8], [14, 8, 0, 8], [0, 8, 0, 6], [0, 8, 0, 10]],
   },
   'Transistor switch with LED': {
     parts: [P('BAT', 'B1', 0, 8, 1, { v: 9 }), P('R', 'R1', 12, 2, 1, { value: 470 }), P('LED', 'D1', 12, 6, 1, { colour: 'Green' }), P('NPN', 'Q1', 11, 12, 0, { model: 'BC547B' }),

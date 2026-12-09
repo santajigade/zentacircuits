@@ -805,6 +805,29 @@ export class Circuit {
     return worst; // relative to the largest current at that node (at least 1 µA, so nanoamp leakage nodes are judged in absolute terms)
   }
 
+  /**
+   * Current flowing from each outside node into each part, keyed `${partId}|${node}` (internal '#' nodes skipped).
+   * Used to animate current along the wires. A part whose return path is implicit (op amp output) shows it at ground.
+   */
+  pinCurrents() {
+    const { prims, nodeIx } = this.compiled, x = this.x, V = (i) => (i < 0 ? 0 : x[i]);
+    const names = ['0', ...nodeIx.keys()], nameOf = (i) => (i < 0 ? '0' : names[i + 1]);
+    const out = new Map();
+    const add = (e, n, i) => { const nm = nameOf(n); if (nm.includes('#')) return; const k = `${(e.owner || e.id).split('#')[0]}|${nm}`; out.set(k, (out.get(k) || 0) + i); };
+    for (const e of prims) {
+      if (!e.ix) continue;
+      if (e.nl && e.type !== 'ECL') { for (const [n, i] of nlCurrents(e, x)) add(e, n, i); continue; }
+      const [a, c] = e.ix;
+      let i;
+      if (e.type === 'R') i = (V(a) - V(c)) / e.value;
+      else if (e.type === 'C') i = e.i ?? 0;
+      else if (e.type === 'I') i = waveValue(e.wave, this.t || 0);
+      else i = x[e.br];
+      add(e, a, i); add(e, c, -i);
+    }
+    return out;
+  }
+
   /** Tellegen check: total power absorbed by all parts should be zero. Returns |sum| / sum of |p| (floor 1 µW). */
   powerBalance() {
     const { prims } = this.compiled, x = this.x, V = (i) => (i < 0 ? 0 : x[i]);

@@ -1,0 +1,24 @@
+---
+// Embeddable circuit simulator: no site chrome, no ads, not indexed. Built only once the simulator is live.
+import '../../styles/global.css';
+import CircuitSim from '../../components/tools/CircuitSim.astro';
+import { liveTools } from '../../data/tools';
+export function getStaticPaths() {
+  return liveTools().filter((t) => t.slug === 'circuit-simulator').map((t) => ({ params: { tool: t.slug } }));
+}
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Circuit Simulator | ZentaCircuits</title>
+  <meta name="robots" content="noindex, follow" />
+  <link rel="canonical" href="https://zentacircuits.com/tools/circuit-simulator/" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <style>html, body { margin: 0; background: #0b1220; } body { padding: 0; }</style>
+</head>
+<body>
+  <CircuitSim embed />
+</body>
+</html>

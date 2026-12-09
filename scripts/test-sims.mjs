@@ -2274,6 +2274,28 @@ import { readFileSync as icpRead } from 'node:fs';
   { const nl = S.netlist(S.EXAMPLES['LED with a resistor']), c = new Circuit(nl.parts); c.op(); ok(Math.abs(c.current('D1') - (9 - 2.0) / 330) < 0.001, 'LED example current near 21 mA'); }
   // every catalogue part can be placed and converted
   for (const type of Object.keys(S.CATALOGUE)) { const p = S.newPart(type, 0, 0); ok(typeof S.CATALOGUE[type].draw(p) === 'string' && S.netlist({ parts: [p], wires: [] }).parts.length >= 0, `${type} places`); }
-  console.log(`${bad ? 'FAIL' : 'PASS'}  Circuit editor: ${n} netlist and example checks`);
+  // Current dots: wire currents must balance at every point (Kirchhoff) in DC and in time, and match the part currents.
+  const flowCheck = (name, doc, c, nl) => {
+    const fl = S.wireFlows(doc, nl, c.pinCurrents()), bal = new Map(), add = (k, v) => bal.set(k, (bal.get(k) || 0) + v);
+    for (const e of fl) { add(S.key(...e.a), -e.i); add(S.key(...e.b), e.i); }
+    const pc = c.pinCurrents(), roots = new Set(doc.parts.filter((p) => p.type === 'GND').map((p) => S.key(...S.pinPoints(p)[0])));
+    doc.parts.forEach((p) => { if (p.type === 'GND') return; const ns = nl.pinNodes[p.id]; S.pinPoints(p).forEach((q, j) => add(S.key(...q), -(pc.get(`${p.id}|${ns[j]}`) || 0) / ns.filter((m) => m === ns[j]).length)); });
+    const big = Math.max(1e-6, ...fl.map((e) => Math.abs(e.i)));
+    let worst = 0; for (const [k, v] of bal) if (!roots.has(k)) worst = Math.max(worst, Math.abs(v));
+    ok(worst < 1e-9 * big + 1e-12, `${name}: wire currents balance (worst ${worst.toExponential(2)} A)`);
+    return fl;
+  };
+  for (const [name, doc] of Object.entries(S.EXAMPLES)) {
+    const nl = S.netlist(doc), c = new Circuit(nl.parts); c.op(); flowCheck(`${name} DC`, doc, c, nl);
+    if (S.isDynamic(doc)) { const c2 = new Circuit(S.netlist(doc).parts); c2.start({ uic: true }); for (let k = 0; k < 7; k++) { c2.advance(S.autoTimeDiv(doc) / 3); flowCheck(`${name} t${k}`, doc, c2, nl); } }
+  }
+  { const doc = S.EXAMPLES['LED with a resistor'], nl = S.netlist(doc), c = new Circuit(nl.parts); c.op();
+    const fl = S.wireFlows(doc, nl, c.pinCurrents()), led = c.current('D1');
+    ok(fl.filter((e) => Math.abs(e.i) > 1e-6).every((e) => Math.abs(Math.abs(e.i) - led) < 1e-9), 'LED loop: every wire carries the LED current');
+    ok(fl.find((e) => S.key(...e.a) === '0,2').i > 0, 'LED loop: current leaves the battery + terminal'); }
+  // scope helpers
+  ok(S.autoTimeDiv(S.EXAMPLES['Half wave rectifier']) === 0.01 && S.autoTimeDiv(S.EXAMPLES['RC charging']) === 0.5, 'scope time base suits 50 Hz and a 1 s time constant');
+  ok(S.autoProbes(S.EXAMPLES['RC charging']).B.id === 'C1', 'scope channel B defaults to the capacitor');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  Circuit editor: ${n} netlist, example and current flow checks`);
   if (bad) process.exit(1);
 }
