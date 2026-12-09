@@ -2101,3 +2101,96 @@ import { readFileSync as icpRead } from 'node:fs';
   console.log(`${bad ? 'FAIL' : 'PASS'}  IC pin diagram: ${ICP.ICS.length} ICs checked pin by pin against datasheets, packages, supply pins, spot checks, 555 and LM317 examples, drawings, search and hash, ${n} checks`);
   if (bad) { console.error('IC pin diagram tests failed.'); process.exit(1); }
 }
+
+// Circuit simulator engine: every reference case against ngspice (scripts/circuit-ref.json), plus analytic checks.
+{
+  const { Circuit, CircuitError } = await import('../src/sim/circuit/engine.js');
+  const { CASES } = await import('./circuit-cases.mjs');
+  const { readFileSync } = await import('node:fs');
+  const REF = JSON.parse(readFileSync(new URL('./circuit-ref.json', import.meta.url), 'utf8'));
+  const TOL = 0.5; // percent of the signal's peak
+  let bad = 0, n = 0;
+  const fail = (m) => { bad++; console.log(`FAIL  ${m}`); };
+  const interp = (t, ys, x) => { let lo = 0, hi = t.length - 1; if (x <= t[0]) return ys[0]; if (x >= t[hi]) return ys[hi]; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (t[m] <= x) lo = m; else hi = m; } const f = (x - t[lo]) / (t[hi] - t[lo]); return ys[lo] + f * (ys[hi] - ys[lo]); };
+  for (const c of CASES) {
+    const ref = REF.cases[c.name];
+    if (!ref) { fail(`${c.name}: no ngspice reference, run node scripts/circuit-ref.mjs`); continue; }
+    const ck = new Circuit(structuredClone(c.parts));
+    let worst = 0, worstP = '';
+    if (c.a.type === 'op') {
+      ck.op();
+      for (const p of c.probes) { const a = ck.probe(p), b = ref.data[p][0]; const e = (100 * Math.abs(a - b)) / Math.max(Math.abs(b), 1e-9); if (e > worst) { worst = e; worstP = `${p} ${a.toPrecision(6)} vs ${b.toPrecision(6)}`; } }
+      if (ck.kclError() > 1e-6 || ck.powerBalance() > 1e-6) fail(`${c.name}: KCL ${ck.kclError()} or power balance ${ck.powerBalance()} off`);
+    } else if (c.a.type === 'tran') {
+      const r = ck.tran({ ...c.a, probes: c.probes });
+      // Skip the exact instants of waveform corners, where a current genuinely jumps and has two valid values.
+      const { waveCorners } = await import('../src/sim/circuit/engine.js');
+      const corners = c.parts.flatMap((p) => (p.wave ? waveCorners(p.wave, c.a.tstop) : [])).concat(c.a.uic ? [0] : []);
+      for (const p of c.probes) {
+        const ys = ref.data[p], peak = Math.max(...ys.map(Math.abs), 1e-12);
+        ref.x.forEach((t, j) => {
+          if (corners.some((k) => Math.abs(t - k) < 1.5 * c.a.h)) return;
+          const e = (100 * Math.abs(interp(r.t, r.data[p], t) - ys[j])) / peak;
+          if (e > worst) { worst = e; worstP = `${p} at ${t.toExponential(3)} s`; }
+        });
+      }
+      if (ck.kclError() > 1e-6 || ck.powerBalance() > 1e-6) fail(`${c.name}: KCL ${ck.kclError()} or power balance ${ck.powerBalance()} off at the end`);
+    } else {
+      const r = ck.ac(ref.x, c.probes);
+      for (const p of c.probes) {
+        const R = ref.data[p], mags = R.re.map((v, j) => Math.hypot(v, R.im[j]));
+        r.f.forEach((f, j) => {
+          const e = (100 * Math.hypot(r.data[p].re[j] - R.re[j], r.data[p].im[j] - R.im[j])) / Math.max(mags[j], 1e-3 * Math.max(...mags));
+          if (e > worst) { worst = e; worstP = `${p} at ${f.toPrecision(4)} Hz`; }
+        });
+      }
+    }
+    n++;
+    if (worst > (c.tol ?? TOL)) fail(`${c.name}: ${worst.toFixed(4)}% from ngspice (${worstP})`);
+    else console.log(`PASS  Circuit vs ngspice: ${c.name}  max error ${worst.toFixed(4)}%`);
+  }
+  // Analytic checks: switch events, fuse, waveform corners, error messages.
+  const near = (a, b, tol, m) => { n++; if (Math.abs(a - b) > tol * Math.max(Math.abs(b), 1e-12)) fail(`${m}: got ${a}, expected ${b}`); };
+  {
+    const ck = new Circuit([{ type: 'V', id: 'V1', n: ['in', '0'], wave: 5 }, { type: 'SW', id: 'S1', n: ['in', 'x'], closed: true }, { type: 'R', id: 'R1', n: ['x', 'out'], value: 1000 },
+      { type: 'C', id: 'C1', n: ['out', '0'], value: 1e-6 }, { type: 'R', id: 'R2', n: ['out', '0'], value: 1000 }]);
+    const r = ck.tran({ tstop: 4e-3, h: 1e-6, probes: ['v(out)'], events: [{ t: 1e-3, apply: (k) => k.set('S1', { closed: false }) }] });
+    near(r.data['v(out)'][1000], 2.5, 1e-6, 'Switch: steady state before opening');
+    near(r.data['v(out)'][2000], 2.5 * Math.exp(-1), 1e-3, 'Switch: discharge one time constant after opening');
+    near(r.data['v(out)'][4000], 2.5 * Math.exp(-3), 2e-3, 'Switch: discharge three time constants after opening');
+  }
+  {
+    const ck = new Circuit([{ type: 'V', id: 'V1', n: ['a', '0'], wave: 12 }, { type: 'FUSE', id: 'F1', n: ['a', 'b'], value: 0.01, rating: 0.5 }, { type: 'R', id: 'R1', n: ['b', '0'], value: 10 }]);
+    ck.start(); ck.step(1e-6);
+    n++; if (!ck.byId.get('F1').blown || Math.abs(ck.current('R1')) > 1e-9) fail('Fuse rated 0.5 A should blow at 1.2 A');
+  }
+  {
+    const ck = new Circuit([{ type: 'V', id: 'V1', n: ['a', '0'], wave: 12 }, { type: 'FUSE', id: 'F1', n: ['a', 'b'], value: 0.01, rating: 2 }, { type: 'R', id: 'R1', n: ['b', '0'], value: 10 }]);
+    ck.start(); ck.step(1e-6);
+    n++; if (ck.byId.get('F1').blown) fail('Fuse rated 2 A must not blow at 1.2 A');
+  }
+  const mustFail = [
+    ['Two voltage sources in parallel', [{ type: 'V', id: 'V1', n: ['a', '0'], wave: 1 }, { type: 'V', id: 'V2', n: ['a', '0'], wave: 2 }], /short circuit/],
+    ['Part with no ground', [{ type: 'V', id: 'V1', n: ['a', '0'], wave: 1 }, { type: 'R', id: 'R1', n: ['a', '0'], value: 1 }, { type: 'R', id: 'R2', n: ['x', 'y'], value: 1 }], /not connected to ground/],
+    ['Shorted source', [{ type: 'V', id: 'V1', n: ['a', 'a'], wave: 1 }, { type: 'R', id: 'R1', n: ['a', '0'], value: 1 }], /shorted/],
+    ['Inductor across a voltage source at DC', [{ type: 'V', id: 'V1', n: ['a', '0'], wave: 1 }, { type: 'L', id: 'L1', n: ['a', '0'], value: 1e-3 }], /no unique DC solution/],
+    ['Zero resistance', [{ type: 'V', id: 'V1', n: ['a', '0'], wave: 1 }, { type: 'R', id: 'R1', n: ['a', '0'], value: 0 }], /above zero/],
+  ];
+  for (const [name, parts, re] of mustFail) {
+    n++;
+    try { new Circuit(parts).op(); fail(`${name}: should give an error`); }
+    catch (e) { if (!(e instanceof CircuitError) || !re.test(e.message)) fail(`${name}: wrong error "${e.message}"`); }
+  }
+  // Two closed switches in parallel are fine (no singular matrix).
+  { n++; const ck = new Circuit([{ type: 'V', id: 'V1', n: ['a', '0'], wave: 3 }, { type: 'SW', id: 'S1', n: ['a', 'b'], closed: true }, { type: 'SW', id: 'S2', n: ['a', 'b'], closed: true }, { type: 'R', id: 'R1', n: ['b', '0'], value: 100 }]); ck.op(); if (Math.abs(ck.nodeV('b') - 3) > 1e-6) fail('Parallel closed switches'); }
+  // Every step of a long run keeps KCL and the power balance.
+  {
+    const ck = new Circuit(structuredClone(CASES.find((c) => c.name === 'Transformer step down, resistive load').parts));
+    ck.start({ uic: true });
+    let worstK = 0, worstP = 0;
+    for (let j = 0; j < 4000; j++) { ck.step(5e-6); worstK = Math.max(worstK, ck.kclError()); worstP = Math.max(worstP, ck.powerBalance()); }
+    n++; if (worstK > 1e-6 || worstP > 1e-6) fail(`KCL ${worstK} or power balance ${worstP} drifted during a run`);
+  }
+  console.log(`${bad ? 'FAIL' : 'PASS'}  Circuit simulator engine: ${CASES.length} ngspice cases and ${n - CASES.length} analytic checks`);
+  if (bad) { console.error('Circuit engine tests failed.'); process.exit(1); }
+}
