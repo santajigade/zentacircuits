@@ -642,7 +642,7 @@ const icon = (type: string) => {
     });
 
     // toolbar and keys
-    const btn = (s: string, f: () => void) => $(s).addEventListener('click', f);
+    const btn = (s: string, f: () => void) => $(s)?.addEventListener('click', f);
     btn('[data-undo]', () => { if (!undo.length) return; redo.push(JSON.stringify(doc)); doc = JSON.parse(undo.pop()!); sel = null; changed(); });
     btn('[data-redo]', () => { if (!redo.length) return; undo.push(JSON.stringify(doc)); doc = JSON.parse(redo.pop()!); sel = null; changed(); });
     btn('[data-rot]', () => rot()); btn('[data-flip]', () => rot(true)); btn('[data-del]', del);
