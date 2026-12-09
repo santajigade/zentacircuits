@@ -57,6 +57,9 @@ export const TOOLS: Tool[] = [
   { slug: 'electronic-components-list', name: 'Electronic Components List', short: 'Electronic components list', sub: '40 parts, values and tests', group: 'downloads', live: '2026-12-09T00:00:00+05:30', fmt: 'PDF',
     blurb: '40 common components with symbol, function, real values, part numbers, a multimeter test for each, search, CSV and a free PDF.',
     icon: 'M2 12h5M7 7v10M10 7v10M10 12h4M14 7l6 5-6 5zM20 7v10M20 12h2' },
+  { slug: 'ic-pin-diagram', name: 'IC Pin Diagrams', short: 'IC pin diagrams', sub: '555, 741, 7805, LM317 and more', group: 'downloads', live: '2026-12-09T00:00:00+05:30', fmt: 'PDF',
+    blurb: 'Pinouts of 19 common ICs from timers to motor drivers, every pin explained, key ratings from the datasheets and a free PDF.',
+    icon: 'M8 4h8v16H8zM5 7h3M5 11h3M5 15h3M16 7h3M16 11h3M16 15h3M11 4a1 1 0 0 0 2 0' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live

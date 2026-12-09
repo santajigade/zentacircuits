@@ -1,0 +1,101 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import DownloadCard from '../components/tools/DownloadCard.astro';
+import ICPinTool from '../components/tools/ICPinTool.astro';
+import { ICS, icById, svg, pinName, pinsOfType } from '../sim/ic-pin-diagram.js';
+// Every pin number in the guide is read from the engine's datasheet pin maps.
+const n = ICS.length;
+const ic = (id: string) => icById(id)!;
+const p = (id: string, k: number) => pinName(ic(id), k);
+const fig = (id: string) => svg(ic(id));
+const gL293 = pinsOfType(ic('l293d'), 'gnd').join(', ');
+const faq = [
+  { q: 'What is the pin diagram of the 555 timer IC?', a: 'Pin 1 is ground, 2 trigger, 3 output, 4 reset, 5 control voltage, 6 threshold, 7 discharge and 8 VCC. Hold the chip with the notch up: pin 1 is top left, and pin 8 sits straight across from it.' },
+  { q: 'How do I find pin 1 on an IC?', a: 'Look for the notch or the small dot on the top of a DIP chip. With the notch at the top, pin 1 is the first pin on the left, and the count runs down that side and back up the other. On a TO-220 regulator, face the printed side with the legs down: pin 1 is on the left.' },
+  { q: 'Are the 7805 and LM317 pins the same?', a: 'No. The 7805 is input, ground, output. The LM317 is adjust, output, input. The tab differs too: ground on the 7805, output on the LM317. Swapping one for the other on the same footprint puts the input on the wrong leg.' },
+  { q: 'Why does the LM339 output stay low or float?', a: 'Its outputs are open collector. They can pull a line low but cannot drive it high, so each output needs a pull up resistor to the supply. The LM311 works the same way on its pin 7.' },
+];
+---
+<ToolLayout
+  slug="ic-pin-diagram"
+  title="IC Pin Diagram for 555, 741, 7805, L293D | ZentaCircuits"
+  description="IC pin diagrams for 19 common chips, from the 555, LM358 and 7805 to the L293D and 74HC595, with every pin explained, key ratings and a free PDF."
+  h1="IC Pin Diagrams"
+  lead={`Pinouts for ${n} chips you meet in every electronics lab: timers, op amps, comparators, regulators, motor drivers and more. Each one comes from the maker's datasheet, with every pin explained. Search a part number or download the PDF.`}
+  updated="2026-12-09"
+  faq={faq}
+>
+  <Fragment slot="tool">
+    <DownloadCard file="/downloads/ic-pin-diagram.pdf" title="IC pin diagrams" paper="A4" note={`${n} pin diagrams with a pin function table, the key ratings and the datasheet each pinout came from.`} includes={['Power pins table', `${n} pin diagrams`, 'Pin functions', 'Key ratings']} />
+    <ICPinTool />
+  </Fragment>
+
+  <h2>Find a pinout fast</h2>
+  <ol class="g-steps">
+    <li>Type what is printed on the chip, such as NE555P, LM358N or L7805CV. The finder drops the maker's letters and opens the right IC.</li>
+    <li>Not sure of the number? Type the job instead: motor, regulator, comparator or shift register.</li>
+    <li>Read the pin table next to the drawing. The colour of each pin tells you if it is a supply, ground, input, output or setting pin.</li>
+    <li>Copy the link to send the exact view to a lab partner, or download the PDF for your lab file.</li>
+  </ol>
+  <p>Gate chips such as the 7400 and 4011 have their own <a href="/tools/logic-gate-ic-numbers/">logic gate IC numbers</a> chart, so this one sticks to the analog and interface parts.</p>
+
+  <h2>Pin 1, the notch and the dot</h2>
+  <div class="g-cards">
+    <div class="g-card c-blue"><b class="h">DIP chips</b><p>Turn the chip so the notch points up. Pin 1 is at the top left, often marked with a dot. Count down the left side, then carry on up the right side. On an 8 pin chip, pin 8 sits right across from pin 1.</p></div>
+    <div class="g-card c-green"><b class="h">TO-220 regulators</b><p>Face the printed side with the legs pointing down. Pin 1 is the left leg. The metal tab is wired to one pin, and it is a different pin on each regulator.</p></div>
+    <div class="g-card c-amber"><b class="h">TO-92 sensors</b><p>The LM35 datasheet draws the part from below. Hold it with the flat face towards you and the legs down, and +VS is on the left.</p></div>
+  </div>
+
+  <h2>Two circuits wired from the pinouts</h2>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">555 blinker</button><button type="button" role="tab">LM317 at 5 V</button><button type="button" role="tab">L293D power</button></div>
+    <div class="g-panel" role="tabpanel">
+      <div class="g-fig" set:html={fig('ne555')} />
+      <p>You want an LED to blink about seven times a second. Use the astable circuit with RA = 1 kΩ, RB = 10 kΩ and C = 10 µF.</p>
+      <p>Pin 8 ({p('ne555', 8)}) and pin 4 ({p('ne555', 4)}) go to the supply. Pin 1 ({p('ne555', 1)}) goes to ground. Join pins 2 ({p('ne555', 2)}) and 6 ({p('ne555', 6)}). RA runs from pin 8 to pin 7 ({p('ne555', 7)}), and RB from pin 7 to pins 2 and 6. The LED hangs off pin 3 ({p('ne555', 3)}).</p>
+      <p class="g-math">f = 1.44 / ((1 kΩ + 2 × 10 kΩ) × 10 µF) = 6.857 Hz</p>
+      <p class="g-math">Duty = (RA + RB) / (RA + 2RB) = 11 / 21 = 52.38 %</p>
+      <p>The output stays high for 76.23 ms and low for 69.30 ms. The formula comes from the <a href="https://www.ti.com/lit/ds/symlink/ne555.pdf">TI NE555 datasheet</a>. If the three 555 modes are new to you, this <a href="https://www.instrumentationblog.in/555-timer-ic-explained/">guide to 555 astable, monostable and bistable modes</a> walks through each one.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <div class="g-fig" set:html={fig('lm317')} />
+      <p>You need 5 V from an LM317. Put R1 = 240 Ω from pin 2 ({p('lm317', 2)}) to pin 1 ({p('lm317', 1)}), and R2 = 720 Ω from pin 1 to ground. The input goes on pin 3.</p>
+      <p class="g-math">VO = 1.25 V × (1 + 720 / 240) = 5.000 V</p>
+      <p>This leaves out the small IADJ × R2 term from the <a href="https://www.ti.com/lit/ds/symlink/lm317.pdf">LM317 datasheet</a>. Remember that the tab is the output here, so an uninsulated heatsink carries 5 V.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <div class="g-fig" set:html={fig('l293d')} />
+      <p>The L293D has two supply pins, and they are easy to mix up.</p>
+      <p class="g-math">Pin 16 ({p('l293d', 16)}): 5 V logic. Pin 8 ({p('l293d', 8)}): motor supply. Ground: pins {gL293}.</p>
+      <p>The four ground pins also carry heat into the board, says the <a href="https://www.ti.com/lit/ds/symlink/l293.pdf">TI L293 datasheet</a>. Solder all of them to a wide copper area.</p>
+    </div>
+  </div>
+  <div class="g-try"><span>Load each example into the finder above.</span><a class="g-trybtn" data-try href="#ic=ne555">NE555 ↑</a><a class="g-trybtn" data-try href="#cat=reg&ic=lm317">LM317 ↑</a><a class="g-trybtn" data-try href="#q=motor&ic=l293d">Motor driver ↑</a><a class="g-trybtn" data-try href="#cat=comp">Comparators ↑</a></div>
+
+  <h2>Look alike parts with different pins</h2>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h">7805, 7905, LM317</b><p>All three are TO-220 regulators. The 7805 reads input, ground, output. The 7905 reads ground, input, output. The LM317 reads adjust, output, input.</p></div>
+    <div class="g-card c-violet"><b class="h">LM741 and LM311</b><p>Both are 8 pin chips with inputs on pins 2 and 3. On the 741, pin 2 is the inverting input. On the LM311, pin 2 is the non inverting input, and the output is pin 7.</p></div>
+    <div class="g-card c-blue"><b class="h">NE555 and NE556</b><p>The 556 is two 555s in one 14 pin chip, but the pins move. Timer 1 output is pin 5 ({p('ne556', 5)}), not 3.</p></div>
+  </div>
+  <p>The dual op amps share one layout. The LM358 and TL072 both put the outputs on pins 1 and 7 and power on pins 8 and 4, so they swap straight across. The <a href="/analog/op-amp/">op amp</a> lesson explains what each input does. For the open collector outputs on the LM311 and LM339, read the <a href="/analog/comparator-circuit/">comparator circuit</a> guide. To stop a slow input from making the output chatter, see the <a href="/analog/schmitt-trigger/">Schmitt trigger</a>.</p>
+
+  <h2>Before you switch on</h2>
+  <div class="g-ops">
+    <div class="g-op"><b>Check the supply pins</b><code>555: 8 and 1</code><code>LM324: 4 and 11</code><code>LM339: 3 and 12</code></div>
+    <div class="g-op"><b>Add pull ups</b><code>LM311 pin 7</code><code>LM339 outputs</code></div>
+    <div class="g-op"><b>Tie it, do not float it</b><code>555 RESET high</code><code>595 OE low</code><code>595 SRCLR high</code></div>
+  </div>
+  <p>A 555 output or a ULN2003A channel often carries an on and off signal. The <a href="/power-electronics/pulse-width-modulation/">pulse width modulation</a> lesson shows how the duty cycle of that signal sets the average power.</p>
+
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>A ULN2003A drives a 12 V relay from input pin 3. Which pin does the relay coil connect to, and where does pin 9 go?</p>
+    <details><summary>Show answer</summary><p>Pin 14 ({p('uln2003', 14)}), straight across from pin 3. Pin 9 ({p('uln2003', 9)}) goes to the 12 V relay supply, so the built in diodes can catch the coil's kick.</p></details>
+  </div>
+</ToolLayout>
+
+<style>
+  .g-fig { max-width: 340px; margin: 0 0 8px; }
+  .g-fig :global(svg) { width: 100%; height: auto; display: block; }
+</style>

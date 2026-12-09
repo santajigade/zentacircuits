@@ -1,0 +1,289 @@
+---
+// IC pin diagrams: a dark finder bar (search by part number or job, category chips, the selected IC with its pin
+// diagram, pin function table, ratings and datasheet link, share link) over the light printable chart (power pins at a
+// glance, colour key, and one card per IC with its drawing, pin table and ratings). All data and drawings come from
+// src/sim/ic-pin-diagram.js.
+import '../../styles/tool.css';
+import { ICS, CATS, TYPES, catOf, svg, pinsOfType } from '../../sim/ic-pin-diagram.js';
+const list = (a: number[]) => (a.length ? a.join(', ') : 'none');
+---
+<section class="tool" data-icp-tool data-pagefind-ignore aria-label="IC pin diagram finder">
+  <div class="t-top"><div><p class="t-kick">Free download</p><p class="t-ttl">IC pinout finder</p></div><span class="pill">{ICS.length} ICs from datasheets</span></div>
+  <label class="grp" for="icp-q">Search a part number or a job</label>
+  <div class="inrow">
+    <input id="icp-q" class="inp sm" data-icp-q type="search" placeholder="Try NE555P, LM358, 7805, motor or regulator" autocomplete="off" spellcheck="false" />
+  </div>
+  <p class="grp">Type of IC</p>
+  <div class="seg" data-icp-cats>
+    <button type="button" class="tb on" data-cat="all">All</button>
+    {CATS.map((c) => <button type="button" class="tb" data-cat={c.id}>{c.name}</button>)}
+  </div>
+  <div class="icp-chips" data-icp-chips>
+    {ICS.map((ic) => <button type="button" class="icp-chip" data-ic={ic.id}>{ic.name}</button>)}
+  </div>
+  <p class="meta" data-icp-count aria-live="polite">Showing all {ICS.length} ICs</p>
+  <div class="icp-sel" data-icp-sel aria-live="polite">
+    <p class="icp-hint" data-icp-hint>Pick an IC above, or click any diagram in the chart below, to see every pin explained here.</p>
+  </div>
+  <div class="btns">
+    <button type="button" class="tb" data-icp-share>Copy link to this view</button>
+    <a class="tb" href="/downloads/ic-pin-diagram.pdf" download>Download PDF</a>
+    <button type="button" class="tb" data-icp-clear>Show everything</button>
+  </div>
+  <p class="note">Each pin map was copied from the TI, onsemi, Nexperia or Vishay datasheet linked under its diagram. Check the datasheet of the exact part and package on your bench too.</p>
+</section>
+
+<div class="icc" data-print>
+  <div class="icc-head">
+    <p class="icc-brand">ZentaCircuits · IC pin diagrams</p>
+    <p class="icc-sub">Pinouts of {ICS.length} common non logic ICs: timers, op amps, comparators, regulators, drivers, a counter, a shift register, an RS-232 chip, an optocoupler and a temperature sensor. DIP drawings are top views; TO-220 and TO-92 drawings are front views.</p>
+  </div>
+
+  <section class="icc-sec">
+    <h2 class="icc-h"><span>1</span>Power pins at a glance</h2>
+    <div class="icc-tw">
+      <table class="icc-t">
+        <thead><tr><th scope="col">IC</th><th scope="col">What it is</th><th scope="col">Package</th><th scope="col">Supply pins</th><th scope="col">Ground pins</th><th scope="col">Supply range</th></tr></thead>
+        <tbody>
+          {ICS.map((ic) => (
+            <tr data-row={ic.id}>
+              <th scope="row"><button type="button" class="icc-ic" data-ic={ic.id}>{ic.name}</button></th>
+              <td data-l="What it is">{ic.title}</td>
+              <td data-l="Package">{ic.pkg}</td>
+              <td data-l="Supply pins">{list(pinsOfType(ic, 'pwr'))}</td>
+              <td data-l="Ground pins">{list(pinsOfType(ic, 'gnd'))}</td>
+              <td data-l="Supply range">{ic.range}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="icc-fn">For the regulators the supply pin is the unregulated input. The LM317 has no ground pin: its R2 resistor goes to ground instead. The 4N35 has no supply pin: its LED and its transistor are wired into two separate circuits. Logic gate chips are on the logic gate IC numbers chart.</p>
+  </section>
+
+  <section class="icc-sec icc-keysec">
+    <h2 class="icc-h"><span>2</span>How to read the drawings</h2>
+    <div class="icc-key">
+      {Object.entries(TYPES).map(([, t]) => <span class="icc-k"><i style={`background:${t.color}`}></i>{t.name}</span>)}
+    </div>
+    <div class="icc-boxes">
+      <div class="icc-box"><b>DIP chips</b><p>Hold the chip with the notch at the top. Pin 1 is next to the dot, top left. Count down the left side, then up the right side.</p></div>
+      <div class="icc-box"><b>TO-220 and TO-92</b><p>Look at the printed face with the legs pointing down. Pin 1 is the left leg. The tab of a TO-220 is joined to one pin, named on each drawing.</p></div>
+    </div>
+  </section>
+
+  <section class="icc-sec icc-pins">
+    <h2 class="icc-h"><span>3</span>Pin diagrams and pin functions</h2>
+    <div class="icc-grid">
+      {ICS.map((ic) => (
+        <figure class="icc-card" data-ic={ic.id}>
+          <button type="button" class="icc-pb" data-ic={ic.id} aria-label={`Show the ${ic.name} in the finder`}>
+            <figcaption><b>{ic.name}</b> <span>{ic.title}</span> <i>{ic.pkg} · {ic.view}</i></figcaption>
+          </button>
+          <div class="icc-body">
+            <span class="icc-svg" set:html={svg(ic)} />
+            <table class="icc-pt">
+              <thead><tr><th scope="col">Pin</th><th scope="col">Name</th><th scope="col">What it does</th></tr></thead>
+              <tbody>{ic.pins.map((p, i) => <tr><td class="n">{i + 1}</td><td class="nm"><i style={`background:${TYPES[p.type].color}`}></i>{p.name}</td><td>{p.desc}</td></tr>)}</tbody>
+            </table>
+          </div>
+          <ul class="icc-specs">{ic.specs.map(([k, v]) => <li><b>{k}</b> {v}</li>)}</ul>
+          {ic.note && <p class="icc-note">{ic.note}</p>}
+          <p class="icc-src">Pinout: <a href={ic.src.url}>{ic.src.by} {ic.src.part} datasheet</a>{ic.src2 && <>, with the <a href={ic.src2.url}>{ic.src2.by} {ic.src2.part} datasheet</a></>}. Type: {catOf(ic.cat)!.name.toLowerCase()}.</p>
+        </figure>
+      ))}
+    </div>
+    <p class="icc-empty" data-icp-none hidden>No IC matches the search. Try a number such as 555 or 7805, or a word such as driver.</p>
+  </section>
+
+  <p class="icc-foot">ZentaCircuits.com · Free to print and share</p>
+</div>
+
+<script>
+  import { ICS, TYPES, search, parseHash, makeHash, icById, svg, catOf } from '../../sim/ic-pin-diagram.js';
+  document.querySelectorAll<HTMLElement>('[data-icp-tool]').forEach((root) => {
+    const chart = root.nextElementSibling as HTMLElement;
+    const q = root.querySelector<HTMLInputElement>('[data-icp-q]')!, cnt = root.querySelector<HTMLElement>('[data-icp-count]')!;
+    const sel = root.querySelector<HTMLElement>('[data-icp-sel]')!, hint = sel.querySelector<HTMLElement>('[data-icp-hint]')!;
+    const cats = [...root.querySelectorAll<HTMLButtonElement>('[data-cat]')], chips = [...root.querySelectorAll<HTMLButtonElement>('.icp-chip')];
+    const rows = [...chart.querySelectorAll<HTMLElement>('tr[data-row]')], cards = [...chart.querySelectorAll<HTMLElement>('figure[data-ic]')];
+    const none = chart.querySelector<HTMLElement>('[data-icp-none]')!;
+    let state = parseHash(location.hash);
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    function detail() {
+      sel.querySelectorAll('.icp-d').forEach((e) => e.remove());
+      const ic = icById(state.ic);
+      hint.hidden = !!ic;
+      if (!ic) return;
+      const d = document.createElement('div'); d.className = 'icp-d';
+      d.innerHTML = `<div class="icp-dh"><p class="icp-dn">${esc(ic.name)}</p><p class="icp-dt">${esc(ic.title)}<span>${esc(ic.pkg)} · ${esc(ic.view)} · ${esc(catOf(ic.cat)!.name)}</span></p></div>
+        <div class="icp-dg">
+          <div class="icp-fig">${svg(ic)}</div>
+          <div class="icp-side"><table class="icp-pt"><thead><tr><th scope="col">Pin</th><th scope="col">Name</th><th scope="col">What it does</th></tr></thead>
+            <tbody>${ic.pins.map((p, i) => `<tr><td>${i + 1}</td><td class="nm"><i style="background:${TYPES[p.type as keyof typeof TYPES].color}"></i>${esc(p.name)}</td><td>${esc(p.desc)}</td></tr>`).join('')}</tbody></table></div>
+        </div>
+        <ul class="icp-facts">${ic.specs.map(([k, v]) => `<li><b>${esc(k)}</b> ${esc(v)}</li>`).join('')}</ul>
+        ${ic.note ? `<p class="icp-note">${esc(ic.note)}</p>` : ''}
+        <p class="icp-links">Pinout from the <a href="${ic.src.url}">${esc(ic.src.by)} ${esc(ic.src.part)} datasheet</a>.</p>`;
+      sel.appendChild(d);
+    }
+    function apply() {
+      q.value = state.q;
+      cats.forEach((b) => b.classList.toggle('on', b.dataset.cat === state.cat));
+      const res = search(state.q, state.cat), shown = new Set(res.ids);
+      rows.forEach((tr) => (tr.hidden = !shown.has(tr.dataset.row!)));
+      cards.forEach((f) => { f.hidden = !shown.has(f.dataset.ic!); f.classList.toggle('hl', f.dataset.ic === state.ic); });
+      chips.forEach((b) => { b.hidden = !shown.has(b.dataset.ic!); const on = b.dataset.ic === state.ic; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      chart.querySelectorAll<HTMLElement>('.icc-ic').forEach((b) => b.classList.toggle('hl', b.dataset.ic === state.ic));
+      none.hidden = shown.size > 0;
+      cnt.textContent = shown.size === ICS.length ? `Showing all ${ICS.length} ICs` : shown.size ? `Showing ${shown.size} IC${shown.size === 1 ? '' : 's'}` : 'No matches';
+      detail();
+    }
+    function save() {
+      const h = makeHash(state);
+      history.replaceState(null, '', h ? '#' + h : location.pathname + location.search);
+    }
+    function pick(id: string, scroll = true) {
+      state = { ...state, ic: id }; apply(); save();
+      if (scroll) root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    q.addEventListener('input', () => {
+      const t = q.value.slice(0, 40);
+      // A part number from another category switches the filter back to all ICs.
+      const cat = search(t, state.cat).ids.length || !search(t, 'all').ids.length ? state.cat : 'all';
+      const res = search(t, cat);
+      state = { ...state, q: t, cat, ic: res.ic || (res.ids.includes(state.ic) ? state.ic : '') };
+      apply(); save();
+    });
+    cats.forEach((b) => b.addEventListener('click', () => { state = { ...state, cat: b.dataset.cat!, ic: '' }; apply(); save(); }));
+    chips.forEach((b) => b.addEventListener('click', () => pick(b.dataset.ic!, false)));
+    root.querySelector('[data-icp-clear]')!.addEventListener('click', () => { state = { q: '', cat: 'all', ic: '' }; apply(); save(); });
+    root.querySelector<HTMLButtonElement>('[data-icp-share]')!.addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLElement, old = btn.textContent, h = makeHash(state);
+      try { await navigator.clipboard.writeText(location.origin + location.pathname + (h ? '#' + h : '')); btn.textContent = 'Copied'; } catch { btn.textContent = 'Copy failed'; }
+      setTimeout(() => (btn.textContent = old), 1400);
+    });
+    chart.querySelectorAll<HTMLButtonElement>('button[data-ic]').forEach((b) => b.addEventListener('click', () => pick(b.dataset.ic!)));
+    window.addEventListener('hashchange', () => { state = parseHash(location.hash); apply(); });
+    apply();
+  });
+</script>
+
+<style>
+  /* Finder inside the dark tool. */
+  .icp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .icp-chip { border: 1px solid #334155; background: #0e1828; color: #e2e8f0; border-radius: 8px; padding: 5px 10px; font: 600 13px var(--mono); cursor: pointer; }
+  .icp-chip:hover { border-color: #fb7185; }
+  .icp-chip.on { background: var(--red); border-color: var(--red); color: #fff; }
+  .icp-chip[hidden] { display: none; }
+  .icp-sel { margin-top: 12px; background: var(--bench-2); border-radius: 12px; padding: 12px 14px; }
+  .icp-hint { margin: 0; color: #cbd5e1; font-size: 14px; }
+  .tool .note a, :global(.icp-links a) { color: #fda4af; }
+  :global(.icp-dh) { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+  :global(.icp-dn) { margin: 0; font: 700 28px var(--mono); color: #fff; }
+  :global(.icp-dt) { margin: 0; font-size: 16px; color: #e2e8f0; font-weight: 600; }
+  :global(.icp-dt span) { display: block; font: 500 12px var(--mono); color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; }
+  :global(.icp-dg) { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 12px; align-items: start; }
+  :global(.icp-fig) { background: #fff; border-radius: 10px; padding: 6px; min-width: 0; }
+  :global(.icp-fig svg) { width: 100%; height: auto; display: block; max-height: 420px; }
+  :global(.icp-side) { min-width: 0; }
+  :global(.icp-pt) { width: 100%; border-collapse: collapse; font-size: 13.5px; color: #e2e8f0; }
+  .tool :global(.icp-pt th) { position: static; background: none; text-align: left; font: 600 11px var(--mono); color: #94a3b8; text-transform: uppercase; padding: 4px 6px; border-bottom: 1px solid #334155; white-space: nowrap; }
+  .tool :global(.icp-pt td) { padding: 4px 6px; border-top: 0; border-bottom: 1px solid #1e293b; vertical-align: top; text-align: left; white-space: normal; font-family: var(--sans); overflow-wrap: anywhere; }
+  .tool :global(.icp-pt td:first-child) { font: 700 13px var(--mono); color: #fff; width: 34px; }
+  .tool :global(.icp-pt td.nm) { font: 600 13px var(--mono); white-space: nowrap; overflow-wrap: normal; }
+  :global(.icp-pt i), :global(.icc-pt i) { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: 0; border: 1px solid #0f172a; }
+  :global(.icp-pt i) { border-color: #94a3b8; }
+  :global(.icp-facts) { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; font-size: 14px; color: #e2e8f0; }
+  :global(.icp-facts b) { display: block; font: 600 11px var(--mono); color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; }
+  :global(.icp-note) { margin: 10px 0 0; font-size: 14px; color: #fde68a; }
+  :global(.icp-links) { margin: 8px 0 4px; font-size: 14px; color: #cbd5e1; }
+  @media (max-width: 760px) { :global(.icp-dg) { grid-template-columns: 1fr; } :global(.icp-facts) { grid-template-columns: 1fr; } }
+
+  /* Printable chart. */
+  .icc { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin: 0 0 30px; color: var(--ink); }
+  .icc-head { border-bottom: 2px solid var(--red); padding-bottom: 10px; margin-bottom: 8px; }
+  .icc-brand { margin: 0; font: 700 18px var(--sans); color: var(--red-dark); }
+  .icc-sub { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+  .icc-sec { margin-top: 18px; min-width: 0; }
+  .icc-h { display: flex; align-items: center; gap: 10px; font-size: 21px; margin: 0 0 8px; }
+  .icc-h span { width: 28px; height: 28px; border-radius: 50%; background: var(--red-tint); color: var(--red-dark); font-size: 15px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .icc-t { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .icc-t th, .icc-t td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+  .icc-t thead th { font: 600 11.5px var(--mono); color: var(--muted); text-transform: uppercase; background: var(--paper); }
+  .icc-t tr[hidden] { display: none; }
+  .icc-ic { display: inline-block; padding: 2px 9px; border-radius: 7px; border: 1px solid #fecdd3; background: #fff1f2; font: 700 14px var(--mono); color: var(--red-dark); cursor: pointer; }
+  .icc-ic:hover { border-color: var(--red); }
+  .icc-ic.hl { background: var(--red); color: #fff; border-color: var(--red); }
+  .icc-fn { margin: 6px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .icc-key { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 10px; font-size: 14px; }
+  .icc-k { display: inline-flex; align-items: center; gap: 6px; }
+  .icc-k i { width: 14px; height: 14px; border-radius: 3px; border: 1px solid #0f172a; display: inline-block; }
+  .icc-boxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .icc-box { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 14px; break-inside: avoid; }
+  .icc-box b { display: block; margin-bottom: 2px; }
+  .icc-box p { margin: 0; color: #334155; line-height: 1.5; }
+  .icc-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  .icc-card { margin: 0; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 12px; background: var(--paper); min-width: 0; break-inside: avoid; }
+  .icc-card[hidden] { display: none; }
+  .icc-card.hl { border-color: var(--red); box-shadow: 0 0 0 3px #fecdd3; }
+  .icc-pb { display: block; width: 100%; border: 0; padding: 0; background: none; cursor: pointer; text-align: left; font: inherit; color: inherit; }
+  .icc-pb figcaption { font-size: 15px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .icc-pb figcaption b { font: 700 18px var(--mono); color: var(--red-dark); }
+  .icc-pb figcaption i { font-style: normal; font: 500 11px var(--mono); color: var(--muted); text-transform: uppercase; margin-left: auto; }
+  .icc-body { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: 12px; align-items: start; margin-top: 6px; }
+  .icc-svg { display: block; background: #fff; border-radius: 8px; border: 1px solid var(--line); }
+  .icc-svg :global(svg) { width: 100%; height: auto; display: block; }
+  .icc-pt { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; border-radius: 8px; }
+  .icc-pt th { text-align: left; font: 600 10.5px var(--mono); color: var(--muted); text-transform: uppercase; padding: 3px 6px; border-bottom: 1px solid var(--line); }
+  .icc-pt td { padding: 3px 6px; border-bottom: 1px solid #f1f5f9; vertical-align: top; color: #334155; line-height: 1.35; }
+  .icc-pt td.n { font: 700 12.5px var(--mono); color: var(--ink); width: 30px; }
+  .icc-pt td.nm { font: 600 12.5px var(--mono); color: var(--ink); white-space: nowrap; }
+  .icc-specs { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; }
+  .icc-specs li { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 3px 9px; color: #334155; }
+  .icc-specs b { color: var(--ink); margin-right: 3px; }
+  .icc-note { margin: 6px 0 0; font-size: 13px; color: #92400e; }
+  .icc-src { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
+  .icc-empty { color: var(--muted); }
+  .icc-empty[hidden] { display: none; }
+  .icc-foot { margin: 22px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-align: center; }
+  @media (max-width: 680px) {
+    .icc { padding: 12px; margin-left: -8px; margin-right: -8px; }
+    .icc-h { font-size: 18px; }
+    .icc-boxes, .icc-body { grid-template-columns: 1fr; }
+    .icc-pt td.nm { white-space: normal; }
+    /* The summary table turns into one card per IC. */
+    .icc-t thead { display: none; }
+    .icc-t, .icc-t tbody { display: block; }
+    .icc-t tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+    .icc-t tr[hidden] { display: none; }
+    .icc-t th, .icc-t td { border: 0; padding: 2px 0; }
+    .icc-t tbody th { grid-column: 1 / -1; }
+    .icc-t td[data-l='Supply range'] { grid-column: 1 / -1; }
+    .icc-t td[data-l]::before { content: attr(data-l); display: block; font: 600 10.5px var(--mono); color: var(--muted); text-transform: uppercase; }
+  }
+  @media print {
+    .icc { border: 0; padding: 0; border-radius: 0; }
+    .icc-empty { display: none !important; }
+    .icc-card[hidden] { display: block !important; } .icc-t tr[hidden] { display: table-row !important; }
+    .icc-card.hl { box-shadow: none; border-color: var(--line); }
+    .icc-ic.hl { background: #fff1f2; color: var(--red-dark); border-color: #fecdd3; }
+    .icc-brand { font-size: 15px; } .icc-sub { font-size: 10.5px; }
+    .icc-sec { margin-top: 10px; }
+    .icc-h { font-size: 14px; margin-bottom: 5px; break-after: avoid; } .icc-h span { width: 20px; height: 20px; font-size: 11px; }
+    .icc-t { font-size: 10px; } .icc-t th, .icc-t td { padding: 2px 6px; } .icc-t thead th { font-size: 8.5px; } .icc-ic { font-size: 10px; padding: 0 6px; }
+    .icc-fn { font-size: 9px; }
+    .icc-key { font-size: 10px; margin-bottom: 6px; } .icc-box { font-size: 10px; padding: 6px 9px; } .icc-box p { line-height: 1.4; }
+    .icc-pins { margin-top: 12px; }
+    .icc-grid { gap: 8px; }
+    .icc-card { padding: 6px 8px 7px; }
+    .icc-pb figcaption { font-size: 11px; } .icc-pb figcaption b { font-size: 13px; } .icc-pb figcaption i { font-size: 8.5px; }
+    .icc-body { grid-template-columns: 0.8fr 1.2fr; gap: 8px; margin-top: 3px; }
+    .icc-svg :global(svg) { max-height: 300px; }
+    .icc-pt { font-size: 9px; } .icc-pt th { font-size: 7.5px; padding: 1px 4px; } .icc-pt td { padding: 1px 4px; line-height: 1.25; } .icc-pt td.n, .icc-pt td.nm { font-size: 9px; }
+    .icc-specs { font-size: 9px; gap: 4px; margin-top: 4px; } .icc-specs li { padding: 1px 6px; }
+    .icc-note { font-size: 9px; margin-top: 3px; } .icc-src { font-size: 8.5px; margin-top: 2px; }
+    .icc-foot { margin-top: 6px; padding-top: 3px; font-size: 9px; }
+  }
+</style>
