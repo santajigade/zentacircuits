@@ -2101,3 +2101,201 @@ import { readFileSync as icpRead } from 'node:fs';
   console.log(`${bad ? 'FAIL' : 'PASS'}  IC pin diagram: ${ICP.ICS.length} ICs checked pin by pin against datasheets, packages, supply pins, spot checks, 555 and LM317 examples, drawings, search and hash, ${n} checks`);
   if (bad) { console.error('IC pin diagram tests failed.'); process.exit(1); }
 }
+
+// Circuit simulator engine: every reference case against ngspice (scripts/circuit-ref.json), plus analytic checks.
+{
+  const { Circuit, CircuitError } = await import('../src/sim/circuit/engine.js');
+  const { CASES } = await import('./circuit-cases.mjs');
+  const { readFileSync } = await import('node:fs');
+  const REF = JSON.parse(readFileSync(new URL('./circuit-ref.json', import.meta.url), 'utf8'));
+  const TOL = 0.5; // percent of the signal's peak
+  let bad = 0, n = 0;
+  const fail = (m) => { bad++; console.log(`FAIL  ${m}`); };
+  const interp = (t, ys, x) => { let lo = 0, hi = t.length - 1; if (x <= t[0]) return ys[0]; if (x >= t[hi]) return ys[hi]; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (t[m] <= x) lo = m; else hi = m; } const f = (x - t[lo]) / (t[hi] - t[lo]); return ys[lo] + f * (ys[hi] - ys[lo]); };
+  for (const c of CASES) {
+    const ref = REF.cases[c.name];
+    if (!ref) { fail(`${c.name}: no ngspice reference, run node scripts/circuit-ref.mjs`); continue; }
+    const ck = new Circuit(structuredClone(c.parts));
+    let worst = 0, worstP = '';
+    if (c.a.type === 'op') {
+      ck.op();
+      for (const p of c.probes) { const a = ck.probe(p), b = ref.data[p][0]; const e = (100 * Math.abs(a - b)) / Math.max(Math.abs(b), 1e-9); if (e > worst) { worst = e; worstP = `${p} ${a.toPrecision(6)} vs ${b.toPrecision(6)}`; } }
+      if (ck.kclError() > 1e-6 || ck.powerBalance() > 1e-6) fail(`${c.name}: KCL ${ck.kclError()} or power balance ${ck.powerBalance()} off`);
+    } else if (c.a.type === 'dc') {
+      const vals = ref.x.length > 1 ? ref.x : [c.a.start];
+      const r = ck.dcSweep(c.a.src, vals, c.probes);
+      for (const p of c.probes) {
+        const ys = ref.data[p], peak = Math.max(...ys.map(Math.abs), 1e-12);
+        ys.forEach((y, j) => { const e = (100 * Math.abs(r.data[p][j] - y)) / peak; if (e > worst) { worst = e; worstP = `${p} at ${vals[j]}`; } });
+      }
+    } else if (c.a.type === 'tran') {
+      const r = ck.tran({ ...c.a, probes: c.probes });
+      // Skip the exact instants of waveform corners, where a current genuinely jumps and has two valid values.
+      const { waveCorners } = await import('../src/sim/circuit/engine.js');
+      const corners = c.parts.flatMap((p) => (p.wave ? waveCorners(p.wave, c.a.tstop) : [])).concat(c.a.uic ? [0] : []);
+      for (const p of c.probes) {
+        const ys = ref.data[p], peak = Math.max(...ys.map(Math.abs), 1e-12);
+        ref.x.forEach((t, j) => {
+          if (corners.some((k) => Math.abs(t - k) < 1.5 * c.a.h)) return;
+          const e = (100 * Math.abs(interp(r.t, r.data[p], t) - ys[j])) / peak;
+          if (e > worst) { worst = e; worstP = `${p} at ${t.toExponential(3)} s`; }
+        });
+      }
+      if (ck.kclError() > 1e-6 || ck.powerBalance() > 1e-6) fail(`${c.name}: KCL ${ck.kclError()} or power balance ${ck.powerBalance()} off at the end`);
+    } else {
+      const r = ck.ac(ref.x, c.probes);
+      for (const p of c.probes) {
+        const R = ref.data[p], mags = R.re.map((v, j) => Math.hypot(v, R.im[j]));
+        r.f.forEach((f, j) => {
+          const e = (100 * Math.hypot(r.data[p].re[j] - R.re[j], r.data[p].im[j] - R.im[j])) / Math.max(mags[j], 1e-3 * Math.max(...mags));
+          if (e > worst) { worst = e; worstP = `${p} at ${f.toPrecision(4)} Hz`; }
+        });
+      }
+    }
+    n++;
+    if (worst > (c.tol ?? TOL)) fail(`${c.name}: ${worst.toFixed(4)}% from ngspice (${worstP})`);
+    else console.log(`PASS  Circuit vs ngspice: ${c.name}  max error ${worst.toFixed(4)}%`);
+  }
+  // Analytic checks: switch events, fuse, waveform corners, error messages.
+  const near = (a, b, tol, m) => { n++; if (Math.abs(a - b) > tol * Math.max(Math.abs(b), 1e-12)) fail(`${m}: got ${a}, expected ${b}`); };
+  {
+    const ck = new Circuit([{ type: 'V', id: 'V1', n: ['in', '0'], wave: 5 }, { type: 'SW', id: 'S1', n: ['in', 'x'], closed: true }, { type: 'R', id: 'R1', n: ['x', 'out'], value: 1000 },
+      { type: 'C', id: 'C1', n: ['out', '0'], value: 1e-6 }, { type: 'R', id: 'R2', n: ['out', '0'], value: 1000 }]);
+    const r = ck.tran({ tstop: 4e-3, h: 1e-6, probes: ['v(out)'], events: [{ t: 1e-3, apply: (k) => k.set('S1', { closed: false }) }] });
+    near(r.data['v(out)'][1000], 2.5, 1e-6, 'Switch: steady state before opening');
+    near(r.data['v(out)'][2000], 2.5 * Math.exp(-1), 1e-3, 'Switch: discharge one time constant after opening');
+    near(r.data['v(out)'][4000], 2.5 * Math.exp(-3), 2e-3, 'Switch: discharge three time constants after opening');
+  }
+  {
+    const ck = new Circuit([{ type: 'V', id: 'V1', n: ['a', '0'], wave: 12 }, { type: 'FUSE', id: 'F1', n: ['a', 'b'], value: 0.01, rating: 0.5 }, { type: 'R', id: 'R1', n: ['b', '0'], value: 10 }]);
+    ck.start(); ck.step(1e-6);
+    n++; if (!ck.byId.get('F1').blown || Math.abs(ck.current('R1')) > 1e-9) fail('Fuse rated 0.5 A should blow at 1.2 A');
+  }
+  {
+    const ck = new Circuit([{ type: 'V', id: 'V1', n: ['a', '0'], wave: 12 }, { type: 'FUSE', id: 'F1', n: ['a', 'b'], value: 0.01, rating: 2 }, { type: 'R', id: 'R1', n: ['b', '0'], value: 10 }]);
+    ck.start(); ck.step(1e-6);
+    n++; if (ck.byId.get('F1').blown) fail('Fuse rated 2 A must not blow at 1.2 A');
+  }
+  const mustFail = [
+    ['Two voltage sources in parallel', [{ type: 'V', id: 'V1', n: ['a', '0'], wave: 1 }, { type: 'V', id: 'V2', n: ['a', '0'], wave: 2 }], /short circuit/],
+    ['Part with no ground', [{ type: 'V', id: 'V1', n: ['a', '0'], wave: 1 }, { type: 'R', id: 'R1', n: ['a', '0'], value: 1 }, { type: 'R', id: 'R2', n: ['x', 'y'], value: 1 }], /not connected to ground/],
+    ['Shorted source', [{ type: 'V', id: 'V1', n: ['a', 'a'], wave: 1 }, { type: 'R', id: 'R1', n: ['a', '0'], value: 1 }], /shorted/],
+    ['Inductor across a voltage source at DC', [{ type: 'V', id: 'V1', n: ['a', '0'], wave: 1 }, { type: 'L', id: 'L1', n: ['a', '0'], value: 1e-3 }], /no unique DC solution/],
+    ['Zero resistance', [{ type: 'V', id: 'V1', n: ['a', '0'], wave: 1 }, { type: 'R', id: 'R1', n: ['a', '0'], value: 0 }], /above zero/],
+  ];
+  for (const [name, parts, re] of mustFail) {
+    n++;
+    try { new Circuit(parts).op(); fail(`${name}: should give an error`); }
+    catch (e) { if (!(e instanceof CircuitError) || !re.test(e.message)) fail(`${name}: wrong error "${e.message}"`); }
+  }
+  // Floating transformer secondary feeding a bridge (ngspice gives up on this one at tight tolerances): it must finish,
+  // with the output peak near 12 V minus two diode drops and the ripple of a 470 ohm load on 220 uF.
+  {
+    const { LIBRARY: L } = await import('../src/sim/circuit/models.js');
+    const d = L.diode['1N4007'];
+    const ck = new Circuit([{ type: 'V', id: 'V1', n: ['a', 'b'], wave: { kind: 'sine', offset: 0, amp: 12, freq: 50, phase: 0 } }, { type: 'R', id: 'Rg', n: ['b', '0'], value: 1e6 },
+      { type: 'D', id: 'D1', n: ['a', 'p'], model: d }, { type: 'D', id: 'D2', n: ['b', 'p'], model: d }, { type: 'D', id: 'D3', n: ['m', 'a'], model: d }, { type: 'D', id: 'D4', n: ['m', 'b'], model: d },
+      { type: 'C', id: 'C1', n: ['p', 'm'], value: 220e-6 }, { type: 'R', id: 'RL', n: ['p', 'm'], value: 470 }]);
+    const t0 = Date.now(), r = ck.tran({ tstop: 0.1, h: 1e-5, uic: true, probes: ['v(p,m)'] }), y = r.data['v(p,m)'].slice(8000);
+    const peak = Math.max(...y), low = Math.min(...y);
+    n++; if (Date.now() - t0 > 20000 || peak < 10.0 || peak > 11.0 || peak - low < 0.6 || peak - low > 1.3) fail(`Floating bridge: peak ${peak.toFixed(3)} V, ripple ${(peak - low).toFixed(3)} V, ${Date.now() - t0} ms`);
+  }
+  // Datasheet level checks of the part library (independent of ngspice).
+  {
+    const { LIBRARY: L } = await import('../src/sim/circuit/models.js');
+    for (const [colour, vf] of [['Red', 2.0], ['Yellow', 2.1], ['Green', 2.2], ['Blue', 3.1], ['White', 3.2]]) {
+      const ck = new Circuit([{ type: 'I', id: 'I1', n: ['0', 'a'], wave: 0.02 }, { type: 'D', id: 'D1', n: ['a', '0'], model: L.led[colour] }]);
+      ck.op(); near(ck.nodeV('a'), vf, 0.005, `${colour} LED forward voltage at 20 mA`);
+    }
+    { const ck = new Circuit([{ type: 'I', id: 'I1', n: ['0', 'k'], wave: 0.001 }, { type: 'D', id: 'Z1', n: ['0', 'k'], model: L.zener['1N4733A 5.1 V'] }]); ck.op(); near(ck.nodeV('k'), 5.1, 0.01, 'Zener 5.1 V at its 1 mA test current'); }
+    // 741: slew rate 0.5 V/us on a follower, gain bandwidth 1 MHz (gain 101 falls 3 dB near 9.9 kHz)
+    {
+      const ck = new Circuit([{ type: 'V', id: 'V1', n: ['in', '0'], wave: { kind: 'pulse', v1: 0, v2: 5, delay: 1e-6, rise: 1e-9, fall: 1e-9, width: 1, period: 0 } }, { type: 'OA', id: 'U1', n: ['in', 'out', 'out'], model: L.opamp['741'] }]);
+      const r = ck.tran({ tstop: 12e-6, h: 1e-8, probes: ['v(out)'] }), y = r.data['v(out)'];
+      const at = (v) => r.t[y.findIndex((q) => q >= v)];
+      near((3.5 - 1.5) / (at(3.5) - at(1.5)), 0.5e6, 0.02, '741 slew rate (V/s)');
+    }
+    {
+      const ck = new Circuit([{ type: 'V', id: 'V1', n: ['in', '0'], wave: 0, ac: 1 }, { type: 'R', id: 'R1', n: ['m', '0'], value: 100 }, { type: 'R', id: 'R2', n: ['m', 'out'], value: 10000 }, { type: 'OA', id: 'U1', n: ['in', 'm', 'out'], model: L.opamp['741'] }]);
+      const fs = Array.from({ length: 400 }, (_, i) => 1000 * 10 ** (i / 200)), a = ck.ac(fs, ['v(out)']), g = fs.map((_, i) => Math.hypot(a.data['v(out)'].re[i], a.data['v(out)'].im[i]));
+      near(fs[g.findIndex((q) => q < g[0] / Math.SQRT2)], 1e6 / 101, 0.03, '741 closed loop bandwidth at gain 101 (Hz)');
+    }
+    // KCL and power balance at every step of a rectifier run (nonlinear)
+    {
+      const ck = new Circuit([{ type: 'V', id: 'V1', n: ['a', '0'], wave: { kind: 'sine', offset: 0, amp: 12, freq: 50, phase: 0 } }, { type: 'D', id: 'D1', n: ['a', 'o'], model: L.diode['1N4007'] }, { type: 'C', id: 'C1', n: ['o', '0'], value: 470e-6 }, { type: 'R', id: 'RL', n: ['o', '0'], value: 1000 }]);
+      ck.start({ uic: true });
+      let wk = 0, wp = 0;
+      for (let j = 0; j < 2000; j++) { ck.advance(2e-5); wk = Math.max(wk, ck.kclError()); wp = Math.max(wp, ck.powerBalance()); }
+      n++; if (wk > 1e-5 || wp > 1e-5) fail(`Rectifier run: KCL ${wk} or power balance ${wp} off`);
+    }
+  }
+  // Two closed switches in parallel are fine (no singular matrix).
+  { n++; const ck = new Circuit([{ type: 'V', id: 'V1', n: ['a', '0'], wave: 3 }, { type: 'SW', id: 'S1', n: ['a', 'b'], closed: true }, { type: 'SW', id: 'S2', n: ['a', 'b'], closed: true }, { type: 'R', id: 'R1', n: ['b', '0'], value: 100 }]); ck.op(); if (Math.abs(ck.nodeV('b') - 3) > 1e-6) fail('Parallel closed switches'); }
+  // Every step of a long run keeps KCL and the power balance.
+  {
+    const ck = new Circuit(structuredClone(CASES.find((c) => c.name === 'Transformer step down, resistive load').parts));
+    ck.start({ uic: true });
+    let worstK = 0, worstP = 0;
+    for (let j = 0; j < 4000; j++) { ck.step(5e-6); worstK = Math.max(worstK, ck.kclError()); worstP = Math.max(worstP, ck.powerBalance()); }
+    n++; if (worstK > 1e-6 || worstP > 1e-6) fail(`KCL ${worstK} or power balance ${worstP} drifted during a run`);
+  }
+  console.log(`${bad ? 'FAIL' : 'PASS'}  Circuit simulator engine: ${CASES.length} ngspice cases and ${n - CASES.length} analytic checks`);
+  if (bad) { console.error('Circuit engine tests failed.'); process.exit(1); }
+}
+
+// Circuit editor: netlist extraction from the schematic (wires, T junctions, crossings, ground, rotation) and examples.
+{
+  const S = await import('../src/sim/circuit/schematic.js');
+  const { Circuit } = await import('../src/sim/circuit/engine.js');
+  let bad = 0, n = 0;
+  const ok = (c, m) => { n++; if (!c) { bad++; console.log(`FAIL  Editor: ${m}`); } };
+  const R = (id, x, y, rot = 0) => ({ ...S.newPart('R', x, y), id, rot });
+  // rotation: a resistor at (5,5) turned 90 degrees has pins at (5,3) and (5,7)
+  ok(JSON.stringify(S.pinPoints(R('R1', 5, 5, 1))) === '[[5,3],[5,7]]', 'rotated pins');
+  ok(JSON.stringify(S.pinPoints({ ...S.newPart('NPN', 0, 0), flip: true })) === '[[-1,-2],[2,0],[-1,2]]', 'flipped transistor pins');
+  // T junction: a wire ending in the middle of another wire joins it; crossing wires do not
+  {
+    const nl = S.netlist({ parts: [R('R1', 0, 0), R('R2', 10, 0), { ...S.newPart('GND', 4, 6), id: 'G1' }],
+      wires: [[2, 0, 8, 0], [4, 0, 4, 6], [6, -3, 6, 3]] });
+    ok(nl.pinNodes.R1[1] === nl.pinNodes.R2[0] && nl.pinNodes.R1[1] === '0', 'T junction joins and ground names the node 0');
+    ok(!nl.junctions.some(([x, y]) => x === 6 && y === 0), 'crossing wire is not a junction');
+  }
+  {
+    const nl = S.netlist({ parts: [R('R1', 0, 0), R('R2', 0, 4)], wires: [[2, -3, 2, 7]] });
+    ok(nl.pinNodes.R1[1] === nl.pinNodes.R2[1], 'pins lying on a wire join it');
+    ok(nl.pinNodes.R1[0] !== nl.pinNodes.R2[0] && nl.dangling.length === 2, 'unconnected pins are reported');
+  }
+  // every example converts, has no loose pins and solves
+  for (const [name, ex] of Object.entries(S.EXAMPLES)) {
+    const nl = S.netlist(ex);
+    ok(!nl.dangling.length, `${name}: no loose pins`);
+    try { new Circuit(nl.parts).op(); ok(true, ''); } catch (e) { ok(false, `${name}: ${e.message}`); }
+  }
+  { const nl = S.netlist(S.EXAMPLES['LED with a resistor']), c = new Circuit(nl.parts); c.op(); ok(Math.abs(c.current('D1') - (9 - 2.0) / 330) < 0.001, 'LED example current near 21 mA'); }
+  // every catalogue part can be placed and converted
+  for (const type of Object.keys(S.CATALOGUE)) { const p = S.newPart(type, 0, 0); ok(typeof S.CATALOGUE[type].draw(p) === 'string' && S.netlist({ parts: [p], wires: [] }).parts.length >= 0, `${type} places`); }
+  // Current dots: wire currents must balance at every point (Kirchhoff) in DC and in time, and match the part currents.
+  const flowCheck = (name, doc, c, nl) => {
+    const fl = S.wireFlows(doc, nl, c.pinCurrents()), bal = new Map(), add = (k, v) => bal.set(k, (bal.get(k) || 0) + v);
+    for (const e of fl) { add(S.key(...e.a), -e.i); add(S.key(...e.b), e.i); }
+    const pc = c.pinCurrents(), roots = new Set(doc.parts.filter((p) => p.type === 'GND').map((p) => S.key(...S.pinPoints(p)[0])));
+    doc.parts.forEach((p) => { if (p.type === 'GND') return; const ns = nl.pinNodes[p.id]; S.pinPoints(p).forEach((q, j) => add(S.key(...q), -(pc.get(`${p.id}|${ns[j]}`) || 0) / ns.filter((m) => m === ns[j]).length)); });
+    const big = Math.max(1e-6, ...fl.map((e) => Math.abs(e.i)));
+    let worst = 0; for (const [k, v] of bal) if (!roots.has(k)) worst = Math.max(worst, Math.abs(v));
+    ok(worst < 1e-9 * big + 1e-12, `${name}: wire currents balance (worst ${worst.toExponential(2)} A)`);
+    return fl;
+  };
+  for (const [name, doc] of Object.entries(S.EXAMPLES)) {
+    const nl = S.netlist(doc), c = new Circuit(nl.parts); c.op(); flowCheck(`${name} DC`, doc, c, nl);
+    if (S.isDynamic(doc)) { const c2 = new Circuit(S.netlist(doc).parts); c2.start({ uic: true }); for (let k = 0; k < 7; k++) { c2.advance(S.autoTimeDiv(doc) / 3); flowCheck(`${name} t${k}`, doc, c2, nl); } }
+  }
+  { const doc = S.EXAMPLES['LED with a resistor'], nl = S.netlist(doc), c = new Circuit(nl.parts); c.op();
+    const fl = S.wireFlows(doc, nl, c.pinCurrents()), led = c.current('D1');
+    ok(fl.filter((e) => Math.abs(e.i) > 1e-6).every((e) => Math.abs(Math.abs(e.i) - led) < 1e-9), 'LED loop: every wire carries the LED current');
+    ok(fl.find((e) => S.key(...e.a) === '0,2').i > 0, 'LED loop: current leaves the battery + terminal'); }
+  // scope helpers
+  ok(S.autoTimeDiv(S.EXAMPLES['Half wave rectifier']) === 0.01 && S.autoTimeDiv(S.EXAMPLES['RC charging']) === 0.5, 'scope time base suits 50 Hz and a 1 s time constant');
+  ok(S.autoProbes(S.EXAMPLES['RC charging']).B.id === 'C1', 'scope channel B defaults to the capacitor');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  Circuit editor: ${n} netlist, example and current flow checks`);
+  if (bad) process.exit(1);
+}

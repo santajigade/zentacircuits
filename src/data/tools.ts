@@ -15,6 +15,10 @@ export const GROUPS: { id: Group; name: string; all: string }[] = [
 ];
 
 export const TOOLS: Tool[] = [
+  // Circuit simulator: built in stages, hidden (live date far ahead) until every stage passes. Visible in PREVIEW builds.
+  { slug: 'circuit-simulator', name: 'Circuit Simulator', short: 'Circuit simulator', sub: 'Draw, run, watch current flow', group: 'simulators', live: '2026-12-09T16:30:00+05:30',
+    blurb: 'Draw any circuit with real parts, press Run and read every voltage and current. Checked against ngspice.',
+    icon: 'M3 12h4l2-5 3 10 3-10 2 5h4' },
   { slug: 'truth-table-generator', name: 'Truth Table Generator', short: 'Truth table generator', sub: 'Any Boolean expression', group: 'solvers', live: '2026-12-03T06:00:00+05:30',
     blurb: 'Type any Boolean expression and get the full truth table with step columns, minterms and a CSV download.',
     icon: 'M4 5h16v14H4zM4 10h16M10 5v14' },
@@ -76,8 +80,8 @@ export const LABS = [
   { name: 'Logic gate lab', href: '/digital/logic-gates/', blurb: 'Gates, NAND builds and propagation delay', sub: 'Truth tables and timing' },
 ];
 
-// Planned items, in build order (see docs/tools-plan.csv). Shown in the menu as plain text with a Soon badge
-// and never linked. An item disappears from here automatically once a live tool has the same slug.
+// Planned items, in build order (see docs/tools-plan.csv). Reference only: never shown on the site.
+// Santaji's rule (9 Dec 2026): no "coming soon" items anywhere, only pages that exist.
 export const PLANNED: { slug: string; name: string; sub: string; group: Group; fmt?: Fmt }[] = [
   { slug: 'electronics-formulas', name: 'Electronics formula sheet', sub: 'Basics to power electronics', group: 'downloads', fmt: 'PDF' },
   { slug: 'control-systems-mcq', name: 'Control systems MCQ', sub: 'Scored quiz with explanations', group: 'practice' },

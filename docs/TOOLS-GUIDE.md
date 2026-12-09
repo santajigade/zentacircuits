@@ -57,3 +57,6 @@ Written in plain conversational English and passed through the humanize-writing 
 - Project lists: the first one builds `src/components/tools/ProjectList.astro` (filter by difficulty and domain, cards with block diagram, parts list and how it works).
 - Every practice page still needs its own intro, a "how to prepare" block, worked answers written for that subject, and the FAQ. Questions must be correct: check facts against textbooks and datasheets, never invent part numbers or values.
 - Never repeat a question across two pages unless the page genuinely needs it.
+
+## No placeholders (Santaji, 9 Dec 2026)
+- Never show "coming soon" or "Soon" items anywhere on the site (menu, hub, pages). AdSense treats them as low value content. Only link and list pages that exist and are live.

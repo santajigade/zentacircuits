@@ -2,14 +2,14 @@
 import Logo from './Logo.astro';
 import { CATEGORIES } from '../data/categories';
 import { liveArticles, articleUrl } from '../lib/content';
-import { LABS, GROUPS, liveTools, plannedLeft, isNew } from '../data/tools';
+import { LABS, GROUPS, liveTools, isNew } from '../data/tools';
 const all = await liveArticles();
 const live = new Set(all.map((a) => `${a.data.category}/${a.data.subcategory}`));
 const nCat = (c: string) => all.filter((a) => a.data.category === c).length;
 const nSub = (c: string, s: string) => all.filter((a) => a.data.category === c && a.data.subcategory === s).length;
 const liveUrls = new Set(all.map(articleUrl));
 const labs = LABS.filter((l) => liveUrls.has(l.href));
-// Free Tools menu: live items first, then planned ones as Soon. At most 5 per column, then an "All ..." link.
+// Free Tools menu: live pages only (never "coming soon" items). At most 5 per column, then an "All ..." link. Empty columns are hidden.
 const MAX = 5;
 const ICON = {
   simulators: { c: '#e11d48', t: '#ffe4e6', d: 'M3 4h18v13H3zM6 13l3-4 3 3 3-5 3 6M8 21h8' },
@@ -17,16 +17,16 @@ const ICON = {
   downloads: { c: '#7c3aed', t: '#ede9fe', d: 'M12 4v11M7 10l5 5 5-5M5 20h14' },
   practice: { c: '#059669', t: '#d1fae5', d: 'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5' },
 } as const;
-const liveT = liveTools(), planned = plannedLeft();
+const liveT = liveTools();
 const cols = GROUPS.map((g) => {
   const items = [
-    ...(g.id === 'simulators' ? labs.map((l) => ({ name: l.name, sub: l.sub, href: l.href, badge: 'Live', cls: 'b-live' })) : []),
+    // Tools first (newest work), then the article labs.
     ...liveT.filter((t) => t.group === g.id).map((t) => ({ name: t.short, sub: t.sub, href: `/tools/${t.slug}/`, badge: t.fmt ?? (isNew(t) ? 'New' : g.id === 'simulators' ? 'Live' : ''), cls: t.fmt ? 'b-fmt' : isNew(t) ? 'b-new' : 'b-live' })),
-    ...planned.filter((p) => p.group === g.id).map((p) => ({ name: p.name, sub: p.sub, href: '', badge: p.fmt ?? 'Soon', cls: p.fmt ? 'b-fmt' : 'b-soon' })),
+    ...(g.id === 'simulators' ? labs.map((l) => ({ name: l.name, sub: l.sub, href: l.href, badge: 'Live', cls: 'b-live' })) : []),
   ];
   const liveN = items.filter((i) => i.href).length;
-  return { ...g, ...ICON[g.id], items: items.slice(0, MAX), more: items.length > MAX || liveN > MAX, liveN, soonOnly: liveN === 0 };
-});
+  return { ...g, ...ICON[g.id], items: items.slice(0, MAX), more: items.length > MAX, liveN };
+}).filter((c) => c.items.length);
 const subHref = (c: string, s: string) => (live.has(`${c}/${s}`) ? `/${c}/${s}/` : `/${c}/`);
 ---
 <header class="hdr">
@@ -37,15 +37,15 @@ const subHref = (c: string, s: string) => (live.has(`${c}/${s}`) ? `/${c}/${s}/`
         <button type="button" class="mm-btn" aria-expanded="false" aria-controls="mm-panel">Topics <span aria-hidden="true">▾</span></button>
         <div class="mm-panel" id="mm-panel">
           <div class="wrap mm-grid">
-            {CATEGORIES.map((c) => (
+            {CATEGORIES.filter((c) => nCat(c.slug) > 0).map((c) => (
               <div class="mm-col">
                 <a class="mm-cat" href={`/${c.slug}/`}>
                   <span class="mm-ic" style={`background:${c.color}`}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={c.icon} /></svg></span>
                   {c.name}{nCat(c.slug) > 0 && <span class="mm-n">({nCat(c.slug)})</span>}
                 </a>
                 <ul>
-                  {c.subs.slice(0, 5).map((s) => <li><a href={subHref(c.slug, s.slug)}>{s.name}{nSub(c.slug, s.slug) > 0 && <span class="mm-n">({nSub(c.slug, s.slug)})</span>}</a></li>)}
-                  {c.subs.length > 5 && <li><a class="mm-all" href={`/${c.slug}/`} style={`color:${c.color}`}>All {c.short} topics →</a></li>}
+                  {c.subs.filter((s) => nSub(c.slug, s.slug) > 0).slice(0, 5).map((s) => <li><a href={subHref(c.slug, s.slug)}>{s.name}<span class="mm-n">({nSub(c.slug, s.slug)})</span></a></li>)}
+                  {c.subs.filter((s) => nSub(c.slug, s.slug) > 0).length > 5 && <li><a class="mm-all" href={`/${c.slug}/`} style={`color:${c.color}`}>All {c.short} topics →</a></li>}
                 </ul>
               </div>
             ))}
@@ -57,7 +57,7 @@ const subHref = (c: string, s: string) => (live.has(`${c}/${s}`) ? `/${c}/${s}/`
         <div class="mm-panel tp-panel" id="mm-tools">
           <div class="wrap">
             <div class="tp">
-              <div class="tp-cols">
+              <div class="tp-cols" style={`--n:${cols.length}`}>
                 {cols.map((c) => (
                   <div class="tp-col">
                     <p class="tp-h" style={`--c:${c.c};--t:${c.t}`}><span class="tp-hi"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={c.d} /></svg></span>{c.name}</p>
@@ -69,7 +69,6 @@ const subHref = (c: string, s: string) => (live.has(`${c}/${s}`) ? `/${c}/${s}/`
                       ))}
                     </ul>
                     {c.liveN > 0 && c.more && <a class="tp-all" href={`/tools/#${c.id}`}>{c.all} →</a>}
-                    {c.soonOnly && <p class="tp-note">Coming soon</p>}
                   </div>
                 ))}
                 <div class="tp-feat">
@@ -141,7 +140,7 @@ const subHref = (c: string, s: string) => (live.has(`${c}/${s}`) ? `/${c}/${s}/`
   .mm.open .mm-btn { background: var(--red-tint); border-radius: 8px; padding: 8px 12px; margin: 0 -12px; }
   .tp-panel { background: transparent; border: 0; box-shadow: none; padding: 8px 0 24px; }
   .tp { background: #fff; border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 24px 60px rgba(15, 23, 42, .16); overflow: hidden; }
-  .tp-cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 1.15fr; }
+  .tp-cols { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)) 1.15fr; }
   .tp-col { padding: 20px 14px 18px; border-right: 1px solid var(--line); min-width: 0; }
   .tp-h { display: flex; align-items: center; gap: 10px; margin: 0 6px 12px; font: 700 12px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--c); }
   .tp-hi { width: 30px; height: 30px; border-radius: 8px; background: var(--t); color: var(--c); display: inline-flex; align-items: center; justify-content: center; }
