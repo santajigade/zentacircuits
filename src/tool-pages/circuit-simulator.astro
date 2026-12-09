@@ -12,8 +12,18 @@ const faq = [
   { q: 'Which parts are included?', a: 'Batteries, DC, AC, square wave and current sources, resistors, potentiometers, capacitors, inductors, transformers, lamps, fuses, diodes, LEDs, Zeners, Schottkys, NPN and PNP transistors, MOSFETs, op amps, switches and meters.' },
 ];
 ---
-<ToolLayout slug="circuit-simulator" wide title="Circuit Simulator Online: Free, No Signup | ZentaCircuits" description="Free online circuit simulator. Draw a circuit with real parts, press Run, watch current flow and read every voltage on a live scope. Checked against ngspice."
-  h1="Circuit Simulator" lead="Draw a circuit, press Run and watch it work. Live readings, moving current, a two channel scope and a frequency plot, all checked against ngspice." updated="2026-12-09" faq={faq}>
+<ToolLayout slug="circuit-simulator" wide title="Free Online Circuit Simulator, No Signup | ZentaCircuits" description="Free online circuit simulator for students and hobbyists. Draw circuits with real parts, watch current flow, read voltages on a live scope and plot frequency response."
+  h1="Online Circuit Simulator" lead="A free electronics circuit simulator that runs in your browser. Draw a circuit with real parts, press Run and see every voltage and current." updated="2026-12-09" faq={faq}>
+  <Fragment slot="intro">
+    <h2>Simulate analog circuits online, free</h2>
+    <p>Build a schematic, wire it up and test it before you touch a breadboard. This circuit simulator solves DC, AC and transient circuits with the same method as SPICE, so the numbers match what a real circuit does.</p>
+    <div class="g-cards intro-cards">
+      <div class="g-card c-red"><b class="h">Real components</b><p>Resistors, capacitors, diodes, LEDs, BJTs, MOSFETs and op amps with datasheet models.</p></div>
+      <div class="g-card c-blue"><b class="h">Virtual oscilloscope</b><p>Two channels, live waveforms and a frequency response plot.</p></div>
+      <div class="g-card c-green"><b class="h">Accurate</b><p>Checked against ngspice within 0.03 percent.</p></div>
+      <div class="g-card c-violet"><b class="h">Share and embed</b><p>Send a link or put the circuit on your own page.</p></div>
+    </div>
+  </Fragment>
   <CircuitSim slot="tool" />
 
   <h2>Your first circuit in four steps</h2>
@@ -62,3 +72,8 @@ const faq = [
     <details><summary>Show answer</summary><p>Neither. It is one series loop, so every wire carries the same 21 mA. Run it and watch the dots: they move at the same speed all the way round.</p></details>
   </div>
 </ToolLayout>
+<style>
+  :global(.tl .intro .g-cards.intro-cards) { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 4px; }
+  @media (max-width: 900px) { :global(.tl .intro .g-cards.intro-cards) { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 760px) { :global(.tl .intro .g-cards.intro-cards) { gap: 8px; } :global(.intro-cards .g-card) { padding: 10px 12px; } :global(.intro-cards .g-card .h) { font-size: 14px; } :global(.intro-cards .g-card p) { font-size: 13px; line-height: 1.45; margin: 2px 0 0; } }
+</style>
