@@ -24,6 +24,10 @@ Rules for every article. The build (`npm run build`) enforces many of them and m
    - Also check whether any recent Free Tools page (docs/tools-plan.csv, status published) fits a natural mention in today's article, and link to it the same way (added 7 Dec 2026, see docs/TOOLS-GUIDE.md). A tool page with almost no articles linking to it is a real reason Google has given for not indexing one.
 7. Never change the slug of a published article.
 
+## Coverage (owner's request, 9 Dec 2026)
+
+Every subcategory in `src/data/categories.ts` must have at least one article, so no topic page shows "coming soon". The plan rows from 12 to 30 Dec fill every empty subcategory once. When adding new plan rows later, check for empty subcategories first.
+
 ## Slug and file
 
 - The slug is the exact focus keyword from `docs/content-plan.csv`, lowercase, words joined by hyphens, apostrophes removed (de morgan's law → `de-morgans-law`). Max 40 characters and 4 words. No filler words or years.
@@ -138,6 +142,7 @@ Rules:
   - `src/components/sims/RectSim.astro` (rectifiers, smoothing, Zener, voltage doubler and Cockcroft-Walton multiplier modes `cw` and `fwd`; engine `src/sim/rectifier.js`)
   - `src/components/sims/RLCSim.astro` (series RC, RL, RLC, time and frequency; engine `src/sim/rlc.js`)
   - `src/components/sims/LogicSim.astro` (gates, NAND builds, timing; engine `src/sim/logic.js`)
+  - `src/components/sims/SeqSim.astro` (sequential logic lab: SR NOR and NAND latches, gated SR, D latch, SR, D, JK and T master slave flip flops, gate level timing; engine `src/sim/seq.js`; props `mode`, `phase`)
 - Where the plan says Extend or New, build it in that run before writing. A lab must be deep: several parameters, a multi-channel scope or plot with draggable cursors, readouts, a "Theory vs simulated" table that checks the simulation against textbook formulas, CSV export, copy link (URL hash), full screen, works on mobile. Copy the style block and patterns from an existing lab.
 - Engines are plain JS in `src/sim/` shared with Node. Add accuracy cases to `scripts/test-sims.mjs` for every new mode; they must pass with tight tolerances.
 
