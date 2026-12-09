@@ -32,9 +32,9 @@ date,focus_keyword,url,category,subcategory,simulator,lab,notes,status
 2026-12-08,buck boost converter,/power-electronics/buck-boost-converter/,power-electronics,dc-dc-converters,DC-DC lab,Extend,Add buck-boost topology to src/sim/buck.js with tests,published
 2026-12-08,flyback converter,/power-electronics/flyback-converter/,power-electronics,smps,DC-DC lab,Extend,Buck-boost plus turns ratio,published
 2026-12-08,pulse width modulation,/power-electronics/pulse-width-modulation/,power-electronics,dc-dc-converters,DC-DC lab,Ready,"Full form in URL, PWM in title. Link PWM duty cycle calculator",published
-2026-12-09,flip flop,/digital/flip-flop/,digital,sequential,Sequential logic lab,New,Pillar page. Build the sequential logic lab in this run,planned
-2026-12-09,sr flip flop,/digital/sr-flip-flop/,digital,sequential,Sequential logic lab,New,Cover SR latch too,planned
-2026-12-09,d flip flop,/digital/d-flip-flop/,digital,sequential,Sequential logic lab,New,,planned
+2026-12-09,flip flop,/digital/flip-flop/,digital,sequential,Sequential logic lab,New,Pillar page. Build the sequential logic lab in this run,published
+2026-12-09,sr flip flop,/digital/sr-flip-flop/,digital,sequential,Sequential logic lab,New,Cover SR latch too,published
+2026-12-09,d flip flop,/digital/d-flip-flop/,digital,sequential,Sequential logic lab,New,,published
 2026-12-10,jk flip flop,/digital/jk-flip-flop/,digital,sequential,Sequential logic lab,Ready,,planned
 2026-12-10,shift register,/digital/shift-register/,digital,counters-registers,Sequential logic lab,Ready,,planned
 2026-12-10,binary counter,/digital/binary-counter/,digital,counters-registers,Sequential logic lab,Ready,,planned

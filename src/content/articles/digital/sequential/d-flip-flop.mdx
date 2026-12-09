@@ -1,0 +1,216 @@
+---
+title: 'D Flip Flop: Edge Timing, Setup and Hold, and the 74HC74'
+seoTitle: 'D Flip Flop: Circuit, Truth Table, Timing Diagram and 74HC74'
+description: 'The D flip flop from the scope: edge triggering, the master slave circuit, 74HC74 setup and hold times, a register timing budget and a live lab.'
+focusKeyword: 'd flip flop'
+category: digital
+subcategory: sequential
+author: santaji-gadepatil
+pubDate: '2026-12-09T00:00:00+05:30'
+readMinutes: 12
+simulator: push-d-onto-the-clock-edge-in-the-lab
+shortAnswer: 'A D flip flop is a one bit memory that copies its D (data) input to its Q output at the rising edge of the clock and holds that value until the next rising edge. Its characteristic equation is Q(next) = D. D must be steady for the setup time before the edge and the hold time after it, or the stored value is not guaranteed.'
+featured:
+  kicker: 'Digital Electronics'
+  line1: 'D Flip Flop'
+  line2: 'Sample on the edge, hold till the next'
+  art: dff
+image:
+  alt: 'D flip flop featured image with a D flip flop symbol, a clock edge and timing waveforms of D and Q'
+prerequisites:
+  - name: 'NAND gate'
+    href: '/digital/nand-gate/'
+  - name: 'Logic gates'
+    href: '/digital/logic-gates/'
+learn:
+  - What a D flip flop does on a scope, edge by edge
+  - Why a D latch is level triggered and a D flip flop is edge triggered
+  - How two latches in a master slave pair make the edge
+  - How to read setup time, hold time and clock to Q delay in the 74HC74 datasheet
+  - How to check a register path against a clock frequency, and where D flip flops are used
+interview:
+  - q: 'What is the characteristic equation of a D flip flop?'
+    a: 'Q(next) = D. At each active clock edge the output takes the value that D had just before the edge. Between edges, Q holds.'
+  - q: 'What is the difference between a D latch and a D flip flop?'
+    a: 'A D latch is level triggered. While its enable is high, Q follows D, and when the enable goes low it holds. A D flip flop is edge triggered. It samples D only at the clock edge, so changes on D between edges never reach Q.'
+  - q: 'Define setup time and hold time.'
+    a: 'Setup time is how long D must be stable before the active clock edge. Hold time is how long D must stay stable after the edge. For the SN74HC74 at 4.5 V and 25 °C they are 20 ns and 0 ns.'
+  - q: 'How do you build a divide by 2 circuit with a D flip flop?'
+    a: 'Connect Q̄ back to D. Every rising edge then stores the opposite of the present state, so Q toggles once per clock period and its frequency is half the clock frequency.'
+  - q: 'What is metastability?'
+    a: 'If D changes inside the setup and hold window, the flip flop can sit between 0 and 1 for an unpredictable time before it settles. It is a risk whenever an input is not synchronised to the clock.'
+  - q: 'Why does a 74HC74 have preset and clear inputs?'
+    a: 'To force Q to 1 or 0 at once, without a clock edge. They are active low and asynchronous, and they are used to put a circuit into a known state at power up or reset.'
+faq:
+  - q: 'What is the truth table of a D flip flop?'
+    a: 'At a rising clock edge, D = 0 gives Q = 0 and D = 1 gives Q = 1. With no edge, whatever D does, Q keeps its last value.'
+  - q: 'Why is it called a D flip flop?'
+    a: 'D stands for data, or delay. The output is the input delayed until the next clock edge, so a chain of D flip flops delays a bit stream by one clock period per stage.'
+  - q: 'Which IC is a D flip flop?'
+    a: 'The 7474 family, such as the 74HC74 and 74LS74, holds two D flip flops with preset and clear in a 14 pin package. The 74HC175 has four and the 74HC374 and 74HC574 have eight.'
+  - q: 'Is a D flip flop the same as a master slave flip flop?'
+    a: 'Not always. Master slave is one way to build an edge triggered D flip flop, from two D latches with opposite enables. Many chips, such as the 74HC74, use a different edge triggered circuit, but the behaviour at the pins is the same.'
+references:
+  - text: 'Texas Instruments, SNx4HC74 Dual D Type Positive Edge Triggered Flip Flops With Clear and Preset datasheet'
+    url: 'https://www.ti.com/lit/ds/symlink/sn74hc74.pdf'
+  - text: 'Wikipedia, Flip-flop (electronics)'
+    url: 'https://en.wikipedia.org/wiki/Flip-flop_(electronics)'
+  - text: 'Wikipedia, Metastability (electronics)'
+    url: 'https://en.wikipedia.org/wiki/Metastability_(electronics)'
+  - text: 'All About Circuits, Circuit and Operation of a D Flip-Flop'
+    url: 'https://www.allaboutcircuits.com/technical-articles/circuit-and-operation-of-a-d-flip-flop/'
+  - text: 'Texas Instruments, SNx4HC00 Quadruple 2 Input NAND Gates datasheet'
+    url: 'https://www.ti.com/lit/ds/symlink/sn74hc00.pdf'
+prev:
+  name: 'SR flip flop'
+  href: '/digital/sr-flip-flop/'
+next:
+  name: 'JK flip flop'
+  href: '/digital/jk-flip-flop/'
+---
+
+import SeqSim from '../../../../components/sims/SeqSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## Two scope channels on a 74HC74
+
+Put a 74HC74 on a breadboard. Feed a slow square wave into D, a faster clock into CLK, and watch D on channel 1 and Q on channel 2. D wanders up and down whenever it likes, and Q ignores it. Q only moves about 20 ns after a rising clock edge, and then it copies whatever D was just before that edge.
+
+That is a D flip flop. A D flip flop is a one bit memory that copies its D (data) input to its Q output at the active edge of the clock and holds it until the next edge. In one line, Q(next) = D. It also gives you Q̄, the complement of Q.
+
+## Level or edge: the D latch against the D flip flop
+
+The D latch also stores one bit, but it decides when to listen in a different way.
+
+A D latch is level triggered. While its enable input EN is high, the latch is transparent, so Q follows D straight through. When EN goes low, Q freezes at its last value. A D flip flop is edge triggered. It looks at D only at the instant the clock rises.
+
+<figure>
+  <img src="/images/figures/d-flip-flop-latch-vs-flip-flop-timing.webp" alt="Simulated timing diagram over 1536 ns with D, CLK, the Q of a D latch, the master output Qm and the Q of a D flip flop. D changes while the clock is high. The latch Q follows D straight away; the flip flop Q changes only after the next rising clock edge." width="1440" height="712" loading="lazy" />
+  <figcaption>Figure 1. The same D drives a D latch and a D flip flop in the lab engine, with 8 ns per gate. The latch copies every change that lands while EN is high. The flip flop waits for the next rising edge.</figcaption>
+</figure>
+
+In Figure 1, D changes while the clock is high. The latch passes each change on at once, while the flip flop holds its old value until the next rising edge, almost a full clock period later. That wait makes a flip flop safe in counters and registers: each output changes once per clock, so the logic that reads it has a whole period to settle.
+
+| Property | D latch | D flip flop |
+| --- | --- | --- |
+| Triggered by | Level of EN | Rising edge of CLK |
+| Q while EN or CLK is high | Follows D | Holds |
+| Changes per clock period | Any number | At most one |
+| Equation | Q(next) = EN·D + EN′·Q | Q(next) = D at each rising edge |
+| Typical use | Bus holding, address latches | Registers, counters, state machines |
+
+The [flip flop overview](/digital/flip-flop/) puts the SR, D, JK and T types side by side. This [comparison of SR, JK, D and T flip flop types](https://www.instrumentationblog.in/flip-flop-types-sr-jk-d-t/) also shows how to turn a JK into a D.
+
+## Two latches back to back inside the flip flop
+
+The classic way to get an edge out of level triggered parts is the master slave pair in Figure 2: two D latches in series with opposite enables.
+
+<figure>
+  <img src="/images/figures/d-flip-flop-master-slave.webp" alt="Master slave D flip flop: D goes into a master D latch whose enable is the inverted clock. The master output Qm feeds the D input of a slave D latch enabled by the clock. The slave gives Q and Q bar." width="1360" height="672" loading="lazy" />
+  <figcaption>Figure 2. A positive edge D flip flop from two D latches. The master listens while CLK is low; the slave passes its value out when CLK rises.</figcaption>
+</figure>
+
+While CLK is low, the master is open and its output Qm follows D. The slave is closed, so Q holds the old bit. When CLK rises, the roles swap. The master shuts on the value D had at that moment, and the slave opens and copies Qm to Q. Changes on D after the edge reach only the closed master, so they wait for the next cycle.
+
+Each D latch is a gated SR latch with an inverter, so S and R can never both be 1. That removes the forbidden state that troubles the [SR flip flop](/digital/sr-flip-flop/). This [guide to latches in digital logic](https://www.instrumentationblog.in/latches-in-digital-logic-explained/) covers the latch types in more depth, and the [NAND gate](/digital/nand-gate/) lesson explains the gate they are built from.
+
+The truth table is short. At a rising edge, D = 0 stores 0 and D = 1 stores 1. With no edge, Q holds. Turn it around and you get the excitation table, which tells you what D must be for each change. For 0 to 0 and 1 to 0, D = 0. For 0 to 1 and 1 to 1, D = 1. So D is just the next state you want, which is why counter design with D flip flops is so direct.
+
+Real chips do not always use this exact circuit. The [Wikipedia flip flop article](https://en.wikipedia.org/wiki/Flip-flop_%28electronics%29) shows another classic edge triggered design built from SR NAND latches, and chip makers use their own faster cores. Seen from the pins, the behaviour is the same.
+
+## Reading the 74HC74 timing numbers
+
+The edge is not a perfect instant. D has to be steady for a short time around it, and Q needs time to respond. The [TI SN74HC74 datasheet](https://www.ti.com/lit/ds/symlink/sn74hc74.pdf) gives three numbers for this.
+
+<figure>
+  <img src="/images/figures/d-flip-flop-setup-hold-window.webp" alt="Timing window around a rising clock edge for the SN74HC74 at 4.5 V and 25 °C. A shaded band 20 ns wide before the edge marks the setup time, hold time is 0 ns, and Q changes between 20 ns typical and 35 ns maximum after the edge." width="1360" height="824" loading="lazy" />
+  <figcaption>Figure 3. Setup, hold and clock to Q for the SN74HC74 at 4.5 V and 25 °C. D must not change in the shaded band.</figcaption>
+</figure>
+
+- **Setup time, tsu**, is how long D must be stable before the rising edge.
+- **Hold time, th**, is how long D must stay stable after the edge.
+- **Clock to Q delay, tpd**, is how long Q takes to change after the edge.
+
+| SN74HC74 at VCC = 4.5 V | 25 °C | −40 °C to 85 °C |
+| --- | --- | --- |
+| Setup time, data before CLK rising | 20 ns min | 25 ns min |
+| Hold time, data after CLK rising | 0 ns min | 0 ns min |
+| Clock to Q or Q̄, tpd | 20 ns typ, 35 ns max | 44 ns max |
+| Clock pulse width, high or low | 16 ns min | 20 ns min |
+| Clock frequency | 31 MHz max | 25 MHz max |
+
+<Callout type="warning">
+Design with the maximum and minimum columns, never the typical one. The 20 ns typical clock to Q is what an average chip does at room temperature. The 44 ns figure is what the datasheet promises across the industrial temperature range, and that is the number your timing has to survive.
+</Callout>
+
+If D changes inside the window, the flip flop may store the old value, the new value, or neither for a while. That third outcome is called metastability: the output hangs between the logic levels for an unpredictable time before it falls one way. The [Wikipedia page on metastability](https://en.wikipedia.org/wiki/Metastability_%28electronics%29) notes that it cannot happen in a fully synchronous design where every setup and hold time is met.
+
+## Preset, clear and the 14 pins
+
+<figure>
+  <img src="/images/figures/d-flip-flop-74hc74-pinout.webp" alt="74HC74 pinout: pin 1 1CLR bar, 2 1D, 3 1CLK, 4 1PRE bar, 5 1Q, 6 1Q bar, 7 GND, 8 2Q bar, 9 2Q, 10 2PRE bar, 11 2CLK, 12 2D, 13 2CLR bar, 14 VCC." width="1280" height="772" loading="lazy" />
+  <figcaption>Figure 4. The 74HC74 holds two D flip flops. The bars mark active low inputs.</figcaption>
+</figure>
+
+Each half of the 74HC74 has two extra inputs that bypass the clock. Preset (PRE) forces Q to 1, and clear (CLR) forces Q to 0. Both are active low and asynchronous, so they act at once, edge or no edge. In normal running you tie them high. A common use is to pull CLR low from a power on reset so the circuit starts from a known state.
+
+The datasheet function table has one odd row. With preset and clear both low, Q and Q̄ are both high. TI calls that state nonstable, because it does not survive when the two inputs return high. Avoid driving both low together.
+
+The [logic gate IC numbers list](/tools/logic-gate-ic-numbers/) shows where the 7474 sits among the other 74 series parts, if you need a quad or octal version instead.
+
+## Push D onto the clock edge in the lab
+
+The lab opens on the D FF mode of the sequential logic lab, using 74HC gates at 8 ns each, with D changing at 20 % of each clock period. Every green dot is a check against the truth table, and the Theory vs simulated table shows a clock to Q delay of 16 ns rising and 24.8 ns falling in this two latch model. Now drag "Inputs change at" to 50 % so D moves exactly on the rising edge: red bands appear and the timing violations readout jumps from 0 to 5. Then open the Latches tab, pick D latch, and set "Inputs change at" to 80 % to watch Q follow D while EN is high.
+
+<SeqSim mode="dff" />
+
+The violation band in the model runs from 4.6 gate delays before the edge to 2 after it. With a 24 gate delay period, any setting from 35 % to 55 % lands D inside it.
+
+<QuickCheck q="A 74HC74 at 4.5 V and 25 °C is clocked at 10 MHz. Data reaches D 15 ns before each rising edge. What happens?" options={['It works, because hold time is 0 ns', 'It violates setup time, because 15 ns is less than 20 ns', 'It violates hold time', 'It works, because 15 ns is less than the 35 ns clock to Q delay']} answer={1} explain="Setup time is 20 ns at 25 °C. Data that arrives only 15 ns before the edge is inside the window, so the stored value is not guaranteed." />
+
+## Will a 74HC74 register path run at 10 MHz?
+
+One 74HC74 drives two levels of 74HC00 NAND gates, and their output feeds D of a second 74HC74 on the same clock. Ignore clock skew and wiring delay for now.
+
+<WorkedExample
+  given={[['Clock frequency', '10 MHz'], ['Clock to Q, 74HC74 max at 25 °C', '35 ns'], ['NAND delay, 74HC00 max at 25 °C', '18 ns per gate'], ['Logic levels', '2'], ['Setup time, 74HC74 at 25 °C', '20 ns'], ['Hold time', '0 ns']]}
+  find={['Minimum clock period', 'Slack at 10 MHz', 'Maximum clock frequency', 'The same check from −40 °C to 85 °C']}
+  steps={[
+    { t: 'Clock period', math: ['T = 1/10\\,\\text{MHz}', 'T = 100\\,\\text{ns}'] },
+    { t: 'Add the path delays', d: 'Clock to Q, then the logic, then setup.', math: ['T_{min} = 35 + 2 \\times 18 + 20', 'T_{min} = 91\\,\\text{ns}'] },
+    { t: 'Find the slack', math: ['\\text{slack} = 100 - 91', '\\text{slack} = 9\\,\\text{ns}'] },
+    { t: 'Maximum frequency', math: ['f_{max} = 1/91\\,\\text{ns}', 'f_{max} = 10.99\\,\\text{MHz}'] },
+    { t: 'Check hold', d: 'Hold is 0 ns, so any real path delay meets it.', math: ['t_{cq} + t_{logic} \\geq t_h'] },
+    { t: 'Repeat at full temperature', d: 'Use 44 ns, 23 ns per NAND and 25 ns setup.', math: ['T_{min} = 44 + 46 + 25', 'T_{min} = 115\\,\\text{ns}', 'f_{max} = 8.696\\,\\text{MHz}'] },
+  ]}
+  answer={[['Minimum period at 25 °C', '91 ns'], ['Slack at 10 MHz', '9 ns'], ['Maximum frequency at 25 °C', '10.99 MHz'], ['Maximum frequency, −40 °C to 85 °C', '8.696 MHz, so 10 MHz fails']]}
+  note="With the typical delays (20 ns clock to Q, 9 ns per gate) the path would seem fine up to 17.24 MHz, which is why you never sign off on typical numbers."
+/>
+
+To make it pass, run at 8 MHz, use a faster family such as 74AC or 74LVC, or remove one gate level from the path.
+
+## Bench test: catch the edge on a scope
+
+You can watch setup time fail with one 74HC74 at 5 V, a two channel function generator and a two channel scope.
+
+<Steps items={[
+  { t: 'Power and tie off', d: 'Put 5 V on pin 14 and ground on pin 7, with 100 nF across them. Tie pins 1 and 4 high.' },
+  { t: 'Drive the clock', d: 'Feed a 1 MHz, 0 to 5 V square wave into pin 3.' },
+  { t: 'Make D lag the clock', d: 'Feed pin 2 from a second channel at 500 kHz, locked to the first, with an adjustable phase.' },
+  { t: 'Probe D and Q', d: 'Put channel 1 on pin 2 and channel 2 on pin 5. Trigger on the clock.' },
+  { t: 'Slide the D edge', d: 'Move the phase until the D edge comes within about 20 ns of the clock edge and watch Q.' },
+  { t: 'Measure clock to Q', d: 'Use cursors from the clock edge to the Q edge and compare with 20 ns typical.' },
+]} />
+
+Far from the edge, Q copies D every time. As the D edge creeps into the setup window, Q starts to capture the old value on some cycles and the new value on others. Turn on persistence and you will see both traces at once.
+
+## Registers, dividers and synchronizers
+
+**Registers.** Several D flip flops on one clock make a register; the 74HC574 has eight in one package. Chain them Q to D and you get a shift register, which delays a bit stream by one clock per stage.
+
+**Divide by 2.** Tie Q̄ back to D. Every rising edge then stores the opposite of the present state, so Q toggles once per clock period. With the 31 MHz clock limit of the 74HC74 at 25 °C, the output can reach 15.5 MHz. Two halves of one 74HC74 in a ripple chain divide by 4.
+
+**Synchronizers.** A push button, a sensor or a signal from another clock domain changes whenever it likes. Sooner or later it will land inside the setup and hold window. The usual cure is two D flip flops in series on the destination clock. The first may go metastable, but it has a whole clock period to settle before the second one samples it. Only the second output goes to the rest of the logic. The [All About Circuits D flip flop article](https://www.allaboutcircuits.com/technical-articles/circuit-and-operation-of-a-d-flip-flop/) builds a D flip flop a different way, from a D latch and a pulse detector.

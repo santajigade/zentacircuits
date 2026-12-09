@@ -46,7 +46,7 @@ const ph = phase ?? (mode === 'dlatch' ? 0.8 : 0.2);
       <div class="tblw"><table><thead data-cth></thead><tbody data-ctb></tbody></table></div>
       <p class="eqn" data-eqn></p>
     </div>
-    <div class="card2">
+    <div class="card2 wide">
       <p class="grp">Theory vs simulated</p>
       <div class="tblw"><table><thead><tr><th>Quantity</th><th>Theory</th><th>Simulated</th><th>Test</th></tr></thead><tbody data-acc></tbody></table></div>
     </div>
@@ -143,7 +143,8 @@ const ph = phase ?? (mode === 'dlatch' ? 0.8 : 0.2);
       });
       ctx.fillStyle = '#64748B'; ctx.textAlign = 'center'; ctx.font = '11px "IBM Plex Mono", monospace';
       const T = (N / r.K) * tpd();
-      for (let g = 0; g <= 4; g++) ctx.fillText(fmt((T * g) / 4, 's'), Math.min(Wd - 30, Math.max(left + 14, left + (g * pw) / 4)), Hd - 6);
+      const nl = pw < 420 ? 2 : 4;
+      for (let g = 0; g <= nl; g++) ctx.fillText(fmt((T * g) / nl, 's'), Math.min(Wd - 34, Math.max(left + 14, left + (g * pw) / nl)), Hd - 6);
       ctx.strokeStyle = '#FB923C'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
       cur.forEach((c, i) => { const x = left + c * pw; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, Hd - bottom); ctx.stroke(); ctx.fillStyle = '#FDBA74'; ctx.fillText(`C${i + 1}`, x + 12, top + 20); });
       ctx.setLineDash([]);
@@ -304,6 +305,7 @@ const ph = phase ?? (mode === 'dlatch' ? 0.8 : 0.2);
   .reads :global(div) { background: var(--bench-2); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; }
   .reads :global(span) { color: #94a3b8; font-size: 12px; }
   .lower { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
+  .card2.wide { flex: 2 1 420px; }
   .card2 { flex: 1 1 300px; min-width: 0; background: var(--bench-2); border-radius: 12px; padding: 14px 16px; }
   .tblw { overflow-x: auto; }
   .sim :global(table) { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 13px; margin-top: 8px; }

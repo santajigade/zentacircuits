@@ -1,0 +1,228 @@
+---
+title: 'SR Flip Flop: NOR and NAND Latch, Forbidden State, Clocked SR'
+seoTitle: 'SR Flip Flop and SR Latch: Circuits, Truth Table and Race'
+description: 'The SR flip flop from a bouncing push button: NOR and NAND SR latches, truth and excitation tables, the S = R = 1 race, gated and clocked SR, and a live lab.'
+focusKeyword: 'sr flip flop'
+category: digital
+subcategory: sequential
+author: santaji-gadepatil
+pubDate: '2026-12-09T00:00:00+05:30'
+readMinutes: 12
+simulator: make-the-latch-race-in-the-lab
+shortAnswer: 'An SR flip flop is a one bit memory with a Set input that makes Q = 1 and a Reset input that makes Q = 0; with both inputs inactive it holds its last state. The basic version, the SR latch, is two cross coupled NOR gates (active high inputs) or NAND gates (active low inputs). Its characteristic equation is Q(next) = S + R̄·Q, and S = R = 1 is not allowed.'
+featured:
+  kicker: 'Digital Electronics'
+  line1: 'SR Flip Flop'
+  line2: 'Set, reset and the forbidden race'
+  art: srlatch
+image:
+  alt: 'SR flip flop featured image with two cross coupled gates, Set and Reset inputs and Q and Q bar outputs'
+prerequisites:
+  - name: 'NOR gate'
+    href: '/digital/nor-gate-digital-electronics/'
+  - name: 'NAND gate'
+    href: '/digital/nand-gate/'
+learn:
+  - How two cross coupled NOR or NAND gates store one bit
+  - The truth table, characteristic equation and excitation table of the SR flip flop
+  - Why S = R = 1 is forbidden and how releasing it starts a race
+  - How an enable input and a clock turn the latch into a gated latch and a clocked SR flip flop
+  - How to debounce a push button with an active low SR latch and test it on the bench
+interview:
+  - q: 'What is the difference between an SR latch and an SR flip flop?'
+    a: 'An SR latch responds to its inputs at any time, or whenever its enable is high. A clocked SR flip flop only acts on a clock edge, so S and R are sampled at one instant per clock period. Many textbooks use the two names loosely, so check whether a clock is involved.'
+  - q: 'Why is S = R = 1 not allowed in a NOR SR latch?'
+    a: 'Both NOR gates are forced low, so Q = Q̄ = 0 and the outputs stop being complements. Worse, if S and R then go to 0 together, both gates try to go high at once and the final state depends on which gate is faster. The latch can oscillate or go metastable.'
+  - q: 'Write the characteristic equation of the SR flip flop.'
+    a: 'Q(next) = S + R̄·Q, with the condition S·R = 0. It says the flip flop sets when S = 1, resets when R = 1 and keeps Q when both are 0.'
+  - q: 'How does a NAND SR latch differ from a NOR SR latch?'
+    a: 'The NAND latch has active low inputs, S̄ and R̄. It holds with both inputs at 1, sets when S̄ goes to 0 and resets when R̄ goes to 0. Its forbidden input is S̄ = R̄ = 0, which forces Q = Q̄ = 1.'
+  - q: 'Give the excitation table of the SR flip flop.'
+    a: 'For Q going 0 to 0: S = 0, R = x. For 0 to 1: S = 1, R = 0. For 1 to 0: S = 0, R = 1. For 1 to 1: S = x, R = 0. The x entries are don’t cares used when designing counters.'
+  - q: 'Why did designers replace the SR flip flop with JK and D types?'
+    a: 'The SR flip flop has an input combination with no defined result. The JK flip flop turns S = R = 1 into a useful toggle, and the D flip flop has a single input so the forbidden combination can never occur.'
+faq:
+  - q: 'What is an SR flip flop in simple words?'
+    a: 'It is a one bit memory with two buttons. Press Set and the output goes to 1 and stays there. Press Reset and it goes to 0 and stays there. Press neither and it remembers.'
+  - q: 'What is the truth table of an SR flip flop?'
+    a: 'S = 0, R = 0: no change. S = 0, R = 1: Q = 0. S = 1, R = 0: Q = 1. S = 1, R = 1: invalid. In a clocked SR flip flop these rows apply at the active clock edge only.'
+  - q: 'Which IC is an SR latch?'
+    a: 'The 74LS279A and 74HC279 contain four active low SR latches in a 16 pin package. You can also build one from half of a 74HC00 quad NAND or a 74HC02 quad NOR.'
+  - q: 'What is an SR latch used for?'
+    a: 'Switch debouncing, alarm and fault latches that stay on until someone resets them, start and stop motor control, and as the storage cell inside D, JK and T flip flops.'
+references:
+  - text: 'Wikipedia, Flip-flop (electronics): SR NOR latch, SR NAND latch and gated SR latch'
+    url: 'https://en.wikipedia.org/wiki/Flip-flop_(electronics)'
+  - text: 'All About Circuits, The S-R Latch, Lessons in Electric Circuits Volume IV, Chapter 10'
+    url: 'https://www.allaboutcircuits.com/textbook/digital/chpt-10/s-r-latch/'
+  - text: 'Texas Instruments, SNx4HC02 Quadruple 2 Input Positive NOR Gates datasheet (SCLS076G)'
+    url: 'https://www.ti.com/lit/ds/symlink/sn74hc02.pdf'
+  - text: 'Texas Instruments, SN74LS279A Quadruple S-R Latches product page and datasheet'
+    url: 'https://www.ti.com/product/SN74LS279A'
+prev:
+  name: 'Flip flop'
+  href: '/digital/flip-flop/'
+next:
+  name: 'D flip flop'
+  href: '/digital/d-flip-flop/'
+---
+
+import SeqSim from '../../../../components/sims/SeqSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+import Steps from '../../../../components/mdx/Steps.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+
+## A push button that counts three presses
+
+You wire a push button to a counter input, press it once, and the display jumps by three. The button isn't broken. Its contacts bounce for a few milliseconds, and the counter takes every bounce as a fresh press.
+
+What fixes it is a tiny memory that grabs the first touch and ignores the rest: an SR flip flop. An SR flip flop stores one bit: a pulse on its Set input (S) makes the output Q = 1, a pulse on its Reset input (R) makes Q = 0, and with neither input active it keeps whatever it last stored.
+
+The simplest form has no clock. It's called an SR latch, and it takes two gates.
+
+## Two NOR gates that remember the first touch
+
+<figure>
+  <img src="/images/figures/sr-flip-flop-nor-latch.webp" alt="SR latch drawn as two cross coupled NOR gates. G1 has inputs R and Q bar and drives Q. G2 has inputs S and Q and drives Q bar. Each output is fed back to the other gate." width="1280" height="632" loading="lazy" />
+  <figcaption>Figure 1. The NOR SR latch. Each gate's output feeds the other gate, and that loop is what stores the bit.</figcaption>
+</figure>
+
+Take two [NOR gates](/digital/nor-gate-digital-electronics/) and wire the output of each to an input of the other. That's cross coupling. The top gate's free input is R and the bottom gate's is S.
+
+A NOR output is 1 only when both its inputs are 0. Follow a set. Raise S to 1 and gate G2 drives Q̄ (read "Q bar", the complement of Q) to 0. G1 now sees R = 0 and Q̄ = 0, so it drives Q to 1. That 1 goes back into G2 and holds Q̄ low.
+
+Drop S back to 0 and nothing changes. G2 still has Q = 1 on its other input, so Q̄ stays 0 and Q stays 1. Reset works the same way through the other gate.
+
+| S | R | Q next | What happens |
+| --- | --- | --- | --- |
+| 0 | 0 | Q | Hold: keeps the last state |
+| 0 | 1 | 0 | Reset |
+| 1 | 0 | 1 | Set |
+| 1 | 1 | 0, with Q̄ = 0 | Forbidden: outputs no longer complements |
+
+The same table fits in one line, called the characteristic equation:
+
+$$
+Q_{n+1} = S + \overline{R} \cdot Q_n, \qquad S \cdot R = 0
+$$
+
+On a 74HC02 quad NOR, use gate 1 (pins 1, 2, 3) and gate 2 (pins 4, 5, 6): R to pin 2, S to pin 6, pin 1 (Q) to pin 5 and pin 4 (Q̄) to pin 3. The pin list comes from the [TI SN74HC02 datasheet](https://www.ti.com/lit/ds/symlink/sn74hc02.pdf).
+
+## The NAND version listens for lows
+
+<figure>
+  <img src="/images/figures/sr-flip-flop-nand-debouncer.webp" alt="Active low SR latch from two NAND gates used as a debouncer. An SPDT push button has its common to ground, contact A to the S bar input and contact B to the R bar input. Each input has a 10 kilohm pull up to 5 V. Q goes to a counter." width="1440" height="684" loading="lazy" />
+  <figcaption>Figure 2. The NAND latch with active low inputs, wired as a push button debouncer.</figcaption>
+</figure>
+
+Build it from NAND gates instead and the inputs work the other way. A NAND output is 0 only when both inputs are 1, so a 0 on an input is what acts. The inputs are active low, written S̄ and R̄. Pull S̄ to 0 and Q goes to 1. Pull R̄ to 0 and Q goes to 0. Leave both at 1 and it holds.
+
+You see this version more on real boards: pull up resistors hold the inputs at 1 and a switch to ground gives the active low pulse.
+
+| Feature | NOR SR latch | NAND S̄R̄ latch |
+| --- | --- | --- |
+| Active input level | High (1) | Low (0) |
+| Hold inputs | S = 0, R = 0 | S̄ = 1, R̄ = 1 |
+| Set | S = 1 | S̄ = 0 |
+| Reset | R = 1 | R̄ = 0 |
+| Forbidden inputs | S = R = 1 | S̄ = R̄ = 0 |
+| Outputs when forbidden | Q = Q̄ = 0 | Q = Q̄ = 1 |
+| Typical chip | 74HC02 quad NOR | 74HC00 quad NAND, 74HC279 |
+
+## The forbidden input and the race after it
+
+Drive both inputs active at once and each gate is forced. In the NOR latch Q and Q̄ both sit at 0, so anything reading Q̄ gets the wrong answer.
+
+The bigger trouble comes when you let go. If S and R drop to 0 at the same instant, both NOR gates see 0 on both inputs and both try to go high. The faster gate gets there first and wins. If the gates are exactly matched, they rise together, push each other back low, rise again, and keep going. This is a race condition, and the [Wikipedia flip-flop article](https://en.wikipedia.org/wiki/Flip-flop_(electronics)) notes that the outcome then depends on the gate propagation times.
+
+<Callout type="warning">
+Real gates are never perfectly matched, so the oscillation usually dies out. You can't predict which way it falls or how long that takes, so treat any circuit that can release S and R together as a design bug.
+</Callout>
+
+<figure>
+  <img src="/images/figures/sr-flip-flop-race-timing.webp" alt="Simulated timing of an SR NOR latch with 8 ns gates over periods 6 to 8. S sets the latch, then S and R are both high in period 7 so Q and Q bar are both 0. Both are released at 1382.4 ns. With the Q bar gate 10 percent slower, Q rises and stays at 1. With matched gates, Q and Q bar toggle together every 8 ns until the end of the run." width="1520" height="824" loading="lazy" />
+  <figcaption>Figure 3. The release race, simulated gate by gate with the 74HC model. A 10 % slower Q̄ gate settles the latch; matched gates oscillate.</figcaption>
+</figure>
+
+## Make the latch race in the lab
+
+The lab opens on the SR NOR latch with a pattern that sets, resets, sets again, drives S = R = 1 in period 7 and releases both in period 8. With the Q̄ gate 10 % slower, Q settles at 1. Drag "Extra delay of the Q̄ gate" to 0 % and the badge changes to "Race: Q oscillates", with Q and Q̄ toggling every gate delay. Then pick S̄R̄ NAND to see the active low version, and compare the "Theory vs simulated" rows: S to Q rising is (2 + m) × tpd and R to Q falling is one tpd.
+
+<SeqSim mode="srnor" />
+
+<QuickCheck q="A NAND S̄R̄ latch has S̄ = 0 and R̄ = 0. What are Q and Q̄?" options={['Q = 0, Q̄ = 1', 'Q = 1, Q̄ = 0', 'Q = 1, Q̄ = 1', 'Q = 0, Q̄ = 0']} answer={2} explain="A NAND with any input at 0 outputs 1, so both gates give 1. That is the forbidden state of the NAND latch; the NOR latch gives 0 and 0 instead." />
+
+## Timing a 74HC02 latch with datasheet numbers
+
+Each gate takes a little time to answer, called the propagation delay, tpd. The SN74HC02 datasheet gives 9 ns typical at 4.5 V and 25 °C, 18 ns maximum at 25 °C, and 23 ns maximum from −40 °C to 85 °C.
+
+<WorkedExample
+  given={[['Gate delay tpd, typical (4.5 V, 25 °C)', '9 ns'], ['tpd maximum, 25 °C', '18 ns'], ['tpd maximum, −40 to 85 °C', '23 ns'], ['Latch', 'two 74HC02 NOR gates']]}
+  find={['Time for Q to fall after R rises', 'Time for Q to rise after S rises', 'Minimum safe S pulse width']}
+  steps={[
+    { t: 'Reset path', d: 'R rises and G1 pulls Q low after one gate delay.', math: 't_{R \\to Q} = t_{pd} = 9\\,\\text{ns}' },
+    { t: 'Q̄ follows on reset', d: 'G2 now sees S = 0 and Q = 0, so Q̄ rises one delay later.', math: 't_{R \\to \\overline{Q}} = 2\\,t_{pd} = 18\\,\\text{ns}' },
+    { t: 'Set path', d: 'S rises, G2 pulls Q̄ low first, then G1 raises Q.', math: ['t_{S \\to \\overline{Q}} = t_{pd} = 9\\,\\text{ns}', 't_{S \\to Q} = 2\\,t_{pd} = 18\\,\\text{ns}'] },
+    { t: 'Minimum S pulse', d: 'S must stay high until Q is back at the G2 input and the loop holds.', math: 't_{w} = 2\\,t_{pd} = 18\\,\\text{ns}' },
+    { t: 'Worst case over temperature', math: 't_{w,max} = 2 \\times 23 = 46\\,\\text{ns}' },
+  ]}
+  answer={[['Reset time, R to Q', '9 ns typical'], ['Set time, S to Q', '18 ns typical'], ['Minimum S pulse, typical', '18 ns'], ['Minimum S pulse, worst case', '46 ns']]}
+  note="Set takes two gate delays and reset one, because Q sits behind Q̄ on the set path. The lab shows the same ratio with its 8 ns model: 16.8 ns and 8 ns."
+/>
+
+Set is slower than reset in a NOR latch. In the NAND latch it is the other way round: S̄ to Q takes one delay and R̄ to Q takes two.
+
+## Adding an enable: the gated SR latch
+
+<figure>
+  <img src="/images/figures/sr-flip-flop-gated-clocked.webp" alt="Left: gated SR latch from four NAND gates. S and EN feed a NAND gate giving a, R and EN feed a NAND gate giving b, and a and b drive a cross coupled NAND latch with outputs Q and Q bar. Right: clocked SR flip flop as a master gated SR latch enabled by inverted CLK feeding a slave gated SR latch enabled by CLK." width="2040" height="652" loading="lazy" />
+  <figcaption>Figure 4. Left, the gated SR latch. Right, a clocked SR flip flop built from two gated latches in master slave form.</figcaption>
+</figure>
+
+To make the latch listen only at certain times, put two NAND gates in front of a NAND latch and feed both an enable signal, EN. With EN = 0 both steering gates output 1, the hold input for a NAND latch. With EN = 1 they invert S and R, so the latch acts like the NOR version with active high inputs.
+
+That's the gated SR latch. While EN is high it is transparent: every change on S or R goes straight through. EN = 1 with S = R = 1 drives both outputs to 1, so the forbidden row is still there.
+
+## From latch to clocked SR flip flop
+
+A gated latch reacts for the whole time EN is high. In a counter or register that's too long, because a changed output can race back to the inputs within the same high time. A clocked SR flip flop acts only on a clock edge.
+
+The classic build is master slave, on the right of Figure 4. The master latch is enabled while the clock is low and follows S and R. At the rising edge the master closes and the slave opens and copies it, so Q changes only at that edge. The lab's SR FF mode builds this from NAND gates; with the 74HC model it shows a clock to Q delay of 16 ns rising and 24.8 ns falling.
+
+| Q now | Q next | S | R |
+| --- | --- | --- | --- |
+| 0 | 0 | 0 | x (don't care) |
+| 0 | 1 | 1 | 0 |
+| 1 | 0 | 0 | 1 |
+| 1 | 1 | x (don't care) | 0 |
+
+That's the excitation table. When you design a counter it tells you which S and R make Q go from this value to that one, and the don't care entries give the K map more room to simplify.
+
+## Why designers moved on to JK and D
+
+The SR flip flop has one input pair with no defined answer, so anyone using it has to prove S and R are never 1 together at the clock edge. That gets harder as a circuit grows.
+
+The JK flip flop keeps the set and reset rows and turns J = K = 1 into a toggle, so every input pair means something. The D flip flop feeds D to S and the inverse of D to R, so S and R can never be equal. That's why the [D flip flop](/digital/d-flip-flop/) became the default storage element in registers and FPGAs. The SR latch still sits inside those parts, and you still use it for debouncing and alarm latches. The [flip flop overview](/digital/flip-flop/) compares all four types.
+
+## Building the debouncer on the bench
+
+Back to the bouncing button in Figure 2. It's a single pole double throw (SPDT) switch: the common terminal goes to ground and it rests on contact B, holding R̄ low and Q at 0. Press it and the blade leaves B. For a moment both inputs are pulled high, the hold row. Then it touches A, S̄ goes low and Q goes to 1.
+
+The blade bounces on A, so S̄ flickers between 0 and 1. R̄ stays at 1 the whole time, so every flicker is either "set" or "hold", and Q rises once and stays up. The [switch debouncing guide on Instrumentation Blog](https://www.instrumentationblog.in/switch-debouncing-hardware-software/) quotes bench tests with an average bounce of about 1.6 ms and some switches far longer, and the latch ignores all of it.
+
+On a 74HC00, use gate 1 and gate 2: S̄ to pin 1, R̄ to pin 4, Q at pin 3 wired to pin 5, Q̄ at pin 6 wired to pin 2. To skip the feedback wiring, a 74HC279 or TI's [SN74LS279A quad S-R latch](https://www.ti.com/product/SN74LS279A) has four ready made S̄R̄ latches. Their 16 pin package has VCC on pin 16 and GND on pin 8, and latch 2 uses R̄ on pin 5, S̄ on pin 6 and Q on pin 7. The [logic gate IC numbers list](/tools/logic-gate-ic-numbers/) helps when you need the other gates in the family.
+
+<Steps items={[
+  { t: 'Power the chip', d: 'Connect 5 V and ground, with a 100 nF capacitor across the supply pins.' },
+  { t: 'Check the hold state', d: 'With the button at rest, measure Q near 0 V and Q̄ near 5 V.' },
+  { t: 'Look at the raw contact', d: 'Put scope channel 1 on S̄, trigger on its falling edge and see the bounce burst.' },
+  { t: 'Look at the output', d: 'Put channel 2 on Q; it should show one clean rising edge per press.' },
+  { t: 'Count presses', d: 'Feed Q to the counter, press 20 times and confirm the count goes up by exactly 20.' },
+]} />
+
+<Callout type="insight">
+The same set and reset idea runs inside PLCs. A set coil and a reset coil on one bit form a software SR latch, and the [set reset coil ladder logic tutorial](https://www.instrumentationblog.in/set-reset-coil-ladder-logic/) shows that the rung solved last wins when both are true. That is the PLC way of deciding the forbidden row.
+</Callout>
+
+This debouncer only works with an SPDT switch, because it needs two contacts. With a plain two terminal button, use an RC filter and a Schmitt trigger, or debounce in software.

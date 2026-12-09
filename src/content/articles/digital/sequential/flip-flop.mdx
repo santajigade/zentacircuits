@@ -1,0 +1,245 @@
+---
+title: 'Flip Flop: Types, Edge Triggering and Datasheet Timing'
+seoTitle: 'Flip Flop: Latch vs Flip Flop, SR, D, JK and T Types, Timing'
+description: 'A flip flop stores one bit and changes only on a clock edge. Compare latches, SR, D, JK and T types, read 74HC74 timing and size a ripple divider.'
+focusKeyword: 'flip flop'
+category: digital
+subcategory: sequential
+author: santaji-gadepatil
+pubDate: '2026-12-09T00:00:00+05:30'
+readMinutes: 12
+simulator: try-all-four-types-in-the-sequential-logic-lab
+shortAnswer: 'A flip flop is a clocked circuit that stores one bit. Its output Q changes only at the active edge of the clock, taking a value set by its inputs, and holds that value until the next edge. The four common types are SR, D, JK and T; the D flip flop is the one used in almost every register and processor.'
+featured:
+  kicker: 'Digital Electronics'
+  line1: 'Flip Flop'
+  line2: 'One bit, one clock edge'
+  art: flipflop
+image:
+  alt: 'Flip flop featured image with a clocked storage block, D and clock inputs and Q and Q bar outputs'
+prerequisites:
+  - name: 'NAND gate'
+    href: '/digital/nand-gate/'
+  - name: 'Logic gates'
+    href: '/digital/logic-gates/'
+learn:
+  - How a latch differs from a flip flop, and why edge triggering matters
+  - The SR, D, JK and T flip flops side by side, with characteristic and excitation tables
+  - How a master slave design makes an edge triggered flip flop and stops race around
+  - How to read setup time, hold time and clock to Q delay from the 74HC74 datasheet
+  - How to work out the frequencies and ripple delay of a four stage divider
+interview:
+  - q: 'What is the difference between a latch and a flip flop?'
+    a: 'A latch is level triggered. While its enable is active it is transparent, so the output follows the input. A flip flop is edge triggered. It samples its inputs only at the active clock edge and ignores them the rest of the time.'
+  - q: 'Why is the D flip flop the most used type?'
+    a: 'It has one data input and no forbidden combination. Q takes the value of D at each clock edge, which is what registers, pipelines and state machines need. Synthesis tools build almost all sequential logic from D flip flops.'
+  - q: 'What is race around in a JK flip flop?'
+    a: 'In a level triggered JK flip flop with J = K = 1, the output toggles, feeds back and toggles again for as long as the clock stays high. If the clock pulse is longer than the loop delay, the final state is unpredictable. A master slave or edge triggered design fixes it, because the output can change only once per clock cycle.'
+  - q: 'Define setup time, hold time and clock to Q delay.'
+    a: 'Setup time is how long the data must be stable before the clock edge. Hold time is how long it must stay stable after the edge. Clock to Q delay is the time from the clock edge to the output change.'
+  - q: 'How do you convert a JK flip flop into a T flip flop?'
+    a: 'Tie J and K together and call that input T. With T = 0 both are 0 and Q holds; with T = 1 both are 1 and Q toggles.'
+  - q: 'What is metastability?'
+    a: 'If the data changes inside the setup and hold window, the flip flop can sit at an in between level for an unpredictable time before settling to 0 or 1. Passing a signal from another clock domain through two flip flops in series makes a failure very unlikely.'
+faq:
+  - q: 'Why is it called a flip flop?'
+    a: 'Because the circuit flips into one stable state and flops back into the other. William Eccles and F. W. Jordan built the first one in 1918 from two vacuum tubes and called it a trigger circuit.'
+  - q: 'How many bits can a flip flop store?'
+    a: 'One. A register that holds 8 bits uses 8 flip flops sharing a clock, as in the 74HC574 octal D flip flop.'
+  - q: 'What does the triangle on a flip flop symbol mean?'
+    a: 'It marks an edge triggered clock input. A plain triangle means the rising edge; a bubble in front of it means the falling edge.'
+  - q: 'Which flip flop is used in counters?'
+    a: 'T and JK flip flops make simple ripple counters, because tying the input high makes each stage toggle and divide the frequency by 2. Synchronous counters in real designs usually use D flip flops with logic in front.'
+references:
+  - text: 'Wikipedia, Flip-flop (electronics)'
+    url: 'https://en.wikipedia.org/wiki/Flip-flop_(electronics)'
+  - text: 'Texas Instruments, SNx4HC74 Dual D-Type Positive-Edge-Triggered Flip-Flops With Clear and Preset datasheet'
+    url: 'https://www.ti.com/lit/ds/symlink/sn74hc74.pdf'
+  - text: 'Texas Instruments, SNx4HC00 Quadruple 2 Input NAND Gates datasheet'
+    url: 'https://www.ti.com/lit/ds/symlink/sn74hc00.pdf'
+  - text: 'Texas Instruments, CD4027B CMOS Dual J-K Master-Slave Flip-Flop datasheet'
+    url: 'https://www.ti.com/lit/ds/symlink/cd4027b.pdf'
+  - text: 'All About Circuits, Edge-triggered Latches: Flip-Flops, Lessons in Electric Circuits Volume IV'
+    url: 'https://www.allaboutcircuits.com/textbook/digital/chpt-10/edge-triggered-latches-flip-flops/'
+  - text: 'All About Circuits, The J-K Flip-Flop, Lessons in Electric Circuits Volume IV'
+    url: 'https://www.allaboutcircuits.com/textbook/digital/chpt-10/j-k-flip-flop/'
+prev:
+  name: "De Morgan's law"
+  href: '/digital/de-morgans-law/'
+next:
+  name: 'SR flip flop'
+  href: '/digital/sr-flip-flop/'
+---
+
+import SeqSim from '../../../../components/sims/SeqSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+import QuickCheck from '../../../../components/mdx/QuickCheck.astro';
+import Mistakes from '../../../../components/mdx/Mistakes.astro';
+
+## One bit that remembers
+
+A flip flop is a clocked circuit that stores one bit. Its output Q can be 0 or 1, and it changes only at one moment: the active edge of the clock. The rest of the time it holds its value, whatever the inputs do. Most flip flops also give the opposite value on a second output, Q̄ (read "Q bar").
+
+Logic gates have no memory. Change the input of a [NAND gate](/digital/nand-gate/) and the output changes a few nanoseconds later. A flip flop is different because two gates feed each other. Once the loop settles in one state, it stays there.
+
+Put eight on one clock and you have a byte register. Chain them and you get counters and shift registers.
+
+## Latch or flip flop: level versus edge
+
+A latch and a flip flop both store a bit. They differ in when they listen to their input.
+
+A latch is level triggered. While its enable input is high, it is transparent: Q follows the input straight through. When enable goes low, Q freezes. A flip flop is edge triggered. It looks at its input only at the instant the clock rises (or falls, for a falling edge type), and ignores it the rest of the time.
+
+<figure>
+  <img src="/images/figures/flip-flop-latch-vs-flip-flop.webp" alt="Timing diagram from the lab engine: the same D input and clock drive a D latch and a D flip flop. The latch output changes as soon as D changes while the clock is high. The flip flop output changes only at rising clock edges." width="1440" height="536" loading="lazy" />
+  <figcaption>Figure 1. Same D, same clock, D changing while the clock is high. The latch output (cyan) follows D at once. The flip flop output (amber) waits for the next rising edge.</figcaption>
+</figure>
+
+Figure 1 shows why designers prefer flip flops. With a latch, any glitch on D while the clock is high goes straight to Q and on into the next stage. With a flip flop, only the value at the edge counts. Older books call both circuits flip flops; the [Wikipedia article on flip-flops](https://en.wikipedia.org/wiki/Flip-flop_(electronics)) notes that modern authors keep "latch" for level triggered parts.
+
+| Feature | Latch | Flip flop |
+| --- | --- | --- |
+| Triggered by | Level of the enable input | Edge of the clock |
+| Output while enabled | Follows the input (transparent) | Holds; changes only at the edge |
+| Glitches on the input | Pass through while enabled | Ignored except near the edge |
+| Size | 4 or 5 gates | Roughly twice a latch |
+| Typical use | Address latches, debouncing, low power designs | Registers, counters, state machines |
+
+## SR, D, JK and T side by side
+
+There are four classic flip flop types. They differ only in how their inputs decide the next state, written Q+.
+
+<figure>
+  <img src="/images/figures/flip-flop-four-types.webp" alt="Block symbols of the SR, D, JK and T flip flops, each with a triangle on the clock input and Q and Q bar outputs, with characteristic equations Q+ = S + R′Q, Q+ = D, Q+ = JQ′ + K′Q and Q+ = T XOR Q" width="1600" height="596" loading="lazy" />
+  <figcaption>Figure 2. The four types. The triangle marks an edge triggered clock input.</figcaption>
+</figure>
+
+| Type | Characteristic equation | What it does at the edge | Good for | Common IC |
+| --- | --- | --- | --- | --- |
+| SR | Q+ = S + R′Q, with S · R = 0 | S sets, R resets, both 0 holds; both 1 is not allowed | Set and reset flags, alarm memory | 74HC279 (latch form) |
+| D | Q+ = D | Q copies D | Registers, synchronisers, pipelines | 74HC74, 74HC574 |
+| JK | Q+ = JQ′ + K′Q | Like SR, but J = K = 1 toggles | Counters, general purpose | 74HC73, CD4027B |
+| T | Q+ = T ⊕ Q | T = 1 toggles, T = 0 holds | Divide by 2, ripple counters | Built from JK or D |
+
+In practice the D flip flop wins. It has one input and no forbidden state. The JK fixes the SR's forbidden input by turning it into a toggle. The T is a JK with J and K tied together. It uses an [XOR gate](/digital/xor-gate/) idea: Q+ is T XOR Q.
+
+To design counters you need the reverse question. Q is now 0 and must become 1: what inputs do you apply? That is the excitation table. An x means "don't care", and those x entries are why JK counters need less logic.
+
+| Q now to Q next | S R | D | J K | T |
+| --- | --- | --- | --- | --- |
+| 0 to 0 | 0 x | 0 | 0 x | 0 |
+| 0 to 1 | 1 0 | 1 | 1 x | 1 |
+| 1 to 0 | 0 1 | 0 | x 1 | 1 |
+| 1 to 1 | x 0 | 1 | x 0 | 0 |
+
+<QuickCheck q="A JK flip flop has Q = 1, J = 1 and K = 1. What is Q after the next clock edge?" options={["1, it holds", "0, it toggles", "It becomes invalid", "It follows J"]} answer={1} explain="J = K = 1 is the toggle row: Q+ = JQ′ + K′Q = 1 · 0 + 0 · 1 = 0." />
+
+## Where the edge comes from: master slave and race around
+
+The textbook way to make a circuit react to an edge is the master slave design. Two latches sit in series. The master is open while the clock is low and follows the input. At the rising edge it closes, and at the same moment the slave opens and copies the master to Q. The input can never run straight through to Q, because the two latches are never open together.
+
+The master slave idea also cures a fault called race around. Picture a JK built as a single level triggered latch with J = K = 1. While the clock is high, Q toggles. The new Q feeds back to the inputs, so it toggles again, and again, every few gate delays. When the clock finally drops, Q could be anything. As [All About Circuits explains for the J-K flip-flop](https://www.allaboutcircuits.com/textbook/digital/chpt-10/j-k-flip-flop/), edge triggering is what keeps J = K = 1 to a single toggle per clock.
+
+<figure>
+  <img src="/images/figures/flip-flop-jk-timing.webp" alt="JK flip flop timing from the lab engine over eight clock periods with J, K, CLK, the master latch output Qm, Q and Q bar. Edges are labelled set, hold, set, toggle, reset, toggle, toggle, hold and Q after each edge is 1 1 1 0 0 1 0 0." width="1440" height="748" loading="lazy" />
+  <figcaption>Figure 3. A master slave JK flip flop from the lab engine. Qm moves while the clock is low; Q moves only after each rising edge, once per cycle.</figcaption>
+</figure>
+
+Look at Qm in Figure 3. The master changes while the clock is low, sometimes twice. Q changes at most once per cycle, just after the rising edge. Real chips such as the 74HC74 use optimised versions of this idea, so their timing differs from the lab, but the outside behaviour is the same.
+
+## Try all four types in the sequential logic lab
+
+The lab below opens on the JK flip flop with the pattern from Figure 3. Every gate is simulated with its own delay, so you see real clock to Q timing. With 74HC gates at 8 ns, Q rises 16 ns (2 gate delays) after the edge and falls 24.8 ns (3.1 gate delays) after it, because the falling path passes through one more gate.
+
+What to try: click the K cells in the pattern grid to make more J = K = 1 periods, and watch Q toggle on each of those edges. Then drag Inputs change at to 30 %, so the inputs change only 4.8 gate delays before each edge. Red bands appear on six edges, because this JK needs 6.6 gate delays of setup. Finally, switch the logic family to CD4000B and see the clock to Q delay grow to 120 ns.
+
+<SeqSim mode="jkff" />
+
+## Three numbers on every flip flop datasheet
+
+The timing table tells you when you can trust a flip flop. Three numbers matter most:
+
+- **Setup time (tsu):** how long D must be steady before the clock edge.
+- **Hold time (th):** how long D must stay steady after the edge.
+- **Clock to Q delay (tpd or tCQ):** how long after the edge the output changes.
+
+Here are the values from the [TI SN74HC74 datasheet](https://www.ti.com/lit/ds/symlink/sn74hc74.pdf) at a 4.5 V supply with a 50 pF load. Always design with the right hand column, the full temperature range, not the typical figure.
+
+| Parameter (74HC74, VCC 4.5 V) | Typical | Limit at 25 °C | Limit at −40 to 85 °C |
+| --- | --- | --- | --- |
+| Setup time, D before CLK rising | not given | 20 ns min | 25 ns min |
+| Hold time, D after CLK rising | not given | 0 ns min | 0 ns min |
+| Clock to Q delay | 20 ns | 35 ns max | 44 ns max |
+| Clock pulse width, high or low | not given | 16 ns min | 20 ns min |
+| Maximum clock frequency | not given | 31 MHz | 25 MHz |
+
+A 0 ns hold time means one 74HC74 can feed another on the same clock with no hold problem. Setup time is what limits speed.
+
+<Callout type="warning">
+Break the setup or hold time and the flip flop may not just catch the wrong value. It can go metastable: Q hovers between 0 and 1 for an unpredictable time before it settles. Any signal that comes from a push button, a sensor or another clock domain can do this. Pass it through two D flip flops in series before your logic uses it.
+</Callout>
+
+## Worked example: a divide by 16 ripple counter at 1 MHz
+
+A ripple counter is the simplest useful flip flop circuit. Tie a D flip flop's D input to its own Q̄ and it toggles on every clock edge, so it acts as a T flip flop with T = 1. Feed each stage's Q̄ into the clock of the next and you get Figure 4. Each stage halves the frequency, four stages divide by 16, and Q3 Q2 Q1 Q0 count up in binary.
+
+The catch is in the name. The stages do not switch together; each one waits for the stage before it. On the count from 7 to 8, or 15 to 0, the change ripples through all four.
+
+<figure>
+  <img src="/images/figures/flip-flop-ripple-divider.webp" alt="Four D flip flops in a chain, each with D tied to its own Q bar and clocked by the previous stage's Q bar, driven by a 1 MHz clock. Outputs Q0 to Q3 run at 500 kHz, 250 kHz, 125 kHz and 62.5 kHz. Waveforms over 16 clock periods show the binary count, and on the counts 7 to 8 and 15 to 0 all four stages ripple, 4 × 44 ns = 176 ns after the clock edge." width="1440" height="836" loading="lazy" />
+  <figcaption>Figure 4. A four stage ripple divider built from 74HC74 style D flip flops. Each output runs at half the frequency of the one before.</figcaption>
+</figure>
+
+<WorkedExample
+  given={[['Clock input', '1 MHz'], ['Stages', '4 D flip flops (74HC74)'], ['Wiring', 'D tied to Q̄, Q̄ clocks the next stage'], ['Clock to Q, typical', '20 ns'], ['Clock to Q, max (−40 to 85 °C)', '44 ns'], ['Setup of a register reading the count', '25 ns']]}
+  find={['Frequency at Q0 to Q3', 'Worst case ripple settling delay', 'Fastest clock at which the count can be read in one period']}
+  steps={[
+    { t: 'Halve the frequency at each stage', d: 'Stage k divides the input clock by 2 to the power k + 1.', math: 'f_{Qk} = f_{CLK} / 2^{k+1}' },
+    { t: 'Work out each output', math: ['f_{Q0} = 500\\,\\text{kHz}', 'f_{Q1} = 250\\,\\text{kHz}', 'f_{Q2} = 125\\,\\text{kHz}', 'f_{Q3} = 62.5\\,\\text{kHz}'] },
+    { t: 'Add the ripple through four stages', d: 'Use the maximum clock to Q delay for the worst case.', math: ['t_{ripple} = 4 \\times 44 = 176\\,\\text{ns}', '\\text{typical: } 4 \\times 20 = 80\\,\\text{ns}'] },
+    { t: 'Find the fastest readable clock', d: 'The count must settle before the next clock edge.', math: 'f_{read} = 1 / 176\\,\\text{ns} = 5.682\\,\\text{MHz}' },
+    { t: 'Allow for the reading register', math: ['T_{min} = 176 + 25 = 201\\,\\text{ns}', 'f_{max} = 4.975\\,\\text{MHz}'] },
+    { t: 'Check the margin at 1 MHz', math: '\\text{slack} = 1000 - 176 = 824\\,\\text{ns}' },
+  ]}
+  answer={[['Q0, Q1, Q2, Q3', '500, 250, 125, 62.5 kHz'], ['Worst case ripple', '176 ns (80 ns typical)'], ['Count readable up to', '5.682 MHz'], ['Into a 74HC74 register', '4.975 MHz'], ['Slack at 1 MHz', '824 ns']]}
+  note="The first stage alone can toggle at the datasheet's 25 MHz; the ripple through four stages is what limits how fast the count can be read."
+/>
+
+While the ripple settles, the outputs pass through wrong values. On the way from 7 to 8, a decoder watching Q3 to Q0 briefly sees 6, then 4, then 0. That is why fast counters are synchronous: every stage shares one clock, so all the outputs change one clock to Q delay after the edge.
+
+## Flip flop chips you will find in the parts drawer
+
+Lab kits and older boards use the 74HC and CD4000 families. These are the flip flop parts you will meet most often; the full list is in the [logic gate IC numbers](/tools/logic-gate-ic-numbers/) sheet.
+
+| IC | Inside | Clock edge | Asynchronous inputs | Typical job |
+| --- | --- | --- | --- | --- |
+| 74HC74 | 2 D flip flops | Rising | Preset and clear, active low | Synchronisers, divide by 2 |
+| 74HC73 | 2 JK flip flops | Falling | Clear, active low | Counters |
+| 74HC112 | 2 JK flip flops | Falling | Preset and clear, active low | Counters, toggles |
+| 74HC175 | 4 D flip flops, one clock | Rising | Common clear, active low | Small registers |
+| 74HC574 | 8 D flip flops, 3-state outputs | Rising | None (output enable only) | Bus registers, port expanders |
+| CD4013B | 2 D flip flops | Rising | Set and reset, active high | 3 to 15 V circuits |
+| CD4027B | 2 JK flip flops | Rising | Set and reset, active high | 3 to 15 V counters |
+
+Preset and clear are asynchronous. They act at once, without waiting for the clock, which makes them handy for a power on reset. The [D flip flop article](/digital/d-flip-flop/) measures a 74HC74 on the scope, and the [SR flip flop article](/digital/sr-flip-flop/) shows why the plain SR form is mostly used for debouncing switches.
+
+## What flip flops do inside real systems
+
+- Registers: D flip flops on one clock hold a byte or a word. Every CPU register and pipeline stage is one.
+- Counters and dividers: a T flip flop with T = 1 halves its clock frequency, and four in a chain divide by 16.
+- Shift registers: D flip flops in a chain move a bit one place per clock, for serial links and LED drivers.
+- Synchronisers: two D flip flops in series bring a button press or sensor signal safely into a clocked system.
+- State machines: traffic lights, vending machines and protocol controllers keep their state in a few flip flops.
+
+The same memory idea shows up in industrial control. A PLC set and reset coil is an SR memory written in ladder logic. If you work in plants, this guide to [flip-flop types SR, JK, D and T](https://www.instrumentationblog.in/flip-flop-types-sr-jk-d-t/) covers them from that angle. For the level triggered side, see this explainer on [latches in digital logic](https://www.instrumentationblog.in/latches-in-digital-logic-explained/), including switch debouncing.
+
+## Bench slips with flip flop chips
+
+<Mistakes items={[
+  { m: 'Leaving preset or clear floating on a 74HC74.', fix: 'Tie both to VCC through the board or a 10 kΩ resistor; a floating CMOS input can reset the flip flop at random.' },
+  { m: 'Clocking a flip flop straight from a push button.', fix: 'Contact bounce gives several edges per press; debounce it first with an SR latch or an RC and Schmitt trigger.' },
+  { m: 'Designing with the typical clock to Q delay.', fix: 'Use the maximum over your temperature range, 44 ns for the 74HC74 at 4.5 V, not 20 ns.' },
+  { m: 'Mixing up the clock edge of a 74HC73 and a 74HC74.', fix: 'The 74HC73 acts on the falling edge and the 74HC74 on the rising edge; check the bubble on the clock pin.' },
+  { m: 'No bypass capacitor next to the chip.', fix: 'Put 100 nF across VCC and GND at each IC; supply spikes from switching can clock a flip flop falsely.' },
+]} />
