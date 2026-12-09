@@ -1924,3 +1924,77 @@ import { QUESTIONS as EMQ, UNITS as EMU, V as EMV } from '../src/data/practice/e
   console.log(`${bad ? 'FAIL' : 'PASS'}  embedded systems interview questions: ${EMQ.length} questions in ${EMU.length} units, ${codes} code snippets, numbers recomputed, bit ops, CAN arbitration and pow2 brute forced, search into code, ${n} checks`);
   if (bad) { console.error('Embedded systems interview questions tests failed.'); process.exit(1); }
 }
+
+// Electronic components list (/tools/electronic-components-list/): every item has every field, unique ids, a real symbol,
+// search, filters, hash state, CSV export, and the helpers behind the page's worked examples.
+import * as CL from '../src/sim/electronic-components-list.js';
+{
+  let bad = 0, n = 0;
+  const is = (c, msg) => { n++; if (!c) { bad++; console.error(`  FAIL electronic components list: ${msg}`); } };
+  const FIELDS = ['id', 'name', 'cat', 'kind', 'sym', 'unit', 'pins', 'polar', 'fn', 'values', 'parts', 'spot', 'test', 'uses', 'alias'];
+  const ids = new Set();
+  is(new Set(CL.CATS.map((c) => c.id)).size === CL.CATS.length && new Set(CL.KINDS.map((k) => k.id)).size === CL.KINDS.length, 'category and kind ids unique');
+  for (const c of CL.ITEMS) {
+    for (const f of FIELDS) is(c[f] !== undefined && c[f] !== null && String(c[f]).trim().length > 0, `${c.id}: field ${f} filled`);
+    is(!ids.has(c.id), `duplicate id ${c.id}`); ids.add(c.id);
+    is(/^[a-z0-9]+$/.test(c.id), `${c.id}: id format`);
+    is(!!CL.catOf(c.cat) && !!CL.kindOf(c.kind), `${c.id}: category and kind exist`);
+    is(!!CL.symbolOf(c), `${c.id}: symbol ${c.sym} exists in the symbols chart`);
+    const s = CL.svg(c, c.name);
+    is(s.startsWith('<svg ') && s.endsWith('</svg>') && /<(path|circle|rect|ellipse)\b/.test(s) && !/NaN|undefined|\[object/.test(s), `${c.id}: symbol drawing`);
+    const text = FIELDS.map((f) => c[f]).join(' ');
+    is(!/[–—]/.test(text) && !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(text), `${c.id}: no en or em dash or emoji`);
+    is(c.fn.length >= 25 && c.test.length >= 25 && c.values.length >= 10, `${c.id}: function, values and test are full sentences`);
+    is(CL.search(c.name).includes(c.id), `search by name finds ${c.id}`);
+  }
+  is(CL.ITEMS.length >= 35, 'at least 35 components');
+  for (const cat of CL.CATS) is(CL.inCat(cat.id).length >= 4, `category ${cat.id} has at least 4 items`);
+  // Facts that are easy to get wrong, against the datasheets and IEC 60063.
+  const v = (id) => CL.byId(id).values;
+  is(/1N4007: 1000 V, 1 A/.test(v('diode')), '1N4007 1000 V 1 A (Vishay)');
+  is(/BC547: 45 V, 100 mA, 625 mW/.test(v('npn')), 'BC547 45 V 100 mA 625 mW (onsemi)');
+  is(/IRFZ44N: 55 V, 49 A/.test(v('nmos')) && /2N7000: 60 V, 200 mA/.test(v('nmos')), 'MOSFET ratings');
+  is(/1N5819: 40 V, 1 A/.test(v('schottky')) && /NE555: 4\.5 to 16 V/.test(v('timer')) && /LM358: dual, 3 to 32 V/.test(v('opamp')), 'Schottky, 555 and LM358 ratings');
+  is(/LM317: adjustable 1\.25 to 37 V, 1\.5 A/.test(v('regulator')), 'LM317 range');
+  is(/100 nF \(code 104\)/.test(v('capacitor')), 'ceramic 104 is 100 nF');
+  for (const x of ['220', '1 kΩ', '4.7 kΩ', '10 kΩ']) is(v('resistor').includes(x), `resistor common value ${x}`);
+  for (const r of [220, 1000, 4700, 10000]) is(CL.nearestE(r, 'E12').nearest === r, `${r} Ω is an E12 value`);
+  // Search and filters.
+  const has = (q, id, cat, kind) => CL.search(q, cat, kind).includes(id);
+  is(has('bc547', 'npn') && has('BC547', 'npn') && !has('bc547', 'pnp'), 'search part number, case insensitive');
+  is(has('7805', 'regulator') && has('pc817', 'opto') && has('mosfet', 'nmos') && has('mosfet', 'pmos'), 'search part numbers and families');
+  is(CL.search('relay').length === 1 && has('relay', 'relay'), 'search relay finds only the relay');
+  is(has('sensor', 'ldr') && has('sensor', 'thermocouple'), 'search by job');
+  is(CL.search('').length === CL.count() && CL.search('   ').length === CL.count(), 'empty query returns all');
+  is(CL.search('zzqxw').length === 0 && CL.search('diode zzqxw').length === 0, 'nonsense returns nothing');
+  const semi = CL.search('', 'semi');
+  is(semi.length === CL.inCat('semi').length && semi.every((id) => CL.byId(id).cat === 'semi'), 'category filter');
+  const em = CL.search('', 'all', 'em');
+  is(em.length > 0 && em.every((id) => CL.byId(id).kind === 'em'), 'kind filter');
+  is(CL.search('resistor', 'ic').length === 0 && CL.search('', 'power', 'passive').length === 0, 'filters combine');
+  // Hash state.
+  const h = CL.parseHash('#' + CL.makeHash({ q: 'bc547', cat: 'semi', kind: 'active', c: 'npn' }));
+  is(h.q === 'bc547' && h.cat === 'semi' && h.kind === 'active' && h.c === 'npn', 'hash round trip');
+  const d = CL.parseHash('#cat=bogus&kind=x&c=nothing');
+  is(d.cat === 'all' && d.kind === 'all' && d.c === '' && d.q === '' && CL.makeHash({}) === '' && CL.parseHash('').cat === 'all', 'hash defaults and bad values');
+  // CSV export: header plus one line per item, quoted fields round trip.
+  const csv = CL.toCSV(), lines = csv.trim().split('\r\n');
+  is(lines.length === CL.count() + 1 && lines[0].startsWith('Component,Category,Kind'), 'CSV header and row count');
+  is(CL.toCSV(['npn']).includes('"A small base current controls a much larger collector current, so it can switch or amplify."') && CL.toCSV(['bogus']).trim().split('\r\n').length === 1, 'CSV quoting and unknown ids');
+  // Worked example helpers.
+  is(CL.capCode('104') === 100000 && CL.fmtCap(CL.capCode('104')) === '100 nF', '104 is 100 nF');
+  is(CL.fmtCap(CL.capCode('472')) === '4.7 nF' && CL.fmtCap(CL.capCode('105')) === '1 µF' && CL.fmtCap(CL.capCode('220')) === '22 pF', '472, 105 and 220 codes');
+  is(CL.capCode('229') === 2.2 && CL.capCode('108') === 0.1 && CL.capCode('22') === 22, 'multiplier 8 and 9, plain pF');
+  is(CL.capCode('107') === null && CL.capCode('abc') === null && CL.capCode('1044') === null && CL.capCode('') === null, 'bad codes return null');
+  is(CL.fmtCap(0) === '' && CL.fmtCap(NaN) === '' && CL.fmtCap(-5) === '', 'fmtCap edge cases');
+  is(CL.ledResistor(5, 2, 0.015) === 200, 'LED resistor (5 − 2) / 15 mA = 200 Ω');
+  const e = CL.nearestE(200, 'E12');
+  is(e.below === 180 && e.above === 220, '200 Ω sits between E12 180 Ω and 220 Ω');
+  is(Math.abs(CL.ledCurrent(5, 2, 220) - 0.0136364) < 1e-6 && Math.abs(CL.ledCurrent(5, 2, 180) - 0.0166667) < 1e-6, 'LED currents for 220 Ω and 180 Ω');
+  is(CL.nearestE(1, 'E12').nearest === 1 && CL.nearestE(9.5, 'E12').above === 10 && CL.nearestE(0.95, 'E12').below === 0.82 && CL.nearestE(4.8e6, 'E24').below === 4.7e6, 'nearestE across decades');
+  is(CL.nearestE(0) === null && CL.nearestE(-1) === null && CL.nearestE(Infinity) === null && CL.nearestE(100, 'E7') === null, 'nearestE bad input');
+  const npn = CL.bjtReadings('npn'), pnp = CL.bjtReadings('pnp'), on = (t) => t.filter((r) => r.read !== 'OL').map((r) => r.red + r.black).join();
+  is(npn.length === 6 && on(npn) === 'BE,BC' && on(pnp) === 'EB,CB', 'BJT diode mode readings');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  electronic components list: ${CL.count()} components in ${CL.CATS.length} categories, every field filled, symbols drawn, search, filters, hash, CSV and worked example helpers, ${n} checks`);
+  if (bad) { console.error('Electronic components list tests failed.'); process.exit(1); }
+}

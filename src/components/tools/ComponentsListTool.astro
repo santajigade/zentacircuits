@@ -1,0 +1,224 @@
+---
+// Electronic components list: a dark finder bar (search, category and kind filters, the selected part with its symbol,
+// values, test and uses, share link and CSV export) over the light printable list. All data comes from
+// src/sim/electronic-components-list.js; the symbols are drawn by src/sim/electronic-symbols.js.
+import '../../styles/tool.css';
+import { CATS, KINDS, ITEMS, inCat, kindOf, svg, count } from '../../sim/electronic-components-list.js';
+const total = count();
+const kindsUsed = KINDS.filter((k) => ITEMS.some((c) => c.kind === k.id));
+---
+<section class="tool" data-cl-tool data-pagefind-ignore aria-label="Electronic components finder">
+  <div class="t-top"><div><p class="t-kick">Free download</p><p class="t-ttl">Component finder</p></div><span class="pill">{total} components</span></div>
+  <label class="grp" for="cl-q">Search by name, part number or job</label>
+  <div class="inrow">
+    <input id="cl-q" class="inp sm" data-cl-q type="search" placeholder="Try bc547, relay, 7805, sensor or capacitor" autocomplete="off" spellcheck="false" />
+  </div>
+  <p class="grp">Category</p>
+  <div class="seg" data-cl-cats>
+    <button type="button" class="tb on" data-cat="all">All</button>
+    {CATS.map((c) => <button type="button" class="tb" data-cat={c.id}>{c.short}</button>)}
+  </div>
+  <p class="grp">Kind</p>
+  <div class="seg" data-cl-kinds>
+    <button type="button" class="tb on" data-kind="all">Any kind</button>
+    {kindsUsed.map((k) => <button type="button" class="tb" data-kind={k.id}>{k.name}</button>)}
+  </div>
+  <p class="meta" data-cl-count aria-live="polite">Showing all {total} components</p>
+  <div class="cl-sel" data-cl-sel aria-live="polite">
+    <p class="cl-hint" data-cl-hint>Click any component in the list below to see its symbol, values, multimeter test and uses here.</p>
+  </div>
+  <div class="btns">
+    <button type="button" class="tb" data-cl-share>Copy link to this view</button>
+    <button type="button" class="tb" data-cl-csv>Download CSV of this view</button>
+    <a class="tb" href="/downloads/electronic-components-list.pdf" download>Download PDF</a>
+    <button type="button" class="tb" data-cl-clear>Show everything</button>
+  </div>
+  <p class="note">Ratings of named parts are from the maker's datasheet. Always check the datasheet of the exact part on your bench.</p>
+</section>
+
+<div class="clc" data-print>
+  <div class="clc-head">
+    <p class="clc-brand">ZentaCircuits · Electronic components list</p>
+    <p class="clc-sub">{total} common components in {CATS.length} groups, each with its schematic symbol, what it does, common values or ratings, how to spot it, how to test it with a multimeter and where it is used.</p>
+    <ul class="clc-kinds">
+      <li><b>Passive</b> cannot amplify or add energy</li>
+      <li><b>Active</b> needs a supply and can control current</li>
+      <li><b>Electromechanical</b> has moving contacts or parts</li>
+      <li><b>Energy source</b> supplies power</li>
+      <li><b>Transducer</b> turns sound or heat into a signal, or back</li>
+    </ul>
+  </div>
+  {CATS.map((cat, i) => (
+    <section class="clc-sec" data-cat={cat.id}>
+      <h2 class="clc-h"><span>{i + 1}</span>{cat.name}</h2>
+      <p class="clc-blurb">{cat.blurb}</p>
+      <table class="clc-t">
+        <thead><tr><th scope="col">Symbol</th><th scope="col">Component</th><th scope="col">What it does</th><th scope="col">Common values</th><th scope="col">Spot it and test it</th><th scope="col">Used in</th></tr></thead>
+        <tbody>
+          {inCat(cat.id).map((c) => (
+            <tr data-c={c.id} id={`c-${c.id}`}>
+              <td class="sym"><button type="button" class="clc-pick" data-pick={c.id} aria-label={`Show the ${c.name} in the finder`}><span set:html={svg(c)} /></button></td>
+              <th scope="row" class="nm"><button type="button" class="clc-nm" data-pick={c.id}>{c.name}</button><span class="k">{kindOf(c.kind)!.name}</span><span class="pp">{c.parts}</span></th>
+              <td data-l="What it does">{c.fn}</td>
+              <td data-l="Common values">{c.values}</td>
+              <td data-l="Spot it and test it"><span class="sp">{c.spot}</span> <span class="ts"><b>Test:</b> {c.test}</span></td>
+              <td data-l="Used in">{c.uses}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  ))}
+  <p class="clc-empty" data-cl-empty hidden>No component matches. Try a shorter word such as diode, or a part number such as 7805.</p>
+  <p class="clc-foot">ZentaCircuits.com · Free to print and share</p>
+</div>
+
+<script>
+  import { ITEMS, byId, catOf, kindOf, svg, search, parseHash, makeHash, toCSV } from '../../sim/electronic-components-list.js';
+  document.querySelectorAll<HTMLElement>('[data-cl-tool]').forEach((root) => {
+    const list = root.nextElementSibling as HTMLElement;
+    const q = root.querySelector<HTMLInputElement>('[data-cl-q]')!, cnt = root.querySelector<HTMLElement>('[data-cl-count]')!;
+    const sel = root.querySelector<HTMLElement>('[data-cl-sel]')!, hint = sel.querySelector<HTMLElement>('[data-cl-hint]')!;
+    const cats = [...root.querySelectorAll<HTMLButtonElement>('[data-cat]')], kinds = [...root.querySelectorAll<HTMLButtonElement>('[data-kind]')];
+    const rows = [...list.querySelectorAll<HTMLElement>('tr[data-c]')], secs = [...list.querySelectorAll<HTMLElement>('section[data-cat]')];
+    const empty = list.querySelector<HTMLElement>('[data-cl-empty]')!;
+    let state = parseHash(location.hash);
+    const esc = (s: unknown) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const flash = (btn: HTMLElement, text: string) => { const old = btn.textContent; btn.textContent = text; setTimeout(() => (btn.textContent = old), 1400); };
+
+    function detail() {
+      sel.querySelectorAll('.cl-d').forEach((e) => e.remove());
+      const c = byId(state.c);
+      hint.hidden = !!c;
+      if (!c) return;
+      const d = document.createElement('div'); d.className = 'cl-d';
+      d.innerHTML = `<div class="cl-dh"><div class="cl-fig">${svg(c, c.name + ' symbol')}</div>
+          <div><p class="cl-dn">${esc(c.name)}</p><p class="cl-dt">${esc(catOf(c.cat)!.name)} · ${esc(kindOf(c.kind)!.name)}</p><p class="cl-fn">${esc(c.fn)}</p></div></div>
+        <ul class="cl-facts">
+          <li><b>Common values</b>${esc(c.values)}</li>
+          <li><b>Example parts</b>${esc(c.parts)}</li>
+          <li><b>Measured in</b>${esc(c.unit)}</li>
+          <li><b>Terminals and polarity</b>${esc(c.pins)} · ${esc(c.polar)}</li>
+          <li><b>How to spot it</b>${esc(c.spot)}</li>
+          <li><b>Multimeter test</b>${esc(c.test)}</li>
+          <li class="w"><b>Used in</b>${esc(c.uses)}</li>
+        </ul>`;
+      sel.appendChild(d);
+    }
+    function apply() {
+      q.value = state.q;
+      cats.forEach((b) => b.classList.toggle('on', b.dataset.cat === state.cat));
+      kinds.forEach((b) => b.classList.toggle('on', b.dataset.kind === state.kind));
+      const hits = new Set(search(state.q, state.cat, state.kind));
+      rows.forEach((r) => { r.hidden = !hits.has(r.dataset.c!); r.classList.toggle('hl', r.dataset.c === state.c); });
+      secs.forEach((s) => (s.hidden = !s.querySelector('tr[data-c]:not([hidden])')));
+      empty.hidden = hits.size > 0;
+      cnt.textContent = hits.size === ITEMS.length ? `Showing all ${hits.size} components` : hits.size ? `Showing ${hits.size} component${hits.size === 1 ? '' : 's'}` : 'No matches';
+      detail();
+    }
+    function save() {
+      const h = makeHash(state);
+      history.replaceState(null, '', h ? '#' + h : location.pathname + location.search);
+    }
+    function pick(id: string) {
+      state = { ...state, c: id }; apply(); save();
+      root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    q.addEventListener('input', () => {
+      const t = q.value.slice(0, 60), hits = search(t, state.cat, state.kind);
+      state = { ...state, q: t, c: hits.length === 1 ? hits[0] : state.c };
+      apply(); save();
+    });
+    cats.forEach((b) => b.addEventListener('click', () => { state = { ...state, cat: b.dataset.cat! }; apply(); save(); }));
+    kinds.forEach((b) => b.addEventListener('click', () => { state = { ...state, kind: b.dataset.kind! }; apply(); save(); }));
+    root.querySelector('[data-cl-clear]')!.addEventListener('click', () => { state = { q: '', cat: 'all', kind: 'all', c: '' }; apply(); save(); });
+    root.querySelector<HTMLButtonElement>('[data-cl-share]')!.addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLElement, h = makeHash(state);
+      try { await navigator.clipboard.writeText(location.origin + location.pathname + (h ? '#' + h : '')); flash(btn, 'Copied'); } catch { flash(btn, 'Copy failed'); }
+    });
+    root.querySelector<HTMLButtonElement>('[data-cl-csv]')!.addEventListener('click', () => {
+      const url = URL.createObjectURL(new Blob([toCSV(search(state.q, state.cat, state.kind))], { type: 'text/csv' }));
+      const a = document.createElement('a'); a.href = url; a.download = 'electronic-components-list.csv'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    list.querySelectorAll<HTMLButtonElement>('[data-pick]').forEach((b) => b.addEventListener('click', () => pick(b.dataset.pick!)));
+    window.addEventListener('hashchange', () => { state = parseHash(location.hash); apply(); });
+    apply();
+  });
+</script>
+
+<style>
+  /* Selected component inside the dark tool. */
+  .cl-sel { margin-top: 12px; background: var(--bench-2); border-radius: 12px; padding: 12px 14px; }
+  .cl-hint { margin: 0; color: #cbd5e1; font-size: 14px; }
+  :global(.cl-dh) { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 14px; align-items: center; }
+  :global(.cl-fig) { background: #fff; color: #0f172a; border-radius: 10px; padding: 8px; }
+  :global(.cl-fig svg) { width: 100%; height: 90px; display: block; }
+  :global(.cl-dn) { margin: 0; font: 700 22px var(--sans); color: #fff; }
+  :global(.cl-dt) { margin: 2px 0 0; font: 500 12px var(--mono); color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; }
+  :global(.cl-fn) { margin: 6px 0 0; color: #e2e8f0; font-size: 15px; }
+  :global(.cl-facts) { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; font-size: 14px; color: #e2e8f0; }
+  :global(.cl-facts li.w) { grid-column: 1 / -1; }
+  :global(.cl-facts b) { display: block; font: 600 11px var(--mono); color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; }
+  @media (max-width: 700px) { :global(.cl-dh) { grid-template-columns: 1fr; } :global(.cl-fig) { max-width: 220px; } :global(.cl-facts) { grid-template-columns: 1fr; } }
+
+  /* Printable list. */
+  .clc { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin: 0 0 30px; color: var(--ink); }
+  .clc-head { border-bottom: 2px solid var(--red); padding-bottom: 10px; margin-bottom: 8px; }
+  .clc-brand { margin: 0; font: 700 18px var(--sans); color: var(--red-dark); }
+  .clc-sub { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+  .clc-kinds { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--muted); }
+  .clc-kinds b { color: var(--ink); }
+  .clc-sec { margin-top: 18px; min-width: 0; }
+  .clc-sec[hidden], .clc-t tr[hidden], .clc-empty[hidden] { display: none; }
+  .clc-h { display: flex; align-items: center; gap: 10px; font-size: 21px; margin: 0 0 2px; }
+  .clc-h span { width: 28px; height: 28px; border-radius: 50%; background: var(--red-tint); color: var(--red-dark); font-size: 15px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .clc-blurb { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
+  .clc-t { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.45; table-layout: fixed; }
+  .clc-t th:nth-child(1) { width: 92px; }
+  .clc-t th:nth-child(2) { width: 15%; } .clc-t th:nth-child(6) { width: 14%; }
+  .clc-t th, .clc-t td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  .clc-t thead th { font: 600 11px var(--mono); color: var(--muted); text-transform: uppercase; background: var(--paper); line-height: 1.3; }
+  .clc-t tr.hl td, .clc-t tr.hl th { background: #fff1f2; }
+  .clc-pick { display: block; width: 100%; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: pointer; color: var(--ink); }
+  .clc-pick:hover { border-color: #fda4af; }
+  .clc-pick :global(svg) { width: 100%; height: 44px; display: block; }
+  .clc-nm { border: 0; background: none; padding: 0; font: 700 14.5px var(--sans); color: var(--ink); cursor: pointer; text-align: left; }
+  .clc-nm:hover { color: var(--red-dark); text-decoration: underline; }
+  .nm .k { display: block; font: 600 10.5px var(--mono); color: var(--red-dark); text-transform: uppercase; margin-top: 2px; }
+  .nm .pp { display: block; font: 400 12px var(--sans); color: var(--muted); margin-top: 3px; }
+  .ts { display: block; margin-top: 3px; color: #334155; }
+  .clc-empty { color: var(--muted); }
+  .clc-foot { margin: 22px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-align: center; }
+  @media (max-width: 760px) {
+    .clc { padding: 12px; margin-left: -8px; margin-right: -8px; }
+    .clc-h { font-size: 18px; }
+    /* The table turns into one card per component. */
+    .clc-t thead { display: none; }
+    .clc-t, .clc-t tbody { display: block; }
+    .clc-t tr { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .clc-t tr[hidden] { display: none; }
+    .clc-t th, .clc-t td { border: 0; padding: 0; width: auto !important; }
+    .clc-t td[data-l] { grid-column: 1 / -1; }
+    .clc-t td[data-l]::before { content: attr(data-l); display: block; font: 600 10.5px var(--mono); color: var(--muted); text-transform: uppercase; }
+  }
+  @media print {
+    .clc { border: 0; padding: 0; border-radius: 0; }
+    .clc-empty { display: none !important; }
+    .clc-sec[hidden] { display: block !important; } .clc-t tr[hidden] { display: table-row !important; }
+    .clc-t tr.hl td, .clc-t tr.hl th { background: none; }
+    .clc-brand { font-size: 15px; } .clc-sub, .clc-kinds { font-size: 10px; }
+    .clc-sec { margin-top: 10px; }
+    .clc-h { font-size: 14px; break-after: avoid; } .clc-h span { width: 20px; height: 20px; font-size: 11px; }
+    .clc-blurb { font-size: 10px; margin-bottom: 4px; break-after: avoid; }
+    .clc-t { font-size: 9.5px; line-height: 1.35; }
+    .clc-t thead { display: table-header-group; }
+    .clc-t tr { break-inside: avoid; }
+    .clc-t th, .clc-t td { padding: 4px 5px; }
+    .clc-t thead th { font-size: 8.5px; }
+    .clc-t th:nth-child(1) { width: 70px; }
+    .clc-pick :global(svg) { height: 34px; }
+    .clc-nm { font-size: 10.5px; } .nm .k { font-size: 8px; } .nm .pp { font-size: 8.5px; }
+    .clc-foot { margin-top: 6px; padding-top: 3px; font-size: 9px; }
+  }
+</style>
