@@ -1,0 +1,317 @@
+---
+// Sequential logic lab: SR, gated SR and D latches, SR, D, JK and T flip flops, simulated gate by gate
+// with an inertial delay per gate (src/sim/seq.js). Runs in the browser, no server.
+import { MODES, DEFAULTS, FAMILIES, lab } from '../../sim/seq.js';
+const { mode = 'dff', phase } = Astro.props as { mode?: string; phase?: number };
+const latches = Object.keys(MODES).filter((k) => MODES[k].group === 'latch');
+const ffs = Object.keys(MODES).filter((k) => MODES[k].group === 'ff');
+const fams = Object.keys(FAMILIES);
+const ph = phase ?? (mode === 'dlatch' ? 0.8 : 0.2);
+---
+<section class="sim" data-seq-sim data-mode={mode} data-phase={String(ph)} data-pagefind-ignore aria-label="Sequential logic lab simulator">
+  <div class="top">
+    <div><p class="kick">Simulator</p><p class="ttl">Sequential logic lab</p></div>
+    <div class="topr"><span class="badge" data-badge>Q = 0</span><button type="button" class="tb" data-fs>Full screen</button></div>
+  </div>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" class="tb" data-tab="latch">Latches</button>
+    <button type="button" role="tab" class="tb" data-tab="ff">Flip flops</button>
+  </div>
+  <div class="body">
+    <div class="panel">
+      <div data-show="latch"><p class="grp">Latch</p><div class="seg">{latches.map((k) => <button type="button" class="tb" data-mode={k}>{MODES[k].short}</button>)}</div></div>
+      <div data-show="ff"><p class="grp">Flip flop (rising edge)</p><div class="seg">{ffs.map((k) => <button type="button" class="tb" data-mode={k}>{MODES[k].short}</button>)}</div></div>
+      <p class="grp">Inputs in each clock period (click to flip)</p>
+      <div class="pat" data-pat></div>
+      <p class="grp">Power up state</p>
+      <div class="seg"><button type="button" class="tb" data-q0="0">Q starts at 0</button><button type="button" class="tb" data-q0="1">Q starts at 1</button></div>
+      <p class="grp">Logic family (gate delay)</p>
+      <div class="seg">{fams.map((f) => <button type="button" class="tb" data-fam={f}>{f}</button>)}</div>
+      <label class="ctl"><span class="row"><span>Clock period</span><output data-v="period"></output></span><input type="range" data-k="period" min="16" max="64" step="2" value="24" /></label>
+      <label class="ctl"><span class="row"><span>Inputs change at</span><output data-v="phase"></output></span><input type="range" data-k="phase" min="0.05" max="0.95" step="0.05" value={String(ph)} /></label>
+      <label class="ctl"><span class="row"><span>Extra delay of the Q̄ gate</span><output data-v="m"></output></span><input type="range" data-k="m" min="0" max="0.5" step="0.05" value="0.1" /></label>
+      <div class="btns"><button type="button" class="tb" data-reset>Reset</button><button type="button" class="tb" data-share>Copy link</button><button type="button" class="tb" data-csv>Export CSV</button></div>
+    </div>
+    <div class="scopewrap">
+      <svg class="schem" data-schem viewBox="0 0 640 220" role="img" aria-label="Block symbol with the input and output values at cursor C1"></svg>
+      <p class="expr" data-expr></p>
+      <canvas class="scope" aria-label="Timing diagram of inputs, clock and outputs" role="img"></canvas>
+      <p class="hint" data-hint>Drag C1 to read the state at any instant; C1 to C2 measures time. Green dots: Q checked against the table. Red band: input changed too close to the capture edge.</p>
+      <div class="reads" data-reads></div>
+    </div>
+  </div>
+  <div class="lower">
+    <div class="card2">
+      <p class="grp">Characteristic table · row at C1 lit</p>
+      <div class="tblw"><table><thead data-cth></thead><tbody data-ctb></tbody></table></div>
+      <p class="eqn" data-eqn></p>
+    </div>
+    <div class="card2">
+      <p class="grp">Theory vs simulated</p>
+      <div class="tblw"><table><thead><tr><th>Quantity</th><th>Theory</th><th>Simulated</th><th>Test</th></tr></thead><tbody data-acc></tbody></table></div>
+    </div>
+    <div class="card2">
+      <p class="grp" data-xtitle>Excitation table</p>
+      <div class="tblw"><table><thead data-xth></thead><tbody data-xtb></tbody></table></div>
+    </div>
+  </div>
+  <p class="note">Model: every gate is an ideal NAND, NOR, NOT or XOR with an inertial delay equal to the family's typical propagation delay, so pulses shorter than one gate delay are swallowed. Flip flops are master slave designs built from two NAND latches. Real chips such as the 74HC74 use faster edge triggered cores, so their datasheet setup, hold and clock to Q times differ from this model.</p>
+</section>
+
+<script>
+  import { fmtSI } from '../../sim/format.js';
+  import { MODES, DEFAULTS, FAMILIES, CHAR, EQUATION, EXCITE, STEPS, NETS, simulate, analyse, accuracy, makeHash, parseHash, lab } from '../../sim/seq.js';
+
+  const fmt = (v: number, unit = '') => fmtSI(v, unit, 1e-15);
+  const HI = '#FB7185', LO = '#475569', W = '#E2E8F0';
+  const label = (x: number, y: number, s: string, c = '#CBD5E1', a = 'middle', sz = 14) => `<text x="${x}" y="${y}" fill="${c}" font-family="IBM Plex Mono, monospace" font-size="${sz}" text-anchor="${a}">${s}</text>`;
+  const led = (x: number, y: number, v: number) => `<circle cx="${x}" cy="${y}" r="14" fill="${v ? '#E11D48' : '#1E293B'}" stroke="${v ? '#FDA4AF' : '#475569'}" stroke-width="2.5"/>${v ? `<circle cx="${x}" cy="${y}" r="23" fill="#E11D48" opacity="0.25"/>` : ''}`;
+
+  document.querySelectorAll<HTMLElement>('[data-seq-sim]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const $$ = <T extends Element>(s: string) => [...root.querySelectorAll<T>(s)];
+    const canvas = $<HTMLCanvasElement>('canvas'), ctx = canvas.getContext('2d')!;
+    const m0 = root.dataset.mode!;
+    const def = { mode: m0, pat: { ...DEFAULTS[m0] }, period: 24, phase: +root.dataset.phase!, m: 0.1, q0: 0, fam: '74HC' };
+    const st: any = JSON.parse(JSON.stringify(def));
+    let r: any = null, a: any = null, cur = [0.3, 0.6];
+    const tpd = () => FAMILIES[st.fam].tpd;
+
+    const fromHash = () => { const mm = location.hash.match(/seq=([^&]+)/); if (!mm) return; Object.assign(st, parseHash(decodeURIComponent(mm[1]), st)); syncSliders(); };
+    const syncSliders = () => $$<HTMLInputElement>('[data-k]').forEach((e) => (e.value = String(st[e.dataset.k!])));
+
+    let builtFor = '';
+    function patEditor() {
+      const M = MODES[st.mode];
+      if (builtFor === st.mode) {
+        $$<HTMLButtonElement>('[data-cell]').forEach((b) => { const [k, i] = b.dataset.cell!.split(','); const v = st.pat[k][+i]; b.textContent = v; b.classList.toggle('hi', v === '1'); });
+        return;
+      }
+      builtFor = st.mode;
+      $('[data-pat]').innerHTML = M.ins.map((k: string) => `<div class="prow"><span>${lab(k)}</span>${[...st.pat[k]].map((b: string, i: number) => `<button type="button" class="cell ${b === '1' ? 'hi' : ''}" data-cell="${k},${i}" aria-label="${lab(k)} in period ${i + 1}">${b}</button>`).join('')}</div>`).join('') + `<div class="prow idx"><span></span>${Array.from({ length: STEPS }, (_, i) => `<i>${i + 1}</i>`).join('')}</div>`;
+      $$<HTMLButtonElement>('[data-cell]').forEach((b) => b.addEventListener('click', () => {
+        const [k, i] = b.dataset.cell!.split(','); const p = [...st.pat[k]]; p[+i] = p[+i] === '1' ? '0' : '1'; st.pat[k] = p.join(''); schedule();
+      }));
+    }
+
+    const valAt = (k: string, frac: number) => r.sig[k][Math.min(r.N, Math.max(0, Math.round(frac * r.N)))];
+
+    function schematic() {
+      const M = MODES[st.mode], ins = [...M.ins, ...(M.clock ? [M.clock] : [])];
+      const bx = 220, by = 30, bw = 190, bh = 160;
+      let s = `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="10" fill="#1E293B" stroke="${W}" stroke-width="2.5"/>`;
+      s += label(bx + bw / 2, by + bh / 2 - 4, M.short, '#E2E8F0', 'middle', 15) + label(bx + bw / 2, by + bh / 2 + 16, `${NETS[st.mode].gates.length} gates`, '#64748B', 'middle', 11);
+      ins.forEach((k, i) => {
+        const y = by + ((i + 0.5) * bh) / ins.length, v = valAt(k, cur[0]), isClk = k === 'CLK';
+        s += `<path d="M90 ${y}H${bx}" stroke="${v ? HI : LO}" stroke-width="${v ? 3.5 : 2.5}"/>` + label(60, y + 5, `${lab(k)}=${v}`, v ? HI : '#94A3B8');
+        s += label(bx + 12, y + 5, lab(k), '#CBD5E1', 'start', 13);
+        if (isClk) s += `<path d="M${bx} ${y - 9}L${bx + 11} ${y}L${bx} ${y + 9}" fill="none" stroke="${W}" stroke-width="2"/>`;
+      });
+      [['Q', by + bh * 0.3], ['Qb', by + bh * 0.7]].forEach(([k, y]: any) => {
+        const v = valAt(k, cur[0]);
+        s += `<path d="M${bx + bw} ${y}H520" stroke="${v ? HI : LO}" stroke-width="${v ? 3.5 : 2.5}"/>` + label(bx + bw - 12, y + 5, lab(k), '#CBD5E1', 'end', 13) + led(546, y, v) + label(590, y + 5, `${lab(k)}=${v}`, v ? HI : '#94A3B8', 'start', 13);
+      });
+      s += label(320, 214, `State at C1, t = ${fmt(cur[0] * r.N / r.K * tpd(), 's')}`, '#64748B', 'middle', 11);
+      return s;
+    }
+
+    function drawTiming() {
+      const dpr = Math.min(2, devicePixelRatio || 1), Wd = canvas.clientWidth, Hd = canvas.clientHeight;
+      canvas.width = Wd * dpr; canvas.height = Hd * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = '#0E1828'; ctx.fillRect(0, 0, Wd, Hd);
+      if (!r) return;
+      const rows = r.rows, left = 46, right = 12, top = 10, bottom = 22, pw = Wd - left - right, rh = (Hd - top - bottom) / rows.length, N = r.N;
+      const X = (s: number) => left + (s / N) * pw;
+      // Timing violation bands around capture edges.
+      ctx.fillStyle = 'rgba(248,113,113,0.18)';
+      for (const s of a.violations) ctx.fillRect(X(s - a.tsu * r.K), top, X(s + a.th * r.K) - X(s - a.tsu * r.K), Hd - top - bottom);
+      ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1; ctx.beginPath();
+      for (let k = 0; k <= STEPS; k++) { ctx.moveTo(X(k * r.P), top); ctx.lineTo(X(k * r.P), Hd - bottom); }
+      ctx.stroke();
+      ctx.fillStyle = '#334155'; ctx.font = '10px "IBM Plex Mono", monospace'; ctx.textAlign = 'center';
+      for (let k = 0; k < STEPS; k++) ctx.fillText(String(k + 1), X((k + 0.5) * r.P), top + 8);
+      rows.forEach((k: string, ri: number) => {
+        const y0 = top + ri * rh, yh = y0 + rh * 0.22, yl = y0 + rh * 0.82, data = r.sig[k], isQ = k === 'Q' || k === 'Qb';
+        ctx.strokeStyle = k === 'Q' ? '#FBBF24' : k === 'Qb' ? '#F472B6' : k === 'Qm' ? '#22D3EE' : k === 'CLK' || k === 'EN' ? '#34D399' : '#A78BFA';
+        ctx.lineWidth = isQ ? 2.5 : 2; ctx.beginPath();
+        let prev = data[0]; ctx.moveTo(left, prev ? yh : yl);
+        for (let i = 1; i <= N; i++) if (data[i] !== prev) { const x = X(i); ctx.lineTo(x, prev ? yh : yl); ctx.lineTo(x, data[i] ? yh : yl); prev = data[i]; }
+        ctx.lineTo(left + pw, prev ? yh : yl); ctx.stroke();
+        ctx.fillStyle = isQ ? (k === 'Q' ? '#FBBF24' : '#F472B6') : '#94A3B8'; ctx.font = '12px "IBM Plex Mono", monospace'; ctx.textAlign = 'left';
+        ctx.fillText(lab(k), 6, (yh + yl) / 2 + 4);
+        if (k === 'Q') for (const sm of a.samples) { ctx.fillStyle = sm.kind === 'ok' ? '#34D399' : sm.kind === 'bad' ? '#F87171' : '#64748B'; ctx.beginPath(); ctx.arc(X(sm.s), y0 + rh * 0.95, 3, 0, 7); ctx.fill(); }
+      });
+      ctx.fillStyle = '#64748B'; ctx.textAlign = 'center'; ctx.font = '11px "IBM Plex Mono", monospace';
+      const T = (N / r.K) * tpd();
+      for (let g = 0; g <= 4; g++) ctx.fillText(fmt((T * g) / 4, 's'), Math.min(Wd - 30, Math.max(left + 14, left + (g * pw) / 4)), Hd - 6);
+      ctx.strokeStyle = '#FB923C'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
+      cur.forEach((c, i) => { const x = left + c * pw; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, Hd - bottom); ctx.stroke(); ctx.fillStyle = '#FDBA74'; ctx.fillText(`C${i + 1}`, x + 12, top + 20); });
+      ctx.setLineDash([]);
+    }
+
+    function charTable() {
+      const c = CHAR[st.mode], M = MODES[st.mode];
+      // Which row matches the inputs at C1.
+      const v: any = {}; for (const k of [...M.ins, ...(M.clock ? [M.clock] : [])]) v[k] = valAt(k, cur[0]);
+      let lastEdge = -1;
+      for (let j = Math.round(cur[0] * r.N); j > 0; j--) if (r.sig.CLK && r.sig.CLK[j] && !r.sig.CLK[j - 1]) { lastEdge = j; break; }
+      const match = (row: any[]) => {
+        const ins = M.ins.map((k: string) => v[k]);
+        if (M.group === 'ff') { // the row of the last rising edge before C1, or the hold row before the first edge
+          if (lastEdge < 0) return row[0] !== '↑';
+          return row[0] === '↑' && M.ins.every((k: string, i: number) => row[1 + i] === r.sig[k][lastEdge - 1]);
+        }
+        if (M.clock) { if (row[0] === 0) return v.EN === 0; return v.EN === 1 && ins.every((b: number, i: number) => row[1 + i] === b); }
+        return ins.every((b: number, i: number) => row[i] === b);
+      };
+      $('[data-cth]').innerHTML = `<tr>${c.head.map((h: string) => `<th>${h}</th>`).join('')}</tr>`;
+      $('[data-ctb]').innerHTML = c.rows.map((row: any[]) => `<tr class="${match(row) ? 'cur' : ''}">${row.map((x, i) => `<td class="${x === 1 || x === '1' ? 'one' : ''}">${i === row.length - 2 ? `<b>${x}</b>` : x}</td>`).join('')}</tr>`).join('');
+      $('[data-eqn]').textContent = EQUATION[st.mode];
+    }
+
+    function excitation() {
+      const x = EXCITE[st.mode];
+      if (x) {
+        $('[data-xtitle]').textContent = 'Excitation table · inputs for each change';
+        $('[data-xth]').innerHTML = `<tr>${x.head.map((h: string) => `<th>${h}</th>`).join('')}</tr>`;
+        $('[data-xtb]').innerHTML = x.rows.map((row: any[]) => `<tr>${row.map((c) => `<td class="${c === 1 ? 'one' : ''}">${c}</td>`).join('')}</tr>`).join('');
+      } else {
+        $('[data-xtitle]').textContent = 'Gates inside this latch';
+        $('[data-xth]').innerHTML = '<tr><th>Output</th><th>Gate</th><th>Inputs</th></tr>';
+        $('[data-xtb]').innerHTML = NETS[st.mode].gates.map((g: any[]) => `<tr><td>${lab(g[0])}</td><td>${g[1]}${g[3] ? ' (slower)' : ''}</td><td>${g[2].map(lab).join(', ')}</td></tr>`).join('');
+      }
+    }
+
+    function reads() {
+      const d = (cur[1] - cur[0]) * (r.N / r.K) * tpd(), M = MODES[st.mode];
+      const rise = a.delays.filter((x: any) => x.dir === 1), fall = a.delays.filter((x: any) => x.dir === 0);
+      const avg = (l: any[]) => (l.length ? fmt((l.reduce((t, x) => t + x.sim, 0) / l.length) * tpd(), 's') : 'none in run');
+      const items: [string, string, string?][] = [
+        ['C1 → C2 Δt', fmt(d, 's')],
+        ['Gate delay tpd', fmt(tpd(), 's'), '#FBBF24'],
+        [M.clock ? 'Clock period' : 'Input period', fmt(st.period * tpd(), 's')],
+        [M.clock ? 'Clock frequency' : 'Input rate', fmt(1 / (st.period * tpd()), 'Hz')],
+        [`${M.group === 'ff' ? 'Clock' : 'Input'} to Q, rising`, avg(rise), '#FBBF24'],
+        [`${M.group === 'ff' ? 'Clock' : 'Input'} to Q, falling`, avg(fall), '#FBBF24'],
+      ];
+      if (M.clock) items.push(['Setup window (model)', fmt(a.tsu * tpd(), 's')], ['Timing violations', String(a.violations.length), a.violations.length ? '#F87171' : '#34D399']);
+      items.push(['Races (Q oscillating)', String(a.osc), a.osc ? '#F87171' : '#34D399']);
+      $('[data-reads]').innerHTML = items.map(([x, y, c]) => `<div><span>${x}</span><b style="color:${c ?? '#fff'}">${y}</b></div>`).join('');
+      const q = valAt('Q', cur[0]), qb = valAt('Qb', cur[0]);
+      $('[data-schem]').innerHTML = schematic();
+      charTable();
+      const badge = $('[data-badge]');
+      badge.textContent = a.osc ? 'Race: Q oscillates' : a.violations.length ? `${a.violations.length} timing violation${a.violations.length > 1 ? 's' : ''}` : q === qb ? `Q = Q̄ = ${q}` : `Q = ${q} at C1`;
+      badge.classList.toggle('warn', !!(a.osc || a.violations.length || q === qb));
+    }
+
+    function run() {
+      const M = MODES[st.mode];
+      $$<HTMLElement>('[data-show]').forEach((e) => (e.style.display = e.dataset.show === M.group ? '' : 'none'));
+      $$<HTMLButtonElement>('[data-tab]').forEach((b) => { const on = b.dataset.tab === M.group; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+      $$<HTMLButtonElement>('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === st.mode));
+      $$<HTMLButtonElement>('[data-fam]').forEach((b) => b.classList.toggle('on', b.dataset.fam === st.fam));
+      $$<HTMLButtonElement>('[data-q0]').forEach((b) => b.classList.toggle('on', +b.dataset.q0! === st.q0));
+      $('[data-v="period"]').textContent = `${st.period} × tpd = ${fmt(st.period * tpd(), 's')}`;
+      $('[data-v="phase"]').textContent = `${Math.round(st.phase * 100)} % of the period`;
+      $('[data-v="m"]').textContent = `${Math.round(st.m * 100)} % = ${fmt(st.m * tpd(), 's')}`;
+      patEditor();
+      r = simulate({ mode: st.mode, pat: st.pat, period: st.period, phase: st.phase, m: st.m, q0: st.q0 });
+      a = analyse(r);
+      $('[data-expr]').innerHTML = `${M.name} · <b>${EQUATION[st.mode]}</b>`;
+      const rows = accuracy(r, a, tpd());
+      $('[data-acc]').innerHTML = rows.map((x: any) => {
+        const val = (v: any) => (x.none && x.unit ? 'not in this run' : x.unit ? fmt(v, x.unit) : `${v} sample${v === 1 ? '' : 's'}`);
+        const sim = x.unit ? val(x.sim) : `${x.sim} of ${x.theory}`;
+        const status = x.none ? '<td class="sim-warn">No event</td>' : `<td class="${x.pass ? 'sim-ok' : 'sim-bad'}">${x.pass ? '✓ Pass' : '✗ Fail'}</td>`;
+        return `<tr><td>${x.name}</td><td>${val(x.theory)}</td><td>${sim}</td>${status}</tr>`;
+      }).join('');
+      excitation();
+      drawTiming(); reads();
+      history.replaceState(null, '', `#seq=${encodeURIComponent(makeHash(st))}`);
+    }
+
+    let pending = 0;
+    const schedule = () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(run); };
+    const setMode = (k: string) => { st.mode = k; st.pat = { ...DEFAULTS[k] }; };
+    $$<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { if (MODES[st.mode].group !== b.dataset.tab) setMode(b.dataset.tab === 'ff' ? 'dff' : 'srnor'); schedule(); }));
+    $$<HTMLButtonElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => { setMode(b.dataset.mode!); schedule(); }));
+    $$<HTMLButtonElement>('[data-fam]').forEach((b) => b.addEventListener('click', () => { st.fam = b.dataset.fam; schedule(); }));
+    $$<HTMLButtonElement>('[data-q0]').forEach((b) => b.addEventListener('click', () => { st.q0 = +b.dataset.q0!; schedule(); }));
+    $$<HTMLInputElement>('[data-k]').forEach((e) => e.addEventListener('input', () => { st[e.dataset.k!] = +(+e.value).toFixed(2); schedule(); }));
+    $('[data-reset]').addEventListener('click', () => { Object.assign(st, JSON.parse(JSON.stringify(def))); syncSliders(); schedule(); });
+    $('[data-share]').addEventListener('click', async (e) => { const b = e.currentTarget as HTMLButtonElement; try { await navigator.clipboard.writeText(location.href); b.textContent = 'Link copied'; } catch { b.textContent = 'Copy failed'; } setTimeout(() => (b.textContent = 'Copy link'), 2000); });
+    $('[data-csv]').addEventListener('click', () => {
+      const keys = r.rows, h = tpd() / r.K;
+      const out = [['time_s', ...keys.map(lab)].join(',')];
+      for (let i = 0; i <= r.N; i += 2) out.push([(i * h).toPrecision(6), ...keys.map((k: string) => r.sig[k][i])].join(','));
+      const el = document.createElement('a'); el.href = URL.createObjectURL(new Blob([out.join('\n')], { type: 'text/csv' })); el.download = `sequential-${st.mode}.csv`; el.click();
+    });
+    $('[data-fs]').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.()));
+    root.addEventListener('fullscreenchange', () => setTimeout(drawTiming, 50));
+
+    let drag = -1;
+    const posOf = (e: PointerEvent) => { const rc = canvas.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - rc.left - 46) / (rc.width - 58))); };
+    canvas.addEventListener('pointerdown', (e) => { const p = posOf(e); drag = Math.abs(p - cur[0]) < Math.abs(p - cur[1]) ? 0 : 1; cur[drag] = p; canvas.setPointerCapture(e.pointerId); drawTiming(); reads(); });
+    canvas.addEventListener('pointermove', (e) => { if (drag < 0) return; cur[drag] = posOf(e); drawTiming(); reads(); });
+    canvas.addEventListener('pointerup', () => (drag = -1));
+
+    new ResizeObserver(() => drawTiming()).observe(canvas);
+    fromHash();
+    const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); run(); } }, { rootMargin: '200px' });
+    io.observe(root);
+  });
+</script>
+
+<style>
+  .sim { background: var(--bench); color: #e2e8f0; border-radius: 20px; padding: 22px; margin: 24px 0 16px; font-size: 15px; line-height: 1.5; }
+  .sim:fullscreen { overflow-y: auto; border-radius: 0; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kick { margin: 0; font-family: var(--mono); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: #fda4af; }
+  .ttl { margin: 2px 0 0; font-size: 22px; font-weight: 600; color: #fff; }
+  .topr { display: flex; gap: 8px; align-items: center; }
+  .badge { background: #064e3b; color: #6ee7b7; padding: 6px 10px; border-radius: 999px; font-family: var(--mono); font-size: 12px; }
+  .badge.warn { background: #78350f; color: #fcd34d; }
+  .tb { min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334155; background: var(--bench-2); color: #e2e8f0; font: 500 13px var(--sans); cursor: pointer; }
+  .tb.on { background: var(--red); border-color: var(--red); color: #fff; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .body { display: flex; flex-wrap: wrap; gap: 16px; }
+  .panel { flex: 1 1 260px; background: var(--bench-2); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .grp { margin: 4px 0 0; font-family: var(--mono); font-size: 12px; color: #94a3b8; text-transform: uppercase; }
+  .ctl { display: flex; flex-direction: column; gap: 2px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+  output { font-family: var(--mono); color: #fff; font-size: 13px; text-align: right; }
+  input[type='range'] { width: 100%; accent-color: var(--red); height: 24px; }
+  .seg { display: flex; gap: 4px; flex-wrap: wrap; }
+  .seg .tb { flex: 1 1 auto; }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pat { display: flex; flex-direction: column; gap: 4px; }
+  .pat :global(.prow) { display: grid; grid-template-columns: 28px repeat(8, 1fr); gap: 4px; align-items: center; }
+  .pat :global(.prow span) { font-family: var(--mono); font-size: 14px; color: #cbd5e1; }
+  .pat :global(.cell) { height: 34px; min-width: 0; border-radius: 6px; border: 1px solid #334155; background: var(--bench); color: #94a3b8; font: 600 14px var(--mono); cursor: pointer; padding: 0; }
+  .pat :global(.cell.hi) { background: #4c0519; border-color: var(--red); color: #fff; }
+  .pat :global(.idx i) { font-style: normal; text-align: center; font: 11px var(--mono); color: #64748b; }
+  .scopewrap { flex: 3 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .schem { width: 100%; height: auto; aspect-ratio: 640 / 220; background: #0E1828; border-radius: 12px; display: block; }
+  .expr { font-family: var(--mono); font-size: 14px; color: #e2e8f0; margin: 0; }
+  .expr :global(b) { color: #fda4af; font-weight: 600; }
+  .eqn { margin: 8px 0 0; font-family: var(--mono); font-size: 13px; color: #fda4af; }
+  .sim :global(tr.cur td) { background: #3f0d1c; color: #fff; }
+  .sim :global(td.one) { color: #fb7185; font-weight: 600; }
+  .scope { width: 100%; height: 360px; border-radius: 12px; touch-action: none; cursor: ew-resize; display: block; }
+  .hint { margin: 0; font-size: 12px; color: #64748b; }
+  .reads { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; font-family: var(--mono); font-size: 13px; }
+  .reads :global(div) { background: var(--bench-2); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; }
+  .reads :global(span) { color: #94a3b8; font-size: 12px; }
+  .lower { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
+  .card2 { flex: 1 1 300px; min-width: 0; background: var(--bench-2); border-radius: 12px; padding: 14px 16px; }
+  .tblw { overflow-x: auto; }
+  .sim :global(table) { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 13px; margin-top: 8px; }
+  .sim :global(th) { text-align: left; color: #94a3b8; font-weight: 400; padding: 6px 8px; background: none; }
+  .sim :global(td) { padding: 6px 8px; border-top: 1px solid var(--bench-line); color: #e2e8f0; white-space: nowrap; }
+  .sim :global(.sim-ok) { color: #34d399; }
+  .sim :global(.sim-bad) { color: #f87171; }
+  .sim :global(.sim-warn) { color: #fbbf24; }
+  .note { margin: 12px 0 0; font-size: 12px; color: #64748b; }
+  @media (max-width: 700px) { .scopewrap { order: -1; } .scope { height: 400px; } .sim { padding: 14px; margin-left: -8px; margin-right: -8px; } }
+</style>

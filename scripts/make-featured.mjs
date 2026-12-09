@@ -22,6 +22,13 @@ const text = (font, str, size, x, y, fill, maxW) => {
 };
 
 const ART = {
+  flipflop: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><rect x="840" y="150" width="160" height="200" rx="8"/><path d="M740 200H840M740 300H840M1000 200H1100M1000 300H1100M840 286L858 300L840 314"/><circle cx="1012" cy="300" r="0"/></g>
+<path d="M740 460H790V400H860V460H930V400H1000V460H1070V400H1110" fill="none" stroke="#34D399" stroke-width="4"/>
+<path d="M740 520H800V480H1010V520H1110" fill="none" stroke="#FBBF24" stroke-width="4"/>`,
+  srlatch: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><path d="M740 190H822M940 210H1100M740 330H822M940 310H1100"/><path d="M810 170Q880 170 920 210Q880 250 810 250Q838 210 810 170Z"/><circle cx="929" cy="210" r="9"/><path d="M810 270Q880 270 920 310Q880 350 810 350Q838 310 810 270Z"/><circle cx="929" cy="310" r="9"/><path d="M1000 210L790 290H822M1000 310L790 230H822"/></g>`,
+  dff: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><rect x="860" y="150" width="150" height="190" rx="8"/><path d="M740 195H860M740 295H860M1010 195H1100M1010 295H1100M860 281L878 295L860 309"/></g>
+<path d="M740 470H800V410H860V470H920V410H980V470H1040V410H1100" fill="none" stroke="#34D399" stroke-width="4"/>
+<path d="M740 530H830V490H950V530H1100" fill="none" stroke="#FBBF24" stroke-width="4"/>`,
   buck: `<g fill="none" stroke="#FFFFFF" stroke-width="3"><path d="M730 190H790M840 190H880M980 190H1080V215M1080 255V290H730V255M730 215V190M880 190V215M880 255V290M1030 190V215M1030 255V290"/><rect x="790" y="176" width="50" height="28" rx="4"/><path d="M880 190h14q8-15 16 0q8-15 16 0q8-15 16 0q8-15 16 0h6"/><path d="M868 255l12-22 12 22zM868 233h24"/><path d="M1014 217h32M1014 229h32"/><rect x="1068" y="215" width="24" height="40" rx="3"/><path d="M718 217h24M723 229h14"/></g>
 <g stroke="#1E293B" stroke-width="2"><path d="M720 360H1110M720 430H1110M720 500H1110M817 330V540M915 330V540M1012 330V540"/></g>
 <path d="M720 350L720 335L817 335L817 375L915 375L915 335L1012 335L1012 375L1110 375" fill="none" stroke="#A78BFA" stroke-width="4"/>

@@ -296,6 +296,80 @@ for (const g of Object.keys(logic.NAND_NETS)) for (const r of logic.accuracy({ m
   console.log(`${r.pass ? 'PASS' : 'FAIL'}  ${g} from NAND  ${r.name}: theory ${r.theory}, sim ${r.sim}`);
   if (!r.pass) fail++;
 }
+// Sequential logic lab (src/sim/seq.js): every latch and flip flop simulated gate by gate.
+// Typical, small and large settings, a corner sweep over every slider's extremes with random patterns, and an
+// independent check of Q at the end of each clock period against a hand written zero delay model.
+import * as seq from '../src/sim/seq.js';
+{
+  let bad = 0, n = 0;
+  const say = (ok, msg) => { n++; if (!ok) { bad++; console.log(`FAIL  sequential ${msg}`); } };
+  // Independent model: state at the end of each period, valid when inputs change before the capture point with margin.
+  const expectEnd = (mode, pat, q0) => {
+    let q = q0; const out = [];
+    for (let k = 0; k < seq.STEPS; k++) {
+      const b = (x) => +pat[x][k];
+      if (mode === 'srnor') q = b('S') && !b('R') ? 1 : b('R') && !b('S') ? 0 : b('S') && b('R') ? 'F' : q === 'F' ? 'X' : q;
+      else if (mode === 'srnand') q = !b('Sn') && b('Rn') ? 1 : !b('Rn') && b('Sn') ? 0 : !b('Sn') && !b('Rn') ? 'F' : q === 'F' ? 'X' : q;
+      else if (mode === 'gsr') q = b('S') && b('R') ? 'X' : b('S') ? 1 : b('R') ? 0 : q;
+      else if (mode === 'dlatch' || mode === 'dff') q = b('D');
+      else if (q === 'X') q = 'X';
+      else if (mode === 'tff') q = b('T') ? 1 - q : q;
+      else if (mode === 'jkff') q = b('J') && b('K') ? 1 - q : b('J') ? 1 : b('K') ? 0 : q;
+      else q = b('S') && b('R') ? 'X' : b('S') ? 1 : b('R') ? 0 : q;
+      out.push(q);
+    }
+    return out;
+  };
+  // 1. Typical (period 24, inputs at 20 %), small (period 16, no mismatch) and large (period 64, 50 % mismatch) settings.
+  for (const mode of Object.keys(seq.MODES)) for (const [period, m] of [[24, 0.1], [16, 0], [64, 0.5]]) for (const q0 of [0, 1]) {
+    const { r, a } = seq.run({ mode, period, phase: 0.2, m, q0 });
+    const rows = seq.accuracy(r, a, 8e-9);
+    say(rows.every((x) => x.pass), `${mode} T=${period} m=${m} q0=${q0}: theory rows ${rows.map((x) => `${x.name} ${x.theory}/${x.sim}`).join('; ')}`);
+    say(a.checked >= 4 && a.ok === a.checked, `${mode} T=${period}: ${a.ok} of ${a.checked} samples match`);
+    // Clock or input to Q delays equal the gate path counts exactly: 2 tpd rising and (3 + m) tpd falling for the flip flops.
+    if (seq.MODES[mode].group === 'ff') for (const d of a.delays) say(Math.abs(d.sim - (d.dir ? 2 : 3 + m)) < 1e-9, `${mode} clock to Q ${d.sim} tpd`);
+    // End of period values against the independent model (inputs change at 20 %, so before the capture edge).
+    const exp = expectEnd(mode, r.pat, q0);
+    exp.forEach((e, k) => { if (e === 'X') return; const s = (k + 1) * r.P - 1, q = r.sig.Q[s], qb = r.sig.Qb[s];
+      if (e === 'F') say(q === qb, `${mode} period ${k + 1}: forced state Q = Q̄`); else say(q === e && qb === 1 - e, `${mode} period ${k + 1}: Q ${q}, expected ${e}`); });
+  }
+  // 2. Corner sweep: every slider at its ends and middle, both power up states, default, all 0, all 1 and random patterns.
+  let combos = 0, seed = 7;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  for (const mode of Object.keys(seq.MODES)) for (const period of [16, 40, 64]) for (const phase of [0.05, 0.5, 0.95]) for (const m of [0, 0.25, 0.5]) for (const q0 of [0, 1]) for (let pk = 0; pk < 5; pk++) {
+    const ins = seq.MODES[mode].ins;
+    const pat = pk === 0 ? undefined : Object.fromEntries(ins.map((k) => [k, pk === 1 ? '00000000' : pk === 2 ? '11111111' : Array.from({ length: 8 }, () => (rnd() < 0.5 ? '0' : '1')).join('')]));
+    const { r, a } = seq.run({ mode, pat, period, phase, m, q0 });
+    combos++;
+    const rows = seq.accuracy(r, a, 1e-8);
+    const finite = rows.every((x) => x.none || (Number.isFinite(x.theory) && Number.isFinite(x.sim)));
+    const binary = r.rows.every((k) => r.sig[k].every((v) => v === 0 || v === 1));
+    if (!(rows.every((x) => x.pass) && finite && binary)) { bad++; console.log(`FAIL  sequential corner ${mode} T=${period} ph=${phase} m=${m} q0=${q0} pat=${JSON.stringify(r.pat)}: ${rows.filter((x) => !x.pass).map((x) => `${x.name} ${x.theory}/${x.sim}`).join('; ')}`); }
+    // A race (S and R released together) only oscillates when the two gates are exactly matched.
+    if (m > 0 && a.osc) { bad++; console.log(`FAIL  sequential corner ${mode} m=${m}: oscillation with mismatched gates`); }
+  }
+  // 3. The textbook race: release S = R = 1 together. Equal gates oscillate; a 10 % slower Q̄ gate lets Q win and settle at 1.
+  { const pat = { S: '01100000', R: '01100000' };
+    say(seq.run({ mode: 'srnor', pat, m: 0 }).a.osc === 1, 'equal gates race and oscillate');
+    const { r } = seq.run({ mode: 'srnor', pat, m: 0.1 }); say(r.sig.Q[r.N] === 1 && r.sig.Qb[r.N] === 0, 'faster Q gate wins the race'); }
+  // 4. Setup violation: inputs changing at 50 % land on the rising edge and are flagged, never silently checked.
+  say(seq.run({ mode: 'dff', phase: 0.5 }).a.violations.length > 0 && seq.run({ mode: 'dff', phase: 0.2 }).a.violations.length === 0, 'D flip flop setup violation flagged at 50 %');
+  // 5. Excitation tables agree with the characteristic equations.
+  const next = { srff: (q, S, R) => (S ? 1 : R ? 0 : q), dff: (q, D) => D, jkff: (q, J, Kk) => (J && Kk ? 1 - q : J ? 1 : Kk ? 0 : q), tff: (q, T) => (T ? 1 - q : q) };
+  for (const [mode, t] of Object.entries(seq.EXCITE)) for (const row of t.rows) {
+    const [q, qn, ...ins] = row, opts = ins.map((x) => (x === 'x' ? [0, 1] : [x]));
+    const combosIn = opts.reduce((acc, o) => acc.flatMap((c) => o.map((v) => [...c, v])), [[]]);
+    say(combosIn.every((c) => !(mode === 'srff' && c[0] && c[1]) && next[mode](q, ...c) === qn), `excitation ${mode} row ${row.join(' ')}`);
+  }
+  // 6. Share link round trip and bad values.
+  const st = { mode: 'jkff', pat: { J: '10101010', K: '01010101' }, period: 40, phase: 0.35, m: 0.2, q0: 1, fam: '74LS' };
+  const back = seq.parseHash(seq.makeHash(st), { mode: 'dff', pat: { ...seq.DEFAULTS.dff }, period: 24, phase: 0.2, m: 0.1, q0: 0, fam: '74HC' });
+  say(JSON.stringify(back) === JSON.stringify(st), 'hash round trip');
+  const junk = seq.parseHash('mode=zz&T=9999&ph=-3&m=NaN&D=12', { mode: 'dff', pat: { ...seq.DEFAULTS.dff }, period: 24, phase: 0.2, m: 0.1, q0: 0, fam: '74HC' });
+  say(junk.mode === 'dff' && junk.period === 64 && junk.phase === 0.05 && junk.m === 0.1 && junk.pat.D === seq.DEFAULTS.dff.D, 'bad hash values clamped or ignored');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  sequential logic lab: 8 modes at typical, small and large settings, ${combos} corner combinations, race, setup violation, excitation tables, ${n} checks`);
+  fail += bad;
+}
 // CMOS inverter transfer curve: switching threshold and unity gain points against the square law formulas.
 for (const c of [{ vdd: 5, vtn: 0.7, vtp: -0.7, kn: 1e-4, kp: 1e-4 }, { vdd: 3.3, vtn: 0.5, vtp: -0.5, kn: 1e-4, kp: 1e-4 }, { vdd: 5, vtn: 0.7, vtp: -0.9, kn: 3e-4, kp: 1e-4 }]) {
   const r = logic.cmosInverter(c), checks = [['VM', r.vmTheory, r.vm]];
