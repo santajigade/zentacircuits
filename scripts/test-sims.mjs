@@ -2121,6 +2121,13 @@ import { readFileSync as icpRead } from 'node:fs';
       ck.op();
       for (const p of c.probes) { const a = ck.probe(p), b = ref.data[p][0]; const e = (100 * Math.abs(a - b)) / Math.max(Math.abs(b), 1e-9); if (e > worst) { worst = e; worstP = `${p} ${a.toPrecision(6)} vs ${b.toPrecision(6)}`; } }
       if (ck.kclError() > 1e-6 || ck.powerBalance() > 1e-6) fail(`${c.name}: KCL ${ck.kclError()} or power balance ${ck.powerBalance()} off`);
+    } else if (c.a.type === 'dc') {
+      const vals = ref.x.length > 1 ? ref.x : [c.a.start];
+      const r = ck.dcSweep(c.a.src, vals, c.probes);
+      for (const p of c.probes) {
+        const ys = ref.data[p], peak = Math.max(...ys.map(Math.abs), 1e-12);
+        ys.forEach((y, j) => { const e = (100 * Math.abs(r.data[p][j] - y)) / peak; if (e > worst) { worst = e; worstP = `${p} at ${vals[j]}`; } });
+      }
     } else if (c.a.type === 'tran') {
       const r = ck.tran({ ...c.a, probes: c.probes });
       // Skip the exact instants of waveform corners, where a current genuinely jumps and has two valid values.
@@ -2180,6 +2187,47 @@ import { readFileSync as icpRead } from 'node:fs';
     n++;
     try { new Circuit(parts).op(); fail(`${name}: should give an error`); }
     catch (e) { if (!(e instanceof CircuitError) || !re.test(e.message)) fail(`${name}: wrong error "${e.message}"`); }
+  }
+  // Floating transformer secondary feeding a bridge (ngspice gives up on this one at tight tolerances): it must finish,
+  // with the output peak near 12 V minus two diode drops and the ripple of a 470 ohm load on 220 uF.
+  {
+    const { LIBRARY: L } = await import('../src/sim/circuit/models.js');
+    const d = L.diode['1N4007'];
+    const ck = new Circuit([{ type: 'V', id: 'V1', n: ['a', 'b'], wave: { kind: 'sine', offset: 0, amp: 12, freq: 50, phase: 0 } }, { type: 'R', id: 'Rg', n: ['b', '0'], value: 1e6 },
+      { type: 'D', id: 'D1', n: ['a', 'p'], model: d }, { type: 'D', id: 'D2', n: ['b', 'p'], model: d }, { type: 'D', id: 'D3', n: ['m', 'a'], model: d }, { type: 'D', id: 'D4', n: ['m', 'b'], model: d },
+      { type: 'C', id: 'C1', n: ['p', 'm'], value: 220e-6 }, { type: 'R', id: 'RL', n: ['p', 'm'], value: 470 }]);
+    const t0 = Date.now(), r = ck.tran({ tstop: 0.1, h: 1e-5, uic: true, probes: ['v(p,m)'] }), y = r.data['v(p,m)'].slice(8000);
+    const peak = Math.max(...y), low = Math.min(...y);
+    n++; if (Date.now() - t0 > 20000 || peak < 10.0 || peak > 11.0 || peak - low < 0.6 || peak - low > 1.3) fail(`Floating bridge: peak ${peak.toFixed(3)} V, ripple ${(peak - low).toFixed(3)} V, ${Date.now() - t0} ms`);
+  }
+  // Datasheet level checks of the part library (independent of ngspice).
+  {
+    const { LIBRARY: L } = await import('../src/sim/circuit/models.js');
+    for (const [colour, vf] of [['Red', 2.0], ['Yellow', 2.1], ['Green', 2.2], ['Blue', 3.1], ['White', 3.2]]) {
+      const ck = new Circuit([{ type: 'I', id: 'I1', n: ['0', 'a'], wave: 0.02 }, { type: 'D', id: 'D1', n: ['a', '0'], model: L.led[colour] }]);
+      ck.op(); near(ck.nodeV('a'), vf, 0.005, `${colour} LED forward voltage at 20 mA`);
+    }
+    { const ck = new Circuit([{ type: 'I', id: 'I1', n: ['0', 'k'], wave: 0.001 }, { type: 'D', id: 'Z1', n: ['0', 'k'], model: L.zener['1N4733A 5.1 V'] }]); ck.op(); near(ck.nodeV('k'), 5.1, 0.01, 'Zener 5.1 V at its 1 mA test current'); }
+    // 741: slew rate 0.5 V/us on a follower, gain bandwidth 1 MHz (gain 101 falls 3 dB near 9.9 kHz)
+    {
+      const ck = new Circuit([{ type: 'V', id: 'V1', n: ['in', '0'], wave: { kind: 'pulse', v1: 0, v2: 5, delay: 1e-6, rise: 1e-9, fall: 1e-9, width: 1, period: 0 } }, { type: 'OA', id: 'U1', n: ['in', 'out', 'out'], model: L.opamp['741'] }]);
+      const r = ck.tran({ tstop: 12e-6, h: 1e-8, probes: ['v(out)'] }), y = r.data['v(out)'];
+      const at = (v) => r.t[y.findIndex((q) => q >= v)];
+      near((3.5 - 1.5) / (at(3.5) - at(1.5)), 0.5e6, 0.02, '741 slew rate (V/s)');
+    }
+    {
+      const ck = new Circuit([{ type: 'V', id: 'V1', n: ['in', '0'], wave: 0, ac: 1 }, { type: 'R', id: 'R1', n: ['m', '0'], value: 100 }, { type: 'R', id: 'R2', n: ['m', 'out'], value: 10000 }, { type: 'OA', id: 'U1', n: ['in', 'm', 'out'], model: L.opamp['741'] }]);
+      const fs = Array.from({ length: 400 }, (_, i) => 1000 * 10 ** (i / 200)), a = ck.ac(fs, ['v(out)']), g = fs.map((_, i) => Math.hypot(a.data['v(out)'].re[i], a.data['v(out)'].im[i]));
+      near(fs[g.findIndex((q) => q < g[0] / Math.SQRT2)], 1e6 / 101, 0.03, '741 closed loop bandwidth at gain 101 (Hz)');
+    }
+    // KCL and power balance at every step of a rectifier run (nonlinear)
+    {
+      const ck = new Circuit([{ type: 'V', id: 'V1', n: ['a', '0'], wave: { kind: 'sine', offset: 0, amp: 12, freq: 50, phase: 0 } }, { type: 'D', id: 'D1', n: ['a', 'o'], model: L.diode['1N4007'] }, { type: 'C', id: 'C1', n: ['o', '0'], value: 470e-6 }, { type: 'R', id: 'RL', n: ['o', '0'], value: 1000 }]);
+      ck.start({ uic: true });
+      let wk = 0, wp = 0;
+      for (let j = 0; j < 2000; j++) { ck.advance(2e-5); wk = Math.max(wk, ck.kclError()); wp = Math.max(wp, ck.powerBalance()); }
+      n++; if (wk > 1e-5 || wp > 1e-5) fail(`Rectifier run: KCL ${wk} or power balance ${wp} off`);
+    }
   }
   // Two closed switches in parallel are fine (no singular matrix).
   { n++; const ck = new Circuit([{ type: 'V', id: 'V1', n: ['a', '0'], wave: 3 }, { type: 'SW', id: 'S1', n: ['a', 'b'], closed: true }, { type: 'SW', id: 'S2', n: ['a', 'b'], closed: true }, { type: 'R', id: 'R1', n: ['b', '0'], value: 100 }]); ck.op(); if (Math.abs(ck.nodeV('b') - 3) > 1e-6) fail('Parallel closed switches'); }
