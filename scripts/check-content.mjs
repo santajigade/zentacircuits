@@ -43,7 +43,14 @@ for (const f of files) {
   const words = (fm.match(/shortAnswer:.*$/m)?.[0] ?? '') + ' ' + body
     .replace(/^import .*$/gm, '').replace(/<[^>]+>/g, ' ').replace(/\$\$[\s\S]*?\$\$/g, ' ').replace(/[#*_`|>\[\]()]/g, ' ');
   const n = words.split(/\s+/).filter((w) => /[A-Za-z]/.test(w)).length;
-  if (n < 1200) errors.push(`${rel}: ${n} words (minimum 1,200)`);
+  const pubDay = ((fm.match(/^pubDate:\s*['"]?([0-9-]{10})/m) || [])[1] || '');
+  const QR = pubDay >= '2026-12-10'; // content quality rules from 10 Dec 2026 (docs/WRITING-GUIDE.md, "Content quality rules")
+  // Prose words: body text only, without imports, components and their props, tables, figures and display maths.
+  const prose = body.replace(/^import .*$/gm, '').replace(/<figure>[\s\S]*?<\/figure>/g, ' ').replace(/<[A-Z]\w*[^>]*\/>/g, ' ').replace(/^\|.*$/gm, ' ').replace(/\$\$[\s\S]*?\$\$/g, ' ').replace(/^#{2,} .*$/gm, ' ')
+    .replace(/<[^>]+>/g, ' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[#*_`|>\[\]()]/g, ' ');
+  const np = prose.split(/\s+/).filter((w) => /[A-Za-z]/.test(w)).length;
+  if (QR) { if (np < 1000 || np > 1300) errors.push(`${rel}: ${np} words of prose (1,000 to 1,300 from 10 Dec 2026)`); }
+  else if (n < 1200) errors.push(`${rel}: ${n} words (minimum 1,200)`);
   const noRefs = src.replace(/references:\n(?:\s+.*\n)+?(?=\S)/, '');
   for (const m of noRefs.matchAll(/https?:\/\/([^/\s)"']+)/g)) {
     const host = m[1].replace(/^www\./, '');
@@ -79,7 +86,19 @@ for (const f of files) {
   // filler words taken out, so "Applications of the Schmitt trigger" and "Applications of the comparator circuit" match.
   const kwSet = new Set(kw.replace(/'/g, '').split(/[\s-]+/).filter(Boolean).map(stem));
   const heads = [...body.matchAll(/^## (.+)$/gm)].map((m) => normHead(m[1], kwSet)).filter(Boolean);
-  skeletons.push({ rel, pub, heads });
+  // Layout fingerprint: which ## section holds the first table, the simulator and the worked example, and how it ends.
+  const secs = body.split(/^## .+$/m).slice(1);
+  const at = (re) => secs.findIndex((x) => re.test(x));
+  const shape = (fm.match(/^shape:\s*['"]?([a-z-]+)/m) || [])[1] || '', ending = (fm.match(/^ending:\s*['"]?([a-z-]+)/m) || [])[1] || '';
+  const faqN = ((fm.match(/^faq:\n((?:\s+.*\n)+?)(?=\S)/m) || [])[1] || '').split('\n').filter((l) => /^\s+- q:/.test(l)).length;
+  if (QR) {
+    if (heads.length < 2 || heads.length > 6) errors.push(`${rel}: ${heads.length} ## sections (2 to 6 from 10 Dec 2026)`);
+    if (!shape) errors.push(`${rel}: frontmatter needs shape (explainer, deep-analysis, q-and-a, timeline, comparison, data-led or story)`);
+    if (!ending) errors.push(`${rel}: frontmatter needs ending (advice, decision-table, faq, outlook or checklist)`);
+    if (ending === 'faq' && !faqN) errors.push(`${rel}: ending is faq but the faq list is empty`);
+    if (faqN > 4) errors.push(`${rel}: ${faqN} FAQ items; keep only real follow up questions (at most 4)`);
+  }
+  skeletons.push({ rel, pub, heads, QR, shape, ending, nH: heads.length, layout: [at(/^\|.*\|/m), at(/<\w+Sim\b/), at(/<WorkedExample/)].join(',') });
   console.log(`${rel}: ${n} words`);
 }
 // No two articles share their section structure. An article from 8 Dec 2026 on may share at most 2 normalised ##
@@ -88,6 +107,18 @@ for (const a of skeletons) {
   if (a.pub < '2026-12-08') continue;
   const hits = skeletons.filter((b) => b !== a).map((b) => ({ b, shared: [...new Set(a.heads)].filter((h) => b.heads.includes(h)) })).filter((x) => x.shared.length > 2).sort((x, y) => y.shared.length - x.shared.length);
   if (hits.length) errors.push(`${a.rel}: section headings repeat ${hits.length} other article(s), worst ${hits[0].b.rel} (${hits[0].shared.map((h) => `"${h}"`).join(', ')}); keep at most 2 shared headings and vary the structure (docs/WRITING-GUIDE.md)`);
+}
+// Rotation (from 10 Dec 2026): articles published the same day differ in shape, ending, section count or layout, and an
+// article's shape and ending differ from those of the article published just before it.
+const qr = skeletons.filter((a) => a.QR).sort((x, y) => (x.pub + x.rel).localeCompare(y.pub + y.rel));
+for (const a of qr) {
+  for (const b of qr) if (b !== a && b.pub === a.pub && a.rel < b.rel) {
+    if (a.shape === b.shape) errors.push(`${a.rel} and ${b.rel}: same shape "${a.shape}" on the same day`);
+    if (a.ending === b.ending) errors.push(`${a.rel} and ${b.rel}: same ending "${a.ending}" on the same day`);
+    if (a.nH === b.nH && a.layout === b.layout) errors.push(`${a.rel} and ${b.rel}: same section count and the same places for table, simulator and worked example`);
+  }
+  const prev = qr.filter((b) => b.pub < a.pub).pop();
+  if (prev && prev.ending === a.ending) errors.push(`${a.rel}: ending "${a.ending}" repeats the previous day's last article (${prev.rel}); rotate it`);
 }
 function stem(w) { return w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w; }
 function normHead(h, kwSet) {

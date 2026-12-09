@@ -2,6 +2,21 @@
 
 Rules for every article. The build (`npm run build`) enforces many of them and must pass before anything is pushed.
 
+## Content quality rules (owner, 9 Dec 2026; apply to every article from 10 Dec 2026)
+
+These rules win over anything else in this guide that disagrees with them.
+
+1. Rotate structure. Never use one fixed template. Before writing, read the `##` headings of the last 6 published articles and pick a different shape: explainer, deep analysis, Q and A, timeline, comparison, data led, or a story that ends on what to do. Record it in the frontmatter as `shape: explainer | deep-analysis | q-and-a | timeline | comparison | data-led | story`. No two articles in one run share the same section order.
+2. Vary these every time: the number of `##` sections (2 to 6), the heading style (statements, questions, names), the intro length, where the table sits (not always first), and how the article ends. Record the ending as `ending: advice | decision-table | faq | outlook | checklist`, and rotate it: never the same ending as the article published just before, nor as another article in the same run.
+3. FAQ only when readers have real follow up questions that the body does not answer. Most articles have none, so leave `faq` out unless it earns its place (at most 4).
+4. No thin content. Every article adds original value: practical steps, our own analysis, worked examples, a chart or table built from real data or the simulator engine. Never just restate a source.
+5. Length 1,000 to 1,300 words of prose, filled with facts from sources read in this run. Never pad or repeat.
+6. Every fact, number and quote comes from a source opened (fetched and read) in this run, or is computed by code from such facts. Nothing invented, nothing from memory.
+7. Publish fewer rather than weaker. If a topic cannot be done well today (thin sources, a lab that fails its gate), skip it: leave the row `planned`, move it to the next free date and say so in the summary.
+8. No em dash or en dash characters anywhere.
+
+The content check enforces the measurable parts for articles dated 10 Dec 2026 or later: prose length, 2 to 6 `##` sections, `shape` and `ending` present, same day articles differing in shape, ending and layout (section count plus where the first table, the simulator and the worked example sit), the ending rotating from the previous day's last article, and an `ending: faq` article actually having FAQ items.
+
 ## Site and owner
 
 - Site: https://zentacircuits.com, a free electronics learning site where each topic has a live browser simulator.
@@ -12,7 +27,7 @@ Rules for every article. The build (`npm run build`) enforces many of them and m
 ## Hard rules
 
 1. Never use an em dash or en dash anywhere (text, titles, alt text, captions, figures). Hyphens inside words are fine. Use a minus sign (−) in formulas.
-2. At least 1,200 words of body text (the checker counts prose, not tables or frontmatter). Aim for 1,250 to 1,450.
+2. Length: 1,000 to 1,300 words of prose for articles from 10 Dec 2026 (the checker counts body prose without tables, figures, components and maths). Never pad or repeat to reach it. Older articles keep the old 1,200 word minimum.
 3. Facts must come from real sources. Every number in a worked example, table or caption must be computed by code (the simulator engine or a short Node script), never guessed.
 4. References: at least 3, each a real page with a working URL (datasheets from TI, Nexperia, Vishay, onsemi; OpenStax; All About Circuits; publisher pages of standard textbooks). Fetch each URL to confirm it exists before using it.
 5. Outbound links: only natural text hyperlinks on relevant words inside sentences, never link boxes or lists of links. Two kinds are allowed:
@@ -53,7 +68,8 @@ Copy the shape of a recent article, for example `src/content/articles/analog/dio
 - `prerequisites`: 1 or 2 existing articles.
 - `learn`: 5 bullet points.
 - `interview`: 5 or 6 questions with model answers (viva and interview style).
-- `faq`: 4 questions people actually search.
+- `faq`: optional, at most 4. Only real follow up questions that the body does not answer. Most articles have none.
+- `shape` and `ending`: required from 10 Dec 2026 (see Content quality rules).
 - `references`: 3 or more, with URLs.
 
 ## Body structure: vary it (from 7 Dec 2026, owner's request)
@@ -64,7 +80,7 @@ Every article gets its own structure. No fixed template, no repeated run of sect
 
 These are content requirements, not sections. Put each where it serves the topic best, under a heading written for this article:
 - A direct definition of the keyword in the first 100 words, so the short answer and the page agree.
-- Figures: 3 to 5 original images (see Figures).
+- Figures: 2 to 4 original images (see Figures), at least one a chart or table from real data.
 - At least one table (formulas, comparison, datasheet values or measurements).
 - At least one `<Callout type="insight">` or `type="warning"`.
 - The simulator, with 2 or 3 sentences telling the reader exactly what to try. Its heading text is free, but the frontmatter `simulator` value must equal that heading's anchor id (lowercase, spaces to hyphens, punctuation removed).
@@ -127,7 +143,7 @@ Rules:
 - Every article and tool guide goes through the humanize-writing plugin (owner's decision, 7 Dec 2026). After drafting, load it with the Skill tool (`humanize-writing:humanize-writing`) and follow its steps over the body, short answer, FAQ, interview answers and tool guide text:
   - Its first rule is ours too: add nothing. No new facts, numbers, examples, steps or claims in the humanize pass, and no claim made stronger than the draft made it. Facts, figures, links, code, LaTeX, MDX components and their props stay exactly as they are.
   - Edit as its "Articles" row says: cut signposting ("In this article we will"), an intro that announces and a conclusion that restates, a summary line closing each section, inflated significance. Technical parts (steps, tables, formulas, warnings) follow its "Technical" row: keep every step, condition and value, drop decoration.
-  - Body headings should not default to questions. Keep question form for the FAQ and interview lists, and for at most one body heading where a direct question is the real search.
+  - Body headings should not default to questions. Keep question form for the FAQ and interview lists. Mix heading styles across articles (statements, questions, names) as the Content quality rules say.
   - Remove stock AI phrasing ("delve", "crucial", "in today's world", "it is important to note", "plays a vital role") and do not add roughness to look human.
   - Finish with its two way check against the draft: nothing added, nothing dropped.
 - Explain from the reader's point of view: what they see, measure or calculate.

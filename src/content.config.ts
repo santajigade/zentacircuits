@@ -27,6 +27,9 @@ const articles = defineCollection({
     references: z.array(z.object({ text: z.string(), url: z.string().url().optional() })).min(3),
     prev: z.object({ name: z.string(), href: z.string() }).optional(),
     next: z.object({ name: z.string(), href: z.string() }).optional(),
+    // From 10 Dec 2026 (owner's content quality rules): the article's shape and how it ends, rotated by the content check.
+    shape: z.enum(['explainer', 'deep-analysis', 'q-and-a', 'timeline', 'comparison', 'data-led', 'story']).optional(),
+    ending: z.enum(['advice', 'decision-table', 'faq', 'outlook', 'checklist']).optional(),
     draft: z.boolean().default(false),
   }),
 });
