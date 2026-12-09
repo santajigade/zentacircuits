@@ -1,0 +1,109 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import DownloadCard from '../components/tools/DownloadCard.astro';
+import ComponentsListTool from '../components/tools/ComponentsListTool.astro';
+import { CATS, ITEMS, byId, svg, capCode, fmtCap, nearestE, ledResistor, ledCurrent, bjtReadings } from '../sim/electronic-components-list.js';
+import { fmtSI } from '../sim/format.js';
+// Every number in the worked examples comes from the engine.
+const n = ITEMS.length;
+const nPassive = ITEMS.filter((c) => c.kind === 'passive').length, nActive = ITEMS.filter((c) => c.kind === 'active').length;
+const pf104 = capCode('104')!, cap104 = fmtCap(pf104), cap472 = fmtCap(capCode('472')!);
+const rLed = ledResistor(5, 2, 0.015), e = nearestE(rLed, 'E12')!;
+const iUp = fmtSI(ledCurrent(5, 2, e.above), 'A'), iDown = fmtSI(ledCurrent(5, 2, e.below), 'A');
+const npn = bjtReadings('npn');
+const fig = (id: string) => svg(byId(id)!);
+const faq = [
+  { q: 'What are the basic electronic components?', a: 'The core six are the resistor, capacitor, inductor, diode, transistor and integrated circuit. Most lab circuits also use switches, relays, LEDs, a voltage regulator and a battery or power supply. This list covers all of them with values and tests.' },
+  { q: 'What is the difference between active and passive components?', a: 'A passive part such as a resistor, capacitor or inductor cannot amplify a signal or add energy to the circuit. An active part such as a transistor, op amp or IC needs a supply and can control or amplify current.' },
+  { q: 'How do I test an electronic component with a multimeter?', a: 'Take the part out of the circuit, or lift one leg, and make sure the power is off. Use the ohms range for resistors, fuses and switches, diode mode for diodes and transistors, and the capacitance range for capacitors. Each row in the list gives the reading a good part shows.' },
+  { q: 'Which components should a beginner buy first?', a: 'An E12 resistor kit, 100 nF ceramic and a few electrolytic capacitors, 1N4007 diodes, red and green LEDs, BC547 and BC557 transistors, a 7805 regulator, a 555 timer, an LM358 op amp and some push buttons. That covers most first year lab circuits.' },
+];
+---
+<ToolLayout
+  slug="electronic-components-list"
+  title="Electronic Components List With Uses, PDF | ZentaCircuits"
+  description={`Electronic components list of ${n} common parts with symbol, function, common values, part numbers, multimeter tests and uses. Search it or get the free PDF.`}
+  h1="Electronic Components List"
+  lead={`${n} parts you will meet on a lab bench, from resistors to relays. Each one has its schematic symbol, what it does, the values you can actually buy, how to spot it and how to test it with a multimeter.`}
+  updated="2026-12-09"
+  faq={faq}
+>
+  <Fragment slot="tool">
+    <DownloadCard file="/downloads/electronic-components-list.pdf" title="Electronic components list" paper="A4 landscape" note={`All ${n} components with symbol, function, common values, multimeter test and uses.`} includes={CATS.map((c) => c.name)} />
+    <ComponentsListTool />
+  </Fragment>
+
+  <h2>Four steps from search to printout</h2>
+  <ol class="g-steps">
+    <li>Type what you have in your hand: a name, a part number like BC547 or 7805, or a job like sensor.</li>
+    <li>Pick a category or a kind to narrow it down. The list below hides every row that does not match.</li>
+    <li>Click a row, and the finder shows its symbol, example parts, polarity and meter test in one place.</li>
+    <li>Copy a link to your view, save the rows you see as a CSV file, or print the full PDF for your lab file.</li>
+  </ol>
+
+  <h2>Sorting parts into five kinds</h2>
+  <p>An electronic component is any single part with leads or pads that you solder into a circuit. <a href="https://en.wikipedia.org/wiki/Electronic_component">Wikipedia's component overview</a> groups them as passive, active and electromechanical. This list adds two more tags, for energy sources and transducers.</p>
+  <div class="g-cards">
+    <div class="g-card c-blue"><b class="h">Passive ({nPassive} here)</b><p>Resistors, capacitors, inductors and transformers. They can store or pass on energy, but they cannot amplify a signal.</p></div>
+    <div class="g-card c-red"><b class="h">Active ({nActive} here)</b><p>Diodes, transistors and ICs, all made from semiconductors. Transistors and ICs need a supply and can switch or amplify current.</p></div>
+    <div class="g-card c-amber"><b class="h">Electromechanical</b><p>Switches, relays and motors. Something physically moves, which is why they wear out and click.</p></div>
+  </div>
+  <p>If you only need the drawings, the <a href="/tools/electronic-symbols/">electronic symbols chart</a> has 104 symbols in IEC and ANSI styles. This page covers the parts behind them.</p>
+
+  <h2>Reading three parts off the bench</h2>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">Capacitor marked 104</button><button type="button" role="tab">LED resistor</button><button type="button" role="tab">Is my BC547 alive?</button></div>
+    <div class="g-panel" role="tabpanel">
+      <div class="g-fig" set:html={fig('capacitor')} />
+      <p>A small yellow disc says 104. The first two digits are the value and the third is the number of zeros, in picofarads.</p>
+      <p class="g-math">10 × 10⁴ pF = {pf104.toLocaleString('en-US')} pF = {cap104} = 0.1 µF</p>
+      <p>The same rule turns 472 into {cap472}. To check it, use the capacitance range with the part out of circuit. The <a href="https://www.instrumentationblog.in/how-to-test-a-capacitor/">step by step capacitor testing guide</a> on InstrumentationBlog covers discharging and ESR checks too.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <div class="g-fig" set:html={fig('resistor')} />
+      <p>A red LED drops about 2 V, and you want 15 mA from a 5 V supply. <a href="/basics/ohms-law/">Ohm's law</a> gives the resistor.</p>
+      <p class="g-math">R = (5 − 2) / 0.015 = {rLed} Ω</p>
+      <p>200 Ω is not in the E12 series. Its neighbours are {e.below} Ω and {e.above} Ω (the <a href="https://en.wikipedia.org/wiki/E_series_of_preferred_numbers">E series</a> comes from IEC 60063). Pick {e.above} Ω and the current is {iUp}, a little under target and kinder to the LED. {e.below} Ω would push it to {iDown}. The <a href="/tools/resistor-color-code-chart/">resistor colour code chart</a> shows the bands for both.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <div class="g-fig" set:html={fig('npn')} />
+      <p>Set the meter to diode mode. An NPN transistor behaves like two diodes joined at the base. The <a href="https://www.onsemi.com/pdf/datasheet/bc546-d.pdf">onsemi BC547 datasheet</a> gives the pins as 1 collector, 2 base, 3 emitter.</p>
+      <table class="g-tbl">
+        <thead><tr><th scope="col">Red probe</th><th scope="col">Black probe</th><th scope="col">Good part reads</th></tr></thead>
+        <tbody>{npn.map((r) => <tr><td>{r.red}</td><td>{r.black}</td><td>{r.read}</td></tr>)}</tbody>
+      </table>
+      <p>A low reading between collector and emitter means a shorted transistor. OL in both directions from the base means an open junction.</p>
+    </div>
+  </div>
+  <div class="g-try"><span>Load each part into the finder above.</span><a class="g-trybtn" data-try href="#c=capacitor">Ceramic capacitor ↑</a><a class="g-trybtn" data-try href="#q=resistor&c=resistor">Resistor ↑</a><a class="g-trybtn" data-try href="#q=bc547&c=npn">BC547 ↑</a><a class="g-trybtn" data-try href="#cat=em">Switches and relays ↑</a></div>
+
+  <h2>Search words that work</h2>
+  <div class="g-ops">
+    <div class="g-op"><b>Part names</b><code>zener</code><code>relay</code><code>crystal</code></div>
+    <div class="g-op"><b>Part numbers</b><code>1n4007</code><code>7805</code><code>pc817</code></div>
+    <div class="g-op"><b>Jobs</b><code>sensor</code><code>regulator</code><code>protection</code></div>
+    <div class="g-op"><b>Families</b><code>mosfet</code><code>bjt</code><code>ttl</code></div>
+  </div>
+
+  <h2>Three look-alikes that catch students</h2>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h">Zener or signal diode?</b><p>A BZX55 Zener and a 1N4148 are both small glass parts with a black band. Read the printing, or you may fit a 5.1 V Zener where a plain diode should go.</p></div>
+    <div class="g-card c-red"><b class="h">NPN or PNP?</b><p>BC547 and BC557 share the same TO-92 body. Only the number differs, and swapping them reverses every current in the circuit.</p></div>
+    <div class="g-card c-red"><b class="h">Ceramic disc or varistor?</b><p>A mains varistor looks like a big disc capacitor. A code like 14D471K means a varistor; a plain 104 means a capacitor.</p></div>
+  </div>
+  <p>The 1N4007 in this list is rated 1000 V and 1 A, from the <a href="https://www.vishay.com/docs/88503/1n4001.pdf">Vishay 1N4001 to 1N4007 datasheet</a>. Ratings of the other named parts come from their own datasheets, so check the one for your exact part.</p>
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>Your meter reads close to 0 Ω across a fuse and across a 100 nF capacitor. Which part is faulty?</p>
+    <details><summary>Show answer</summary><p>The capacitor. A good fuse reads close to 0 Ω, but a good ceramic capacitor reads open on the ohms range. A short across it means the dielectric has failed.</p></details>
+  </div>
+  <p>For more on single parts, read the <a href="/components/diode/">diode</a>, <a href="/components/zener-diode/">Zener diode</a> and <a href="/components/light-emitting-diode/">LED</a> lessons, or see the <a href="/analog/op-amp/">op amp</a> at work in a live simulator. If you are picking a gate chip, the <a href="/tools/logic-gate-ic-numbers/">logic gate IC numbers</a> page has every pinout.</p>
+</ToolLayout>
+
+<style>
+  .g-fig { max-width: 260px; margin: 0 0 8px; background: var(--paper); border-radius: 10px; padding: 6px; color: var(--ink); }
+  .g-fig :global(svg) { width: 100%; height: 80px; display: block; }
+  .g-tbl { border-collapse: collapse; margin: 6px 0 12px; font-size: 15px; }
+  .g-tbl th, .g-tbl td { border: 1px solid var(--line); padding: 5px 12px; text-align: center; }
+  .g-tbl th { background: var(--paper); color: var(--ink); font-size: 13px; }
+</style>

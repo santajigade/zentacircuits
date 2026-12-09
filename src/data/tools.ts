@@ -54,6 +54,9 @@ export const TOOLS: Tool[] = [
   { slug: 'embedded-systems-interview-questions', name: 'Embedded Systems Interview Questions', short: 'Embedded systems interview', sub: 'Questions with C code', group: 'practice', live: '2026-12-08T00:00:00+05:30',
     blurb: '56 interview questions in six units, from volatile and bit masks to timers, I2C, CAN and RTOS, with C snippets and checked numbers.',
     icon: 'M7 7h10v10H7zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4M11 10l-2 2 2 2M13 10l2 2-2 2' },
+  { slug: 'electronic-components-list', name: 'Electronic Components List', short: 'Electronic components list', sub: '40 parts, values and tests', group: 'downloads', live: '2026-12-09T00:00:00+05:30', fmt: 'PDF',
+    blurb: '40 common components with symbol, function, real values, part numbers, a multimeter test for each, search, CSV and a free PDF.',
+    icon: 'M2 12h5M7 7v10M10 7v10M10 12h4M14 7l6 5-6 5zM20 7v10M20 12h2' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live
