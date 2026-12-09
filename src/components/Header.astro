@@ -20,8 +20,9 @@ const ICON = {
 const liveT = liveTools();
 const cols = GROUPS.map((g) => {
   const items = [
-    ...(g.id === 'simulators' ? labs.map((l) => ({ name: l.name, sub: l.sub, href: l.href, badge: 'Live', cls: 'b-live' })) : []),
+    // Tools first (newest work), then the article labs.
     ...liveT.filter((t) => t.group === g.id).map((t) => ({ name: t.short, sub: t.sub, href: `/tools/${t.slug}/`, badge: t.fmt ?? (isNew(t) ? 'New' : g.id === 'simulators' ? 'Live' : ''), cls: t.fmt ? 'b-fmt' : isNew(t) ? 'b-new' : 'b-live' })),
+    ...(g.id === 'simulators' ? labs.map((l) => ({ name: l.name, sub: l.sub, href: l.href, badge: 'Live', cls: 'b-live' })) : []),
   ];
   const liveN = items.filter((i) => i.href).length;
   return { ...g, ...ICON[g.id], items: items.slice(0, MAX), more: items.length > MAX, liveN };
