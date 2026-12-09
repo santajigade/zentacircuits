@@ -80,7 +80,7 @@ Every article gets its own structure. No fixed template, no repeated run of sect
 
 These are content requirements, not sections. Put each where it serves the topic best, under a heading written for this article:
 - A direct definition of the keyword in the first 100 words, so the short answer and the page agree.
-- Figures: 2 to 4 original images (see Figures), at least one a chart or table from real data.
+- Figures: 3 to 5 original images (see Figures), at least one a chart or table from real data.
 - At least one table (formulas, comparison, datasheet values or measurements).
 - At least one `<Callout type="insight">` or `type="warning"`.
 - The simulator, with 2 or 3 sentences telling the reader exactly what to try. Its heading text is free, but the frontmatter `simulator` value must equal that heading's anchor id (lowercase, spaces to hyphens, punctuation removed).
