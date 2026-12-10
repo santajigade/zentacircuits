@@ -37,62 +37,62 @@ date,focus_keyword,url,category,subcategory,simulator,lab,notes,status
 2026-12-09,d flip flop,/digital/d-flip-flop/,digital,sequential,Sequential logic lab,New,,published
 2026-12-10,jk flip flop,/digital/jk-flip-flop/,digital,sequential,Sequential logic lab,Ready,,published
 2026-12-10,shift register,/digital/shift-register/,digital,counters-registers,Sequential logic lab,Extend,"Add a shift register mode (SISO, SIPO, PISO, 4 D flip flops) to src/sim/seq.js",published
-2026-12-10,binary counter,/digital/binary-counter/,digital,counters-registers,Sequential logic lab,Extend,"Add ripple and synchronous counter modes to src/sim/seq.js",published
-2026-12-11,half adder,/digital/half-adder/,digital,combinational,Logic lab,Extend,Add adder mode to the logic lab,planned
-2026-12-11,full adder,/digital/full-adder/,digital,combinational,Logic lab,Extend,,planned
-2026-12-11,multiplexer,/digital/multiplexer/,digital,combinational,Logic lab,Extend,,planned
-2026-12-12,capacitor,/components/capacitor/,components,passive,RC / RL / RLC lab,Ready,"Fills Passive components. RC charging and discharging, capacitor types, codes",planned
-2026-12-12,inductor,/components/inductor/,components,magnetics,RC / RL / RLC lab,Ready,"Fills Magnetics. RL current rise, energy, saturation and core types",planned
-2026-12-12,relay,/components/relay/,components,electromechanical,RC / RL / RLC lab,Extend,Fills Electromechanical. Add relay coil mode with flyback diode clamp and pull-in time,planned
-2026-12-13,mosfet,/components/mosfet/,components,transistors,Transistor lab,New,"Fills Transistors. Build the transistor lab (MOSFET and BJT output curves, load line, switch mode)",planned
-2026-12-13,transistor amplifier,/analog/transistor-amplifier/,analog,bjt-amplifiers,Transistor lab,Extend,"Fills BJT amplifiers. Common emitter amplifier mode: bias, gain, clipping",planned
-2026-12-13,mosfet amplifier,/analog/mosfet-amplifier/,analog,fet-amplifiers,Transistor lab,Extend,Fills FET amplifiers. Common source mode,planned
-2026-12-14,power amplifier,/analog/power-amplifier/,analog,power-amplifiers,Transistor lab,Extend,"Fills Power amplifiers. Class A, B and AB push pull modes, crossover distortion, efficiency",planned
-2026-12-14,water level indicator,/projects/water-level-indicator/,projects,beginner,Transistor lab,Ready,"Fills Beginner projects. Transistor switch per level, parts list, build and test",planned
-2026-12-14,temperature sensor,/components/temperature-sensor/,components,sensors,DC circuit lab,Extend,"Fills Sensors. Thermistor, RTD and LM35 divider modes; link rtd-pt100-table tool",planned
-2026-12-15,inverter,/power-electronics/inverter/,power-electronics,inverters,Inverter lab,New,"Fills Inverters. Build the inverter lab (H bridge, square, modified sine and SPWM, LC filter, THD)",planned
-2026-12-15,bldc motor,/power-electronics/bldc-motor/,power-electronics,motor-drives,Inverter lab,Extend,"Fills Motor drives. Six step commutation with Hall sensors, back EMF",planned
-2026-12-15,battery charging,/power-electronics/battery-charging/,power-electronics,batteries,DC-DC lab,Extend,"Fills Battery charging. CC CV charging mode for Li-ion, lead acid stages",planned
-2026-12-16,scr,/components/scr/,components,thyristors,Power switch lab,New,"Fills Thyristors. Build the power switch lab (SCR latching, holding current, gate trigger, phase control)",planned
-2026-12-16,igbt,/power-electronics/igbt/,power-electronics,devices,Power switch lab,Extend,Fills Power devices. IGBT vs MOSFET conduction and switching loss mode,planned
-2026-12-16,controlled rectifier,/power-electronics/controlled-rectifier/,power-electronics,rectifiers,Power switch lab,Extend,"Fills Controlled rectifiers. Half and full wave SCR rectifier, firing angle, R and RL load",planned
-2026-12-17,electric current,/basics/electric-current/,basics,quantities,DC circuit lab,Ready,"Fills Electrical quantities. Charge flow, ampere, conventional vs electron current",planned
-2026-12-17,alternating current,/basics/alternating-current/,basics,ac-fundamentals,RC / RL / RLC lab,Extend,"Fills AC fundamentals. Add source readouts: peak, RMS, average, form and crest factor",planned
-2026-12-17,power factor,/basics/power-factor/,basics,ac-power,RC / RL / RLC lab,Extend,"Fills AC power. Add P, Q, S, PF readouts and power triangle; correction capacitor",planned
-2026-12-18,number system,/digital/number-system/,digital,number-systems,Number system lab,New,"Fills Number systems. Build the bit grid lab (binary, octal, decimal, hex, step by step); link to number-system-converter when live",planned
-2026-12-18,ttl logic,/digital/ttl-logic/,digital,logic-families,Logic lab,Ready,"Fills Logic families. TTL vs CMOS levels, noise margins, fan out, 74LS vs 74HC",planned
-2026-12-18,seven segment display,/components/seven-segment-display/,components,displays,Logic lab,Extend,"Fills Displays. Add BCD to 7 segment decoder mode, common anode and cathode",planned
-2026-12-19,digital to analog converter,/digital/digital-to-analog-converter/,digital,data-conversion,ADC and DAC lab,New,"Fills ADC and DAC. Build the converter lab (R-2R and weighted DAC, flash and SAR ADC, quantization error)",planned
-2026-12-19,ram and rom,/digital/ram-and-rom/,digital,memories,Sequential logic lab,Extend,"Fills Memories. Add memory array mode (address, read, write, chip select)",planned
-2026-12-19,finite state machine,/digital/finite-state-machine/,digital,state-machines,Sequential logic lab,Extend,Fills State machines. Mealy and Moore sequence detector mode,planned
-2026-12-20,555 timer,/components/555-timer/,components,ics,555 timer lab,New,"Fills Integrated circuits. Build the 555 lab (astable, monostable, capacitor and output waveforms); link ic-pin-diagram",planned
-2026-12-20,voltage regulator,/analog/voltage-regulator/,analog,regulators,Rectifier lab,Extend,"Fills Regulators. Add 78xx and LM317 stage after smoothing, dropout and heat",planned
-2026-12-20,negative feedback amplifier,/analog/negative-feedback-amplifier/,analog,feedback,Op amp lab,Ready,"Fills Feedback. Loop gain, gain desensitivity, bandwidth trade",planned
-2026-12-21,wien bridge oscillator,/analog/wien-bridge-oscillator/,analog,oscillators,Op amp lab,Extend,"Fills Oscillators. Add oscillator mode to opamp-wave: start up, amplitude control, frequency",planned
-2026-12-21,automatic street light,/projects/automatic-street-light/,projects,intermediate,Op amp lab,Ready,"Fills Intermediate projects. LDR divider plus comparator with hysteresis, relay driver",planned
-2026-12-21,solar charge controller,/projects/solar-charge-controller/,projects,advanced,DC-DC lab,Ready,"Fills Advanced projects. PWM vs MPPT buck, battery set points, parts and test results",planned
-2026-12-22,8051 microcontroller,/embedded/8051-microcontroller/,embedded,basics,Microcontroller lab,New,"Fills Microcontroller basics. Build the MCU lab (machine cycles, timer modes, baud rate, PWM from timers); link 8051-pin-diagram",planned
-2026-12-22,arduino pwm,/embedded/arduino-pwm/,embedded,arduino,Microcontroller lab,Extend,"Fills Arduino. analogWrite, timer prescalers, pin frequencies, RC filtered PWM",planned
-2026-12-22,stm32,/embedded/stm32/,embedded,stm32,Microcontroller lab,Extend,"Fills STM32. Clock tree, timer PSC and ARR, PWM and update rate",planned
-2026-12-23,uart,/embedded/uart/,embedded,protocols,Protocol lab,New,"Fills Communication protocols. Build the protocol lab (UART frames, baud error, parity; later I2C and SPI)",planned
-2026-12-23,gpio,/embedded/gpio/,embedded,peripherals,DC circuit lab,Extend,"Fills Peripherals. Pin driver model, pull up and pull down, LED and switch wiring, current limits",planned
-2026-12-23,esp32 adc,/embedded/esp32-adc/,embedded,esp32,ADC and DAC lab,Extend,"Fills ESP32. ESP32 ADC nonlinearity, attenuation, calibration; link esp32-pinout",planned
-2026-12-24,amplitude modulation,/communication/amplitude-modulation/,communication,analog-modulation,Modulation lab,New,"Fills Analog modulation. Build the modulation lab (AM time and spectrum, modulation index, envelope detector)",planned
-2026-12-24,frequency shift keying,/communication/frequency-shift-keying/,communication,digital-modulation,Modulation lab,Extend,"Fills Digital modulation. ASK, FSK, PSK modes with bit stream",planned
-2026-12-24,superheterodyne receiver,/communication/superheterodyne-receiver/,communication,rf-basics,Modulation lab,Extend,"Fills RF basics. Mixer, local oscillator, IF and image frequency mode",planned
-2026-12-25,dipole antenna,/communication/dipole-antenna/,communication,antennas,Antenna lab,New,"Fills Antennas. Build the antenna lab (length vs frequency, radiation pattern, gain, Friis link)",planned
-2026-12-25,rfid,/communication/rfid/,communication,wireless-iot,Antenna lab,Extend,"Fills Wireless and IoT. LF, HF and UHF tags, coupling and read range mode",planned
-2026-12-25,how to use a multimeter,/measurement/how-to-use-a-multimeter/,measurement,instruments,DC circuit lab,Extend,"Fills Test instruments. Meter modes, loading and burden voltage, safety categories",planned
-2026-12-26,types of signals,/signals-systems/types-of-signals/,signals-systems,signals,Signals lab,New,"Fills Signals. Build the signals lab (generator, operations, even and odd, energy and power, spectrum)",planned
-2026-12-26,fourier series,/signals-systems/fourier-series/,signals-systems,transforms,Signals lab,Extend,"Fills Transforms. Harmonic synthesis, Gibbs effect; link fourier-series-calculator when live",planned
-2026-12-26,sampling theorem,/signals-systems/sampling-theorem/,signals-systems,sampling-dsp,Signals lab,Extend,"Fills Sampling and DSP. Sampling and aliasing mode, reconstruction",planned
-2026-12-27,pid controller,/signals-systems/pid-controller/,signals-systems,control,Control lab,New,"Fills Control systems. Build the control lab (plant, P, PI, PID step response, tuning, overshoot)",planned
-2026-12-27,how to test a capacitor,/measurement/how-to-test-a-capacitor/,measurement,troubleshooting,RC / RL / RLC lab,Ready,"Fills Troubleshooting. Time constant and ESR checks, failure signs, safe discharge",planned
-2026-12-27,decoupling capacitor,/pcb-design/decoupling-capacitor/,pcb-design,emi-emc,RC / RL / RLC lab,Extend,"Fills EMI and EMC. Capacitor impedance vs frequency with ESR and ESL, placement",planned
+2026-12-10,binary counter,/digital/binary-counter/,digital,counters-registers,Sequential logic lab,Extend,Add ripple and synchronous counter modes to src/sim/seq.js,published
+2026-12-11,automatic street light,/projects/automatic-street-light/,projects,intermediate,Op amp lab,Ready,"Fills Intermediate projects. LDR divider plus comparator with hysteresis, relay driver; First article of a hidden category (owner, 10 Dec)",planned
+2026-12-11,cmos inverter,/vlsi/cmos-inverter/,vlsi,cmos,Logic lab,Ready,"Fills CMOS. Uses the existing CMOS inverter transfer curve; noise margins, sizing; First article of a hidden category (owner, 10 Dec)",planned
+2026-12-11,how to test a capacitor,/measurement/how-to-test-a-capacitor/,measurement,troubleshooting,RC / RL / RLC lab,Ready,"Fills Troubleshooting. Time constant and ESR checks, failure signs, safe discharge; First article of a hidden category (owner, 10 Dec)",planned
+2026-12-12,ltspice,/pcb-design/ltspice/,pcb-design,tools,RC / RL / RLC lab,Ready,"Fills Design tools. Simulate an RLC circuit in LTspice and compare with the lab; First article of a hidden category (owner, 10 Dec)",planned
+2026-12-12,gpio,/embedded/gpio/,embedded,peripherals,DC circuit lab,Extend,"Fills Peripherals. Pin driver model, pull up and pull down, LED and switch wiring, current limits; First article of a hidden category (owner, 10 Dec)",planned
+2026-12-12,pid controller,/signals-systems/pid-controller/,signals-systems,control,Control lab,New,"Fills Control systems. Build the control lab (plant, P, PI, PID step response, tuning, overshoot); First article of a hidden category (owner, 10 Dec)",planned
+2026-12-13,amplitude modulation,/communication/amplitude-modulation/,communication,analog-modulation,Modulation lab,New,"Fills Analog modulation. Build the modulation lab (AM time and spectrum, modulation index, envelope detector); First article of a hidden category (owner, 10 Dec)",planned
+2026-12-13,half adder,/digital/half-adder/,digital,combinational,Logic lab,Extend,Add adder mode to the logic lab,planned
+2026-12-13,full adder,/digital/full-adder/,digital,combinational,Logic lab,Extend,,planned
+2026-12-14,multiplexer,/digital/multiplexer/,digital,combinational,Logic lab,Extend,,planned
+2026-12-14,capacitor,/components/capacitor/,components,passive,RC / RL / RLC lab,Ready,"Fills Passive components. RC charging and discharging, capacitor types, codes",planned
+2026-12-14,inductor,/components/inductor/,components,magnetics,RC / RL / RLC lab,Ready,"Fills Magnetics. RL current rise, energy, saturation and core types",planned
+2026-12-15,relay,/components/relay/,components,electromechanical,RC / RL / RLC lab,Extend,Fills Electromechanical. Add relay coil mode with flyback diode clamp and pull-in time,planned
+2026-12-15,mosfet,/components/mosfet/,components,transistors,Transistor lab,New,"Fills Transistors. Build the transistor lab (MOSFET and BJT output curves, load line, switch mode)",planned
+2026-12-15,transistor amplifier,/analog/transistor-amplifier/,analog,bjt-amplifiers,Transistor lab,Extend,"Fills BJT amplifiers. Common emitter amplifier mode: bias, gain, clipping",planned
+2026-12-16,mosfet amplifier,/analog/mosfet-amplifier/,analog,fet-amplifiers,Transistor lab,Extend,Fills FET amplifiers. Common source mode,planned
+2026-12-16,power amplifier,/analog/power-amplifier/,analog,power-amplifiers,Transistor lab,Extend,"Fills Power amplifiers. Class A, B and AB push pull modes, crossover distortion, efficiency",planned
+2026-12-16,water level indicator,/projects/water-level-indicator/,projects,beginner,Transistor lab,Ready,"Fills Beginner projects. Transistor switch per level, parts list, build and test",planned
+2026-12-17,temperature sensor,/components/temperature-sensor/,components,sensors,DC circuit lab,Extend,"Fills Sensors. Thermistor, RTD and LM35 divider modes; link rtd-pt100-table tool",planned
+2026-12-17,inverter,/power-electronics/inverter/,power-electronics,inverters,Inverter lab,New,"Fills Inverters. Build the inverter lab (H bridge, square, modified sine and SPWM, LC filter, THD)",planned
+2026-12-17,bldc motor,/power-electronics/bldc-motor/,power-electronics,motor-drives,Inverter lab,Extend,"Fills Motor drives. Six step commutation with Hall sensors, back EMF",planned
+2026-12-18,battery charging,/power-electronics/battery-charging/,power-electronics,batteries,DC-DC lab,Extend,"Fills Battery charging. CC CV charging mode for Li-ion, lead acid stages",planned
+2026-12-18,scr,/components/scr/,components,thyristors,Power switch lab,New,"Fills Thyristors. Build the power switch lab (SCR latching, holding current, gate trigger, phase control)",planned
+2026-12-18,igbt,/power-electronics/igbt/,power-electronics,devices,Power switch lab,Extend,Fills Power devices. IGBT vs MOSFET conduction and switching loss mode,planned
+2026-12-19,controlled rectifier,/power-electronics/controlled-rectifier/,power-electronics,rectifiers,Power switch lab,Extend,"Fills Controlled rectifiers. Half and full wave SCR rectifier, firing angle, R and RL load",planned
+2026-12-19,electric current,/basics/electric-current/,basics,quantities,DC circuit lab,Ready,"Fills Electrical quantities. Charge flow, ampere, conventional vs electron current",planned
+2026-12-19,alternating current,/basics/alternating-current/,basics,ac-fundamentals,RC / RL / RLC lab,Extend,"Fills AC fundamentals. Add source readouts: peak, RMS, average, form and crest factor",planned
+2026-12-20,power factor,/basics/power-factor/,basics,ac-power,RC / RL / RLC lab,Extend,"Fills AC power. Add P, Q, S, PF readouts and power triangle; correction capacitor",planned
+2026-12-20,number system,/digital/number-system/,digital,number-systems,Number system lab,New,"Fills Number systems. Build the bit grid lab (binary, octal, decimal, hex, step by step); link to number-system-converter when live",planned
+2026-12-20,ttl logic,/digital/ttl-logic/,digital,logic-families,Logic lab,Ready,"Fills Logic families. TTL vs CMOS levels, noise margins, fan out, 74LS vs 74HC",planned
+2026-12-21,seven segment display,/components/seven-segment-display/,components,displays,Logic lab,Extend,"Fills Displays. Add BCD to 7 segment decoder mode, common anode and cathode",planned
+2026-12-21,digital to analog converter,/digital/digital-to-analog-converter/,digital,data-conversion,ADC and DAC lab,New,"Fills ADC and DAC. Build the converter lab (R-2R and weighted DAC, flash and SAR ADC, quantization error)",planned
+2026-12-21,ram and rom,/digital/ram-and-rom/,digital,memories,Sequential logic lab,Extend,"Fills Memories. Add memory array mode (address, read, write, chip select)",planned
+2026-12-22,finite state machine,/digital/finite-state-machine/,digital,state-machines,Sequential logic lab,Extend,Fills State machines. Mealy and Moore sequence detector mode,planned
+2026-12-22,555 timer,/components/555-timer/,components,ics,555 timer lab,New,"Fills Integrated circuits. Build the 555 lab (astable, monostable, capacitor and output waveforms); link ic-pin-diagram",planned
+2026-12-22,voltage regulator,/analog/voltage-regulator/,analog,regulators,Rectifier lab,Extend,"Fills Regulators. Add 78xx and LM317 stage after smoothing, dropout and heat",planned
+2026-12-23,negative feedback amplifier,/analog/negative-feedback-amplifier/,analog,feedback,Op amp lab,Ready,"Fills Feedback. Loop gain, gain desensitivity, bandwidth trade",planned
+2026-12-23,wien bridge oscillator,/analog/wien-bridge-oscillator/,analog,oscillators,Op amp lab,Extend,"Fills Oscillators. Add oscillator mode to opamp-wave: start up, amplitude control, frequency",planned
+2026-12-23,solar charge controller,/projects/solar-charge-controller/,projects,advanced,DC-DC lab,Ready,"Fills Advanced projects. PWM vs MPPT buck, battery set points, parts and test results",planned
+2026-12-24,8051 microcontroller,/embedded/8051-microcontroller/,embedded,basics,Microcontroller lab,New,"Fills Microcontroller basics. Build the MCU lab (machine cycles, timer modes, baud rate, PWM from timers); link 8051-pin-diagram",planned
+2026-12-24,arduino pwm,/embedded/arduino-pwm/,embedded,arduino,Microcontroller lab,Extend,"Fills Arduino. analogWrite, timer prescalers, pin frequencies, RC filtered PWM",planned
+2026-12-24,stm32,/embedded/stm32/,embedded,stm32,Microcontroller lab,Extend,"Fills STM32. Clock tree, timer PSC and ARR, PWM and update rate",planned
+2026-12-25,uart,/embedded/uart/,embedded,protocols,Protocol lab,New,"Fills Communication protocols. Build the protocol lab (UART frames, baud error, parity; later I2C and SPI)",planned
+2026-12-25,esp32 adc,/embedded/esp32-adc/,embedded,esp32,ADC and DAC lab,Extend,"Fills ESP32. ESP32 ADC nonlinearity, attenuation, calibration; link esp32-pinout",planned
+2026-12-25,frequency shift keying,/communication/frequency-shift-keying/,communication,digital-modulation,Modulation lab,Extend,"Fills Digital modulation. ASK, FSK, PSK modes with bit stream",planned
+2026-12-26,superheterodyne receiver,/communication/superheterodyne-receiver/,communication,rf-basics,Modulation lab,Extend,"Fills RF basics. Mixer, local oscillator, IF and image frequency mode",planned
+2026-12-26,dipole antenna,/communication/dipole-antenna/,communication,antennas,Antenna lab,New,"Fills Antennas. Build the antenna lab (length vs frequency, radiation pattern, gain, Friis link)",planned
+2026-12-26,rfid,/communication/rfid/,communication,wireless-iot,Antenna lab,Extend,"Fills Wireless and IoT. LF, HF and UHF tags, coupling and read range mode",planned
+2026-12-27,how to use a multimeter,/measurement/how-to-use-a-multimeter/,measurement,instruments,DC circuit lab,Extend,"Fills Test instruments. Meter modes, loading and burden voltage, safety categories",planned
+2026-12-27,types of signals,/signals-systems/types-of-signals/,signals-systems,signals,Signals lab,New,"Fills Signals. Build the signals lab (generator, operations, even and odd, energy and power, spectrum)",planned
+2026-12-27,fourier series,/signals-systems/fourier-series/,signals-systems,transforms,Signals lab,Extend,"Fills Transforms. Harmonic synthesis, Gibbs effect; link fourier-series-calculator when live",planned
+2026-12-28,sampling theorem,/signals-systems/sampling-theorem/,signals-systems,sampling-dsp,Signals lab,Extend,"Fills Sampling and DSP. Sampling and aliasing mode, reconstruction",planned
+2026-12-28,decoupling capacitor,/pcb-design/decoupling-capacitor/,pcb-design,emi-emc,RC / RL / RLC lab,Extend,"Fills EMI and EMC. Capacitor impedance vs frequency with ESR and ESL, placement",planned
 2026-12-28,pcb design,/pcb-design/pcb-design-basics/,pcb-design,schematic-layout,PCB trace lab,New,"Fills Schematic and layout. Slug differs from the category slug. Build the trace lab (trace width, resistance, temperature rise, via current)",planned
-2026-12-28,soldering,/pcb-design/soldering/,pcb-design,assembly,PCB trace lab,Extend,"Fills Soldering and assembly. Thermal mode: tip temperature, pad and ground plane heating time",planned
-2026-12-28,ltspice,/pcb-design/ltspice/,pcb-design,tools,RC / RL / RLC lab,Ready,Fills Design tools. Simulate an RLC circuit in LTspice and compare with the lab,planned
+2026-12-29,soldering,/pcb-design/soldering/,pcb-design,assembly,PCB trace lab,Extend,"Fills Soldering and assembly. Thermal mode: tip temperature, pad and ground plane heating time",planned
 2026-12-29,pn junction,/vlsi/pn-junction/,vlsi,device-physics,Diode I-V lab,Extend,"Fills Device physics. Depletion width, built in potential, junction capacitance mode",planned
-2026-12-29,cmos inverter,/vlsi/cmos-inverter/,vlsi,cmos,Logic lab,Ready,"Fills CMOS. Uses the existing CMOS inverter transfer curve; noise margins, sizing",planned
 2026-12-29,verilog,/vlsi/verilog-tutorial/,vlsi,verilog,Logic lab,Extend,"Fills Verilog. Slug differs from the subcategory slug. Add HDL view: Verilog and testbench for each gate, matching timing",planned
 2026-12-30,photolithography,/vlsi/photolithography/,vlsi,fabrication,Lithography lab,New,"Fills Fabrication. Build the lithography lab (resolution and depth of focus vs wavelength and NA, process steps)",planned

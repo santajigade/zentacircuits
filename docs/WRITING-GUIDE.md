@@ -43,6 +43,8 @@ The content check enforces the measurable parts for articles dated 10 Dec 2026 o
 
 Every subcategory in `src/data/categories.ts` must have at least one article, so no topic page shows "coming soon". The plan rows from 12 to 30 Dec fill every empty subcategory once. When adding new plan rows later, check for empty subcategories first.
 
+Hidden categories first (owner's request, 10 Dec 2026): categories with no article yet are hidden from the menu, footer, homepage and routes. When choosing or reordering articles, first give every hidden top level category at least one article, before adding a second article to a category that is already live. The plan was reordered on 10 Dec so that Projects, VLSI and Measurement (11 Dec), PCB and Design, Embedded and Signals and Control (12 Dec) and Communication (13 Dec) each get their first article. If one of those rows has to move, move it to the next day, ahead of rows for categories that are already live.
+
 ## Slug and file
 
 - The slug is the exact focus keyword from `docs/content-plan.csv`, lowercase, words joined by hyphens, apostrophes removed (de morgan's law → `de-morgans-law`). Max 40 characters and 4 words. No filler words or years.
