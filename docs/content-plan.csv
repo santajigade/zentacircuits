@@ -35,9 +35,9 @@ date,focus_keyword,url,category,subcategory,simulator,lab,notes,status
 2026-12-09,flip flop,/digital/flip-flop/,digital,sequential,Sequential logic lab,New,Pillar page. Build the sequential logic lab in this run,published
 2026-12-09,sr flip flop,/digital/sr-flip-flop/,digital,sequential,Sequential logic lab,New,Cover SR latch too,published
 2026-12-09,d flip flop,/digital/d-flip-flop/,digital,sequential,Sequential logic lab,New,,published
-2026-12-10,jk flip flop,/digital/jk-flip-flop/,digital,sequential,Sequential logic lab,Ready,,planned
-2026-12-10,shift register,/digital/shift-register/,digital,counters-registers,Sequential logic lab,Extend,"Add a shift register mode (SISO, SIPO, PISO, 4 D flip flops) to src/sim/seq.js",planned
-2026-12-10,binary counter,/digital/binary-counter/,digital,counters-registers,Sequential logic lab,Extend,"Add ripple and synchronous counter modes to src/sim/seq.js",planned
+2026-12-10,jk flip flop,/digital/jk-flip-flop/,digital,sequential,Sequential logic lab,Ready,,published
+2026-12-10,shift register,/digital/shift-register/,digital,counters-registers,Sequential logic lab,Extend,"Add a shift register mode (SISO, SIPO, PISO, 4 D flip flops) to src/sim/seq.js",published
+2026-12-10,binary counter,/digital/binary-counter/,digital,counters-registers,Sequential logic lab,Extend,"Add ripple and synchronous counter modes to src/sim/seq.js",published
 2026-12-11,half adder,/digital/half-adder/,digital,combinational,Logic lab,Extend,Add adder mode to the logic lab,planned
 2026-12-11,full adder,/digital/full-adder/,digital,combinational,Logic lab,Extend,,planned
 2026-12-11,multiplexer,/digital/multiplexer/,digital,combinational,Logic lab,Extend,,planned

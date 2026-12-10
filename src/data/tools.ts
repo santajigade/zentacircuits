@@ -61,9 +61,15 @@ export const TOOLS: Tool[] = [
   { slug: 'electronic-components-list', name: 'Electronic Components List', short: 'Electronic components list', sub: '40 parts, values and tests', group: 'downloads', live: '2026-12-09T00:00:00+05:30', fmt: 'PDF',
     blurb: '40 common components with symbol, function, real values, part numbers, a multimeter test for each, search, CSV and a free PDF.',
     icon: 'M2 12h5M7 7v10M10 7v10M10 12h4M14 7l6 5-6 5zM20 7v10M20 12h2' },
+  { slug: '8051-pin-diagram', name: '8051 Pin Diagram', short: '8051 pin diagram', sub: '40 pin DIP, every port function', group: 'downloads', live: '2026-12-10T00:00:00+05:30', fmt: 'PDF',
+    blurb: 'All 40 pins of the 8051 from the AT89S52 datasheet: ports, alternate functions, crystal and reset circuit, timing and a free PDF.',
+    icon: 'M8 3h8v18H8zM5 6h3M5 10h3M5 14h3M5 18h3M16 6h3M16 10h3M16 14h3M16 18h3M11 3a1 1 0 0 0 2 0' },
   { slug: 'ic-pin-diagram', name: 'IC Pin Diagrams', short: 'IC pin diagrams', sub: '555, 741, 7805, LM317 and more', group: 'downloads', live: '2026-12-09T00:00:00+05:30', fmt: 'PDF',
     blurb: 'Pinouts of 19 common ICs from timers to motor drivers, every pin explained, key ratings from the datasheets and a free PDF.',
     icon: 'M8 4h8v16H8zM5 7h3M5 11h3M5 15h3M16 7h3M16 11h3M16 15h3M11 4a1 1 0 0 0 2 0' },
+  { slug: 'esp32-pinout', name: 'ESP32 Pinout', short: 'ESP32 pinout', sub: 'DevKitC GPIO, ADC, safe pins', group: 'downloads', live: '2026-12-10T00:00:00+05:30', fmt: 'PDF',
+    blurb: 'Both DevKitC V4 headers from Espressif docs: ADC1 and ADC2, touch, strapping and input only pins, a pin picker and a free PDF.',
+    icon: 'M7 3h10v18H7zM9 5h6v5H9zM4 7h3M4 11h3M4 15h3M17 7h3M17 11h3M17 15h3' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live

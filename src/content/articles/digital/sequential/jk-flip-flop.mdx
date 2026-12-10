@@ -1,0 +1,200 @@
+---
+title: 'JK Flip Flop: Toggle Mode, Race Around and 74HC73 Timing'
+seoTitle: 'JK Flip Flop: Truth Table, Excitation Table and Race Around'
+description: 'Why a JK flip flop toggles at J = K = 1, how Q(next) = JQ̄ + K̄Q comes out of a K map, what race around is, and 74HC73 timing in a live lab.'
+focusKeyword: 'jk flip flop'
+category: digital
+subcategory: sequential
+author: santaji-gadepatil
+pubDate: '2026-12-10T00:00:00+05:30'
+readMinutes: 11
+shape: q-and-a
+ending: checklist
+simulator: why-does-a-jk-flip-flop-race-around-and-what-does-master-slave-fix
+shortAnswer: 'A JK flip flop is a clocked one bit memory with two inputs. At the active clock edge, J = 1 and K = 0 sets Q to 1, J = 0 and K = 1 resets it to 0, J = K = 0 holds it, and J = K = 1 toggles it. Its characteristic equation is Q(next) = JQ̄ + K̄Q.'
+featured:
+  kicker: 'Digital Electronics'
+  line1: 'JK Flip Flop'
+  line2: 'Set, reset, hold, and the toggle'
+  art: flipflop
+image:
+  alt: 'JK flip flop featured image with a flip flop block symbol, two inputs J and K, a clock input and Q outputs'
+prerequisites:
+  - name: 'SR flip flop'
+    href: '/digital/sr-flip-flop/'
+  - name: 'D flip flop'
+    href: '/digital/d-flip-flop/'
+learn:
+  - What the four JK input combinations do, checked against a gate level simulation
+  - How to derive Q(next) = JQ̄ + K̄Q from a K map, and how to read the excitation table
+  - Why a level triggered JK races around and what master slave and edge triggering change
+  - How the 74HC73 and 74HC109 differ, from their TI datasheets
+  - How to check a two bit JK counter against a 16 MHz clock
+interview:
+  - q: 'What is the characteristic equation of a JK flip flop?'
+    a: 'Q(next) = JQ̄ + K̄Q. When Q is 0 only J matters, and J = 1 sets it. When Q is 1 only K matters, and K = 1 resets it.'
+  - q: 'What happens when J = K = 1?'
+    a: 'The flip flop toggles: Q takes the complement of its present value at every active clock edge. With J and K tied high, Q runs at half the clock frequency.'
+  - q: 'What is race around in a JK flip flop?'
+    a: 'If the JK is only level triggered and J = K = 1, the output toggles, feeds back to the inputs and toggles again for as long as the clock is active. The final state is then unpredictable. Edge triggering, or a master slave pair, limits it to one change per clock.'
+  - q: 'Write the excitation table of a JK flip flop.'
+    a: 'For Q to stay 0, J = 0 and K is don’t care. For 0 to 1, J = 1 and K is don’t care. For 1 to 0, K = 1 and J is don’t care. For Q to stay 1, K = 0 and J is don’t care.'
+  - q: 'How do you make a D flip flop and a T flip flop from a JK?'
+    a: 'For D, drive J with D and K with the inverse of D. For T, tie J and K together and use that as the T input.'
+  - q: 'What is ones catching?'
+    a: 'In a pulse triggered master slave JK, the master listens for the whole time the clock is active. A short glitch on J or K during that time can set or reset the master, and the slave then passes the wrong value out.'
+references:
+  - text: 'Texas Instruments, CD54HC73, CD74HC73, CD74HCT73 Dual J-K Flip-Flop with Reset datasheet'
+    url: 'https://www.ti.com/lit/ds/symlink/cd74hc73.pdf'
+  - text: 'Texas Instruments, SNx4HC109 Dual J-K Positive Edge Triggered Flip-Flops With Clear and Preset datasheet'
+    url: 'https://www.ti.com/lit/ds/symlink/sn74hc109.pdf'
+  - text: 'All About Circuits, Lessons in Electric Circuits, The J-K Flip-Flop'
+    url: 'https://www.allaboutcircuits.com/textbook/digital/chpt-10/j-k-flip-flop/'
+  - text: 'Wikipedia, Flip-flop (electronics)'
+    url: 'https://en.wikipedia.org/wiki/Flip-flop_(electronics)'
+  - text: 'University of Maryland, ENEE 244 lecture 18 notes, master slave flip flops'
+    url: 'https://user.eng.umd.edu/~danadach/ENEE_244_Fall_15/lec_18_notes.pdf'
+prev:
+  name: 'D flip flop'
+  href: '/digital/d-flip-flop/'
+next:
+  name: 'Shift register'
+  href: '/digital/shift-register/'
+---
+
+import SeqSim from '../../../../components/sims/SeqSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+## What does a JK flip flop do when J and K are both 1?
+
+It toggles. A JK flip flop is a clocked one bit memory with two inputs, J and K. At each active clock edge, J = 1 sets Q to 1, K = 1 resets it to 0, both at 0 keep Q as it is, and both at 1 flip Q to the opposite value.
+
+That last row is why the JK exists. On the [SR flip flop](/digital/sr-flip-flop/), S = R = 1 is the forbidden input. The JK gives that input a job. Wikipedia puts it plainly: J = K = 1 "is a command to toggle the flip-flop".
+
+Here is the full table. The last two columns come from our lab engine. We started a gate level JK at Q = 0 and at Q = 1, held J and K steady, and read Q after the first rising edge. All eight cases match the textbook.
+
+| J | K | Q(next) | Name | Lab engine, start at Q = 0 | Lab engine, start at Q = 1 |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 0 | Q | Hold | 0 | 1 |
+| 0 | 1 | 0 | Reset | 0 | 0 |
+| 1 | 0 | 1 | Set | 1 | 1 |
+| 1 | 1 | Q̄ | Toggle | 1 | 0 |
+
+Tie J and K high and keep clocking. Q changes once per clock period, so it takes two clock periods to complete one cycle. The JK is now a divide by 2 circuit.
+
+<figure>
+  <img src="/images/figures/jk-flip-flop-toggle-divide-by-2.webp" alt="Simulated timing over eight clock periods with J and K held at 1. CLK runs at 5.208 MHz. The master output Qm changes while the clock is low, and Q and Q bar flip once after every rising edge, so Q runs at 2.604 MHz." width="1440" height="652" loading="lazy" />
+  <figcaption>Figure 1. Toggle mode from the lab engine, 74HC gates at 8 ns each and a clock period of 24 gate delays. Q runs at exactly half the clock frequency.</figcaption>
+</figure>
+
+Look closely at Figure 1 and the duty cycle is not a clean 50 %. Q is high for 25.1 gate delays and low for 22.9, which is 52.3 %. Q rises 2 gate delays after the edge but falls 3.1 gate delays after it, because the falling path goes through one more gate. Any circuit whose rise and fall delays differ does the same.
+
+This [comparison of SR, JK, D and T flip flops](https://www.instrumentationblog.in/flip-flop-types-sr-jk-d-t/) puts all four types side by side, including how to wire a JK to act as the others.
+
+## How do you get Q(next) = JQ̄ + K̄Q, and what is the excitation table?
+
+Read it off a K map. Put Q on the rows and J K on the columns in Gray code order (00, 01, 11, 10), then fill each cell with Q(next) from the table above.
+
+<figure>
+  <img src="/images/figures/jk-flip-flop-k-map.webp" alt="Karnaugh map of Q next with Q as rows and J K as columns 00, 01, 11, 10. Row Q = 0 reads 0 0 1 1 and row Q = 1 reads 1 0 0 1. A red loop groups the two 1s in row 0 as J times Q bar. A green loop wraps the two outer 1s in row 1 as K bar times Q." width="1280" height="652" loading="lazy" />
+  <figcaption>Figure 2. Two groups of two cover all four 1s. The green group wraps round the edge, because columns 00 and 10 are neighbours in Gray code.</figcaption>
+</figure>
+
+In the top row Q is 0, and the 1s sit where J = 1. That group is J·Q̄. In the bottom row Q is 1, and the 1s sit where K = 0. That group is K̄·Q. Add them and you get Q(next) = JQ̄ + K̄Q.
+
+In plain words, All About Circuits puts it this way: J has an effect only when the flip flop is reset and K only when it is set, so the two inputs never fight.
+
+Now ask it the other way round. Q is 0 and you want 1 after the edge: which J and K do you apply? That reverse table is the excitation table, and you use it to design counters.
+
+| Q now | Q next | J | K |
+| --- | --- | --- | --- |
+| 0 | 0 | 0 | x |
+| 0 | 1 | 1 | x |
+| 1 | 0 | x | 1 |
+| 1 | 1 | x | 0 |
+
+An x means don't care. In the 0 to 1 row, J = 1 with K = 0 sets Q and J = 1 with K = 1 toggles it. Both give 1, so K does not matter. Every row has one x, which gives you room to simplify the logic that drives J and K in a counter.
+
+<figure>
+  <img src="/images/figures/jk-flip-flop-gate-network.webp" alt="Gate diagram of the JK flip flop used in the lab. J and the fed back Q bar go into NAND p. K passes through an inverter to give K bar, which goes with the fed back Q into NAND q. A third NAND combines p and q into Dj, which drives the D input of a master slave D flip flop with a clock input. The outputs Q and Q bar are fed back." width="1440" height="684" loading="lazy" />
+  <figcaption>Figure 3. The JK in the lab is the equation built in gates. Three NANDs and an inverter make Dj = JQ̄ + K̄Q, and a master slave D flip flop stores it at the rising edge.</figcaption>
+</figure>
+
+So the equation is more than exam theory. In the lab it is the D input of an ordinary [D flip flop](/digital/d-flip-flop/), and changing J or K only changes that D input.
+
+## Why does a JK flip flop race around, and what does master slave fix?
+
+Race around happens when a JK is level triggered instead of edge triggered. Picture one that listens for the whole time the clock is high, with J = K = 1. Q toggles, the new Q feeds back to the gates in Figure 3, and the circuit sees a fresh toggle command. It keeps flipping every few gate delays until the clock goes low, and where it stops is anyone's guess.
+
+All About Circuits says that without edge triggering, a JK with J and K held high would toggle continuously, so it becomes astable rather than bistable. Wikipedia calls the JK latch's 11 input "not very useful" for the same reason: no clock says when the one toggle should happen.
+
+The classic fix is the master slave pair: two latches in series on opposite clock phases. The output that feeds back belongs to the slave, and it stays still while the master listens, so Q changes only once per clock cycle.
+
+<Callout type="warning">
+The old pulse triggered master slave JK has its own trap, called ones catching. University of Maryland lecture notes explain that "the master is enabled during the entire period the control-signal is 1", so a short glitch on J or K in that time can set or reset the master. Their rule is that any change on J and K must happen while the clock is 0. An edge triggered JK, like the lab model below, looks at its inputs only around the edge.
+</Callout>
+
+The lab's JK avoids ones catching because its master is a D latch fed from Dj. It follows Dj while the clock is low and keeps only the last value before the rising edge, so a glitch that dies before the edge leaves no trace.
+
+The lab opens on the JK flip flop with 74HC gates at 8 ns. Click the J and K cells until both rows are all 1s, and Q settles into the divide by 2 pattern of Figure 1. Then drag the extra Q̄ delay slider to 50 %: in the Theory vs simulated table the falling clock to Q delay grows from 24.8 ns to 28 ns, and the rising delay stays at 16 ns.
+
+<SeqSim mode="jkff" />
+
+With J = K = 1, cut the clock period to 16 gate delays and the toggle still works. The model needs its inputs steady for 6.6 gate delays before each edge, and tied high they never move.
+
+## Is the 74HC73 enough for a 16 MHz counter?
+
+The TI CD74HC73 holds two JK flip flops with a reset input. Its datasheet says they "change state on the negative-going transition of the clock pulse", so it acts on the falling edge. The TI SN74HC109 is positive edge triggered and has preset as well as clear. Its K input works the other way round. TI says it toggles "by grounding K and tying J high" and acts as a D type "if J and K are tied together". On a textbook JK, J = 1 with K = 0 would set Q, not toggle it.
+
+| At VCC = 4.5 V, 50 pF load | CD74HC73 | SN74HC109 |
+| --- | --- | --- |
+| Active clock edge | Falling | Rising |
+| Asynchronous inputs | Reset, active low | Preset and clear, active low |
+| Wiring for toggle | J = K = 1 | J high, K grounded |
+| Clock frequency, 25 °C | 30 MHz | 31 MHz |
+| Clock frequency, −40 °C to 85 °C | 25 MHz | 25 MHz |
+| Setup time, 25 °C and −40 °C to 85 °C | 16 ns and 20 ns | 20 ns and 25 ns |
+| Hold time | 3 ns | 0 ns |
+| Clock to Q limit, 25 °C | 32 ns | 35 ns |
+| Clock to Q max, −40 °C to 85 °C | 40 ns | 44 ns |
+
+<figure>
+  <img src="/images/figures/jk-flip-flop-74hc73-window.webp" alt="Timing window around a falling clock edge for the CD74HC73 at 4.5 V and 25 °C. J and K must be steady from 16 ns before the edge to 3 ns after it, and Q changes within 32 ns of the edge." width="1360" height="764" loading="lazy" />
+  <figcaption>Figure 4. The CD74HC73 window at 4.5 V and 25 °C. J and K must not move in the shaded band around the falling edge.</figcaption>
+</figure>
+
+Now a real job: a two bit synchronous counter from one 74HC73. Flip flop 0 has J = K = 1, so it toggles on every edge. Flip flop 1 has J and K driven by Q0, so it toggles only when Q0 is 1. Both share one clock, and the count runs 00, 01, 10, 11. The slowest path is Q0 changing after one edge and reaching J and K of flip flop 1 in time for the next.
+
+<WorkedExample
+  given={[['Clock frequency', '16 MHz'], ['Clock to Q max, −40 °C to 85 °C', '40 ns'], ['Setup time, −40 °C to 85 °C', '20 ns'], ['Chip clock limit, −40 °C to 85 °C', '25 MHz'], ['Clock to Q at 25 °C', '32 ns'], ['Setup time at 25 °C', '16 ns']]}
+  find={['Slack at 16 MHz', 'Highest clock the path allows', 'Frequencies at Q0 and Q1']}
+  steps={[
+    { t: 'Clock period', math: ['T = 1/16\\,\\text{MHz}', 'T = 62.5\\,\\text{ns}'] },
+    { t: 'Add the path delays', d: 'Q0 must settle at J1 and K1 one setup time before the edge.', math: ['T_{min} = 40 + 20', 'T_{min} = 60\\,\\text{ns}'] },
+    { t: 'Find the slack', math: ['\\text{slack} = 62.5 - 60', '\\text{slack} = 2.5\\,\\text{ns}'] },
+    { t: 'Highest clock for this path', math: ['f_{max} = 1/60\\,\\text{ns}', 'f_{max} = 16.67\\,\\text{MHz}'] },
+    { t: 'Compare with the chip limit', d: 'The path limit is below 25 MHz, so the path sets the speed.', math: ['16.67\\,\\text{MHz} \\lt 25\\,\\text{MHz}'] },
+    { t: 'Output frequencies', d: 'Each stage halves the frequency.', math: ['f_{Q0} = 16/2 = 8\\,\\text{MHz}', 'f_{Q1} = 16/4 = 4\\,\\text{MHz}'] },
+    { t: 'Repeat at 25 °C', math: ['T_{min} = 32 + 16 = 48\\,\\text{ns}', 'f_{max} = 20.83\\,\\text{MHz}'] },
+  ]}
+  answer={[['Slack at 16 MHz', '2.5 ns'], ['Path limit, −40 °C to 85 °C', '16.67 MHz'], ['Path limit at 25 °C', '20.83 MHz'], ['Q0 and Q1', '8 MHz and 4 MHz']]}
+  note="It works, but 2.5 ns of slack leaves almost nothing for wiring delay or clock skew, so a 12 MHz or 14 MHz clock is the safer choice."
+/>
+
+The 25 MHz limit in the datasheet is for the flip flop itself and says nothing about the path between two of them. Once one output feeds another input, clock to Q and setup time add up and the usable clock drops. This guide to [ripple and synchronous counters](https://www.instrumentationblog.in/counters-explained-ripple-vs-synchronous/) shows how JK stages are chained in both kinds of counter.
+
+## What should you check before the viva or the bench test?
+
+- J K = 00, 01, 10, 11 give hold, reset, set, toggle, in that order.
+- Q(next) = JQ̄ + K̄Q. Check it on the toggle row.
+- The excitation table has one don't care per row: J decides transitions from 0, K transitions from 1.
+- Race around in one line: a level triggered JK with J = K = 1 keeps toggling while the clock is active.
+- The 74HC73 acts on the falling edge, the 74HC109 on the rising edge.
+- On the 74HC109, toggle is J high with K grounded, not J = K = 1.
+- Tie unused reset, preset and clear pins high, since they are active low.
+- Hold J and K steady from 16 ns before to 3 ns after the edge on a 74HC73 at 25 °C.
+- Add clock to Q and setup time for every flip flop to flip flop path before you trust the datasheet clock limit.
+- With J = K = 1, look for half the clock frequency on Q with a scope. It is the quickest proof the chip is alive.
+
+The [logic gate IC numbers list](/tools/logic-gate-ic-numbers/) has the other 74 series flip flops and gates on one page. Next comes the [shift register](/digital/shift-register/): flip flops on one clock, passing bits along.

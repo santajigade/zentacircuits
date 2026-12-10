@@ -303,6 +303,7 @@ import * as seq from '../src/sim/seq.js';
 {
   let bad = 0, n = 0;
   const say = (ok, msg) => { n++; if (!ok) { bad++; console.log(`FAIL  sequential ${msg}`); } };
+  const CELL = Object.keys(seq.MODES).filter((k) => seq.MODES[k].group !== 'reg'); // registers and counters are tested in the next block
   // Independent model: state at the end of each period, valid when inputs change before the capture point with margin.
   const expectEnd = (mode, pat, q0) => {
     let q = q0; const out = [];
@@ -321,7 +322,7 @@ import * as seq from '../src/sim/seq.js';
     return out;
   };
   // 1. Typical (period 24, inputs at 20 %), small (period 16, no mismatch) and large (period 64, 50 % mismatch) settings.
-  for (const mode of Object.keys(seq.MODES)) for (const [period, m] of [[24, 0.1], [16, 0], [64, 0.5]]) for (const q0 of [0, 1]) {
+  for (const mode of CELL) for (const [period, m] of [[24, 0.1], [16, 0], [64, 0.5]]) for (const q0 of [0, 1]) {
     const { r, a } = seq.run({ mode, period, phase: 0.2, m, q0 });
     const rows = seq.accuracy(r, a, 8e-9);
     say(rows.every((x) => x.pass), `${mode} T=${period} m=${m} q0=${q0}: theory rows ${rows.map((x) => `${x.name} ${x.theory}/${x.sim}`).join('; ')}`);
@@ -336,7 +337,7 @@ import * as seq from '../src/sim/seq.js';
   // 2. Corner sweep: every slider at its ends and middle, both power up states, default, all 0, all 1 and random patterns.
   let combos = 0, seed = 7;
   const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
-  for (const mode of Object.keys(seq.MODES)) for (const period of [16, 40, 64]) for (const phase of [0.05, 0.5, 0.95]) for (const m of [0, 0.25, 0.5]) for (const q0 of [0, 1]) for (let pk = 0; pk < 5; pk++) {
+  for (const mode of CELL) for (const period of [16, 40, 64]) for (const phase of [0.05, 0.5, 0.95]) for (const m of [0, 0.25, 0.5]) for (const q0 of [0, 1]) for (let pk = 0; pk < 5; pk++) {
     const ins = seq.MODES[mode].ins;
     const pat = pk === 0 ? undefined : Object.fromEntries(ins.map((k) => [k, pk === 1 ? '00000000' : pk === 2 ? '11111111' : Array.from({ length: 8 }, () => (rnd() < 0.5 ? '0' : '1')).join('')]));
     const { r, a } = seq.run({ mode, pat, period, phase, m, q0 });
@@ -367,9 +368,74 @@ import * as seq from '../src/sim/seq.js';
   say(JSON.stringify(back) === JSON.stringify(st), 'hash round trip');
   const junk = seq.parseHash('mode=zz&T=9999&ph=-3&m=NaN&D=12', { mode: 'dff', pat: { ...seq.DEFAULTS.dff }, period: 24, phase: 0.2, m: 0.1, q0: 0, fam: '74HC' });
   say(junk.mode === 'dff' && junk.period === 64 && junk.phase === 0.05 && junk.m === 0.1 && junk.pat.D === seq.DEFAULTS.dff.D, 'bad hash values clamped or ignored');
-  console.log(`${bad ? 'FAIL' : 'PASS'}  sequential logic lab: 8 modes at typical, small and large settings, ${combos} corner combinations, race, setup violation, excitation tables, ${n} checks`);
+  console.log(`${bad ? 'FAIL' : 'PASS'}  sequential logic lab: ${CELL.length} modes at typical, small and large settings, ${combos} corner combinations, race, setup violation, excitation tables, ${n} checks`);
   fail += bad;
 }
+// Sequential logic lab, registers and counters (shift SISO/SIPO, PISO, ripple and synchronous counters): four master
+// slave D flip flops gate by gate. Checked against an independent zero delay model written here, the ripple and
+// synchronous clock to Q path counts, and a corner sweep over every slider with random patterns.
+{
+  let bad = 0, n = 0;
+  const say = (ok, msg) => { n++; if (!ok) { bad++; console.log(`FAIL  registers ${msg}`); } };
+  const REG = ['shift', 'piso', 'ripple', 'sync'];
+  // Independent model of the register value after each of the 8 rising edges (inputs change well before the edge).
+  const model = (mode, pat, q0) => { let v = q0 ? 15 : 0; const out = [];
+    for (let k = 0; k < seq.STEPS; k++) { const b = (x) => +pat[x][k];
+      if (mode === 'shift') v = ((v * 2) % 16) + b('Din');
+      else if (mode === 'piso') v = b('SH') ? (v * 2) % 16 : b('P0') + 2 * b('P1') + 4 * b('P2') + 8 * b('P3');
+      else v = (v + b('EN')) % 16;
+      out.push(v); }
+    return out; };
+  // 1. Typical, small and large settings: every sample matches, end of period values match the model, theory rows pass.
+  for (const mode of REG) for (const [period, m] of [[24, 0.1], [32, 0], [64, 0.5]]) for (const q0 of [0, 1]) {
+    const { r, a } = seq.run({ mode, period, phase: 0.1, m, q0 });
+    const rows = seq.accuracy(r, a, 8e-9);
+    say(rows.every((x) => x.pass && !x.none), `${mode} T=${period} m=${m} q0=${q0}: ${rows.map((x) => `${x.name} ${x.theory}/${x.sim}`).join('; ')}`);
+    say(a.violations.length === 0 && a.checked === 9 && a.ok === 9, `${mode} T=${period}: ${a.ok} of ${a.checked} samples, ${a.violations.length} violations`);
+    model(mode, r.pat, q0).forEach((e, k) => { const s = (k + 1) * r.P + r.P / 2 - 1; if (s <= r.N) say(seq.regValue(r, s) === e, `${mode} after edge ${k + 1}: ${seq.regValue(r, s)}, expected ${e}`); });
+    // Synchronous designs: every bit moves 2 tpd (rising) or 3 + m tpd (falling) after the clock.
+    if (mode !== 'ripple') for (const d of a.delays) say(Math.abs(d.first - (d.thFirst)) < 1e-9 && [2, 3 + m].some((x) => Math.abs(d.last - x) < 1e-9), `${mode} clock to Q ${d.first}/${d.last}`);
+  }
+  // 2. Ripple counter: 15 to 0 ripples through all four stages, settling after 3(2 + m) + 3 + m gate delays,
+  //    while the synchronous counter settles after 3 + m on the same edge.
+  for (const m of [0, 0.1, 0.5]) {
+    const rip = seq.run({ mode: 'ripple', q0: 1, m }).a.delays.find((d) => d.n === 4), syn = seq.run({ mode: 'sync', q0: 1, m }).a.delays.find((d) => d.n === 4);
+    say(rip && Math.abs(rip.last - (3 * (2 + m) + 3 + m)) < 1e-9, `ripple 15 to 0 settle ${rip && rip.last} tpd at m=${m}`);
+    say(syn && Math.abs(syn.last - (3 + m)) < 1e-9, `sync 15 to 0 settle ${syn && syn.last} tpd at m=${m}`);
+  }
+  // 3. Counting: a counter with EN = 1 counts 0..15 and wraps; EN = 0 holds.
+  { const { r } = seq.run({ mode: 'sync', pat: { EN: '11110000' }, q0: 0 }); say(seq.regValue(r, r.N) === 4, 'sync counter holds with EN = 0'); }
+  { const { r } = seq.run({ mode: 'ripple', pat: { EN: '10101010' }, q0: 1 }); say(seq.regValue(r, r.N) === 3, `ripple counter counts only enabled edges (${seq.regValue(r, r.N)})`); }
+  // 4. Shift register: a pattern entered serially appears on the parallel outputs after 4 edges and leaves Q3 in order.
+  { const { r } = seq.run({ mode: 'shift', pat: { Din: '10110000' }, q0: 0 }); const at = (k) => seq.regValue(r, (k + 1) * r.P + r.P / 2 - 1);
+    say(at(3) === 0b1011, `after 4 edges Q3..Q0 = ${at(3).toString(2)}, expected 1011 (first bit in Q3)`);
+    const serial = [3, 4, 5, 6].map((k) => r.sig.Q3[(k + 1) * r.P + r.P / 2 - 1]).join(''); say(serial === '1011', `serial out ${serial}, expected 1011 (first bit in, first out)`); }
+  // 5. PISO: load 1101 then shift it out of Q3 MSB first.
+  { const { r } = seq.run({ mode: 'piso', pat: { SH: '01110000', P0: '11111111', P1: '00000000', P2: '11111111', P3: '11111111' } });
+    const out = [0, 1, 2, 3].map((k) => r.sig.Q3[(k + 1) * r.P + r.P / 2 - 1]).join(''); say(out === '1101', `PISO serial out ${out}, expected 1101`); }
+  // 6. Theory helper by hand: ripple 7 to 8 (three falls then a rise) and 0 to 1.
+  say(seq.regTheory('ripple', 7, 8, 0.2).last === 3 * 2.2 + 2 && seq.regTheory('ripple', 0, 1, 0.2).last === 2 && seq.regTheory('sync', 7, 8, 0.2).last === 3.2 && seq.regTheory('sync', 3, 3, 0) === null, 'regTheory hand values');
+  // 7. Corner sweep: every slider at its ends and middle, both power up states, default, all 0, all 1 and random patterns.
+  let combos = 0, seed = 11;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  for (const mode of REG) for (const period of [16, 40, 64]) for (const phase of [0.05, 0.5, 0.95]) for (const m of [0, 0.25, 0.5]) for (const q0 of [0, 1]) for (let pk = 0; pk < 5; pk++) {
+    const ins = seq.MODES[mode].ins;
+    const pat = pk === 0 ? undefined : Object.fromEntries(ins.map((k) => [k, pk === 1 ? '00000000' : pk === 2 ? '11111111' : Array.from({ length: 8 }, () => (rnd() < 0.5 ? '0' : '1')).join('')]));
+    const { r, a } = seq.run({ mode, pat, period, phase, m, q0 });
+    combos++;
+    const rows = seq.accuracy(r, a, 1e-8);
+    const finite = rows.every((x) => x.none || (Number.isFinite(x.theory) && Number.isFinite(x.sim)));
+    const binary = r.rows.every((k) => r.sig[k].every((v) => v === 0 || v === 1));
+    if (!(rows.every((x) => x.pass) && finite && binary)) { bad++; console.log(`FAIL  registers corner ${mode} T=${period} ph=${phase} m=${m} q0=${q0} pat=${JSON.stringify(r.pat)}: ${rows.filter((x) => !x.pass).map((x) => `${x.name} ${x.theory}/${x.sim}`).join('; ')} checked ${a.checked}`); }
+  }
+  // 8. Share link round trip for a register mode.
+  const st = { mode: 'piso', pat: { SH: '01010101', P0: '10000000', P1: '01000000', P2: '00100000', P3: '00010000' }, period: 32, phase: 0.1, m: 0.3, q0: 1, fam: 'CD4000B' };
+  const back = seq.parseHash(seq.makeHash(st), { mode: 'dff', pat: { ...seq.DEFAULTS.dff }, period: 24, phase: 0.2, m: 0.1, q0: 0, fam: '74HC' });
+  say(JSON.stringify(back) === JSON.stringify(st), 'register hash round trip');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  registers and counters: 4 modes at typical, small and large settings, ripple vs synchronous settle, ${combos} corner combinations, ${n} checks`);
+  fail += bad;
+}
+
 // CMOS inverter transfer curve: switching threshold and unity gain points against the square law formulas.
 for (const c of [{ vdd: 5, vtn: 0.7, vtp: -0.7, kn: 1e-4, kp: 1e-4 }, { vdd: 3.3, vtn: 0.5, vtp: -0.5, kn: 1e-4, kp: 1e-4 }, { vdd: 5, vtn: 0.7, vtp: -0.9, kn: 3e-4, kp: 1e-4 }]) {
   const r = logic.cmosInverter(c), checks = [['VM', r.vmTheory, r.vm]];
@@ -2100,6 +2166,204 @@ import { readFileSync as icpRead } from 'node:fs';
   is(page.includes('6.857 Hz') && page.includes('52.38') && page.includes('5.000 V'), 'page states the worked example answers');
   console.log(`${bad ? 'FAIL' : 'PASS'}  IC pin diagram: ${ICP.ICS.length} ICs checked pin by pin against datasheets, packages, supply pins, spot checks, 555 and LM317 examples, drawings, search and hash, ${n} checks`);
   if (bad) { console.error('IC pin diagram tests failed.'); process.exit(1); }
+}
+// 8051 pin diagram (/tools/8051-pin-diagram/): all 40 pins against the AT89S52 datasheet 40-lead PDIP drawing and pin
+// description (doc 1919D, typed in here independently of the engine), ports, alternate functions, active low bars,
+// the clock helpers at typical, small and large crystals, Timer 2 reloads, bad inputs, drawings, search, hash and page.
+import * as P51 from '../src/sim/8051-pin-diagram.js';
+import { fmtSI as fmt51 } from '../src/sim/format.js';
+import { readFileSync as p51Read } from 'node:fs';
+{
+  let bad = 0, n = 0;
+  const is = (c, msg) => { n++; if (!c) { bad++; console.error(`  FAIL 8051 pin diagram: ${msg}`); } };
+  // Pin 1 to 40 as printed on the datasheet PDIP drawing: name, then alternate signal ('-' for none).
+  const DS = ('P1.0 T2|P1.1 T2EX|P1.2 -|P1.3 -|P1.4 -|P1.5 MOSI|P1.6 MISO|P1.7 SCK|RST -|P3.0 RXD|P3.1 TXD|P3.2 INT0|P3.3 INT1|P3.4 T0|'
+    + 'P3.5 T1|P3.6 WR|P3.7 RD|XTAL2 -|XTAL1 -|GND -|P2.0 A8|P2.1 A9|P2.2 A10|P2.3 A11|P2.4 A12|P2.5 A13|P2.6 A14|P2.7 A15|PSEN -|'
+    + 'ALE/PROG -|EA/VPP -|P0.7 AD7|P0.6 AD6|P0.5 AD5|P0.4 AD4|P0.3 AD3|P0.2 AD2|P0.1 AD1|P0.0 AD0|VCC -').split('|').map((s) => s.split(' '));
+  is(DS.length === 40 && P51.PINS.length === 40 && P51.N === 40, '40 pins');
+  is(new Set(P51.PINS.map((p) => p.name)).size === 40 && P51.PINS.every((p, i) => p.n === i + 1), '40 unique names, numbered 1 to 40');
+  DS.forEach(([name, alt], i) => {
+    const p = P51.PINS[i];
+    is(p.name === name, `pin ${i + 1} is ${name} (got ${p.name})`);
+    is(alt === '-' ? p.alt.length === 0 : p.alt.length === 1 && p.alt[0].sig === alt, `pin ${i + 1} alternate ${alt}`);
+    is(p.desc && p.desc.length > 10 && P51.TYPES[p.type] && P51.groupOf(p.group), `pin ${i + 1} described, typed, grouped`);
+  });
+  is(P51.pin(40).name === 'VCC' && P51.pin(40).type === 'pwr' && P51.pin(20).name === 'GND' && P51.pin(20).type === 'gnd', 'VCC 40, GND 20');
+  is(P51.pinsOfType('pwr').join() === '40' && P51.pinsOfType('gnd').join() === '20' && P51.pinsOfType('clk').join() === '18,19', 'supply, ground and crystal pins');
+  is(P51.pinOfSignal('RST') === 9 && P51.pinOfSignal('ale') === 30 && P51.pinOfSignal('PROG') === 30 && P51.pinOfSignal('EA') === 31 && P51.pinOfSignal('VPP') === 31 && P51.pinOfSignal('PSEN') === 29, 'control pins 9, 29, 30, 31');
+  is(P51.pinOfSignal('XTAL1') === 19 && P51.pinOfSignal('XTAL2') === 18 && P51.pinOfSignal('TXD') === 11 && P51.pinOfSignal('RXD') === 10 && P51.pinOfSignal('INT1') === 13 && P51.pinOfSignal('WR') === 16 && P51.pinOfSignal('RD') === 17, 'signal lookups');
+  is(P51.pinOfSignal('') === 0 && P51.pinOfSignal('ZZZ') === 0 && P51.pin(0) === null && P51.pin(41) === null && P51.pin('x') === null, 'lookups outside the range');
+  // Ports: 8 pins each, the right pin ranges, bits in order.
+  const R = { p0: [32, 39], p1: [1, 8], p2: [21, 28], p3: [10, 17] };
+  for (const [g, [lo, hi]] of Object.entries(R)) {
+    const ps = P51.pinsOfGroup(g);
+    is(ps.length === 8 && Math.min(...ps) === lo && Math.max(...ps) === hi && P51.PORTS[g], `${g} has 8 pins, ${lo} to ${hi}`);
+    for (let b = 0; b < 8; b++) is(P51.pin(P51.portPin(+g[1], b)).name === `P${g[1]}.${b}` && P51.pin(P51.portPin(+g[1], b)).bit === b, `P${g[1]}.${b} found`);
+  }
+  is(P51.pinsOfGroup('ctl').join() === '9,18,19,20,29,30,31,40', 'power and control pins');
+  is(P51.portPin(0, 0) === 39 && P51.portPin(0, 7) === 32 && P51.portPin(3, 2) === 12 && P51.portPin(4, 0) === 0 && P51.portPin(1, 8) === 0, 'Port 0 counts up the right side from pin 39');
+  is(/open drain/i.test(P51.PORTS.p0.kind) && /pull ups/i.test(P51.PORTS.p0.notes.join(' ')) && P51.PORTS.p1.pullup === 'Internal', 'Port 0 open drain, others internal pull ups');
+  // AT89S52 only functions and active low bars.
+  is(P51.PINS.flatMap((p) => p.alt.filter((a) => a.only).map((a) => a.sig)).join() === 'T2,T2EX,MOSI,MISO,SCK', 'only Timer 2 and ISP lines are AT89S52 only');
+  is(P51.PINS.flatMap((p) => p.alt.filter((a) => a.bar).map((a) => a.sig)).join() === 'INT0,INT1,WR,RD', 'INT0, INT1, WR, RD active low');
+  is(P51.pin(29).bars.join() === 'PSEN' && P51.pin(30).bars.join() === 'PROG' && P51.pin(31).bars.join() === 'EA' && P51.pin(9).bars.length === 0, 'PSEN, PROG, EA overbars; RST active high');
+  is(/two machine cycles/.test(P51.pin(9).desc) && /1\/6/.test(P51.pin(30).desc) && /VCC/.test(P51.pin(31).desc), 'reset, ALE and EA facts');
+  is(P51.FACTS.capCrystal === '30 pF ± 10 pF' && P51.FACTS.capResonator === '40 pF ± 10 pF' && P51.FACTS.fmax.s52 === 33e6 && P51.FACTS.fmax.c51 === 24e6, 'oscillator capacitors and frequency limits');
+  // Clock helpers: typical (11.0592 MHz, 12 MHz), small (1 kHz) and large (33 MHz, 100 MHz) crystals.
+  const c = P51.clock(11.0592e6);
+  is(fmt51(c.tcy, 's') === '1.085 µs' && fmt51(c.ale, 'Hz') === '1.843 MHz' && fmt51(c.reset, 's') === '2.170 µs' && fmt51(c.wdt, 's') === '17.78 ms', 'worked example: 1.085 µs, 1.843 MHz, 2.170 µs, 17.78 ms');
+  is(Math.abs(c.timer - 921600) < 1e-6 && Math.abs(c.countMax - 460800) < 1e-6 && c.okS52 && c.okC51, '11.0592 MHz timer rates and limits');
+  const c12 = P51.clock(12e6);
+  is(Math.abs(c12.tcy - 1e-6) < 1e-18 && Math.abs(c12.reset - 2e-6) < 1e-18 && Math.abs(c12.ale - 2e6) < 1e-6 && Math.abs(c12.wdt - 16383e-6) < 1e-12 && Math.abs(c12.wdtOut - 98 / 12e6) < 1e-15, '12 MHz: 1 µs cycle, 2 µs reset, 16.383 ms watchdog');
+  const cs = P51.clock(1e3), cl = P51.clock(33e6), cx = P51.clock(100e6);
+  is(Math.abs(cs.tcy - 0.012) < 1e-12 && Math.abs(cl.tcy - 12 / 33e6) < 1e-18 && cl.okS52 && !cl.okC51 && !cx.okS52, 'small and large crystals, 33 MHz in spec for the AT89S52 only');
+  for (const f of [1, 1e3, 1e6, 11.0592e6, 33e6, 1e9]) { const k = P51.clock(f); is(k && Object.values(k).every((v) => typeof v === 'boolean' || (Number.isFinite(v) && v > 0)) && Math.abs(k.tcy * k.fosc - 12) < 1e-9 && Math.abs(k.reset / k.tcy - 2) < 1e-12, `clock(${f}) finite and consistent`); }
+  is([0, -1, NaN, Infinity, '', 'abc', 2e9, null].every((v) => P51.clock(v) === null), 'clock refuses bad input');
+  // Timer 2 reload: exact at 11.0592 MHz, 0.16 % at 12 MHz; random round trips; out of range and bad input.
+  const r = P51.t2Reload(11.0592e6, 9600), r12 = P51.t2Reload(12e6, 9600);
+  is(r.value === 65500 && r.hex === 'FFDC' && r.high === 0xff && r.low === 0xdc && r.error === 0 && r.actual === 9600, '11.0592 MHz, 9600 baud: FFDCH exact');
+  is(r12.value === 65497 && r12.hex === 'FFD9' && Math.abs(r12.error - 0.16026) < 1e-4 && fmt51(r12.actual, 'Bd') === '9.615 kBd', '12 MHz, 9600 baud: FFD9H, +0.16 %');
+  let seed = 51; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  for (let k = 0; k < 200; k++) {
+    const f = 1e6 + rnd() * 32e6, rc = Math.floor(rnd() * 65000), baud = f / (32 * (65536 - rc)), t = P51.t2Reload(f, baud);
+    if (!(t && t.value === rc && Math.abs(t.error) < 1e-9)) { is(false, `T2 round trip f=${f} rc=${rc}`); break; }
+  }
+  is(P51.t2Reload(1e3, 9600) === null && P51.t2Reload(0, 9600) === null && P51.t2Reload(12e6, 0) === null && P51.t2Reload(12e6, NaN) === null && P51.t2Reload(12e6, 1) === null, 'Timer 2 reload out of range and bad input');
+  is(Math.abs(P51.rcTau(8200, 10e-6) - 0.082) < 1e-12 && fmt51(P51.rcTau(8200, 10e-6), 's') === '82.00 ms' && P51.rcTau(0, 1) === null && P51.rcTau(1, -1) === null, 'reset RC 8.2 kΩ × 10 µF = 82 ms');
+  // Drawings.
+  for (const s of [P51.svg(), P51.svg({ hl: 12, ids: true }), P51.circuitSvg(), P51.circuitSvg({ fMHz: 12 })]) {
+    is(s.startsWith('<svg ') && s.endsWith('</svg>') && !/NaN|undefined|null|Infinity|\[object/.test(s) && (s.match(/<title>/g) || []).length === 1, 'svg is clean');
+    const [, W, H] = s.match(/viewBox="0 0 (\d+) (\d+)"/).map(Number);
+    is([...s.matchAll(/<text x="([\d.]+)" y="([\d.]+)"/g)].every((m) => +m[1] > 10 && +m[1] < W - 10 && +m[2] > 10 && +m[2] < H), 'labels inside the drawing');
+  }
+  const dip = P51.svg({ ids: true });
+  for (let k = 1; k <= 40; k++) is(dip.includes(`fill="#0f172a">${k}</text>`) && dip.includes(`data-pin="${k}"`), `pin number ${k} drawn and clickable`);
+  is((dip.match(/text-decoration="overline"/g) || []).length === 7, 'seven overbars drawn (INT0, INT1, WR, RD, PSEN, PROG, EA)');
+  const p1 = P51.dipPinPos(1), p40 = P51.dipPinPos(40), p20 = P51.dipPinPos(20), p21 = P51.dipPinPos(21);
+  is(p1.left && !p40.left && p1.y === p40.y && p20.y === p21.y && p20.left && !p21.left, 'DIP counts down the left and back up the right');
+  is(P51.svg({ hl: 12 }).includes('#fef3c7') && !P51.svg().includes('#fef3c7'), 'highlight only when asked');
+  is(P51.circuitSvg().includes('11.0592 MHz') && P51.circuitSvg().includes('30 pF') && P51.circuitSvg({ fMHz: 12 }).includes('>12 MHz'), 'circuit drawing shows the crystal and capacitors');
+  // Search, filters and hash.
+  const S = (q, g) => P51.search(q, g);
+  is(S('31').pin === 31 && S('P3.2').pin === 12 && S('3.2').pin === 12 && S('ale').pin === 30 && S('TXD').pin === 11 && S('ad0').pin === 39 && S('a15').pin === 28, 'number, port bit and signal searches');
+  is(S('').pins.length === 40 && S('', 'p0').pins.join() === '32,33,34,35,36,37,38,39' && S('', 'ctl').pins.length === 8 && S('zzz').pins.length === 0 && S('41').pins.length === 0, 'filters, misses');
+  is(S('serial').pins.join() === '10,11' && S('interrupt').pins.join() === '12,13' && S('timer 2').pins.join() === '1,2' && S('TXD', 'p0').pins.length === 0, 'word searches and group filter');
+  is(['p0', 'p1', 'p2', 'p3', 'ctl'].reduce((t, g) => t + S('', g).pins.length, 0) === 40, 'groups cover every pin once');
+  const h = P51.parseHash('#' + P51.makeHash({ q: 'timer', grp: 'p3', pin: 14, f: 12 }));
+  is(h.q === 'timer' && h.grp === 'p3' && h.pin === 14 && h.f === 12 && P51.makeHash({}) === '', 'hash round trip');
+  is(P51.parseHash('#grp=x&pin=99&f=-3').grp === 'all' && P51.parseHash('#pin=99').pin === 0 && P51.parseHash('#f=-3').f === 11.0592 && P51.parseHash('#f=abc').f === 11.0592 && P51.parseHash('#q=' + 'x'.repeat(60)).q.length === 30, 'hash defaults and bad values');
+  for (let k = 1; k <= 40; k++) is(P51.parseHash('#' + P51.makeHash({ pin: k })).pin === k, `hash round trip pin ${k}`);
+  // The page and component.
+  const page = p51Read('src/tool-pages/8051-pin-diagram.astro', 'utf8'), comp = p51Read('src/components/tools/I8051PinTool.astro', 'utf8');
+  const tries = [...page.matchAll(/data-try href="#([^"]+)"/g)];
+  is(tries.length >= 3, 'three or more Try it links');
+  for (const m of tries) { const st = P51.parseHash(m[1]); is(S(st.q, st.grp).pins.length > 0 && (!new URLSearchParams(m[1]).get('pin') || st.pin), `Try it link #${m[1]} opens something`); }
+  is(page.includes('clock(11.0592e6)') && page.includes('t2Reload(11.0592e6, 9600)') && page.includes('clock(12e6)') && page.includes('rcTau(8200, 10e-6)'), 'worked examples read from the engine');
+  const txt = [page, comp, p51Read('src/sim/8051-pin-diagram.js', 'utf8')].join('');
+  is(!/[–—]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(txt), 'page, component and engine have no en or em dash or emoji');
+  is(comp.includes('data-print') && comp.includes('Free to print and share') && comp.includes('/downloads/8051-pin-diagram.pdf'), 'printable chart, footer and PDF link');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  8051 pin diagram: 40 pins checked against the AT89S52 datasheet, 4 ports of 8, alternate functions, active low bars, clock at 1 kHz to 1 GHz, Timer 2 reloads and round trips, drawings, search and hash, ${n} checks`);
+  if (bad) { console.error('8051 pin diagram tests failed.'); process.exit(1); }
+}
+// ESP32 pinout (/tools/esp32-pinout/): both DevKitC V4 headers checked against the Espressif user guide tables (typed in
+// here independently of the engine), the ESP-IDF GPIO summary (ADC, RTC, input only, flash), the strapping set, touch
+// channels, the safety ratings, the pin picker rules, the ADC divider example, hash state, the drawing and the page.
+import * as ESP from '../src/sim/esp32-pinout.js';
+import { readFileSync as espRead } from 'node:fs';
+{
+  let bad = 0, n = 0;
+  const is = (c, msg) => { n++; if (!c) { bad++; console.error(`  FAIL ESP32 pinout: ${msg}`); } };
+  // ESP32-DevKitC V4 user guide, Header Block J2 and J3: name|type|function, pin 1 first.
+  const J2 = ['3V3|P|3.3 V power supply', 'EN|I|CHIP_PU, Reset', 'VP|I|GPIO36, ADC1_CH0, S_VP', 'VN|I|GPIO39, ADC1_CH3, S_VN', 'IO34|I|GPIO34, ADC1_CH6, VDET_1',
+    'IO35|I|GPIO35, ADC1_CH7, VDET_2', 'IO32|I/O|GPIO32, ADC1_CH4, TOUCH_CH9, XTAL_32K_P', 'IO33|I/O|GPIO33, ADC1_CH5, TOUCH_CH8, XTAL_32K_N', 'IO25|I/O|GPIO25, ADC2_CH8, DAC_1',
+    'IO26|I/O|GPIO26, ADC2_CH9, DAC_2', 'IO27|I/O|GPIO27, ADC2_CH7, TOUCH_CH7', 'IO14|I/O|GPIO14, ADC2_CH6, TOUCH_CH6, MTMS', 'IO12|I/O|GPIO12, ADC2_CH5, TOUCH_CH5, MTDI',
+    'GND|G|Ground', 'IO13|I/O|GPIO13, ADC2_CH4, TOUCH_CH4, MTCK', 'D2|I/O|GPIO9, D2', 'D3|I/O|GPIO10, D3', 'CMD|I/O|GPIO11, CMD', '5V|P|5 V power supply'];
+  const J3 = ['GND|G|Ground', 'IO23|I/O|GPIO23', 'IO22|I/O|GPIO22', 'TX|I/O|GPIO1, U0TXD', 'RX|I/O|GPIO3, U0RXD', 'IO21|I/O|GPIO21', 'GND|G|Ground', 'IO19|I/O|GPIO19',
+    'IO18|I/O|GPIO18', 'IO5|I/O|GPIO5', 'IO17|I/O|GPIO17', 'IO16|I/O|GPIO16', 'IO4|I/O|GPIO4, ADC2_CH0, TOUCH_CH0', 'IO0|I/O|GPIO0, ADC2_CH1, TOUCH_CH1, Boot',
+    'IO2|I/O|GPIO2, ADC2_CH2, TOUCH_CH2', 'IO15|I/O|GPIO15, ADC2_CH3, TOUCH_CH3, MTDO', 'D1|I/O|GPIO8, D1', 'D0|I/O|GPIO7, D0', 'CLK|I/O|GPIO6, CLK'];
+  const row = (p) => `${p.name}|${p.type}|${p.fn}`;
+  is(ESP.HEADERS.J2.length === 19 && ESP.HEADERS.J3.length === 19 && ESP.ALL_PINS.length === 38, '19 pins on each header');
+  ESP.HEADERS.J2.forEach((p, i) => is(row(p) === J2[i] && p.no === i + 1 && p.hdr === 'J2', `J2 pin ${i + 1} is ${J2[i]} (got ${row(p)})`));
+  ESP.HEADERS.J3.forEach((p, i) => is(row(p) === J3[i] && p.no === i + 1 && p.hdr === 'J3', `J3 pin ${i + 1} is ${J3[i]} (got ${row(p)})`));
+  const gs = ESP.GPIOS.map((x) => x.gpio);
+  is(gs.length === 32 && new Set(gs).size === 32 && !gs.includes(20) && !gs.includes(24) && !gs.includes(37) && !gs.includes(38), '32 distinct GPIOs reach the headers, no GPIO20, 24, 37 or 38');
+  is(ESP.ALL_PINS.filter((p) => p.type === 'G').length === 3 && ESP.ALL_PINS.filter((p) => p.type === 'P').length === 2, 'three GND and two power pins');
+  // ESP-IDF GPIO summary table: ADC and RTC numbers.
+  const ADC = { 0: 'ADC2_CH1', 2: 'ADC2_CH2', 4: 'ADC2_CH0', 12: 'ADC2_CH5', 13: 'ADC2_CH4', 14: 'ADC2_CH6', 15: 'ADC2_CH3', 25: 'ADC2_CH8', 26: 'ADC2_CH9', 27: 'ADC2_CH7', 32: 'ADC1_CH4', 33: 'ADC1_CH5', 34: 'ADC1_CH6', 35: 'ADC1_CH7', 36: 'ADC1_CH0', 39: 'ADC1_CH3' };
+  const RTC = { 0: 11, 2: 12, 4: 10, 12: 15, 13: 14, 14: 16, 15: 13, 25: 6, 26: 7, 27: 17, 32: 9, 33: 8, 34: 4, 35: 5, 36: 0, 39: 3 };
+  for (const x of ESP.GPIOS) {
+    is(x.adc === (ADC[x.gpio] || ''), `GPIO${x.gpio} ADC ${ADC[x.gpio] || 'none'}`);
+    is(x.rtc === (RTC[x.gpio] !== undefined ? `RTC_GPIO${RTC[x.gpio]}` : ''), `GPIO${x.gpio} RTC number`);
+    is(!x.adc || ESP.ALL_PINS.find((p) => p.gpio === x.gpio).fn.includes(x.adc), `GPIO${x.gpio} ADC agrees with the board guide`);
+    is(!x.touch || ESP.ALL_PINS.find((p) => p.gpio === x.gpio).fn.includes(x.touch), `GPIO${x.gpio} touch agrees with the board guide`);
+    is(x.why && x.why.length > 10 && ESP.RATINGS[x.rating] && x.rating !== 'power', `GPIO${x.gpio} rated with a reason`);
+  }
+  const set = (f) => ESP.GPIOS.filter(f).map((x) => x.gpio).join();
+  is(set((x) => x.adcUnit === 1) === '32,33,34,35,36,39' && set((x) => x.adcUnit === 2) === '0,2,4,12,13,14,15,25,26,27', 'ADC1 on GPIO32 to 39, ADC2 on its 10 pins');
+  is(set((x) => x.inputOnly) === '34,35,36,39' && ESP.GPIOS.filter((x) => x.inputOnly).every((x) => !x.output && x.rating === 'input'), 'GPIO34 to 39 input only');
+  is(set((x) => x.strap) === '0,2,5,12,15' && Object.keys(ESP.STRAPS).join() === '0,2,5,12,15', 'strapping pins 0, 2, 5, 12, 15');
+  is(ESP.STRAPS[0].pull === 'weak pull-up' && ESP.STRAPS[15].pull === 'weak pull-up' && [2, 5, 12].every((g) => ESP.STRAPS[g].pull === 'weak pull-down'), 'strapping pulls at reset');
+  is(set((x) => x.flash) === '6,7,8,9,10,11' && ESP.GPIOS.filter((x) => x.flash).every((x) => x.rating === 'avoid'), 'GPIO6 to 11 flash, rated do not use');
+  is(set((x) => x.touch) === '0,2,4,12,13,14,15,27,32,33' && ESP.gpio(4).touch === 'TOUCH_CH0' && ESP.gpio(32).touch === 'TOUCH_CH9' && ESP.gpio(33).touch === 'TOUCH_CH8', 'touch channels');
+  is(set((x) => x.dac) === '25,26' && ESP.gpio(25).dac === 'DAC_1' && ESP.gpio(26).dac === 'DAC_2', 'DAC on GPIO25 and 26');
+  is(ESP.gpio(1).uart0 === 'U0TXD' && ESP.gpio(3).uart0 === 'U0RXD', 'UART0 on GPIO1 and 3');
+  is(set((x) => x.rating === 'safe') === '4,13,14,16,17,18,19,21,22,23,25,26,27,32,33' && set((x) => x.rating === 'caution') === '0,1,2,3,5,12,15', 'safe and caution sets');
+  is(ESP.ALL_PINS.every((p) => (p.gpio === null) === ['P', 'G'].includes(p.type) || p.name === 'EN') && ESP.ALL_PINS.filter((p) => p.gpio === null).every((p) => ESP.pinRating(p) === 'power'), 'non GPIO pins rated power');
+  // Filters.
+  for (const f of ESP.FILTERS) { const g = ESP.filterGpios(f.id); is(g.length > 0 && ESP.filterPins(f.id).length === g.length, `filter ${f.id} lights ${g.length} pins`); }
+  is(ESP.filterGpios('zzz').length === 0 && ESP.filterPins('').length === 0, 'unknown filter lights nothing');
+  // Picker rules.
+  for (const need of ESP.NEEDS) for (const wifi of [true, false]) {
+    const r = ESP.pick(need.id, { wifi });
+    is(r && r.pins.length > 0 && r.tip, `${need.id} (Wi-Fi ${wifi}) gives pins and a tip`);
+    for (const p of r.pins) {
+      const x = ESP.gpio(p.gpio);
+      is(!x.flash && !x.uart0 && x.rating !== 'avoid', `${need.id} never offers flash or UART0 pin GPIO${p.gpio}`);
+      if (['output', 'i2c', 'dac'].includes(need.id)) is(!x.inputOnly && x.rating === 'safe', `${need.id} never offers input only or unsafe GPIO${p.gpio}`);
+      if (need.id === 'analog') is(x.adc && (!wifi || x.adcUnit === 1) && !x.strap, `analog (Wi-Fi ${wifi}) GPIO${p.gpio} is ADC1, or ADC2 only with Wi-Fi off`);
+      if (need.id === 'touch') is(x.touch && !x.strap, `touch GPIO${p.gpio}`);
+      if (need.id === 'wake') is(x.rtc && !x.strap, `wake GPIO${p.gpio} is RTC`);
+      is(p.note && !/undefined|NaN/.test(p.note) && p.hdr === x.hdr && p.no === x.no, `${need.id} GPIO${p.gpio} note and header position`);
+    }
+  }
+  is(ESP.pick('analog', { wifi: true }).pins.map((p) => p.gpio).join() === '32,33,34,35,36,39' && ESP.pick('analog', { wifi: false }).pins.length === 12, 'analog picks with and without Wi-Fi');
+  is(ESP.pick('output').pins[0].gpio === 18 && ESP.pick('dac').pins.map((p) => p.gpio).join() === '25,26' && ESP.pick('touch').pins.map((p) => p.gpio).join() === '4,13,14,27,32,33', 'output, DAC and touch picks');
+  is(ESP.pick('zzz') === null && ESP.pick('') === null, 'unknown need');
+  // ADC helpers and the worked example: 5 V through 15 kΩ over 10 kΩ gives 2.000 V, 200 µA, 12 dB.
+  const ex = ESP.divider(5, 15e3, 10e3);
+  is(Math.abs(ex.vout - 2) < 1e-12 && Math.abs(ex.current - 2e-4) < 1e-15 && ex.atten.db === 12 && ex.atten.lo === 150 && ex.atten.hi === 2450, 'divider example 2.000 V at 12 dB');
+  is(Math.abs(0.15 / ex.ratio - 0.375) < 1e-12, 'lowest measurable sensor voltage 375 mV');
+  is(ESP.ATTEN.map((a) => `${a.db}:${a.lo}-${a.hi}`).join() === '0:100-950,2.5:100-1250,6:150-1750,12:150-2450' && ESP.ADC_MAX_RAW === 4095, 'attenuation ranges from ESP-IDF');
+  is(ESP.bestAtten(950).db === 0 && ESP.bestAtten(951).db === 2.5 && ESP.bestAtten(1750).db === 6 && ESP.bestAtten(2450).db === 12 && ESP.bestAtten(2451) === null, 'best attenuation at the range edges');
+  is(ESP.bestAtten(0) === null && ESP.bestAtten(-5) === null && ESP.bestAtten(NaN) === null && ESP.bestAtten(Infinity) === null, 'best attenuation refuses bad values');
+  is(ESP.divider(5, 0, 1) === null && ESP.divider(0, 1, 1) === null && ESP.divider(NaN, 1, 1) === null && ESP.divider(5, 1, Infinity) === null, 'divider refuses bad values');
+  is(ESP.divider(12, 47e3, 10e3).atten.db === 12 && ESP.divider(3.3, 1e3, 1e3).atten.db === 6 && ESP.divider(30, 1, 1).atten === null, 'divider picks a range or none');
+  // Function cards.
+  for (const p of ESP.ALL_PINS) { const c = ESP.pinInfo(p); is(c && c.title && c.why && c.rows.length >= 2 && c.rows.every(([k, v]) => k && v && !/undefined|NaN|\[object/.test(k + v)), `${p.id} card`); }
+  is(ESP.pinInfo(null) === null && ESP.pinInfo(ESP.pinById('j3-14')).rows.some(([k]) => k === 'At reset'), 'card for a missing pin and a strapping pin');
+  // Hash.
+  const H = (s) => ESP.parseHash('#' + ESP.makeHash(s));
+  is(H({ gpio: 32, need: 'analog', wifi: false }).gpio === 32 && H({ gpio: 32, need: 'analog', wifi: false }).wifi === false && H({ f: 'touch' }).f === 'touch' && ESP.makeHash({}) === '', 'hash round trip');
+  is(H({ pin: 'J2-1' }).pin === 'J2-1' && H({ pin: 'J2-7' }).pin === '' && H({ gpio: 0 }).gpio === 0 && ESP.selectedPin(H({ gpio: 0 })).id === 'J3-14', 'hash for power pins and GPIO0');
+  is(ESP.parseHash('#gpio=20').gpio === null && ESP.parseHash('#gpio=abc').gpio === null && ESP.parseHash('#f=x&need=y').f === '' && ESP.parseHash('#need=y').need === '' && ESP.parseHash('').wifi === true, 'hash refuses bad values');
+  for (const x of ESP.GPIOS) is(ESP.selectedPin(ESP.parseHash('#' + ESP.makeHash({ gpio: x.gpio }))).gpio === x.gpio, `hash round trip GPIO${x.gpio}`);
+  // Drawing.
+  const s = ESP.svg();
+  is(s.startsWith('<svg ') && s.endsWith('</svg>') && !/NaN|undefined|null|Infinity|\[object/.test(s) && (s.match(/<title>/g) || []).length === 1, 'board svg is clean');
+  is(ESP.ALL_PINS.every((p) => s.includes(`>${p.name}`)) && (s.match(/<circle /g) || []).length === 38 + Object.keys(ESP.RATINGS).length, 'every pin drawn once with the key');
+  const [, W, Ht] = s.match(/viewBox="0 0 (\d+) (\d+)"/).map(Number);
+  is([...s.matchAll(/<text x="([\d.]+)" y="([\d.]+)"/g)].every((m) => +m[1] > 10 && +m[1] < W - 10 && +m[2] > 10 && +m[2] < Ht), 'labels inside the drawing');
+  // The page.
+  const page = espRead('src/tool-pages/esp32-pinout.astro', 'utf8'), comp = espRead('src/components/tools/ESP32PinoutTool.astro', 'utf8');
+  const tries = [...page.matchAll(/data-try href="#([^"]+)"/g)];
+  is(tries.length >= 3, 'three or more Try it links');
+  for (const m of tries) { const st = ESP.parseHash(m[1]), q = new URLSearchParams(m[1]); is((!q.get('gpio') || st.gpio !== null) && (!q.get('f') || st.f) && (!q.get('need') || st.need), `Try it link #${m[1]} opens something`); }
+  is(ESP.parseHash('#need=analog&gpio=32').gpio === ESP.pick('analog').pins[0].gpio, 'Try it analog link opens the picker answer');
+  const dash = /[–—]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+  is(!dash.test(page) && !dash.test(comp) && !/[–—]/.test(espRead('src/sim/esp32-pinout.js', 'utf8')), 'page, component and engine have no en or em dash or emoji');
+  is(comp.includes('data-print') && comp.includes('ZentaCircuits.com · Free to print and share') && page.includes('/downloads/esp32-pinout.pdf'), 'printable block, footer and PDF link');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  ESP32 pinout: J2 and J3 checked pin by pin against the DevKitC V4 guide, ADC1 and ADC2, RTC, touch, strapping, input only and flash pins, ratings, picker rules, divider example, hash and drawing, ${n} checks`);
+  if (bad) { console.error('ESP32 pinout tests failed.'); process.exit(1); }
 }
 
 // Circuit simulator engine: every reference case against ngspice (scripts/circuit-ref.json), plus analytic checks.

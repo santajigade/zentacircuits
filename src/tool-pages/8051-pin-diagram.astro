@@ -1,0 +1,96 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import DownloadCard from '../components/tools/DownloadCard.astro';
+import I8051PinTool from '../components/tools/I8051PinTool.astro';
+import { pin, pinOfSignal, portPin, clock, t2Reload, rcTau, FACTS, SRC } from '../sim/8051-pin-diagram.js';
+import { fmtSI } from '../sim/format.js';
+// Every pin number and timing value in the guide is read from the engine.
+const P = (sig: string) => pinOfSignal(sig);
+const a = clock(11.0592e6)!, ra = t2Reload(11.0592e6, 9600)!;
+const b = clock(12e6)!, rb = t2Reload(12e6, 9600)!;
+const tau = fmtSI(rcTau(8200, 10e-6)!, 's');
+const faq = [
+  { q: 'What is the 8051 pin diagram?', a: `It is the 40 pin DIP layout of the 8051 microcontroller. Pins 1 to 8 are Port 1, pin 9 is RST, pins 10 to 17 are Port 3, pins 18 and 19 take the crystal, pin 20 is GND, pins 21 to 28 are Port 2, pins 29 to 31 are PSEN, ALE and EA, pins 32 to 39 are Port 0 and pin 40 is VCC.` },
+  { q: 'Which 8051 pin is used for reset?', a: `Pin ${P('RST')}, RST. It is active high: hold it high for two machine cycles while the oscillator runs and the chip resets. At 11.0592 MHz that is just ${fmtSI(a.reset, 's')}, but a power on reset circuit holds it high much longer, until the supply and the oscillator are steady.` },
+  { q: 'Why does Port 0 need pull up resistors?', a: 'Port 0 is open drain. A pin can pull the line low but has nothing inside to drive it high when it works as a plain I/O port. Add external pull up resistors when you use Port 0 for LEDs, switches or other general I/O. When it acts as the external memory bus, the chip supplies its own pull ups.' },
+  { q: 'What is the difference between the 8051 and the AT89S52 pinout?', a: `The pin positions are the same. The AT89S52 adds Timer 2, so P1.0 doubles as T2 and P1.1 as T2EX, and it uses P1.5, P1.6 and P1.7 as MOSI, MISO and SCK for in-system programming. On a plain 8051 such as the AT89C51, Port 1 has no second job.` },
+];
+---
+<ToolLayout
+  slug="8051-pin-diagram"
+  title="8051 Pin Diagram: All 40 Pins and Ports | ZentaCircuits"
+  description="8051 pin diagram with all 40 pins explained, port alternate functions, the crystal and reset circuit, a clickable chip and a free printable PDF chart."
+  h1="8051 Pin Diagram"
+  lead="Every pin of the 40 pin 8051 microcontroller, checked against the AT89S52 datasheet. Click a pin to see its job, filter by port, work out clock timing for your crystal, and download the chart as a PDF."
+  updated="2026-12-10"
+  faq={faq}
+>
+  <Fragment slot="tool">
+    <DownloadCard file="/downloads/8051-pin-diagram.pdf" title="8051 pin diagram" paper="A4" note="The 40 pin diagram, a table of every pin, the four ports, the alternate functions, the crystal and reset circuit and clock timing at four crystals." includes={['40 pin diagram', 'Pin function table', 'Port 1 and 3 functions', 'Crystal and reset circuit', 'Timing table']} />
+    <I8051PinTool />
+  </Fragment>
+
+  <h2>Four ports and eight working pins</h2>
+  <p>The 8051 has 40 pins. Thirty-two of them belong to four 8 bit ports. The other eight keep the chip running: power, crystal, reset and the external memory controls.</p>
+  <div class="g-cards">
+    <div class="g-card c-blue"><b class="h">Port 1, pins 1 to 8</b><p>Plain I/O with internal pull ups. On the AT89S52, P1.0 and P1.1 also serve Timer 2, and P1.5 to P1.7 carry the programming lines.</p></div>
+    <div class="g-card c-violet"><b class="h">Port 3, pins 10 to 17</b><p>Every pin has a second job: serial RXD and TXD, interrupts <span class="ov">INT0</span> and <span class="ov">INT1</span>, timer inputs T0 and T1, and the <span class="ov">WR</span> and <span class="ov">RD</span> strobes.</p></div>
+    <div class="g-card c-green"><b class="h">Port 2, pins 21 to 28</b><p>I/O with pull ups. With external memory it sends out the high address byte, A8 to A15.</p></div>
+    <div class="g-card c-amber"><b class="h">Port 0, pins 32 to 39</b><p>Open drain, so it needs pull up resistors as plain I/O. With external memory it carries the low address and the data, AD0 to AD7.</p></div>
+  </div>
+  <p>The datasheet gives VCC as pin {P('VCC')} and GND as pin {P('GND')}. The crystal goes on pins {P('XTAL2')} and {P('XTAL1')}, and reset is pin {P('RST')}. Pins {P('PSEN')}, {P('ALE')} and {P('EA')} handle external memory. Every pin on this page comes from the <a href={SRC.s52.url}>AT89S52 datasheet from Microchip</a>, which covers the 40-lead PDIP and the pin descriptions.</p>
+
+  <h2>Three ways to look up a pin</h2>
+  <ol class="g-steps">
+    <li>Type a pin number, a port bit such as P3.2, or a signal name such as TXD or ALE. The finder jumps straight to that pin.</li>
+    <li>Pick a port button to dim every other pin on the drawing. Power and control shows the eight pins that are not port pins.</li>
+    <li>Click any pin on the chip. The card shows what the pin does, its second job and how its port drives a load.</li>
+  </ol>
+  <div class="g-try"><span>Load these into the finder above.</span><a class="g-trybtn" data-try href="#pin=12">INT0 pin ↑</a><a class="g-trybtn" data-try href="#grp=p0">Port 0 ↑</a><a class="g-trybtn" data-try href="#q=serial">Serial pins ↑</a><a class="g-trybtn" data-try href="#pin=31&f=12">EA at 12 MHz ↑</a></div>
+
+  <h2>Worked example: timing from the crystal</h2>
+  <p>The datasheet says a machine cycle is 12 oscillator periods. ALE pulses at 1/6 of the oscillator frequency, and reset needs RST high for two machine cycles. Two common crystals:</p>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">11.0592 MHz</button><button type="button" role="tab">12 MHz</button></div>
+    <div class="g-panel" role="tabpanel">
+      <p class="g-math">Machine cycle = 12 / 11.0592 MHz = {fmtSI(a.tcy, 's')}</p>
+      <p class="g-math">ALE = 11.0592 MHz / 6 = {fmtSI(a.ale, 'Hz')}</p>
+      <p class="g-math">Shortest reset = 2 × {fmtSI(a.tcy, 's')} = {fmtSI(a.reset, 's')}</p>
+      <p class="g-math">RCAP2 = 65536 − 11059200 / (32 × 9600) = {ra.value} = {ra.hex}H</p>
+      <p>The divider works out to exactly 36, so Timer 2 gives 9600 baud with no error. The watchdog must be fed every 16383 machine cycles, which is {fmtSI(a.wdt, 's')} here.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p class="g-math">Machine cycle = 12 / 12 MHz = {fmtSI(b.tcy, 's')}</p>
+      <p class="g-math">RCAP2 = 65536 − 39.0625, rounded to {rb.value} = {rb.hex}H</p>
+      <p class="g-math">Actual baud = 12 MHz / (32 × 39) = {fmtSI(rb.actual, 'Bd')}</p>
+      <p>One machine cycle per microsecond keeps the timing maths easy. The cost is a baud rate {rb.error.toFixed(2)} % fast at 9600. The calculator under the chip does this for any crystal, up to the 33 MHz limit of the AT89S52.</p>
+    </div>
+  </div>
+
+  <h2>The crystal and reset parts</h2>
+  <div class="g-ops">
+    <div class="g-op"><b>Crystal capacitors</b><code>C1 = C2 = {FACTS.capCrystal}</code><code>resonator: {FACTS.capResonator}</code></div>
+    <div class="g-op"><b>External clock</b><code>drive XTAL1</code><code>XTAL2 open</code></div>
+    <div class="g-op"><b>Power on reset</b><code>capacitor VCC to RST</code><code>resistor RST to GND</code></div>
+  </div>
+  <p>The capacitor values come from the datasheet note on the oscillator figure. For a closer match to your crystal's load capacitance, this <a href="https://www.instrumentationblog.in/crystal-load-capacitance-calculation/">crystal load capacitance calculator and solved example</a> shows the series formula and the stray capacitance it has to include.</p>
+  <p>For reset, the capacitor pulls RST high the moment power comes on. The resistor then lets it fall. Microchip's <a href="https://www.microchip.com/en-us/application-notes/an4284-1">application note on sizing the 8051 reset capacitor</a> says the pulse must outlast both the supply rise and the oscillator start. A <a href="https://faculty.kfupm.edu.sa/COE/masud/text/lectures/macCH2_files/slide0017.htm">KFUPM lecture on 8051 reset</a> uses 10 µF and 8.2 kΩ, a time constant of {tau}. The <a href="/basics/rc-circuit/">RC circuit</a> lesson explains why the voltage falls along that curve.</p>
+
+  <h2>Mistakes that stop a first board</h2>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h">EA left floating</b><p>Pin {P('EA')} must go to VCC for the chip to run its own Flash. Tied to GND, it fetches every instruction from external memory.</p></div>
+    <div class="g-card c-amber"><b class="h">LEDs on Port 0 with no pull ups</b><p>Open drain pins only pull low. Without pull up resistors, a 1 written to P0 never shows up as a high.</p></div>
+    <div class="g-card c-slate"><b class="h">Too much current</b><p>The datasheet allows {FACTS.iolPin} per pin, {FACTS.iolPort0} for Port 0, {FACTS.iolPort} for each other port and {FACTS.iolTotal} in total.</p></div>
+  </div>
+  <p>For the other chips on the same board, the <a href="/tools/ic-pin-diagram/">IC pin diagrams</a> cover the MAX232 for the serial link and the ULN2003A for relays. The <a href="/tools/logic-gate-ic-numbers/">logic gate IC numbers</a> chart lists the glue logic. ALE tells an external latch when to hold the low address byte, and the <a href="/digital/flip-flop/">flip flop</a> lesson shows how a latch holds a bit. Before an interview, go through the timer and interrupt questions in the <a href="/tools/embedded-systems-interview-questions/">embedded systems interview questions</a>.</p>
+
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>Your board uses the serial port and external interrupt 0. Which pins must you keep free of other wiring?</p>
+    <details><summary>Show answer</summary><p>Pins {P('RXD')} (RXD, P3.0) and {P('TXD')} (TXD, P3.1) for the serial port, and pin {portPin(3, 2)} ({pin(portPin(3, 2))!.name}) for <span class="ov">INT0</span>.</p></details>
+  </div>
+</ToolLayout>
+
+<style>
+  .ov { display: inline-block; border-top: 1.5px solid currentColor; line-height: 1.1; padding-top: 1px; }
+</style>

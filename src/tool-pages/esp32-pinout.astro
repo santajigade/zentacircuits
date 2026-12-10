@@ -1,0 +1,104 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import DownloadCard from '../components/tools/DownloadCard.astro';
+import ESP32PinoutTool from '../components/tools/ESP32PinoutTool.astro';
+import { GPIOS, HEADERS, SOURCES, pick, divider, gpio, ATTEN } from '../sim/esp32-pinout.js';
+import { fmtSI } from '../sim/format.js';
+// Every pin and number in the guide is read from the engine, which holds the Espressif tables.
+const count = (r: string) => GPIOS.filter((x) => x.rating === r).length;
+const nSafe = count('safe'), nIn = count('input'), nCare = count('caution'), nAvoid = count('avoid');
+const nGpio = GPIOS.length;
+// Worked example: a sensor that swings up to 5 V, read with Wi-Fi on.
+const an = pick('analog', { wifi: true })!, best = an.pins[0], g = gpio(best.gpio)!;
+const ex = divider(5, 15e3, 10e3)!;
+const vout = fmtSI(ex.vout, 'V'), iDiv = fmtSI(ex.current, 'A'), att = ex.atten!;
+const a6 = ATTEN.find((a) => a.db === 6)!;
+const vLow = fmtSI(att.lo / 1000 / ex.ratio, 'V');
+const nAn = an.pins.length, nAnOff = pick('analog', { wifi: false })!.pins.length;
+const out = pick('output')!.pins[0];
+const list = (ns: number[]) => ns.map((n) => `GPIO${n}`).join(', ');
+const faq = [
+  { q: 'Which ESP32 pins are safe to use?', a: `On a DevKitC with the WROOM-32 module, ${nSafe} GPIOs have no boot role and no flash connection: ${list(GPIOS.filter((x) => x.rating === 'safe').map((x) => x.gpio))}. GPIO34, 35, 36 and 39 are fine too, but only as inputs.` },
+  { q: 'Why do my analog readings fail when Wi-Fi is on?', a: 'You are reading an ADC2 pin. ADC2 cannot be read while Wi-Fi is running, so the read times out. Move the signal to an ADC1 pin, GPIO32 to GPIO39.' },
+  { q: 'Can I use GPIO6 to GPIO11?', a: 'No. On the WROOM-32 these six pins talk to the SPI flash that holds your program. Espressif says to avoid them, because using them can break access to the flash.' },
+  { q: 'Does the ESP32 have internal pull-up resistors?', a: 'Every pin that works as both input and output has them. GPIO34 to GPIO39 have none, so add an external resistor there. For I2C the internal ones are too weak: use 2 to 5 kΩ pull-ups.' },
+];
+---
+<ToolLayout
+  slug="esp32-pinout"
+  title="ESP32 Pinout: DevKitC GPIO, ADC, Safe Pins | ZentaCircuits"
+  description="ESP32 pinout for the DevKitC V4 board: every GPIO on both headers, ADC1 and ADC2, touch, strapping and input only pins, a safe pins table and a free PDF."
+  h1="ESP32 Pinout"
+  lead={`Both headers of the ESP32-DevKitC V4 board, pin by pin, taken from Espressif's own documents. Tap a pin to see what it can do and whether it is safe, or ask the picker for a pin that suits your job. The PDF holds the full chart.`}
+  updated="2026-12-10"
+  faq={faq}
+>
+  <Fragment slot="tool">
+    <DownloadCard file="/downloads/esp32-pinout.pdf" title="ESP32 pinout chart" paper="A4" note={`The DevKitC V4 board drawing, both header tables, all ${nGpio} GPIOs rated for safe use, the strapping pins and the ADC ranges.`} includes={['Board pinout', 'J2 and J3 tables', 'Safe pins table', 'Strapping pins', 'ADC ranges']} />
+    <ESP32PinoutTool />
+  </Fragment>
+
+  <h2>Four colours, four kinds of pin</h2>
+  <p>The board has {HEADERS.J2.length + HEADERS.J3.length} header pins. {nGpio} of them are GPIOs, and they are not all equal.</p>
+  <div class="g-cards">
+    <div class="g-card c-green"><b class="h">Safe ({nSafe})</b><p>No boot job and no flash wiring. Use these first for LEDs, relays, sensors and buses.</p></div>
+    <div class="g-card c-blue"><b class="h">Input only ({nIn})</b><p>GPIO34, 35, 36 and 39 can only read. They have no output driver and no internal pull-up or pull-down.</p></div>
+    <div class="g-card c-amber"><b class="h">Use with care ({nCare})</b><p>The five strapping pins plus TX and RX. They work, but they already have a job: setting how the chip boots, or carrying the serial link you flash through.</p></div>
+    <div class="g-card c-red"><b class="h">Do not use ({nAvoid})</b><p>GPIO6 to GPIO11, labelled CLK, D0 to D3 and CMD. They run the SPI flash inside the module.</p></div>
+  </div>
+  <p>The ratings follow the header tables in the <a href={SOURCES.board.url}>ESP32-DevKitC V4 user guide</a> and the notes in the <a href={SOURCES.gpio.url}>ESP-IDF GPIO reference</a>. If you already know chip pinouts from the lab, this works like our <a href="/tools/ic-pin-diagram/">IC pin diagrams</a>, just with far more jobs per pin.</p>
+
+  <h2>Worked example: a 5 V sensor with Wi-Fi on</h2>
+  <p>Say you want to log a sensor whose output swings from 0 to 5 V and send the readings over Wi-Fi. That gives you three decisions.</p>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">1. Pick the pin</button><button type="button" role="tab">2. Scale it down</button><button type="button" role="tab">3. Set the range</button></div>
+    <div class="g-panel" role="tabpanel">
+      <p>Wi-Fi rules out ADC2. The <a href={SOURCES.adc.url}>ESP-IDF ADC page</a> says ADC2 reads fail while Wi-Fi is running. That leaves the {nAn} ADC1 pins on the headers, down from {nAnOff} with Wi-Fi off.</p>
+      <p class="g-math">Picker answer: GPIO{best.gpio} ({g.adc}), {best.hdr} pin {best.no}</p>
+      <p>It comes first because it can also drive outputs, so you keep the input only pins free for buttons.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>5 V would sit above every ADC range, so you scale it with a divider. Put 15 kΩ from the sensor to the pin and 10 kΩ from the pin to ground.</p>
+      <p class="g-math">Vpin = 5 V × 10 kΩ / (15 kΩ + 10 kΩ) = {vout}</p>
+      <p class="g-math">Divider current = 5 V / 25 kΩ = {iDiv}</p>
+      <p>Our <a href="/basics/voltage-divider/">voltage divider lesson</a> explains the formula. To try other resistor pairs, use the <a href="https://zentacalculator.com/electronics/voltage-divider/">voltage divider calculator</a>.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>The 6 dB setting only reaches {a6.hi} mV, which is less than {vout}. The next one up fits.</p>
+      <p class="g-math">{att.db} dB ({att.name}): {att.lo} to {att.hi} mV</p>
+      <p>Readings come back as 12 bit numbers, 0 to 4095. Below {att.lo} mV at the pin you are outside the measurable range. Through this divider that means sensor outputs under {vLow}.</p>
+    </div>
+  </div>
+  <div class="g-try"><span>Load each step into the explorer.</span><a class="g-trybtn" data-try href="#need=analog&gpio=32">Analog with Wi-Fi ↑</a><a class="g-trybtn" data-try href="#need=analog&wifi=0&gpio=4">Analog, Wi-Fi off ↑</a><a class="g-trybtn" data-try href="#f=strap&gpio=12">Strapping pins ↑</a><a class="g-trybtn" data-try href="#f=flash&gpio=6">Flash pins ↑</a></div>
+
+  <h2>Using the explorer</h2>
+  <ol class="g-steps">
+    <li>Tap a filter chip such as ADC1 or Touch. Pins that cannot do that job fade out.</li>
+    <li>Or tap a job under "Find me a pin for". The best pin is outlined in green, and the board lights the others.</li>
+    <li>For analog inputs, set the Wi-Fi switch to match your sketch. The list changes with it.</li>
+    <li>Tap any pin to read its card: the Espressif function, the rating and the reason for it.</li>
+    <li>Copy the link to share that exact view, or grab the PDF for your lab file.</li>
+  </ol>
+  <p>For an output job the picker starts with GPIO{out.gpio}, a plain pin with no ADC or touch channel. That matters for <a href="/power-electronics/pulse-width-modulation/">PWM</a>, where you want a pin with nothing else to do.</p>
+
+  <h2>When the board will not flash or boot</h2>
+  <p>The ESP32 reads its strapping pins at the moment it comes out of reset. Something wired to one of them can change how it starts.</p>
+  <div class="g-ops">
+    <div class="g-op"><b>Stuck in download mode</b><code>GPIO0 held low</code><code>big capacitor on GPIO0</code></div>
+    <div class="g-op"><b>Flashing fails</b><code>GPIO12 pulled high</code><code>GPIO2 driven high</code></div>
+    <div class="g-op"><b>No boot log</b><code>GPIO15 held low</code></div>
+  </div>
+  <p>GPIO12 is the nasty one. High at reset selects 1.8 V for the flash, which can stop a 3.3 V flash from working, says the <a href={SOURCES.boot.url}>esptool boot mode page</a>. The <a href={SOURCES.hw.url}>ESP32 hardware design guidelines</a> list each strapping pin's pull at reset. Three more habits help:</p>
+  <ul>
+    <li>Power the board from one source only: USB, the 5V pin or the 3V3 pin.</li>
+    <li>This is a 3.3 V board. For 5 V modules, this <a href="https://www.instrumentationblog.in/logic-level-shifter-3v3-5v/">guide to 3.3 V and 5 V logic level shifters</a> compares five ways to connect them.</li>
+    <li>Give I2C lines external pull-ups of 2 to 5 kΩ, as the <a href={SOURCES.i2c.url}>ESP-IDF I2C page</a> advises.</li>
+  </ul>
+  <p>For a bigger build, browse the <a href="/tools/final-year-projects-for-ece/">final year projects for ECE</a>, and brush up with the <a href="/tools/embedded-systems-interview-questions/">embedded systems interview questions</a>.</p>
+
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>A push button goes from GPIO35 to ground and nothing else. The input reads random values. Why?</p>
+    <details><summary>Show answer</summary><p>GPIO35 is input only and has no internal pull-up, so the pin floats while the button is open. Add an external pull-up resistor to 3.3 V, or move the button to a pin such as GPIO{out.gpio} and turn on its internal pull-up.</p></details>
+  </div>
+</ToolLayout>

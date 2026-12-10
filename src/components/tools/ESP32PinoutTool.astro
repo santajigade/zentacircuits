@@ -1,0 +1,328 @@
+---
+// ESP32 pinout explorer: a dark tool bar (capability filters, a "find me a pin" picker with a Wi-Fi switch, a clickable
+// DevKitC V4 board with both headers, the function card of the selected pin, share link) over the light printable
+// chart (board drawing, J2 and J3 tables, GPIO capability and safety table, strapping pins, ADC ranges, pin picks).
+// All data comes from src/sim/esp32-pinout.js.
+import '../../styles/tool.css';
+import { HEADERS, GPIOS, FILTERS, NEEDS, RATINGS, STRAPS, ATTEN, SOURCES, TYPE_NAMES, svg, pick, pinRating } from '../../sim/esp32-pinout.js';
+const rows = HEADERS.J2.map((p, i) => [p, HEADERS.J3[i]]);
+const short = (p: any) => (p.gpio !== null && p.name !== `IO${p.gpio}` ? `GPIO${p.gpio}` : '');
+const yes = (v: string) => v || 'none';
+const picks = NEEDS.map((n) => ({ n, r: pick(n.id, { wifi: true })! }));
+const picksOff = pick('analog', { wifi: false })!;
+---
+<section class="tool" data-esp-tool data-pagefind-ignore aria-label="ESP32 pinout explorer">
+  <div class="t-top"><div><p class="t-kick">Free download</p><p class="t-ttl">ESP32 pinout explorer</p></div><span class="pill">38 header pins from Espressif</span></div>
+
+  <p class="grp">Light up pins that can</p>
+  <div class="seg esp-seg" data-esp-filters>
+    <button type="button" class="tb on" data-f="">Show all</button>
+    {FILTERS.map((f) => <button type="button" class="tb" data-f={f.id}>{f.name}</button>)}
+  </div>
+
+  <p class="grp">Find me a pin for</p>
+  <div class="seg esp-seg" data-esp-needs>
+    {NEEDS.map((n) => <button type="button" class="tb" data-need={n.id}>{n.name}</button>)}
+  </div>
+  <label class="chk esp-wifi"><input type="checkbox" data-esp-wifi checked /> Wi-Fi is on in my sketch</label>
+  <div class="esp-pick" data-esp-pick aria-live="polite" hidden></div>
+
+  <div class="esp-wrap">
+    <div class="esp-board" data-esp-board>
+      <p class="esp-hh l">J2</p><p class="esp-hh mid">Board</p><p class="esp-hh r">J3</p>
+      {rows.map(([a, b], i) => (
+        <>
+          <button type="button" class={`esp-pin l r-${pinRating(a)}`} data-pin={a.id} data-gpio={a.gpio ?? ''} aria-label={`J2 pin ${a.no}, ${a.name}`}>
+            <span class="esp-nm">{a.name}<small>{short(a)}</small></span><i class="esp-dot"></i><span class="esp-no">{a.no}</span>
+          </button>
+          {i === 0 ? <div class="esp-strip" aria-hidden="true"><span class="esp-mod">ESP32<br />WROOM-32</span><span class="esp-kit">DevKitC V4</span></div> : null}
+          <button type="button" class={`esp-pin r r-${pinRating(b)}`} data-pin={b.id} data-gpio={b.gpio ?? ''} aria-label={`J3 pin ${b.no}, ${b.name}`}>
+            <span class="esp-no">{b.no}</span><i class="esp-dot"></i><span class="esp-nm">{b.name}<small>{short(b)}</small></span>
+          </button>
+        </>
+      ))}
+    </div>
+    <div class="esp-side">
+      <div class="esp-key">{Object.values(RATINGS).map((r) => <span><i style={`background:${r.color}`}></i>{r.name}</span>)}</div>
+      <div class="esp-card" data-esp-card aria-live="polite">
+        <p class="esp-hint" data-esp-hint>Tap any pin on the board to see what it does, whether it is safe to use, and why.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="btns">
+    <button type="button" class="tb" data-esp-share>Copy link to this view</button>
+    <a class="tb" href="/downloads/esp32-pinout.pdf" download>Download PDF</a>
+    <button type="button" class="tb" data-esp-clear>Reset</button>
+  </div>
+  <p class="note">Header pins copied from the <a href={SOURCES.board.url}>Espressif ESP32-DevKitC V4 user guide</a>, capabilities from the <a href={SOURCES.gpio.url}>ESP-IDF GPIO reference</a>. Pin 1 of J2 is 3V3 and pin 1 of J3 is GND: find those labels on your board to line it up.</p>
+</section>
+
+<div class="esc" data-print>
+  <div class="esc-head">
+    <p class="esc-brand">ZentaCircuits · ESP32 pinout</p>
+    <p class="esc-sub">ESP32-DevKitC V4 with the ESP32-WROOM-32 module: both 19 pin headers, what every GPIO can do, which pins are safe, the strapping pins and the ADC ranges. Checked against Espressif documents.</p>
+  </div>
+
+  <section class="esc-sec">
+    <h2 class="esc-h"><span>1</span>Board pinout</h2>
+    <div class="esc-fig" set:html={svg()} />
+    <p class="esc-fn">T0 to T9 are the touch channels TOUCH_CH0 to TOUCH_CH9. "strap" marks a strapping pin, "in only" an input only pin, "flash" a pin wired to the module's SPI flash.</p>
+  </section>
+
+  <section class="esc-sec">
+    <h2 class="esc-h"><span>2</span>Header J2 and header J3</h2>
+    <div class="esc-two">
+      {(['J2', 'J3'] as const).map((h) => (
+        <table class="esc-t esc-ht">
+          <caption>Header {h}</caption>
+          <thead><tr><th scope="col">No.</th><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Function</th></tr></thead>
+          <tbody>{HEADERS[h].map((p) => (
+            <tr><td class="n">{p.no}</td><td class="nm"><i style={`background:${RATINGS[pinRating(p)].color}`}></i>{p.name}</td><td>{p.type}</td><td>{p.fn}</td></tr>
+          ))}</tbody>
+        </table>
+      ))}
+    </div>
+    <p class="esc-fn">Type: {Object.entries(TYPE_NAMES).map(([k, v]) => `${k} ${v.toLowerCase()}`).join(', ')}. GPIO16 and GPIO17 are free on WROOM-32 boards; boards with a WROVER module keep them for internal use.</p>
+  </section>
+
+  <section class="esc-sec">
+    <h2 class="esc-h"><span>3</span>Every GPIO: what it can do and is it safe</h2>
+    <table class="esc-t esc-gt">
+      <thead><tr><th scope="col">GPIO</th><th scope="col">Pin</th><th scope="col">ADC</th><th scope="col">Touch</th><th scope="col">RTC</th><th scope="col">Rating</th><th scope="col">Why</th></tr></thead>
+      <tbody>{GPIOS.map((x) => (
+        <tr class={`r-${x.rating}`}>
+          <th scope="row">GPIO{x.gpio}</th>
+          <td data-l="Pin">{x.hdr}-{x.no} {x.label}</td>
+          <td data-l="ADC">{yes(x.adc)}</td>
+          <td data-l="Touch">{yes(x.touch)}</td>
+          <td data-l="RTC">{yes(x.rtc)}</td>
+          <td data-l="Rating"><b class="esc-r" style={`color:${RATINGS[x.rating].color}`}>{RATINGS[x.rating].name}</b></td>
+          <td data-l="Why">{x.why}{x.dac ? ` Also ${x.dac}.` : ''}{x.extra ? ` ${x.extra}` : ''}</td>
+        </tr>
+      ))}</tbody>
+    </table>
+  </section>
+
+  <section class="esc-sec">
+    <h2 class="esc-h"><span>4</span>Strapping pins</h2>
+    <table class="esc-t esc-st">
+      <thead><tr><th scope="col">Pin</th><th scope="col">Pull at reset</th><th scope="col">Sets</th><th scope="col">What happens</th></tr></thead>
+      <tbody>{Object.entries(STRAPS).map(([g, s]) => (
+        <tr><th scope="row">GPIO{g}{g === '12' ? ' (MTDI)' : g === '15' ? ' (MTDO)' : ''}</th><td data-l="Pull at reset">{s.pull}</td><td data-l="Sets">{s.sets}</td><td data-l="What happens">{s.effect}</td></tr>
+      ))}</tbody>
+    </table>
+    <p class="esc-fn">To flash by hand, hold Boot and press EN: that starts firmware download mode.</p>
+  </section>
+
+  <section class="esc-sec">
+    <h2 class="esc-h"><span>5</span>ADC input ranges</h2>
+    <table class="esc-t esc-at">
+      <thead><tr><th scope="col">Attenuation</th><th scope="col">ESP-IDF name</th><th scope="col">Measurable range</th></tr></thead>
+      <tbody>{ATTEN.map((a) => <tr><th scope="row">{a.db} dB</th><td data-l="ESP-IDF name">{a.name}</td><td data-l="Measurable range">{a.lo} to {a.hi} mV</td></tr>)}</tbody>
+    </table>
+    <p class="esc-fn">Readings are 12 bit, 0 to 4095. ADC1 has 8 channels (GPIO32 to 39) and ADC2 has 10. ADC2 cannot be read while Wi-Fi is running, so use ADC1 for analog inputs in any Wi-Fi project.</p>
+  </section>
+
+  <section class="esc-sec">
+    <h2 class="esc-h"><span>6</span>Which pin for which job</h2>
+    <table class="esc-t esc-pt">
+      <thead><tr><th scope="col">Job</th><th scope="col">Pins to use</th><th scope="col">Keep in mind</th></tr></thead>
+      <tbody>
+        {picks.map(({ n, r }) => (
+          <tr><th scope="row">{n.name}{n.id === 'analog' ? ', Wi-Fi on' : ''}</th><td data-l="Pins to use">{r.pins.map((p) => `GPIO${p.gpio}`).join(', ')}</td><td data-l="Keep in mind">{r.tip}</td></tr>
+        ))}
+        <tr><th scope="row">Analog input, Wi-Fi off</th><td data-l="Pins to use">{picksOff.pins.map((p) => `GPIO${p.gpio}`).join(', ')}</td><td data-l="Keep in mind">{picksOff.tip}</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <p class="esc-src">Sources: <a href={SOURCES.board.url}>ESP32-DevKitC V4 user guide</a>, <a href={SOURCES.gpio.url}>ESP-IDF GPIO reference</a>, <a href={SOURCES.hw.url}>ESP32 hardware design guidelines</a>, <a href={SOURCES.boot.url}>esptool boot mode selection</a>, <a href={SOURCES.adc.url}>ESP-IDF ADC</a>, <a href={SOURCES.dac.url}>DAC</a> and <a href={SOURCES.i2c.url}>I2C</a> references.</p>
+  <p class="esc-foot">ZentaCircuits.com · Free to print and share</p>
+</div>
+
+<script>
+  import { RATINGS, parseHash, makeHash, pick, pinInfo, pinById, selectedPin, filterPins } from '../../sim/esp32-pinout.js';
+  document.querySelectorAll<HTMLElement>('[data-esp-tool]').forEach((root) => {
+    const fBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-f]')], nBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-need]')];
+    const pins = [...root.querySelectorAll<HTMLButtonElement>('.esp-pin')];
+    const wifi = root.querySelector<HTMLInputElement>('[data-esp-wifi]')!, wifiLbl = wifi.closest('label')!;
+    const pk = root.querySelector<HTMLElement>('[data-esp-pick]')!, card = root.querySelector<HTMLElement>('[data-esp-card]')!, hint = root.querySelector<HTMLElement>('[data-esp-hint]')!;
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    let state = parseHash(location.hash);
+
+    function showCard() {
+      card.querySelectorAll('.esp-d').forEach((e) => e.remove());
+      const p = selectedPin(state), info = pinInfo(p);
+      hint.hidden = !!info;
+      if (!info) return;
+      const r = RATINGS[info.rating as keyof typeof RATINGS];
+      const d = document.createElement('div'); d.className = 'esp-d';
+      d.innerHTML = `<p class="esp-dt">${esc(info.title)}<span>${esc(info.where)}${info.label && info.label !== info.title ? ' · labelled ' + esc(info.label) : ''}</span></p>
+        <p class="esp-rt" style="border-color:${r.color}"><b style="color:${r.color}">${esc(r.name)}</b> ${esc(info.why)}</p>
+        <table class="esp-ft"><tbody>${info.rows.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`;
+      card.appendChild(d);
+    }
+    function showPick() {
+      const r = state.need ? pick(state.need, { wifi: state.wifi }) : null;
+      pk.hidden = !r;
+      pk.innerHTML = r ? `<p class="esp-pt">${esc(r.need.name)}${state.need === 'analog' ? (state.wifi ? ', Wi-Fi on' : ', Wi-Fi off') : ''}: ${r.pins.length} pins</p>
+        <div class="esp-pl">${r.pins.map((p, i) => `<button type="button" class="esp-pc${i === 0 ? ' best' : ''}" data-g="${p.gpio}"><b>GPIO${p.gpio}</b><span>${esc(p.hdr)} pin ${p.no} · ${esc(p.note)}</span></button>`).join('')}</div>
+        <p class="esp-tip">${esc(r.tip)}</p>` : '';
+      pk.querySelectorAll<HTMLButtonElement>('.esp-pc').forEach((b) => b.addEventListener('click', () => { state = { ...state, gpio: Number(b.dataset.g), pin: '' }; apply(); save(); }));
+    }
+    function apply() {
+      fBtns.forEach((b) => b.classList.toggle('on', b.dataset.f === state.f));
+      nBtns.forEach((b) => { const on = b.dataset.need === state.need; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      wifi.checked = state.wifi;
+      wifi.disabled = state.need !== 'analog';
+      wifiLbl.title = wifi.disabled ? 'Only changes the analog input picks: pick Analog input first' : '';
+      wifiLbl.classList.toggle('off', wifi.disabled);
+      const lit = state.need ? new Set(pick(state.need, { wifi: state.wifi })!.pins.map((p) => String(p.gpio))) : null;
+      const fl = state.f ? new Set(filterPins(state.f)) : null;
+      const sel = selectedPin(state);
+      pins.forEach((b) => {
+        const on = lit ? lit.has(b.dataset.gpio!) : fl ? fl.has(b.dataset.pin!) : true;
+        b.classList.toggle('dim', !on);
+        b.classList.toggle('sel', !!sel && sel.id === b.dataset.pin);
+        b.setAttribute('aria-pressed', String(!!sel && sel.id === b.dataset.pin));
+      });
+      showPick(); showCard();
+    }
+    function save() {
+      const h = makeHash(state);
+      history.replaceState(null, '', h ? '#' + h : location.pathname + location.search);
+    }
+    fBtns.forEach((b) => b.addEventListener('click', () => { state = { ...state, f: b.dataset.f || '', need: '' }; apply(); save(); }));
+    nBtns.forEach((b) => b.addEventListener('click', () => {
+      const need = state.need === b.dataset.need ? '' : b.dataset.need!;
+      const first = need ? pick(need, { wifi: state.wifi })!.pins[0] : null;
+      state = { ...state, need, f: '', gpio: first ? first.gpio : state.gpio, pin: first ? '' : state.pin }; apply(); save();
+    }));
+    wifi.addEventListener('change', () => { state = { ...state, wifi: wifi.checked }; apply(); save(); });
+    pins.forEach((b) => b.addEventListener('click', () => {
+      const p = pinById(b.dataset.pin)!;
+      state = { ...state, gpio: p.gpio, pin: p.gpio === null ? p.id : '' }; apply(); save();
+    }));
+    root.querySelector('[data-esp-clear]')!.addEventListener('click', () => { state = { gpio: null, pin: '', f: '', need: '', wifi: true }; apply(); save(); });
+    root.querySelector<HTMLButtonElement>('[data-esp-share]')!.addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLElement, old = btn.textContent, h = makeHash(state);
+      try { await navigator.clipboard.writeText(location.origin + location.pathname + (h ? '#' + h : '')); btn.textContent = 'Copied'; } catch { btn.textContent = 'Copy failed'; }
+      setTimeout(() => (btn.textContent = old), 1400);
+    });
+    window.addEventListener('hashchange', () => { state = parseHash(location.hash); apply(); });
+    apply();
+  });
+</script>
+
+<style>
+  /* Explorer inside the dark tool. */
+  .esp-seg { flex-wrap: wrap; }
+  .esp-wifi { margin-top: 8px; display: inline-flex; align-items: center; gap: 8px; }
+  .esp-wifi.off { opacity: 0.5; }
+  .esp-pick { margin-top: 10px; background: var(--bench-2); border-radius: 12px; padding: 10px 12px; }
+  .esp-pick[hidden] { display: none; }
+  :global(.esp-pt) { margin: 0 0 6px; font-weight: 700; color: #fff; font-size: 15px; }
+  :global(.esp-pl) { display: flex; flex-wrap: wrap; gap: 6px; }
+  :global(.esp-pc) { border: 1px solid #334155; background: #0e1828; color: #e2e8f0; border-radius: 9px; padding: 5px 9px; text-align: left; cursor: pointer; font: inherit; max-width: 100%; }
+  :global(.esp-pc b) { display: block; font: 700 13.5px var(--mono); color: #fff; }
+  :global(.esp-pc span) { display: block; font-size: 12px; color: #94a3b8; overflow-wrap: anywhere; }
+  :global(.esp-pc.best) { border-color: #34d399; }
+  :global(.esp-pc:hover) { border-color: #fb7185; }
+  :global(.esp-tip) { margin: 8px 0 0; font-size: 13.5px; color: #fde68a; }
+  .tool .note a { color: #fda4af; }
+
+  .esp-wrap { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; margin-top: 12px; align-items: start; }
+  .esp-board { background: #fff; border-radius: 12px; padding: 10px 8px; display: grid; grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr); grid-auto-rows: minmax(30px, auto); column-gap: 4px; row-gap: 2px; color: #0f172a; }
+  .esp-hh { margin: 0; font: 700 13px var(--mono); color: #0f172a; align-self: end; }
+  .esp-hh.l { text-align: right; padding-right: 26px; } .esp-hh.r { padding-left: 26px; } .esp-hh.mid { text-align: center; color: #64748b; font-weight: 500; font-size: 11px; }
+  .esp-strip { grid-column: 2; grid-row: 2 / span 19; background: #1e293b; border-radius: 8px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 6px 2px; }
+  .esp-mod { background: #cbd5e1; color: #0f172a; border-radius: 4px; font: 700 9.5px var(--mono); text-align: center; padding: 18px 2px; width: 100%; line-height: 1.3; }
+  .esp-kit { font: 500 9px var(--mono); color: #cbd5e1; text-align: center; }
+  .esp-pin { display: flex; align-items: center; gap: 5px; border: 1px solid transparent; background: none; border-radius: 7px; padding: 2px 4px; cursor: pointer; font: inherit; color: #0f172a; min-width: 0; transition: opacity 0.15s; }
+  .esp-pin.l { grid-column: 1; justify-content: flex-end; text-align: right; }
+  .esp-pin.r { grid-column: 3; justify-content: flex-start; text-align: left; }
+  .esp-pin:hover { border-color: #fecdd3; }
+  .esp-pin.sel { border-color: var(--red); background: #fff1f2; }
+  .esp-pin.dim { opacity: 0.25; }
+  .esp-nm { font: 700 13px var(--mono); min-width: 0; overflow-wrap: anywhere; line-height: 1.15; }
+  .esp-nm small { display: block; font: 500 10.5px var(--mono); color: #64748b; }
+  .esp-nm small:empty { display: none; }
+  .esp-no { font: 500 10.5px var(--mono); color: #64748b; width: 16px; flex: none; text-align: center; }
+  .esp-dot { width: 13px; height: 13px; border-radius: 50%; flex: none; border: 1.5px solid #fff; box-shadow: 0 0 0 1px #94a3b8; }
+  .r-safe .esp-dot { background: #059669; } .r-input .esp-dot { background: #2563eb; } .r-caution .esp-dot { background: #d97706; }
+  .r-avoid .esp-dot { background: #be123c; } .r-power .esp-dot { background: #475569; }
+  .esp-side { min-width: 0; }
+  .esp-key { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 13px; color: #e2e8f0; margin-bottom: 8px; }
+  .esp-key span { display: inline-flex; align-items: center; gap: 5px; }
+  .esp-key i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+  .esp-card { background: var(--bench-2); border-radius: 12px; padding: 12px 14px; }
+  .esp-hint { margin: 0; color: #cbd5e1; font-size: 14px; }
+  :global(.esp-dt) { margin: 0 0 6px; font: 700 26px var(--mono); color: #fff; }
+  :global(.esp-dt span) { display: block; font: 500 12px var(--mono); color: #94a3b8; text-transform: uppercase; letter-spacing: 0.4px; }
+  :global(.esp-rt) { margin: 0 0 8px; border-left: 4px solid; padding: 4px 0 4px 10px; font-size: 14px; color: #e2e8f0; line-height: 1.45; }
+  :global(.esp-rt b) { display: block; font-size: 13px; text-transform: uppercase; letter-spacing: 0.4px; }
+  .tool :global(.esp-ft) { width: 100%; border-collapse: collapse; font-size: 13.5px; color: #e2e8f0; }
+  .tool :global(.esp-ft th) { position: static; background: none; text-align: left; font: 600 11px var(--mono); color: #94a3b8; text-transform: uppercase; padding: 4px 8px 4px 0; border-bottom: 1px solid #1e293b; white-space: nowrap; vertical-align: top; width: 1%; }
+  .tool :global(.esp-ft td) { padding: 4px 0; border-top: 0; border-bottom: 1px solid #1e293b; text-align: left; white-space: normal; font-family: var(--sans); overflow-wrap: anywhere; }
+  @media (max-width: 820px) { .esp-wrap { grid-template-columns: 1fr; } }
+  @media (max-width: 420px) {
+    .esp-board { grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr); padding: 8px 4px; }
+    .esp-nm { font-size: 12px; } .esp-nm small { font-size: 9.5px; } .esp-mod { font-size: 8px; padding: 12px 1px; } .esp-kit { font-size: 7.5px; }
+    .esp-pin { gap: 3px; padding: 2px; } .esp-no { width: 13px; font-size: 9.5px; }
+    .esp-hh.l { padding-right: 18px; } .esp-hh.r { padding-left: 18px; }
+  }
+
+  /* Printable chart. */
+  .esc { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin: 0 0 30px; color: var(--ink); }
+  .esc-head { border-bottom: 2px solid var(--red); padding-bottom: 10px; margin-bottom: 8px; }
+  .esc-brand { margin: 0; font: 700 18px var(--sans); color: var(--red-dark); }
+  .esc-sub { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+  .esc-sec { margin-top: 18px; min-width: 0; }
+  .esc-h { display: flex; align-items: center; gap: 10px; font-size: 21px; margin: 0 0 8px; }
+  .esc-h span { width: 28px; height: 28px; border-radius: 50%; background: var(--red-tint); color: var(--red-dark); font-size: 15px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .esc-fig { max-width: 640px; margin: 0 auto; }
+  .esc-fig :global(svg) { width: 100%; height: auto; display: block; }
+  .esc-fn { margin: 6px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .esc-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .esc-t { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .esc-t caption { text-align: left; font: 700 14px var(--mono); color: var(--red-dark); padding-bottom: 4px; }
+  .esc-t th, .esc-t td { padding: 4px 7px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; line-height: 1.35; }
+  .esc-t thead th { font: 600 11px var(--mono); color: var(--muted); text-transform: uppercase; background: var(--paper); }
+  .esc-t tbody th { font: 700 13px var(--mono); white-space: nowrap; }
+  .esc-ht td.n { font: 700 12.5px var(--mono); width: 28px; }
+  .esc-ht td.nm { font: 600 12.5px var(--mono); white-space: nowrap; }
+  .esc-ht td.nm i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+  .esc-gt td[data-l='Pin'], .esc-gt td[data-l='ADC'], .esc-gt td[data-l='Touch'], .esc-gt td[data-l='RTC'] { font: 500 12px var(--mono); white-space: nowrap; }
+  .esc-gt tr.r-avoid { background: #fff1f2; } .esc-gt tr.r-caution { background: #fffbeb; }
+  .esc-r { white-space: nowrap; }
+  .esc-src { margin: 16px 0 0; font-size: 12.5px; color: var(--muted); }
+  .esc-foot { margin: 22px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-align: center; }
+  @media screen and (max-width: 760px) {
+    .esc { padding: 12px; margin-left: -8px; margin-right: -8px; }
+    .esc-h { font-size: 18px; }
+    .esc-two { grid-template-columns: 1fr; }
+    .esc-ht td.nm { white-space: normal; }
+    /* Wide tables turn into one card per row. */
+    .esc-gt thead, .esc-st thead, .esc-pt thead, .esc-at thead { display: none; }
+    .esc-gt, .esc-gt tbody, .esc-st, .esc-st tbody, .esc-pt, .esc-pt tbody, .esc-at, .esc-at tbody { display: block; }
+    .esc-gt tr, .esc-st tr, .esc-pt tr, .esc-at tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+    .esc-gt th, .esc-gt td, .esc-st th, .esc-st td, .esc-pt th, .esc-pt td, .esc-at th, .esc-at td { border: 0; padding: 2px 0; }
+    .esc-gt tbody th, .esc-st tbody th, .esc-pt tbody th, .esc-at tbody th { grid-column: 1 / -1; }
+    .esc-gt td[data-l='Why'], .esc-st td[data-l='What happens'], .esc-pt td, .esc-gt td[data-l='Pin'] { grid-column: 1 / -1; }
+    .esc-t td[data-l]::before { content: attr(data-l); display: block; font: 600 10.5px var(--mono); color: var(--muted); text-transform: uppercase; }
+    .esc-gt td[data-l='Pin'] { white-space: normal; }
+  }
+  @media print {
+    .esc { border: 0; padding: 0; border-radius: 0; }
+    .esc-brand { font-size: 15px; } .esc-sub { font-size: 10.5px; }
+    .esc-sec { margin-top: 10px; break-inside: auto; }
+    .esc-h { font-size: 14px; margin-bottom: 5px; break-after: avoid; } .esc-h span { width: 20px; height: 20px; font-size: 11px; }
+    .esc-fig { max-width: 560px; }
+    .esc-t { font-size: 9.5px; } .esc-t th, .esc-t td { padding: 2px 5px; } .esc-t thead th { font-size: 8px; } .esc-t tbody th { font-size: 9.5px; }
+    .esc-t tr { break-inside: avoid; }
+    .esc-ht td.n, .esc-ht td.nm { font-size: 9.5px; } .esc-gt td[data-l] { font-size: 9px; }
+    .esc-fn, .esc-src { font-size: 9px; }
+    .esc-foot { margin-top: 6px; padding-top: 3px; font-size: 9px; }
+  }
+</style>

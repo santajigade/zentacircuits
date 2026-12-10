@@ -16,8 +16,13 @@ export const MODES = {
   dff: { name: 'D flip flop', short: 'D FF', group: 'ff', ins: ['D'], clock: 'CLK', pre: 0 },
   jkff: { name: 'JK flip flop', short: 'JK FF', group: 'ff', ins: ['J', 'K'], clock: 'CLK', pre: 2 },
   tff: { name: 'T flip flop', short: 'T FF', group: 'ff', ins: ['T'], clock: 'CLK', pre: 1 },
+  // Registers and counters: four master slave D flip flops (bits Q0 to Q3), all built from the same NAND cores.
+  shift: { name: '4 bit shift register (SISO and SIPO)', short: 'SISO / SIPO', group: 'reg', ins: ['Din'], clock: 'CLK', pre: 0, bits: 4 },
+  piso: { name: '4 bit PISO shift register', short: 'PISO', group: 'reg', ins: ['SH', 'P0', 'P1', 'P2', 'P3'], show: ['SH'], clock: 'CLK', pre: 2, bits: 4 },
+  ripple: { name: '4 bit ripple (asynchronous) counter', short: 'Ripple counter', group: 'reg', ins: ['EN'], clock: 'CLK', pre: 1, bits: 4 },
+  sync: { name: '4 bit synchronous counter', short: 'Sync counter', group: 'reg', ins: ['EN'], clock: 'CLK', pre: 4, bits: 4 },
 };
-export const LABEL = { Sn: 'S̄', Rn: 'R̄', Qb: 'Q̄', Qm: 'Qm', CLK: 'CLK', EN: 'EN' };
+export const LABEL = { Sn: 'S̄', Rn: 'R̄', Qb: 'Q̄', Qm: 'Qm', CLK: 'CLK', EN: 'EN', SH: 'SH/L̄D', Q0b: 'Q̄0', Q1b: 'Q̄1', Q2b: 'Q̄2', Q3b: 'Q̄3' };
 export const lab = (k) => LABEL[k] ?? k;
 
 // Default stimulus (8 clock periods) for each mode. Each string is the value of that input in each period.
@@ -30,6 +35,10 @@ export const DEFAULTS = {
   dff: { D: '10110100' },
   jkff: { J: '10110110', K: '00011110' },
   tff: { T: '10110111' },
+  shift: { Din: '10110000' },
+  piso: { SH: '01110111', P0: '11111111', P1: '00000000', P2: '11111111', P3: '11111111' },
+  ripple: { EN: '11111111' },
+  sync: { EN: '11111111' },
 };
 export const STEPS = 8;
 
@@ -50,6 +59,34 @@ function masterSlave(data, srMaster) {
   g.push(['as', 'NAND', ['Qm', 'CLK']], ['bs', 'NAND', ['Qmb', 'CLK']], ['Q', 'NAND', ['as', 'Qb']], ['Qb', 'NAND', ['bs', 'Q'], 1]);
   return g;
 }
+// Generic master slave D flip flop with prefixed node names: outputs p+'Q' and p+'Qb'.
+function msD(p, d, clk) {
+  return [[p + 'Cn', 'NOT', [clk]], [p + 'am', 'NAND', [d, p + 'Cn']], [p + 'Dn', 'NOT', [d]], [p + 'bm', 'NAND', [p + 'Dn', p + 'Cn']],
+    [p + 'M', 'NAND', [p + 'am', p + 'Mb']], [p + 'Mb', 'NAND', [p + 'bm', p + 'M'], 1],
+    [p + 'as', 'NAND', [p + 'M', clk]], [p + 'bs', 'NAND', [p + 'Mb', clk]], [p + 'Q', 'NAND', [p + 'as', p + 'Qb']], [p + 'Qb', 'NAND', [p + 'bs', p + 'Q'], 1]];
+}
+const regPairs = () => [0, 1, 2, 3].flatMap((i) => [[`${i}M`, `${i}Mb`], [`${i}Q`, `${i}Qb`]]);
+function regNet(mode) {
+  const g = [];
+  if (mode === 'shift') for (let i = 0; i < 4; i++) g.push(...msD(String(i), i ? `${i - 1}Q` : 'Din', 'CLK'));
+  if (mode === 'piso') {
+    g.push(['SHn', 'NOT', ['SH']]);
+    for (let i = 0; i < 4; i++) {
+      if (i === 0) g.push(['b0', 'NAND', ['SHn', 'P0']], ['d0', 'NOT', ['b0']]);
+      else g.push([`a${i}`, 'NAND', ['SH', `${i - 1}Q`]], [`b${i}`, 'NAND', ['SHn', `P${i}`]], [`d${i}`, 'NAND', [`a${i}`, `b${i}`]]);
+      g.push(...msD(String(i), `d${i}`, 'CLK'));
+    }
+  }
+  if (mode === 'ripple') {
+    g.push(['d0', 'XOR', ['EN', '0Q']], ...msD('0', 'd0', 'CLK'));
+    for (let i = 1; i < 4; i++) g.push(...msD(String(i), `${i}Qb`, `${i - 1}Qb`));
+  }
+  if (mode === 'sync') {
+    g.push(['t1', 'AND', ['EN', '0Q']], ['t2', 'AND', ['t1', '1Q']], ['t3', 'AND', ['t2', '2Q']]);
+    for (let i = 0; i < 4; i++) g.push([`d${i}`, 'XOR', [i ? `t${i}` : 'EN', `${i}Q`]], ...msD(String(i), `d${i}`, 'CLK'));
+  }
+  return { gates: g, pairs: regPairs() };
+}
 export const NETS = {
   srnor: { gates: [['Q', 'NOR', ['R', 'Qb']], ['Qb', 'NOR', ['S', 'Q'], 1]], pairs: [['Q', 'Qb']] },
   srnand: { gates: [['Q', 'NAND', ['Sn', 'Qb']], ['Qb', 'NAND', ['Rn', 'Q'], 1]], pairs: [['Q', 'Qb']] },
@@ -59,6 +96,16 @@ export const NETS = {
   dff: { gates: masterSlave('D'), pairs: [['Qm', 'Qmb'], ['Q', 'Qb']] },
   jkff: { gates: [['Kn', 'NOT', ['K']], ['p', 'NAND', ['J', 'Qb']], ['q', 'NAND', ['Kn', 'Q']], ['Dj', 'NAND', ['p', 'q']], ...masterSlave('Dj')], pairs: [['Qm', 'Qmb'], ['Q', 'Qb']] },
   tff: { gates: [['Dt', 'XOR', ['T', 'Q']], ...masterSlave('Dt')], pairs: [['Qm', 'Qmb'], ['Q', 'Qb']] },
+  shift: regNet('shift'), piso: regNet('piso'), ripple: regNet('ripple'), sync: regNet('sync'),
+};
+// Output names of the register and counter modes (engine nodes 0Q..3Q are exposed as Q0..Q3).
+export const BITS = ['Q0', 'Q1', 'Q2', 'Q3'];
+// How each flip flop input is driven.
+export const DRIVE = {
+  shift: [['D0', 'Din'], ['D1', 'Q0'], ['D2', 'Q1'], ['D3', 'Q2'], ['Serial out', 'Q3'], ['Parallel out', 'Q3 Q2 Q1 Q0']],
+  piso: [['D0', 'SH̄·P0'], ['D1', 'SH·Q0 + SH̄·P1'], ['D2', 'SH·Q1 + SH̄·P2'], ['D3', 'SH·Q2 + SH̄·P3'], ['Serial out', 'Q3'], ['SH/L̄D', '1 shift, 0 load']],
+  ripple: [['CLK0', 'CLK'], ['CLK1', 'Q̄0'], ['CLK2', 'Q̄1'], ['CLK3', 'Q̄2'], ['D0', 'EN ⊕ Q0'], ['D1 to D3', 'Q̄ of the same stage']],
+  sync: [['T0', 'EN'], ['T1', 'EN·Q0'], ['T2', 'EN·Q0·Q1'], ['T3', 'EN·Q0·Q1·Q2'], ['Dk', 'Tk ⊕ Qk'], ['Clock', 'CLK to all four']],
 };
 export const gateCount = (mode) => NETS[mode].gates.length;
 
@@ -67,6 +114,7 @@ const OPS = {
   NOR: (x) => 1 - (x.some(Boolean) ? 1 : 0),
   NOT: (x) => 1 - x[0],
   XOR: (x) => x.reduce((a, b) => a ^ b, 0),
+  AND: (x) => (x.every(Boolean) ? 1 : 0),
 };
 
 // Characteristic tables: rows of [inputs..., Q(next) text]. Q means "no change", Q̄ means toggle.
@@ -89,6 +137,10 @@ export const EQUATION = {
   dff: 'Q(next) = D at each rising edge',
   jkff: 'Q(next) = J·Q′ + K′·Q at each rising edge',
   tff: 'Q(next) = T ⊕ Q at each rising edge',
+  shift: 'Q0 ← Din, Q1 ← Q0, Q2 ← Q1, Q3 ← Q2 at each rising edge',
+  piso: 'SH = 0: Qk ← Pk (load); SH = 1: Qk ← Qk−1, Q0 ← 0 (shift)',
+  ripple: 'Count ← Count + EN, each stage clocked by Q̄ of the one before',
+  sync: 'Count ← Count + EN (mod 16), all stages on the same clock',
 };
 // Excitation tables: for each change Q to Q(next), the inputs needed (x = don't care).
 export const EXCITE = {
@@ -122,7 +174,7 @@ export function simulate({ mode = 'dff', pat, period = 24, phase = 0.2, m = 0, q
   const v = {}; for (const k of names) v[k] = sig[k][0];
   for (const [g] of net.gates) v[g] = 0;
   for (const [a, b] of net.pairs) { v[a] = q0; v[b] = 1 - q0; }
-  for (let it = 0; it < 40; it++) {
+  for (let it = 0; it < 200; it++) {
     let ch = false;
     for (const [o, t, ins] of net.gates) { const y = OPS[t](ins.map((i) => v[i])); if (y !== v[o]) { v[o] = y; ch = true; } }
     if (!ch) break;
@@ -131,7 +183,7 @@ export function simulate({ mode = 'dff', pat, period = 24, phase = 0.2, m = 0, q
   for (const [o] of net.gates) { sig[o] = new Uint8Array(N + 1); sig[o][0] = v[o]; }
   // Compiled loop: node arrays by index, gate type codes, inputs as index lists.
   const G = net.gates.length, out = net.gates.map(([o]) => sig[o]), insA = net.gates.map(([, , ins]) => ins.map((x) => sig[x]));
-  const code = net.gates.map(([, t]) => ({ NAND: 0, NOR: 1, NOT: 2, XOR: 3 })[t]);
+  const code = net.gates.map(([, t]) => ({ NAND: 0, NOR: 1, NOT: 2, XOR: 3, AND: 4 })[t]);
   const tgt = Int8Array.from(net.gates.map(([o]) => v[o])), since = new Float64Array(G).fill(-1e9);
   for (let s = 1; s <= N; s++) {
     for (let i = 0; i < G; i++) {
@@ -139,10 +191,14 @@ export function simulate({ mode = 'dff', pat, period = 24, phase = 0.2, m = 0, q
       let y;
       if (c === 2) y = 1 - xs[0][s - 1];
       else if (c === 3) { y = 0; for (let j = 0; j < xs.length; j++) y ^= xs[j][s - 1]; }
-      else { let all = 1, any = 0; for (let j = 0; j < xs.length; j++) { const b = xs[j][s - 1]; all &= b; any |= b; } y = c === 0 ? 1 - all : 1 - any; }
+      else { let all = 1, any = 0; for (let j = 0; j < xs.length; j++) { const b = xs[j][s - 1]; all &= b; any |= b; } y = c === 0 ? 1 - all : c === 4 ? all : 1 - any; }
       if (y !== tgt[i]) { tgt[i] = y; since[i] = s - 1; }
       out[i][s] = s - since[i] >= del[i] ? y : out[i][s - 1];
     }
+  }
+  if (M.group === 'reg') {
+    for (let i = 0; i < 4; i++) { sig[`Q${i}`] = sig[`${i}Q`]; sig[`Q${i}b`] = sig[`${i}Qb`]; }
+    return { mode, sig, names, N, P, ph, K, period, phase, m, q0, pat, rows: [...(M.show || M.ins), 'CLK', ...BITS] };
   }
   return { mode, sig, names, N, P, ph, K, period, phase, m, q0, pat, rows: [...M.ins, ...(M.clock ? [M.clock] : []), ...(M.group === 'ff' ? ['Qm'] : []), 'Q', 'Qb'] };
 }
@@ -161,6 +217,7 @@ export function theoryDelay(mode, which, rise, dir, m) {
 
 /** Reference (zero delay) behaviour plus checks of the simulation against it. */
 export function analyse(r) {
+  if (MODES[r.mode].group === 'reg') return analyseReg(r);
   const { mode, sig, N, K: k, m } = r, M = MODES[mode], ins = M.ins, ck = M.clock;
   const all = [...ins, ...(ck ? [ck] : [])];
   // Stimulus events.
@@ -238,9 +295,83 @@ export function analyse(r) {
   return { events: ev, violations, samples, checked, ok, compChecked, compOk, delays, osc, tsu: tsu / k, th: th / k };
 }
 
+
+/** Theory (in gate delays) of the first and last Q change after a clock edge that takes the register from b to a. */
+export function regTheory(mode, b, a, m) {
+  const t = [];
+  if (mode === 'ripple') {
+    let c = 0;
+    for (let i = 0; i < 4; i++) {
+      const was = (b >> i) & 1, now = (a >> i) & 1;
+      if (was === now) break;
+      t.push(c + (now ? 2 : 3 + m));
+      if (now) break; // a stage that rises gives no rising edge on its Q̄, so the ripple stops here
+      c += 2 + m;
+    }
+  } else for (let i = 0; i < 4; i++) { const was = (b >> i) & 1, now = (a >> i) & 1; if (was !== now) t.push(now ? 2 : 3 + m); }
+  return t.length ? { first: Math.min(...t), last: Math.max(...t), n: t.length } : null;
+}
+/** Zero delay next state of a register or counter at a capture edge, from the inputs just before it. */
+export function regNext(mode, v, inp) {
+  if (mode === 'shift') return ((v << 1) | inp.Din) & 15;
+  if (mode === 'piso') return inp.SH ? (v << 1) & 15 : inp.P0 | (inp.P1 << 1) | (inp.P2 << 2) | (inp.P3 << 3);
+  return (v + inp.EN) & 15;
+}
+export const regValue = (r, s) => r.sig.Q0[s] | (r.sig.Q1[s] << 1) | (r.sig.Q2[s] << 2) | (r.sig.Q3[s] << 3);
+
+function analyseReg(r) {
+  const { mode, sig, N, K: k, m } = r, M = MODES[mode], all = [...M.ins, 'CLK'];
+  const ev = [];
+  for (let s = 1; s <= N; s++) {
+    const ch = all.filter((x) => sig[x][s] !== sig[x][s - 1]);
+    if (ch.length) ev.push({ s, ch, rise: Object.fromEntries(ch.map((x) => [x, sig[x][s]])) });
+  }
+  const tsu = Math.round((M.pre + 4.5 + m) * k), th = 2 * k;
+  const edges = ev.filter((e) => e.ch.includes('CLK') && e.rise.CLK === 1).map((e) => e.s);
+  const violations = edges.filter((s) => ev.some((d) => d.ch.some((x) => x !== 'CLK') && d.s > s - tsu && d.s < s + th));
+  const vset = new Set(violations), quiet = 3 * k;
+  const stable = (s) => { for (let j = Math.max(1, s - quiet); j <= s; j++) for (const b of BITS) if (sig[b][j] !== sig[b][j - 1]) return false; return true; };
+  let ref = r.q0 ? 15 : 0;
+  const samples = [], delays = [], states = [];
+  let checked = 0, ok = 0, compChecked = 0, compOk = 0;
+  const sample = (s) => {
+    if (!stable(s)) return;
+    const v = regValue(r, s);
+    compChecked++; compOk += [0, 1, 2, 3].every((i) => sig[`Q${i}b`][s] === 1 - sig[`Q${i}`][s]);
+    if (ref === 'X') { ref = v; samples.push({ s, kind: 'adopt' }); return; }
+    checked++; const good = v === ref; ok += good; samples.push({ s, kind: good ? 'ok' : 'bad' });
+  };
+  edges.forEach((s, i) => {
+    sample(s - 1);
+    const before = ref, inp = Object.fromEntries(M.ins.map((x) => [x, sig[x][s - 1]]));
+    ref = vset.has(s) || before === 'X' ? 'X' : regNext(mode, before, inp);
+    states.push({ s, before, after: ref, inp });
+    if (ref === 'X' || vset.has(s)) return;
+    const end = i + 1 < edges.length ? edges[i + 1] : N + 1;
+    let first = -1, last = -1, many = false;
+    for (const b of BITS) { let c = 0; for (let j = s; j < end && j <= N; j++) if (sig[b][j] !== sig[b][j - 1]) { c++; if (first < 0 || j < first) first = j; if (j > last) last = j; } if (c > 1) many = true; }
+    const thy = regTheory(mode, before, ref, m);
+    if (thy && first >= 0 && !many && Math.min(end - 1, N) - s >= (thy.last + 3) * k) delays.push({ s, first: (first - s) / k, last: (last - s) / k, thFirst: thy.first, thLast: thy.last, n: thy.n });
+  });
+  sample(N);
+  return { events: ev, violations, samples, checked, ok, compChecked, compOk, delays, osc: 0, tsu: tsu / k, th: th / k, states, edges };
+}
+
 /** Theory vs simulated rows. tpd in seconds. */
 export function accuracy(r, a, tpd) {
   const rows = [];
+  if (MODES[r.mode].group === 'reg') {
+    rows.push({ name: 'Q3..Q0 match the model', theory: a.checked, sim: a.ok, unit: '', pass: a.ok === a.checked && a.checked > 0, none: a.checked === 0 });
+    rows.push({ name: 'Each Q̄ complements its Q', theory: a.compChecked, sim: a.compOk, unit: '', pass: a.compOk === a.compChecked, none: a.compChecked === 0 });
+    for (const [key, tk, name] of [['first', 'thFirst', 'Clock to first change'], ['last', 'thLast', 'Clock to settle']]) {
+      const d = a.delays;
+      if (!d.length) { rows.push({ name, theory: null, sim: null, unit: 's', none: true, pass: true }); continue; }
+      const thv = d.reduce((t, x) => t + x[tk], 0) / d.length, sm = d.reduce((t, x) => t + x[key], 0) / d.length;
+      const worst = Math.max(...d.map((x) => Math.abs(x[key] - x[tk]) / x[tk]));
+      rows.push({ name, theory: thv * tpd, sim: sm * tpd, unit: 's', pass: worst <= 0.01, n: d.length });
+    }
+    return rows;
+  }
   rows.push({ name: 'Q matches the characteristic table', theory: a.checked, sim: a.ok, unit: '', pass: a.ok === a.checked && a.checked > 0, none: a.checked === 0 });
   rows.push({ name: 'Q̄ is the complement of Q', theory: a.compChecked, sim: a.compOk, unit: '', pass: a.compOk === a.compChecked, none: a.compChecked === 0 });
   for (const dir of [1, 0]) {

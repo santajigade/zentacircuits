@@ -5,6 +5,7 @@ import { MODES, DEFAULTS, FAMILIES, lab } from '../../sim/seq.js';
 const { mode = 'dff', phase } = Astro.props as { mode?: string; phase?: number };
 const latches = Object.keys(MODES).filter((k) => MODES[k].group === 'latch');
 const ffs = Object.keys(MODES).filter((k) => MODES[k].group === 'ff');
+const regs = Object.keys(MODES).filter((k) => MODES[k].group === 'reg');
 const fams = Object.keys(FAMILIES);
 const ph = phase ?? (mode === 'dlatch' ? 0.8 : 0.2);
 ---
@@ -16,11 +17,13 @@ const ph = phase ?? (mode === 'dlatch' ? 0.8 : 0.2);
   <div class="tabs" role="tablist">
     <button type="button" role="tab" class="tb" data-tab="latch">Latches</button>
     <button type="button" role="tab" class="tb" data-tab="ff">Flip flops</button>
+    <button type="button" role="tab" class="tb" data-tab="reg">Registers and counters</button>
   </div>
   <div class="body">
     <div class="panel">
       <div data-show="latch"><p class="grp">Latch</p><div class="seg">{latches.map((k) => <button type="button" class="tb" data-mode={k}>{MODES[k].short}</button>)}</div></div>
       <div data-show="ff"><p class="grp">Flip flop (rising edge)</p><div class="seg">{ffs.map((k) => <button type="button" class="tb" data-mode={k}>{MODES[k].short}</button>)}</div></div>
+      <div data-show="reg"><p class="grp">4 bit circuit (rising edge)</p><div class="seg">{regs.map((k) => <button type="button" class="tb" data-mode={k}>{MODES[k].short}</button>)}</div></div>
       <p class="grp">Inputs in each clock period (click to flip)</p>
       <div class="pat" data-pat></div>
       <p class="grp">Power up state</p>
@@ -42,7 +45,7 @@ const ph = phase ?? (mode === 'dlatch' ? 0.8 : 0.2);
   </div>
   <div class="lower">
     <div class="card2">
-      <p class="grp">Characteristic table · row at C1 lit</p>
+      <p class="grp" data-ctitle>Characteristic table · row at C1 lit</p>
       <div class="tblw"><table><thead data-cth></thead><tbody data-ctb></tbody></table></div>
       <p class="eqn" data-eqn></p>
     </div>
@@ -55,12 +58,12 @@ const ph = phase ?? (mode === 'dlatch' ? 0.8 : 0.2);
       <div class="tblw"><table><thead data-xth></thead><tbody data-xtb></tbody></table></div>
     </div>
   </div>
-  <p class="note">Model: every gate is an ideal NAND, NOR, NOT or XOR with an inertial delay equal to the family's typical propagation delay, so pulses shorter than one gate delay are swallowed. Flip flops are master slave designs built from two NAND latches. Real chips such as the 74HC74 use faster edge triggered cores, so their datasheet setup, hold and clock to Q times differ from this model.</p>
+  <p class="note">Model: every gate is an ideal NAND, NOR, NOT or XOR with an inertial delay equal to the family's typical propagation delay, so pulses shorter than one gate delay are swallowed. Flip flops are master slave designs built from two NAND latches; the registers and counters chain four of them. Real chips such as the 74HC74 use faster edge triggered cores, so their datasheet setup, hold and clock to Q times differ from this model.</p>
 </section>
 
 <script>
   import { fmtSI } from '../../sim/format.js';
-  import { MODES, DEFAULTS, FAMILIES, CHAR, EQUATION, EXCITE, STEPS, NETS, simulate, analyse, accuracy, makeHash, parseHash, lab } from '../../sim/seq.js';
+  import { MODES, DEFAULTS, FAMILIES, CHAR, EQUATION, EXCITE, STEPS, NETS, DRIVE, BITS, simulate, analyse, accuracy, makeHash, parseHash, lab, regValue } from '../../sim/seq.js';
 
   const fmt = (v: number, unit = '') => fmtSI(v, unit, 1e-15);
   const HI = '#FB7185', LO = '#475569', W = '#E2E8F0';
@@ -96,7 +99,38 @@ const ph = phase ?? (mode === 'dlatch' ? 0.8 : 0.2);
 
     const valAt = (k: string, frac: number) => r.sig[k][Math.min(r.N, Math.max(0, Math.round(frac * r.N)))];
 
+    const isReg = () => MODES[st.mode].group === 'reg';
+    const bin4 = (v: number) => v.toString(2).padStart(4, '0');
+    function schematicReg() {
+      const M = MODES[st.mode], ripple = st.mode === 'ripple';
+      let s = '';
+      const xs = [70, 205, 340, 475], bw = 96, by = 70, bh = 84;
+      // Inputs on the left edge.
+      const ins = M.show || M.ins;
+      ins.forEach((k: string, i: number) => { const v = valAt(k, cur[0]); s += label(8, 28 + i * 18, `${lab(k)}=${v}`, v ? HI : '#94A3B8', 'start', 12); });
+      if (st.mode === 'piso') s += label(8, 28 + 18, `P3..P0=${[3, 2, 1, 0].map((i) => valAt('P' + i, cur[0])).join('')}`, '#94A3B8', 'start', 12);
+      const ck = valAt('CLK', cur[0]);
+      s += label(8, 210, `CLK=${ck}`, ck ? HI : '#94A3B8', 'start', 12);
+      xs.forEach((x, i) => {
+        const q = valAt(`Q${i}`, cur[0]);
+        s += `<rect x="${x}" y="${by}" width="${bw}" height="${bh}" rx="8" fill="#1E293B" stroke="${W}" stroke-width="2"/>`;
+        s += label(x + bw / 2, by + 34, `FF${i}`, '#E2E8F0', 'middle', 14) + label(x + bw / 2, by + 54, st.mode === 'sync' ? `T${i}` : 'D', '#64748B', 'middle', 11);
+        s += `<path d="M${x + 4} ${by + bh - 18}L${x + 14} ${by + bh - 10}L${x + 4} ${by + bh - 2}" fill="none" stroke="${W}" stroke-width="1.8"/>`;
+        // Output LED above each stage.
+        s += `<path d="M${x + bw / 2} ${by}V${by - 22}" stroke="${q ? HI : LO}" stroke-width="${q ? 3 : 2}"/>` + led(x + bw / 2, by - 36, q) + label(x + bw / 2 + 22, by - 31, `Q${i}`, q ? HI : '#94A3B8', 'start', 12);
+        // Data path to the next stage and clock path.
+        if (i < 3 && !ripple && st.mode !== 'sync') s += `<path d="M${x + bw} ${by + 30}H${xs[i + 1]}" stroke="${q ? HI : LO}" stroke-width="2"/>`;
+        if (ripple && i < 3) { const qb = valAt(`Q${i}b`, cur[0]); s += `<path d="M${x + bw} ${by + bh - 10}H${xs[i + 1] + 4}" stroke="${qb ? HI : LO}" stroke-width="2"/>` + label(x + bw + 18, by + bh + 8, 'Q̄', '#64748B', 'middle', 11); }
+      });
+      if (!ripple) s += `<path d="M60 ${by + bh + 24}H${xs[3] + 9}" stroke="${ck ? HI : LO}" stroke-width="2"/>` + xs.map((x) => `<path d="M${x + 9} ${by + bh + 24}V${by + bh}" stroke="${ck ? HI : LO}" stroke-width="2"/>`).join('');
+      else s += `<path d="M60 ${by + bh + 24}H${xs[0] + 9}V${by + bh}" stroke="${ck ? HI : LO}" stroke-width="2"/>`;
+      const v = regValue(r, Math.min(r.N, Math.max(0, Math.round(cur[0] * r.N))));
+      s += label(632, 212, `Q3..Q0 = ${bin4(v)} = ${v}`, '#FBBF24', 'end', 14);
+      s += label(110, 212, `State at C1, t = ${fmt(cur[0] * r.N / r.K * tpd(), 's')}`, '#64748B', 'start', 11);
+      return s;
+    }
     function schematic() {
+      if (isReg()) return schematicReg();
       const M = MODES[st.mode], ins = [...M.ins, ...(M.clock ? [M.clock] : [])];
       const bx = 220, by = 30, bw = 190, bh = 160;
       let s = `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="10" fill="#1E293B" stroke="${W}" stroke-width="2.5"/>`;
@@ -132,14 +166,15 @@ const ph = phase ?? (mode === 'dlatch' ? 0.8 : 0.2);
       for (let k = 0; k < STEPS; k++) ctx.fillText(String(k + 1), X((k + 0.5) * r.P), top + 8);
       rows.forEach((k: string, ri: number) => {
         const y0 = top + ri * rh, yh = y0 + rh * 0.22, yl = y0 + rh * 0.82, data = r.sig[k], isQ = k === 'Q' || k === 'Qb';
-        ctx.strokeStyle = k === 'Q' ? '#FBBF24' : k === 'Qb' ? '#F472B6' : k === 'Qm' ? '#22D3EE' : k === 'CLK' || k === 'EN' ? '#34D399' : '#A78BFA';
-        ctx.lineWidth = isQ ? 2.5 : 2; ctx.beginPath();
+        const isB = BITS.includes(k);
+        ctx.strokeStyle = k === 'Q' || isB ? '#FBBF24' : k === 'Qb' ? '#F472B6' : k === 'Qm' ? '#22D3EE' : k === 'CLK' || (k === 'EN' && !isReg()) ? '#34D399' : '#A78BFA';
+        ctx.lineWidth = isQ || isB ? 2.5 : 2; ctx.beginPath();
         let prev = data[0]; ctx.moveTo(left, prev ? yh : yl);
         for (let i = 1; i <= N; i++) if (data[i] !== prev) { const x = X(i); ctx.lineTo(x, prev ? yh : yl); ctx.lineTo(x, data[i] ? yh : yl); prev = data[i]; }
         ctx.lineTo(left + pw, prev ? yh : yl); ctx.stroke();
-        ctx.fillStyle = isQ ? (k === 'Q' ? '#FBBF24' : '#F472B6') : '#94A3B8'; ctx.font = '12px "IBM Plex Mono", monospace'; ctx.textAlign = 'left';
-        ctx.fillText(lab(k), 6, (yh + yl) / 2 + 4);
-        if (k === 'Q') for (const sm of a.samples) { ctx.fillStyle = sm.kind === 'ok' ? '#34D399' : sm.kind === 'bad' ? '#F87171' : '#64748B'; ctx.beginPath(); ctx.arc(X(sm.s), y0 + rh * 0.95, 3, 0, 7); ctx.fill(); }
+        ctx.fillStyle = isQ || isB ? (k === 'Qb' ? '#F472B6' : '#FBBF24') : '#94A3B8'; ctx.font = `${lab(k).length > 4 ? 10 : 12}px "IBM Plex Mono", monospace`; ctx.textAlign = 'left';
+        ctx.fillText(lab(k), 4, (yh + yl) / 2 + 4);
+        if (k === (isReg() ? 'Q3' : 'Q')) for (const sm of a.samples) { ctx.fillStyle = sm.kind === 'ok' ? '#34D399' : sm.kind === 'bad' ? '#F87171' : '#64748B'; ctx.beginPath(); ctx.arc(X(sm.s), y0 + rh * 0.95, 3, 0, 7); ctx.fill(); }
       });
       ctx.fillStyle = '#64748B'; ctx.textAlign = 'center'; ctx.font = '11px "IBM Plex Mono", monospace';
       const T = (N / r.K) * tpd();
@@ -150,7 +185,20 @@ const ph = phase ?? (mode === 'dlatch' ? 0.8 : 0.2);
       ctx.setLineDash([]);
     }
 
+    function stateTable() {
+      const M = MODES[st.mode], c1 = Math.round(cur[0] * r.N);
+      let lit = -1; a.states.forEach((x: any, i: number) => { if (x.s <= c1) lit = i; });
+      const ins = st.mode === 'piso' ? ['SH', 'P3..P0'] : M.ins;
+      $('[data-ctitle]').textContent = 'State after each clock edge · row at C1 lit';
+      $('[data-cth]').innerHTML = `<tr><th>Edge</th>${ins.map((h: string) => `<th>${lab(h)}</th>`).join('')}<th>Q3..Q0</th><th>Value</th></tr>`;
+      const shown = (x: any, h: string) => (h === 'P3..P0' ? [3, 2, 1, 0].map((i) => x.inp['P' + i]).join('') : x.inp[h]);
+      $('[data-ctb]').innerHTML = `<tr class="${lit < 0 ? 'cur' : ''}"><td>Start</td>${ins.map(() => '<td>x</td>').join('')}<td><b>${bin4(st.q0 ? 15 : 0)}</b></td><td>${st.q0 ? 15 : 0}</td></tr>` +
+        a.states.map((x: any, i: number) => `<tr class="${i === lit ? 'cur' : ''}"><td>↑ ${i + 1}</td>${ins.map((h: string) => `<td>${shown(x, h)}</td>`).join('')}<td><b>${x.after === 'X' ? 'unknown' : bin4(x.after)}</b></td><td>${x.after === 'X' ? 'timing violation' : x.after}</td></tr>`).join('');
+      $('[data-eqn]').textContent = EQUATION[st.mode];
+    }
     function charTable() {
+      if (isReg()) return stateTable();
+      $('[data-ctitle]').textContent = 'Characteristic table · row at C1 lit';
       const c = CHAR[st.mode], M = MODES[st.mode];
       // Which row matches the inputs at C1.
       const v: any = {}; for (const k of [...M.ins, ...(M.clock ? [M.clock] : [])]) v[k] = valAt(k, cur[0]);
@@ -172,7 +220,11 @@ const ph = phase ?? (mode === 'dlatch' ? 0.8 : 0.2);
 
     function excitation() {
       const x = EXCITE[st.mode];
-      if (x) {
+      if (isReg()) {
+        $('[data-xtitle]').textContent = 'How each flip flop input is driven';
+        $('[data-xth]').innerHTML = '<tr><th>Input</th><th>Driven by</th></tr>';
+        $('[data-xtb]').innerHTML = DRIVE[st.mode].map((row: string[]) => `<tr><td>${row[0]}</td><td>${row[1]}</td></tr>`).join('') + `<tr><td>Gates</td><td>${NETS[st.mode].gates.length}</td></tr>`;
+      } else if (x) {
         $('[data-xtitle]').textContent = 'Excitation table · inputs for each change';
         $('[data-xth]').innerHTML = `<tr>${x.head.map((h: string) => `<th>${h}</th>`).join('')}</tr>`;
         $('[data-xtb]').innerHTML = x.rows.map((row: any[]) => `<tr>${row.map((c) => `<td class="${c === 1 ? 'one' : ''}">${c}</td>`).join('')}</tr>`).join('');
@@ -183,7 +235,32 @@ const ph = phase ?? (mode === 'dlatch' ? 0.8 : 0.2);
       }
     }
 
+    function readsReg() {
+      const d = (cur[1] - cur[0]) * (r.N / r.K) * tpd();
+      const avg = (key: string) => (a.delays.length ? fmt((a.delays.reduce((t: number, x: any) => t + x[key], 0) / a.delays.length) * tpd(), 's') : 'none in run');
+      const worst = a.delays.length ? fmt(Math.max(...a.delays.map((x: any) => x.last)) * tpd(), 's') : 'none in run';
+      const v = regValue(r, Math.min(r.N, Math.max(0, Math.round(cur[0] * r.N))));
+      const items: [string, string, string?][] = [
+        ['C1 → C2 Δt', fmt(d, 's')],
+        ['Gate delay tpd', fmt(tpd(), 's'), '#FBBF24'],
+        ['Clock period', fmt(st.period * tpd(), 's')],
+        ['Clock frequency', fmt(1 / (st.period * tpd()), 'Hz')],
+        ['Clock to first change', avg('first'), '#FBBF24'],
+        ['Settle, average', avg('last'), '#FBBF24'],
+        ['Settle, worst in run', worst, '#FBBF24'],
+        ['Setup window (model)', fmt(a.tsu * tpd(), 's')],
+        ['Timing violations', String(a.violations.length), a.violations.length ? '#F87171' : '#34D399'],
+        ['Q3..Q0 at C1', `${bin4(v)} = ${v}`, '#FBBF24'],
+      ];
+      $('[data-reads]').innerHTML = items.map(([x, y, c]) => `<div><span>${x}</span><b style="color:${c ?? '#fff'}">${y}</b></div>`).join('');
+      $('[data-schem]').innerHTML = schematic();
+      charTable();
+      const badge = $('[data-badge]');
+      badge.textContent = a.violations.length ? `${a.violations.length} timing violation${a.violations.length > 1 ? 's' : ''}` : `Q3..Q0 = ${bin4(v)} at C1`;
+      badge.classList.toggle('warn', !!a.violations.length);
+    }
     function reads() {
+      if (isReg()) return readsReg();
       const d = (cur[1] - cur[0]) * (r.N / r.K) * tpd(), M = MODES[st.mode];
       const rise = a.delays.filter((x: any) => x.dir === 1), fall = a.delays.filter((x: any) => x.dir === 0);
       const avg = (l: any[]) => (l.length ? fmt((l.reduce((t, x) => t + x.sim, 0) / l.length) * tpd(), 's') : 'none in run');
@@ -235,7 +312,7 @@ const ph = phase ?? (mode === 'dlatch' ? 0.8 : 0.2);
     let pending = 0;
     const schedule = () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(run); };
     const setMode = (k: string) => { st.mode = k; st.pat = { ...DEFAULTS[k] }; };
-    $$<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { if (MODES[st.mode].group !== b.dataset.tab) setMode(b.dataset.tab === 'ff' ? 'dff' : 'srnor'); schedule(); }));
+    $$<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { if (MODES[st.mode].group !== b.dataset.tab) setMode(b.dataset.tab === 'ff' ? 'dff' : b.dataset.tab === 'reg' ? 'shift' : 'srnor'); schedule(); }));
     $$<HTMLButtonElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => { setMode(b.dataset.mode!); schedule(); }));
     $$<HTMLButtonElement>('[data-fam]').forEach((b) => b.addEventListener('click', () => { st.fam = b.dataset.fam; schedule(); }));
     $$<HTMLButtonElement>('[data-q0]').forEach((b) => b.addEventListener('click', () => { st.q0 = +b.dataset.q0!; schedule(); }));
@@ -287,8 +364,8 @@ const ph = phase ?? (mode === 'dlatch' ? 0.8 : 0.2);
   .seg .tb { flex: 1 1 auto; }
   .btns { display: flex; gap: 6px; flex-wrap: wrap; }
   .pat { display: flex; flex-direction: column; gap: 4px; }
-  .pat :global(.prow) { display: grid; grid-template-columns: 28px repeat(8, 1fr); gap: 4px; align-items: center; }
-  .pat :global(.prow span) { font-family: var(--mono); font-size: 14px; color: #cbd5e1; }
+  .pat :global(.prow) { display: grid; grid-template-columns: 52px repeat(8, 1fr); gap: 4px; align-items: center; }
+  .pat :global(.prow span) { font-family: var(--mono); font-size: 13px; color: #cbd5e1; }
   .pat :global(.cell) { height: 34px; min-width: 0; border-radius: 6px; border: 1px solid #334155; background: var(--bench); color: #94a3b8; font: 600 14px var(--mono); cursor: pointer; padding: 0; }
   .pat :global(.cell.hi) { background: #4c0519; border-color: var(--red); color: #fff; }
   .pat :global(.idx i) { font-style: normal; text-align: center; font: 11px var(--mono); color: #64748b; }

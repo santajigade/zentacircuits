@@ -1,0 +1,204 @@
+---
+title: 'Binary Counter: Settle Times, False Counts and the 74HC393'
+seoTitle: 'Binary Counter: Ripple vs Synchronous, 74HC393 and 74HC161'
+description: 'A binary counter measured edge by edge: settle time of every count, the 15 to 0 ripple, false counts, 74HC393 and 74HC161 data and a live lab.'
+focusKeyword: 'binary counter'
+category: digital
+subcategory: counters-registers
+author: santaji-gadepatil
+pubDate: '2026-12-10T00:00:00+05:30'
+readMinutes: 11
+shape: data-led
+ending: decision-table
+simulator: ripple-counter-lab-74hc-to-cd4000b
+shortAnswer: 'A binary counter is a chain of flip flops that counts clock pulses and holds the total as a binary number. With n flip flops it has 2^n states, so a 4 bit counter goes from 0000 to 1111 and wraps to 0. In a ripple counter each flip flop clocks the next, so the outputs settle one after another; in a synchronous counter all flip flops share one clock and change together.'
+featured:
+  kicker: 'Digital Electronics'
+  line1: 'Binary Counter'
+  line2: 'Every edge timed, ripple and sync'
+  art: counter
+image:
+  alt: 'Binary counter featured image with four chained flip flop blocks and the square waves of Q0 to Q3, each half the frequency of the one before'
+prerequisites:
+  - name: 'D flip flop'
+    href: '/digital/d-flip-flop/'
+  - name: 'Flip flops'
+    href: '/digital/flip-flop/'
+learn:
+  - How a 4 bit binary counter steps from 0000 to 1111 and why each bit divides the clock by 2
+  - How ripple and synchronous counters are wired, and what that does to the timing
+  - The settle time of every count transition, and why 15 to 0 is the slowest ripple edge
+  - Where false counts come from and how they upset a decoder
+  - How to read the 74HC393 and 74HC161 datasheets and pick the right counter chip
+interview:
+  - q: 'How many states does an n bit binary counter have?'
+    a: '2^n. A 4 bit counter has 16 states, 0000 to 1111, and an 8 bit counter has 256. The number of states is called the modulus.'
+  - q: 'What is the difference between a ripple counter and a synchronous counter?'
+    a: 'In a ripple counter only the first flip flop gets the clock, and each output clocks the next stage, so the bits change one after another. In a synchronous counter every flip flop shares one clock, and gates decide which bits toggle, so they all change together.'
+  - q: 'Why does a ripple counter produce false counts?'
+    a: 'Each stage waits for the stage before it to change. On 0111 to 1000, for example, the outputs pass through 0110, 0100 and 0000 before they reach 1000. Logic that decodes the count can catch those brief wrong values.'
+  - q: 'What is the frequency at the MSB of a 4 bit counter clocked at 1 MHz?'
+    a: 'Each stage halves the frequency, so Q3 runs at 1 MHz / 16 = 62.5 kHz. Q0, Q1 and Q2 run at 500 kHz, 250 kHz and 125 kHz.'
+  - q: 'When is a synchronous counter toggled at a given bit?'
+    a: 'A bit toggles at the clock edge only when every lower bit is 1 (and the count enable is high). So T1 = Q0, T2 = Q0·Q1 and T3 = Q0·Q1·Q2, with AND gates making those signals.'
+  - q: 'What is the difference between the 74HC161 and the 74HC163?'
+    a: 'Both are synchronous 4 bit binary counters. The 74HC161 clears asynchronously, the moment CLR goes low. The 74HC163 resets synchronously, on the next clock edge.'
+references:
+  - text: 'Texas Instruments, SNx4HC393 Dual 4 Bit Binary Counters datasheet (SCLS143E)'
+    url: 'https://www.ti.com/document-viewer/SN74HC393/datasheet'
+  - text: 'Texas Instruments, SNx4HC161 4 Bit Synchronous Binary Counters datasheet'
+    url: 'https://www.ti.com/lit/gpn/sn54hc161'
+  - text: 'Texas Instruments, CD74HC161, CD74HC163 and CD74HCT163 product page'
+    url: 'https://www.ti.com/product/CD74HCT163'
+  - text: 'Wikipedia, Counter (digital)'
+    url: 'https://en.wikipedia.org/wiki/Counter_(digital)'
+  - text: 'All About Circuits, Asynchronous Counters'
+    url: 'https://www.allaboutcircuits.com/textbook/digital/chpt-11/asynchronous-counters/'
+  - text: 'All About Circuits, Synchronous Counters'
+    url: 'https://www.allaboutcircuits.com/textbook/digital/chpt-11/synchronous-counters/'
+prev:
+  name: 'Shift register'
+  href: '/digital/shift-register/'
+next:
+  name: 'Half adder'
+  href: '/digital/half-adder/'
+---
+
+import SeqSim from '../../../../components/sims/SeqSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+A binary counter is a chain of flip flops that counts clock pulses and holds the running total as a binary number. With n flip flops it has 2^n states, so a 4 bit counter runs from 0000 to 1111 (0 to 15) and then wraps back to 0.
+
+Every timing number below was measured in the gate level engine behind our sequential logic lab, or read from a TI datasheet. You can check each one in the lab further down.
+
+## Sixteen states of Q3 Q2 Q1 Q0
+
+Call the four outputs Q0 to Q3. Q0 is the least significant bit (LSB), the one worth 1. Q3 is the most significant bit (MSB), worth 8. The [Wikipedia counter article](https://en.wikipedia.org/wiki/Counter_%28digital%29) calls the number of states the modulus, and for n flip flops the most you can get is 2^n.
+
+Each output runs at exactly half the frequency of the stage before it. Clock a 4 bit counter at 1 MHz and Q0 gives 500 kHz, Q1 250 kHz, Q2 125 kHz and Q3 62.5 kHz. So a binary counter doubles as a frequency divider. Q3 divides by 16, and two 4 bit counters in a row divide by 256, which the 74HC393 datasheet lists as one of its uses.
+
+<figure>
+  <img src="/images/figures/binary-counter-ripple-waveforms.webp" alt="Simulated timing diagram of a 4 bit ripple counter over 1536 ns, starting from 1111. The count reads 15, 0, 1, 2 up to 7. Q0 toggles once per clock period, Q1 every two, Q2 every four and Q3 falls once at the 15 to 0 edge." width="1440" height="740" loading="lazy" />
+  <figcaption>Figure 1. A 4 bit ripple counter in the lab engine, powered up at 1111. Each Q changes half as often as the one above it.</figcaption>
+</figure>
+
+There are two ways to wire the four flip flops, ripple and synchronous, and the next section shows both. The table already compares them. For each count it lists the bits that flip on the next clock edge and how long the outputs take to settle after that edge, in our 74HC model at 8 ns per gate.
+
+| Count | Q3 Q2 Q1 Q0 | Bits that flip on the next edge | Ripple settle (ns) | Synchronous settle (ns) |
+| --- | --- | --- | --- | --- |
+| 0 | 0000 | Q0 | 16.0 | 16.0 |
+| 1 | 0001 | Q0, Q1 | 32.8 | 24.8 |
+| 2 | 0010 | Q0 | 16.0 | 16.0 |
+| 3 | 0011 | Q0, Q1, Q2 | 49.6 | 24.8 |
+| 4 | 0100 | Q0 | 16.0 | 16.0 |
+| 5 | 0101 | Q0, Q1 | 32.8 | 24.8 |
+| 6 | 0110 | Q0 | 16.0 | 16.0 |
+| 7 | 0111 | Q0, Q1, Q2, Q3 | 66.4 | 24.8 |
+| 8 | 1000 | Q0 | 16.0 | 16.0 |
+| 9 | 1001 | Q0, Q1 | 32.8 | 24.8 |
+| 10 | 1010 | Q0 | 16.0 | 16.0 |
+| 11 | 1011 | Q0, Q1, Q2 | 49.6 | 24.8 |
+| 12 | 1100 | Q0 | 16.0 | 16.0 |
+| 13 | 1101 | Q0, Q1 | 32.8 | 24.8 |
+| 14 | 1110 | Q0 | 16.0 | 16.0 |
+| 15 | 1111 | Q0, Q1, Q2, Q3 | 75.2 | 24.8 |
+
+Look down the third column. Half of all edges flip only Q0. The number of bits that flip is always one more than the number of 1s sitting at the right end of the count. Averaged over all 16 edges, the ripple counter settles in 31.25 ns and the synchronous one in 20.4 ns. For timing, though, the worst case is what counts: 75.2 ns against 24.8 ns.
+
+## The ripple chain and the AND gate ladder
+
+A ripple counter, also called an asynchronous counter, is a chain of toggle flip flops. Only the first stage gets the clock. After that, the output of each flip flop clocks the next one. In the lab each stage is a master slave [D flip flop](/digital/d-flip-flop/) with Q̄ fed back to D, so it toggles on every rising edge. The Q̄ of one stage drives the clock of the next. Q̄ rises exactly when Q falls from 1 to 0, and that is the moment a binary count carries into the next bit.
+
+A synchronous counter ties every clock input to the same clock. As the [All About Circuits page on synchronous counters](https://www.allaboutcircuits.com/textbook/digital/chpt-11/synchronous-counters/) puts it, a bit is made ready to toggle only when all the lower bits are high. AND gates build those toggle signals, which costs three extra gates for four bits.
+
+<figure>
+  <img src="/images/figures/binary-counter-ripple-vs-sync-wiring.webp" alt="Two 4 bit counters built from T flip flops. Top: ripple counter, T inputs tied to 1, CLK into FF0 and the Q bar of each stage into the clock of the next. Bottom: synchronous counter, CLK into all four, EN into T0 and AND gates making T1 = EN·Q0, T2 = EN·Q0·Q1 and T3 = EN·Q0·Q1·Q2." width="1560" height="952" loading="lazy" />
+  <figcaption>Figure 2. The same four flip flops wired as a ripple counter (top) and as a synchronous counter (bottom).</figcaption>
+</figure>
+
+You can build the same counters from JK flip flops with J and K tied high. The [JK flip flop](/digital/jk-flip-flop/) lesson shows why that makes a toggle stage.
+
+## The 15 to 0 edge
+
+In a ripple counter each stage has to wait for the stage before it. In the lab model, a falling Q appears 3 + m gate delays after its own clock edge. Here m is the extra delay of the Q̄ gate, 10 % by default. The Q̄ that clocks the next stage rises 2 + m gate delays after the clock. So on 15 to 0, the first three stages each add 2 + m, and the last one needs 3 + m to fall:
+
+$$t_{settle} = 3(2 + m) + 3 + m = 9.4 \text{ gate delays}$$
+
+At 8 ns per gate that is 75.2 ns. The synchronous counter settles after 3 + m = 3.1 gate delays, or 24.8 ns, whatever the count.
+
+<figure>
+  <img src="/images/figures/binary-counter-settle-chart.webp" alt="Bar chart of the settle time for all 16 count transitions. Ripple bars reach 16, 32.8, 49.6, 66.4 and 75.2 ns depending on how many bits flip, with peaks at 7 to 8 and 15 to 0. Synchronous bars are 16 or 24.8 ns for every transition." width="1440" height="800" loading="lazy" />
+  <figcaption>Figure 3. Clock edge to last output change for every count transition, 74HC model. Ripple grows with each extra bit that flips; synchronous never goes above 24.8 ns.</figcaption>
+</figure>
+
+While the outputs settle, they also show counts that are wrong. Figure 4 zooms in on the 15 to 0 edge.
+
+<figure>
+  <img src="/images/figures/binary-counter-15-to-0-edge.webp" alt="Zoom on the 15 to 0 transition over 96 ns. In the ripple counter Q0, Q1, Q2 and Q3 fall one after another, so the count reads 15, then 14, 12 and 8 for 16.8 ns each, then 0. In the synchronous counter all four bits fall together at 24.8 ns and the count goes straight from 15 to 0." width="1440" height="940" loading="lazy" />
+  <figcaption>Figure 4. The 15 to 0 edge in both counters. The ripple counter passes through 14, 12 and 8 on its way to 0.</figcaption>
+</figure>
+
+The ripple counter reads 14, then 12, then 8, each for 16.8 ns, before it lands on 0. These are false counts. The [All About Circuits page on asynchronous counters](https://www.allaboutcircuits.com/textbook/digital/chpt-11/asynchronous-counters/) traces the same thing on 0111 to 1000: the counter "will very quickly ripple from 0111 to 0110 to 0100 to 0000 to 1000." Our engine gives exactly that order, 6, 4, 0 and then 8. Across the 16 transitions, the ripple counter shows a false count on 8 of them: every edge that leaves an odd number.
+
+<Callout type="warning">
+A decoder is a gate that watches for one count, such as an AND gate that goes high at 12. On a ripple counter it also fires during the 15 to 0 edge, for 16.8 ns in this model. That is longer than the 8 ns gate delay, so the pulse passes through the next gate and can clock or reset whatever it drives. Never feed a decoded ripple count straight into a clock or a reset pin.
+</Callout>
+
+The synchronous counter is not perfectly clean either, at least in this model. A rising Q settles in 2 gate delays and a falling one in 3.1. So on 7 to 8, the outputs read 15 for 8.8 ns before they settle on 8. The same thing happens on 7 of the 16 transitions, but the window is much shorter. The safe habit is the same for both: take a decoded output through a flip flop on the next clock edge, so the brief wrong values never reach the rest of the circuit.
+
+## Ripple counter lab, 74HC to CD4000B
+
+The lab opens on Ripple counter, at 74HC with 8 ns per gate. Press "Q starts at 1" so the count begins at 15. Then drag cursor C1 across the first rising edge and watch Q0 to Q3 fall one after another. Now press Sync counter and see all four fall together. Last, pick CD4000B: at 60 ns per gate the ripple 15 to 0 edge stretches to 564 ns, against 186 ns for the synchronous counter.
+
+<SeqSim mode="ripple" />
+
+The "Clock to settle" row in the Theory vs simulated table is an average over the edges in the run, so it reads lower than the 15 to 0 worst case. Drag the Q̄ gate delay slider to 50 % and the 15 to 0 edge grows to 11 gate delays, 88 ns at 74HC, because every stage in the chain pays the extra delay.
+
+## 74HC393 and 74HC161 at 4.5 V
+
+Real chips print the same pattern in their datasheets. The 74HC393 holds two 4 bit ripple counters, each with its own clock and clear, outputs QA (LSB) to QD (MSB). The 74HC161 is a synchronous 4 bit counter with carry look ahead. Here are the clock to output delays from the [TI SN74HC393 datasheet](https://www.ti.com/document-viewer/SN74HC393/datasheet) and the [TI SN74HC161 datasheet](https://www.ti.com/lit/gpn/sn54hc161), both at VCC = 4.5 V with a 50 pF load.
+
+| Path | Typical, 25 °C | Max, 25 °C | Max, −40 °C to 85 °C |
+| --- | --- | --- | --- |
+| 74HC393, CLK to QA | 15 ns | 24 ns | 30 ns |
+| 74HC393, CLK to QB | 22 ns | 38 ns | 47 ns |
+| 74HC393, CLK to QC | 28 ns | 48 ns | 60 ns |
+| 74HC393, CLK to QD | 32 ns | 58 ns | 72 ns |
+| 74HC161, CLK to any Q | 25 ns | 41 ns | 51 ns |
+
+The 74HC393 delay climbs from QA to QD, which is the ripple you just watched in the lab. The 74HC161 gives a single number for every output. Both chips are rated for a 25 MHz clock over −40 °C to 85 °C.
+
+On the bench, trigger your scope on the clock and put the second probe on QD. The delay you read should sit between the typical and maximum columns.
+
+Now suppose you chain the two halves of one 74HC393 into an 8 bit counter and want to read the whole count with logic on the same clock.
+
+<WorkedExample
+  given={[['74HC393 CLK to QD, max', '72 ns'], ['Conditions', '4.5 V, −40 to 85 °C'], ['4 bit counters in the chain', '2'], ['74HC161 CLK to any Q, max', '51 ns'], ['Clock frequency', '5 MHz']]}
+  find={['Worst settle time of the 8 bit ripple count', 'Fastest clock at which it settles inside one period', 'Stable read window at 5 MHz, ripple and synchronous']}
+  steps={[
+    { t: 'Add the two ripple stages', d: 'The second counter only starts when 1QD changes.', math: ['t_{settle} = 2 \\times 72', 't_{settle} = 144\\,\\text{ns}'] },
+    { t: 'Fastest clock that still settles', math: ['f = 1 / 144\\,\\text{ns}', 'f = 6.944\\,\\text{MHz}'] },
+    { t: 'Clock period at 5 MHz', math: ['T = 1 / 5\\,\\text{MHz}', 'T = 200\\,\\text{ns}'] },
+    { t: 'Read window, ripple', math: ['200 - 144 = 56\\,\\text{ns}'] },
+    { t: 'Read window, synchronous', d: 'All outputs of a 74HC161 change within 51 ns.', math: ['200 - 51 = 149\\,\\text{ns}'] },
+  ]}
+  answer={[['Worst ripple settle, 8 bits', '144 ns'], ['Fastest fully settled clock', '6.944 MHz'], ['Read window at 5 MHz, 74HC393 chain', '56 ns'], ['Read window at 5 MHz, 74HC161', '149 ns']]}
+  note="The 74HC393 still counts correctly up to 25 MHz; what you lose above 6.944 MHz is a moment when all eight bits are valid together."
+/>
+
+## The pick list: 74HC393, 74HC161 or 74HC163
+
+The 74HC161 clears the moment CLR goes low. The 74HC163 resets on the clock edge instead, so its reset must meet setup and hold like any other input, as the [TI CD74HC163 product page](https://www.ti.com/product/CD74HCT163) notes. Both load a start value on the clock edge and cascade through two count enables, ENP and ENT. RCO gives a high pulse at the maximum count to enable the next stage. Use this table to choose.
+
+| What you need | Pick | Why |
+| --- | --- | --- |
+| Divide a clock by 2, 4, 8, 16 or 256, nobody reads the count | 74HC393 ripple | Two counters per package, fewest parts, divide by 256 from one chip |
+| Count that other logic reads on the same clock | 74HC161 or 74HC163 | Every output changes within 51 ns max of the edge, whatever the count |
+| Decode one count to trigger something | Synchronous counter, decoded output through a flip flop | Ripple false counts last tens of ns and can fire a decoder |
+| Reset that acts at once, even with the clock stopped | 74HC161 | Asynchronous clear |
+| Reset or reload in step with the clock | 74HC163 | Synchronous reset, timed like any other clocked input |
+| Start from a set value, for a divide by N | 74HC161 or 74HC163 | Synchronous parallel load |
+| Long chains, more than two counters | 74HC161, below 18 MHz | TI says its cascade circuit is not valid above 18 MHz at 25 °C and 4.5 V |
+
+If you want the ripple versus synchronous trade-offs from another angle, this [guide to ripple and synchronous counters](https://www.instrumentationblog.in/counters-explained-ripple-vs-synchronous/) covers the 7493, 74163, 4020 and 74190. In a plant, the same counting happens inside a PLC, and this [PLC high speed counter setup for encoders](https://www.instrumentationblog.in/plc-high-speed-counter-encoder/) shows how fast pulses are counted there. For exam practice, the [digital electronics viva questions](/tools/digital-electronics-viva-questions/) include counter questions with answers, and the [shift register](/digital/shift-register/) lesson uses the same lab with its bits moving sideways instead of counting.

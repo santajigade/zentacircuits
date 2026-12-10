@@ -1,0 +1,175 @@
+---
+title: 'Shift Register: Clock by Clock, PISO Load and the 74HC595'
+seoTitle: 'Shift Register: Working, Types, Timing, 74HC595 and 74HC165'
+description: 'Follow a shift register clock by clock: bits entering and leaving, PISO parallel load, 74HC595 and 74HC165 timing, daisy chains and a live lab.'
+focusKeyword: 'shift register'
+category: digital
+subcategory: counters-registers
+author: santaji-gadepatil
+pubDate: '2026-12-10T00:00:00+05:30'
+readMinutes: 14
+shape: timeline
+ending: advice
+simulator: edges-5-to-8-the-bits-leave-through-q3
+shortAnswer: 'A shift register is a chain of D flip flops on one shared clock. At every clock edge each flip flop copies the bit from the stage before it, so data moves one position per clock. You can feed it serially or load it in parallel, and read it serially or from all stages at once.'
+featured:
+  kicker: 'Digital Electronics'
+  line1: 'Shift Register'
+  line2: 'One bit moves one stage per clock'
+  art: shiftreg
+image:
+  alt: 'Shift register featured image with four flip flop boxes in a chain and a clock waveform underneath'
+prerequisites:
+  - name: 'D flip flop'
+    href: '/digital/d-flip-flop/'
+  - name: 'Flip flop'
+    href: '/digital/flip-flop/'
+learn:
+  - How a 4 bit pattern enters, moves through and leaves a shift register, edge by edge
+  - The difference between SISO, SIPO, PISO, PIPO and universal shift registers
+  - How a parallel load works, and why the load and shift selector costs setup time
+  - How to read the 74HC595 and 74HC165 datasheets, including the latch, output enable and clock inhibit
+  - How fast you can clock a chain of 74HC595s and how long one update takes
+interview:
+  - q: 'What is a shift register?'
+    a: 'It is a row of D flip flops sharing one clock, with the Q of each stage wired to the D of the next. Every clock edge moves the stored bits along by one position.'
+  - q: 'How many clock pulses does a 4 bit SISO register need to load a word and send it out?'
+    a: 'Four edges to bring the 4 bits in, and the first bit appears at the serial output after the fourth edge. Three more edges bring out the other three bits.'
+  - q: 'Why does the 74HC595 have two clocks?'
+    a: 'SRCLK shifts data into the 8 bit shift register. RCLK copies the shift register into a separate storage register that drives the outputs. The outputs stay steady while new data is shifted in, and they all change together on the RCLK edge.'
+  - q: 'What does SH/LD do on a 74HC165?'
+    a: 'When SH/LD is low, the eight parallel inputs A to H are loaded straight into the register. When it is high, parallel loading is blocked and each rising clock edge shifts the data toward QH.'
+  - q: 'What is a universal shift register?'
+    a: 'One that can hold, shift left, shift right or load in parallel, picked by mode inputs. The CD74HC194 is a 4 bit example. S1 and S0 select the mode, and a low on MR clears it.'
+  - q: 'How do you cascade two 74HC595 chips?'
+    a: 'Connect QH prime (pin 9) of the first chip to SER (pin 14) of the second. Tie both SRCLK pins together and both RCLK pins together. Bits clocked in first end up in the last chip.'
+references:
+  - text: 'Texas Instruments, SNx4HC595 8-Bit Shift Registers With 3-State Output Registers datasheet'
+    url: 'https://www.ti.com/lit/ds/symlink/sn74hc595.pdf'
+  - text: 'Texas Instruments, SNx4HC165 8-Bit Parallel-Load Shift Registers datasheet'
+    url: 'https://www.ti.com/lit/gpn/sn74hc165'
+  - text: 'Texas Instruments, CD74HC194 High-Speed CMOS 4-Bit Bidirectional Universal Shift Register datasheet'
+    url: 'https://www.ti.com/lit/gpn/cd74hc194'
+  - text: 'Wikipedia, Shift register'
+    url: 'https://en.wikipedia.org/wiki/Shift_register'
+  - text: 'All About Circuits, Introduction to Shift Registers'
+    url: 'https://www.allaboutcircuits.com/textbook/digital/chpt-12/introduction-to-shift-registers/'
+prev:
+  name: 'JK flip flop'
+  href: '/digital/jk-flip-flop/'
+next:
+  name: 'Binary counter'
+  href: '/digital/binary-counter/'
+---
+
+import SeqSim from '../../../../components/sims/SeqSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+A shift register is a chain of D flip flops that share one clock. The Q output of each flip flop feeds the D input of the next. So at every clock edge, each stored bit moves one place along the chain.
+
+It can turn a serial stream into parallel outputs, or the reverse. The easiest way to understand it is to watch a pattern go through, one edge at a time.
+
+## Edges 1 to 4: the pattern 1011 marches in
+
+Figure 1 shows the circuit used here. Four [D flip flops](/digital/d-flip-flop/), FF0 to FF3, sit in a row, each Q feeding the next D. One clock line goes to all four.
+
+<figure>
+  <img src="/images/figures/shift-register-four-flip-flops.webp" alt="Block diagram of a 4 bit shift register. Din enters the D input of FF0. The Q of each flip flop drives the D of the next. All four share one CLK line. The Q of FF3 is the serial output, and Q0 to Q3 are brought out as parallel outputs." width="1560" height="692" loading="lazy" />
+  <figcaption>Figure 1. Four D flip flops in a chain. Take the output from Q3 alone and it is serial in, serial out (SISO). Take Q0 to Q3 together and it is serial in, parallel out (SIPO).</figcaption>
+</figure>
+
+Before each rising edge, the next bit goes on Din: 1, 0, 1, 1, then zeros. All four flip flops start at 0. Follow the register value, written Q3 Q2 Q1 Q0:
+
+- **Edge 1.** Din is 1, so FF0 stores 1. The register reads 0001.
+- **Edge 2.** Din is 0. FF0 stores 0, and FF1 takes the 1 that was in Q0. Now 0010.
+- **Edge 3.** Din is 1. Everything moves up one place: 0101.
+- **Edge 4.** Din is 1 again: 1011.
+
+After four edges, the first bit sent is in Q3 and the last one is in Q0. Read Q0 to Q3 together now and you have a serial in, parallel out converter, or SIPO.
+
+Every flip flop moves at the same moment, and each stores what its neighbour held just before the edge. That only works because a D flip flop samples on the edge. With level triggered latches, a bit could race through several stages while the clock was high. The [flip flop overview](/digital/flip-flop/) covers why edge triggering stops that.
+
+<figure>
+  <img src="/images/figures/shift-register-serial-timeline.webp" alt="Simulated timing diagram over eight clock edges with rows Din, CLK, Q0, Q1, Q2 and Q3. Din carries 1, 0, 1, 1, 0, 0, 0, 0. The register value reads 0001, 0010, 0101, 1011, 0110, 1100, 1000 and 0000 after edges 1 to 8." width="1520" height="844" loading="lazy" />
+  <figcaption>Figure 2. The lab engine at 8 ns per gate with a 192 ns clock. The 1011 pattern fills the register by edge 4, then leaves through Q3 on edges 4 to 7.</figcaption>
+</figure>
+
+## Edges 5 to 8: the bits leave through Q3
+
+Now hold Din at 0 and keep clocking: 0110, 1100, 1000, 0000. Watch Q3 in Figure 2. After edges 4 to 7 it reads 1, 0, 1, 1. That is the pattern you sent, in the same order, just later.
+
+That makes the serial in, serial out (SISO) register a delay line. The [All About Circuits introduction to shift registers](https://www.allaboutcircuits.com/textbook/digital/chpt-12/introduction-to-shift-registers/) says an n stage register delays a clocked signal by n clock periods. It also calls delay the main application of shift registers.
+
+Every stage gets its clock at the same time, so all bits update in parallel. In this NAND gate model, a stage that goes from 0 to 1 settles 2 gate delays after the edge. A stage that goes from 1 to 0 settles after 3.1 gate delays. With 74HC gates at 8 ns each, the whole register settles 24.8 ns after the edge, however many bits change. A ripple counter behaves differently, as the [binary counter](/digital/binary-counter/) lesson shows.
+
+The lab opens on the 4 bit shift register with the 1011 pattern from Figure 2. Click the Din cells to send your own pattern, then drag the C1 cursor along the plot to read the register value at any instant. Next, drag "Inputs change at" to 50 % so Din moves right on the rising edge: red bands appear on three edges because Din now changes inside the setup window. Then press the PISO button for the parallel load version used in the next section.
+
+<SeqSim mode="shift" />
+
+In the model, the setup window for the plain shift register is 4.6 gate delays before the edge. For PISO it grows to 6.6 gate delays, because the data must first pass the two gate selector that picks load or shift.
+
+## One low pulse on the load pin fills every stage at once
+
+If the data already sits on parallel wires, such as eight switches, a parallel in, serial out register, or PISO, adds a selector in front of each D input. When the shift/load control SH/LD is low, each stage takes its own parallel input. When SH/LD is high, each stage takes the bit from the stage before it.
+
+<figure>
+  <img src="/images/figures/shift-register-piso-load.webp" alt="Simulated PISO timing diagram with rows SH/LD, CLK, Q0 to Q3. SH/LD is low before edges 1 and 5, loading 1101. Between loads, the register reads 1101, 1010, 0100 and 1000 as the bits shift out of Q3." width="1520" height="844" loading="lazy" />
+  <figcaption>Figure 3. PISO in the lab engine. With P3 to P0 set to 1101, a low SH/LD at edge 1 loads all four bits in one go. Edges 2 to 4 shift them out of Q3, and edge 5 loads again.</figcaption>
+</figure>
+
+In Figure 3, edge 1 loads 1101 at once, and Q3 already shows the first bit out. Edges 2, 3 and 4 shift out the rest. So a 4 bit word needs one load edge and three shift edges.
+
+Real chips do this eight bits wide. The [TI SN74HC165 datasheet](https://www.ti.com/lit/gpn/sn74hc165) says parallel loading is blocked while SH/LD is held high. With SH/LD low, the inputs A to H load directly. It also has a clock inhibit pin, CLK INH, and TI says to take CLK INH high only while CLK is high. For more than eight inputs, you connect QH of one chip to SER of the next.
+
+The 74HC595 does the opposite job: serial in, parallel out. The [TI SN74HC595 datasheet](https://www.ti.com/lit/ds/symlink/sn74hc595.pdf) describes an 8 bit serial in, parallel out shift register that feeds an 8 bit D type storage register. Two separate clocks run them. SRCLK shifts SER into the shift register. RCLK copies the whole shift register into the storage register, which drives QA to QH. Both clocks act on the rising edge. A high on OE puts the outputs in the high impedance state, and a low on SRCLR clears the shift register.
+
+So LEDs on QA to QH do not flicker while you shift new data in. They change once, together, on the RCLK edge. Pin 9, QH′, is the serial output of the shift register for cascading. Figure 4 shows three chips wired this way.
+
+<figure>
+  <img src="/images/figures/shift-register-74hc595-chain.webp" alt="Three 74HC595 chips in a daisy chain. Data from the microcontroller enters SER pin 14 of the first chip. QH prime pin 9 of each chip feeds SER of the next. SRCLK pin 11, RCLK pin 12 and OE bar pin 13 of all three chips are joined on shared lines. SRCLR bar pin 10 is tied to VCC." width="1720" height="924" loading="lazy" />
+  <figcaption>Figure 4. A 24 output chain of 74HC595s. Pin numbers are from the TI datasheet for the 16 pin packages.</figcaption>
+</figure>
+
+| Chip (TI datasheet) | Type | Bits | Control pins | Clock limit at 4.5 V |
+| --- | --- | --- | --- | --- |
+| SN74HC595 | SIPO with storage register | 8 | SRCLK, RCLK, OE, SRCLR | 31 MHz at 25 °C, 25 MHz from −40 °C to 85 °C |
+| SN74HC165 | PISO | 8 | SH/LD, CLK, CLK INH | 31 MHz at 25 °C, 25 MHz from −40 °C to 85 °C |
+| CD74HC194 | Universal: hold, shift right, shift left, parallel load | 4 | S0, S1, CP, MR | 30 MHz at 25 °C |
+
+How fast can a chain like Figure 4 run? In a chain, QH′ of one chip must change and then meet the SER setup time of the next chip, all inside one clock period.
+
+<WorkedExample
+  given={[['Chips in the chain', '3 × SN74HC595'], ['Supply and temperature', '4.5 V, −40 °C to 85 °C'], ['SRCLK frequency chosen', '10 MHz'], ['SRCLK to QH′ delay, max', '40 ns'], ['SER setup before SRCLK', '25 ns'], ['SRCLK before RCLK setup', '19 ns'], ['RCLK to QA..QH delay, max', '37 ns']]}
+  find={['Fastest safe SRCLK for the chain', 'Time to shift in all 24 bits', 'Time until the outputs update', 'Highest full update rate']}
+  steps={[
+    { t: 'Chain timing path', d: 'QH′ of one chip must settle before the next edge reaches the next chip.', math: ['T_{min} = 40 + 25', 'T_{min} = 65\\,\\text{ns}'] },
+    { t: 'Fastest chain clock', math: ['f_{max} = 1/65\\,\\text{ns}', 'f_{max} = 15.38\\,\\text{MHz}'] },
+    { t: 'Check 10 MHz', math: ['T = 100\\,\\text{ns}', '\\text{slack} = 100 - 65', '\\text{slack} = 35\\,\\text{ns}'] },
+    { t: 'Shift in 24 bits', d: 'One SRCLK period per bit.', math: ['t_{shift} = 24 \\times 100\\,\\text{ns}', 't_{shift} = 2.4\\,\\mu\\text{s}'] },
+    { t: 'Latch and drive the outputs', math: ['t_{latch} = 19 + 37', 't_{latch} = 56\\,\\text{ns}', 't_{total} = 2.456\\,\\mu\\text{s}'] },
+    { t: 'Highest update rate', math: ['f_{upd} = 1/2.456\\,\\mu\\text{s}', 'f_{upd} = 407.2\\,\\text{kHz}'] },
+  ]}
+  answer={[['Fastest chain SRCLK', '15.38 MHz'], ['Slack at 10 MHz', '35 ns'], ['Shift time, 24 bits', '2.4 µs'], ['Outputs updated after', '2.456 µs'], ['Highest update rate', '407.2 kHz']]}
+  note="The chain limit of 15.38 MHz is below the 25 MHz rating of one chip, because each link adds a QH′ delay before the next setup time."
+/>
+
+These are datasheet maximums at a 50 pF load, and they are the numbers to design with. Your code also adds time between bytes, so the real update rate will be lower.
+
+## Advice before you wire shift registers on the bench
+
+Chain from QH′, never from QH. On a 74HC595, QH (pin 7) comes from the storage register. It only changes when RCLK rises. QH′ (pin 9) is the shift register output, and that is the one the next chip needs.
+
+<Callout type="warning">
+If you tie SRCLK and RCLK together to save a pin, the outputs will lag by one bit. The TI datasheet states that with both clocks connected together, the shift register is always one clock pulse ahead of the storage register. Give RCLK its own pin and pulse it once, after the last bit.
+</Callout>
+
+Do not leave SRCLR and OE floating. Tie SRCLR high. Tie OE low, or drive it from a pin if you want the outputs off at power up. The 74HC595 runs from 2 V to 6 V and is rated for ±6 mA per output at 5 V, so drive LEDs through resistors sized for that. The [IC pin diagrams](/tools/ic-pin-diagram/) page has the full 74HC595 pinout for the bench.
+
+On a 74HC165, mind the load timing. Data must be steady on A to H for 20 ns before SH/LD falls at 4.5 V and 25 °C. SH/LD must then be back high 16 ns before the clock edge that starts the shift.
+
+Pick the type for the job. SIPO, like the 74HC595, drives many outputs from three pins. PISO, like the 74HC165, reads many switches through one data pin. A universal part like the CD74HC194 can hold, shift left, shift right or load, chosen by S1 and S0. The Wikipedia page on [shift registers](https://en.wikipedia.org/wiki/Shift_register) notes that a parallel in, parallel out register has no shifting ability, so it is not really a shift register at all.
+
+You can also close the loop. Feed Q3 back into Din and the pattern circulates for as long as the clock runs. That is a ring counter: N flip flops give N states. Feed back the inverted Q3 and you get a [Johnson counter with 2N states](https://www.instrumentationblog.in/johnson-counter-working-truth-table/), so 4 flip flops give 8. In PLC programs, the same idea appears as SHL and SHR bit shift instructions, for example to track parts on a conveyor, as this guide to [PLC shift register instructions](https://www.instrumentationblog.in/plc-shift-register-shl-shr/) shows.
+
+Before you blame the code, step the clock by hand, one edge at a time, and watch Q0 to Q3 on LEDs. If the pattern moves one place per edge, the wiring is right.

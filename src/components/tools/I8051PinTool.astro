@@ -1,0 +1,376 @@
+---
+// 8051 pin diagram: a dark finder (search a pin, port or signal, group chips, a clickable 40 pin DIP, the function card
+// of the chosen pin, and a crystal timing calculator with the crystal and reset circuit) over the light printable chart
+// (pin diagram, the 40 pin table, ports, alternate functions, crystal and reset circuit, timing at common crystals).
+// All data, numbers and drawings come from src/sim/8051-pin-diagram.js.
+import '../../styles/tool.css';
+import { PINS, PORTS, GROUPS, TYPES, FACTS, SRC, svg, circuitSvg, clock, t2Reload, pinsOfGroup, labelParts, groupOf } from '../../sim/8051-pin-diagram.js';
+import { fmtSI } from '../../sim/format.js';
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const ov = (parts: [string, boolean][]) => parts.map(([t, b]) => (b ? `<span class="ovl">${esc(t)}</span>` : esc(t))).join('');
+const nameHtml = (p: (typeof PINS)[number]) => ov(p.name.split(/(\/)/).map((t) => [t, p.bars.includes(t)] as [string, boolean]));
+const altHtml = (p: (typeof PINS)[number]) => (p.alt.length ? p.alt.map((a) => ov([[a.sig, a.bar]]) + (a.only ? ' <i class="only">AT89S52</i>' : '')).join(', ') : '');
+const range = (g: string) => { const a = pinsOfGroup(g); return `${Math.min(...a)} to ${Math.max(...a)}`; };
+const CRYSTALS = [11.0592, 12, 24, 33];
+const rows = CRYSTALS.map((m) => ({ m, c: clock(m * 1e6)!, r: t2Reload(m * 1e6, 9600)! }));
+const altRows = PINS.filter((p) => p.alt.length && (p.group === 'p1' || p.group === 'p3'));
+---
+<section class="tool" data-i51-tool data-pagefind-ignore aria-label="8051 pin finder">
+  <div class="t-top"><div><p class="t-kick">Free download</p><p class="t-ttl">8051 pin finder</p></div><span class="pill">40 pins from the AT89S52 datasheet</span></div>
+  <label class="grp" for="i51-q">Search a pin number, port bit or signal</label>
+  <div class="inrow">
+    <input id="i51-q" class="inp sm" data-i51-q type="search" placeholder="Try 31, P3.2, ALE, TXD or interrupt" autocomplete="off" spellcheck="false" />
+  </div>
+  <p class="grp">Show</p>
+  <div class="seg" data-i51-grps>
+    <button type="button" class="tb on" data-grp="all">All 40 pins</button>
+    {GROUPS.map((g) => <button type="button" class="tb" data-grp={g.id}>{g.name}</button>)}
+  </div>
+  <p class="meta" data-i51-count aria-live="polite">Showing all 40 pins. Click any pin on the chip.</p>
+  <div class="i51-main">
+    <div class="i51-chip" data-i51-chip set:html={svg({ ids: true })} />
+    <div class="i51-card" data-i51-card aria-live="polite">
+      <p class="i51-hint" data-i51-hint>Click a pin on the chip, or search above, to see what it does, its second job and its port.</p>
+    </div>
+  </div>
+
+  <div class="i51-calc">
+    <p class="grp">Crystal timing</p>
+    <div class="inrow i51-frow">
+      <label class="i51-fl" for="i51-f">Crystal (MHz)</label>
+      <input id="i51-f" class="inp sm" data-i51-f type="number" min="0.1" max="100" step="any" value="11.0592" inputmode="decimal" />
+      <div class="ex">{CRYSTALS.map((m) => <button type="button" data-i51-fp={m}>{m} MHz</button>)}</div>
+    </div>
+    <div class="err" data-i51-err aria-live="polite"></div>
+    <div class="i51-out" data-i51-out></div>
+    <div class="i51-circ" data-i51-circ set:html={circuitSvg({ fMHz: 11.0592, cx: FACTS.capCrystal.split(' ')[0] + ' pF' })} />
+  </div>
+
+  <div class="btns">
+    <button type="button" class="tb" data-i51-share>Copy link to this view</button>
+    <a class="tb" href="/downloads/8051-pin-diagram.pdf" download>Download PDF</a>
+    <button type="button" class="tb" data-i51-clear>Show everything</button>
+  </div>
+  <p class="note">Pins, alternate functions, the crystal capacitors and the reset rule come from the Microchip (Atmel) AT89S52 datasheet, doc {SRC.s52.doc}. Pins marked AT89S52 are not on a plain 8051 such as the AT89C51.</p>
+</section>
+
+<div class="i5c" data-print>
+  <div class="i5c-head">
+    <p class="i5c-brand">ZentaCircuits · 8051 pin diagram</p>
+    <p class="i5c-sub">The 40 pin DIP of the 8051 family, drawn and described from the AT89S52 datasheet: every pin, the four ports, the alternate functions, the crystal and reset circuit, and clock timing at common crystals.</p>
+  </div>
+
+  <section class="i5c-sec i5c-top">
+    <h2 class="i5c-h"><span>1</span>Pin diagram, top view</h2>
+    <div class="i5c-two">
+      <div class="i5c-svg" set:html={svg()} />
+      <div class="i5c-side">
+        <div class="i5c-key">{Object.entries(TYPES).map(([, t]) => <span class="i5c-k"><i style={`background:${t.color}`}></i>{t.name}</span>)}</div>
+        <div class="i5c-box"><b>Finding pin 1</b><p>Hold the chip with the notch at the top. Pin 1 is top left, next to the dot. Count down the left side to pin 20, then up the right side to pin 40.</p></div>
+        <div class="i5c-box"><b>Bars over names</b><p>A bar over a name means the signal is active low: <span class="ovl">EA</span>, <span class="ovl">PSEN</span>, <span class="ovl">PROG</span>, <span class="ovl">INT0</span>, <span class="ovl">INT1</span>, <span class="ovl">WR</span> and <span class="ovl">RD</span>.</p></div>
+        <div class="i5c-box"><b>Power</b><p>VCC on pin 40 ({FACTS.vcc}), GND on pin 20. Crystal on pins 18 and 19. Reset on pin 9.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="i5c-sec">
+    <h2 class="i5c-h"><span>2</span>All 40 pins and what they do</h2>
+    <div class="i5c-tw">
+      <table class="i5c-t i5c-pins">
+        <thead><tr><th scope="col">Pin</th><th scope="col">Name</th><th scope="col">Second job</th><th scope="col">What it does</th></tr></thead>
+        <tbody>
+          {PINS.map((p) => (
+            <tr data-row={p.n} data-grp={p.group}>
+              <td class="n"><button type="button" class="i5c-pn" data-pin={p.n}>{p.n}</button></td>
+              <td class="nm"><i style={`background:${TYPES[p.type as keyof typeof TYPES].color}`}></i><span set:html={nameHtml(p)} /></td>
+              <td class="alt" set:html={altHtml(p) || 'none'} />
+              <td>{p.alt.length ? `${p.desc.split('. Second job')[0]}. ${p.alt.map((a) => a.desc).join('; ')}.` : p.desc + '.'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="i5c-empty" data-i51-none hidden>No pin matches the search. Try a number from 1 to 40, a port bit such as P1.5, or a word such as timer.</p>
+  </section>
+
+  <section class="i5c-sec">
+    <h2 class="i5c-h"><span>3</span>The four ports</h2>
+    <div class="i5c-tw">
+      <table class="i5c-t">
+        <thead><tr><th scope="col">Port</th><th scope="col">Pins</th><th scope="col">Type</th><th scope="col">Pull ups</th><th scope="col">Second job</th><th scope="col">Drive</th></tr></thead>
+        <tbody>
+          {(['p0', 'p1', 'p2', 'p3'] as const).map((g) => (
+            <tr>
+              <th scope="row">{PORTS[g].name}</th>
+              <td data-l="Pins">{range(g)}</td>
+              <td data-l="Type">{PORTS[g].kind}</td>
+              <td data-l="Pull ups">{PORTS[g].pullup}</td>
+              <td data-l="Second job">{PORTS[g].alt}</td>
+              <td data-l="Drive">{PORTS[g].drive}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <ul class="i5c-notes">
+      {(['p0', 'p1', 'p2', 'p3'] as const).map((g) => <li><b>{PORTS[g].name}:</b> {PORTS[g].notes.join(' ')}</li>)}
+      <li><b>Current limits:</b> at most {FACTS.iolPin} sink per pin, {FACTS.iolPort0} for all of Port 0, {FACTS.iolPort} for each of Ports 1, 2 and 3, and {FACTS.iolTotal} for all outputs together.</li>
+    </ul>
+  </section>
+
+  <section class="i5c-sec">
+    <h2 class="i5c-h"><span>4</span>Alternate functions of Port 1 and Port 3</h2>
+    <div class="i5c-tw">
+      <table class="i5c-t i5c-alt">
+        <thead><tr><th scope="col">Pin</th><th scope="col">Port bit</th><th scope="col">Signal</th><th scope="col">Use</th><th scope="col">Found on</th></tr></thead>
+        <tbody>
+          {altRows.map((p) => p.alt.map((a) => (
+            <tr><td class="n">{p.n}</td><td class="nm">{p.name}</td><td class="nm" set:html={ov([[a.sig, a.bar]])} /><td>{a.desc}</td><td>{a.only ? 'AT89S52 (8052 family) only' : 'Every 8051'}</td></tr>
+          )))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="i5c-sec">
+    <h2 class="i5c-h"><span>5</span>Crystal and reset circuit</h2>
+    <div class="i5c-two">
+      <div class="i5c-svg" set:html={circuitSvg({ fMHz: 11.0592, cx: '30 pF' })} />
+      <ul class="i5c-facts">
+        <li>C1 and C2 from XTAL1 and XTAL2 to ground: {FACTS.capCrystal} for a crystal, {FACTS.capResonator} for a ceramic resonator.</li>
+        <li>External clock: drive XTAL1 and leave XTAL2 unconnected.</li>
+        <li>Reset: RST high for two machine cycles while the oscillator runs. RST has a {FACTS.rrst}.</li>
+        <li>Power on reset: a capacitor from VCC to RST and a pull down resistor to ground hold RST high while the supply rises and the oscillator starts. 10 µF with 8.2 kΩ is a common textbook pair.</li>
+        <li>EA on pin 31: tie to VCC to run the code inside the chip.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="i5c-sec">
+    <h2 class="i5c-h"><span>6</span>Clock timing at common crystals</h2>
+    <div class="i5c-tw">
+      <table class="i5c-t i5c-clk">
+        <thead><tr><th scope="col">Crystal</th><th scope="col">Machine cycle</th><th scope="col">ALE</th><th scope="col">Shortest reset</th><th scope="col">Watchdog feed</th><th scope="col">Timer 2 reload, 9600 baud</th></tr></thead>
+        <tbody>
+          {rows.map(({ m, c, r }) => (
+            <tr>
+              <th scope="row">{m} MHz</th>
+              <td data-l="Machine cycle">{fmtSI(c.tcy, 's')}</td>
+              <td data-l="ALE">{fmtSI(c.ale, 'Hz')}</td>
+              <td data-l="Shortest reset">{fmtSI(c.reset, 's')}</td>
+              <td data-l="Watchdog feed">{fmtSI(c.wdt, 's')}</td>
+              <td data-l="Timer 2 reload">{r.hex}H ({r.error === 0 ? '0 %' : `${r.error > 0 ? '+' : ''}${r.error.toFixed(2)} %`})</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="i5c-fn">Machine cycle = 12 / f. ALE = f / 6. Shortest reset = 2 machine cycles. Watchdog: feed it within 16383 machine cycles. Timer 2 baud = f / (32 × (65536 − RCAP2)). The AT89S52 runs from 0 Hz to 33 MHz; the AT89C51 to 24 MHz.</p>
+  </section>
+
+  <p class="i5c-src">Source: <a href={SRC.s52.url}>Microchip (Atmel) AT89S52 datasheet, doc {SRC.s52.doc}</a>, with the Atmel AT89C51 datasheet (doc {SRC.c51.doc}) for the plain 8051 pins.</p>
+  <p class="i5c-foot">ZentaCircuits.com · Free to print and share</p>
+</div>
+
+<script>
+  import { PINS, PORTS, TYPES, search, parseHash, makeHash, pin as pinBy, svg, circuitSvg, clock, t2Reload, groupOf } from '../../sim/8051-pin-diagram.js';
+  import { fmtSI } from '../../sim/format.js';
+  document.querySelectorAll<HTMLElement>('[data-i51-tool]').forEach((root) => {
+    const chart = root.nextElementSibling as HTMLElement;
+    const q = root.querySelector<HTMLInputElement>('[data-i51-q]')!, cnt = root.querySelector<HTMLElement>('[data-i51-count]')!;
+    const chip = root.querySelector<HTMLElement>('[data-i51-chip]')!, card = root.querySelector<HTMLElement>('[data-i51-card]')!;
+    const hint = card.querySelector<HTMLElement>('[data-i51-hint]')!;
+    const grps = [...root.querySelectorAll<HTMLButtonElement>('[data-grp]')];
+    const fIn = root.querySelector<HTMLInputElement>('[data-i51-f]')!, out = root.querySelector<HTMLElement>('[data-i51-out]')!;
+    const err = root.querySelector<HTMLElement>('[data-i51-err]')!, circ = root.querySelector<HTMLElement>('[data-i51-circ]')!;
+    const rows = [...chart.querySelectorAll<HTMLElement>('tr[data-row]')], none = chart.querySelector<HTMLElement>('[data-i51-none]')!;
+    let state = parseHash(location.hash);
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const ov = (t: string, b: boolean) => (b ? `<span class="ov">${esc(t)}</span>` : esc(t));
+    const nameH = (p: (typeof PINS)[number]) => p.name.split(/(\/)/).map((t) => ov(t, p.bars.includes(t))).join('');
+
+    function detail() {
+      card.querySelectorAll('.i51-d').forEach((e) => e.remove());
+      const p = pinBy(state.pin);
+      hint.hidden = !!p;
+      if (!p) return;
+      const port = PORTS[p.group as keyof typeof PORTS];
+      const d = document.createElement('div'); d.className = 'i51-d';
+      const t = TYPES[p.type as keyof typeof TYPES];
+      d.innerHTML = `<div class="i51-dh"><p class="i51-dn">Pin ${p.n}</p><p class="i51-dt">${nameH(p)}<span><i style="background:${t.color}"></i>${esc(t.name)} · ${esc(groupOf(p.group)!.name)}</span></p></div>
+        <p class="i51-desc">${esc(p.desc.split('. Second job')[0])}.</p>
+        ${p.alt.length ? `<table class="i51-at"><thead><tr><th scope="col">Second job</th><th scope="col">Use</th></tr></thead><tbody>${p.alt.map((a) => `<tr><td>${ov(a.sig, a.bar)}</td><td>${esc(a.desc)}${a.only ? ' <em>(AT89S52 only)</em>' : ''}</td></tr>`).join('')}</tbody></table>` : ''}
+        ${port ? `<ul class="i51-facts"><li><b>Pull ups</b> ${esc(port.pullup)}</li><li><b>Drive</b> ${esc(port.drive)}</li></ul><p class="i51-note">${esc(port.notes[0])}</p>` : ''}`;
+      card.appendChild(d);
+    }
+    function calc() {
+      fIn.value = String(state.f);
+      const c = clock(state.f * 1e6), r = t2Reload(state.f * 1e6, 9600);
+      if (!c) { out.innerHTML = ''; err.textContent = 'Type a crystal frequency above 0 MHz.'; return; }
+      err.textContent = c.okS52 ? '' : `${state.f} MHz is above the 33 MHz limit of the AT89S52. The numbers below are only arithmetic.`;
+      const row = (k: string, v: string, w: string) => `<div class="card2"><p class="grp">${k}</p><p class="res">${v}</p><p class="meta">${w}</p></div>`;
+      out.innerHTML = `<div class="cards">${[
+        row('Machine cycle', fmtSI(c.tcy, 's'), `12 / ${state.f} MHz`),
+        row('ALE frequency', fmtSI(c.ale, 'Hz'), `${state.f} MHz / 6`),
+        row('Shortest reset pulse', fmtSI(c.reset, 's'), '2 machine cycles on RST'),
+        row('Watchdog feed time', fmtSI(c.wdt, 's'), '16383 machine cycles'),
+        row('Timer 0, 1 count rate', fmtSI(c.timer, 'Hz'), 'one count per machine cycle'),
+        row('Timer 2 reload, 9600 baud', r ? `${r.hex}H` : 'not possible', r ? `RCAP2H ${r.high.toString(16).toUpperCase().padStart(2, '0')}H, RCAP2L ${r.low.toString(16).toUpperCase().padStart(2, '0')}H, error ${r.error === 0 ? '0' : (r.error > 0 ? '+' : '') + r.error.toFixed(2)} %` : 'the divider is out of range'),
+      ].join('')}</div>`;
+      circ.innerHTML = circuitSvg({ fMHz: state.f, cx: '30 pF' });
+    }
+    function apply() {
+      q.value = state.q;
+      grps.forEach((b) => b.classList.toggle('on', b.dataset.grp === state.grp));
+      const res = search(state.q, state.grp), shown = new Set(res.pins);
+      chip.innerHTML = svg({ ids: true, hl: state.pin });
+      chip.querySelectorAll<SVGGElement>('g[data-pin]').forEach((g) => { g.classList.toggle('dim', !shown.has(Number(g.dataset.pin))); g.setAttribute('role', 'button'); g.setAttribute('tabindex', '0'); g.setAttribute('aria-label', `Pin ${g.dataset.pin}`); });
+      rows.forEach((tr) => { tr.hidden = !shown.has(Number(tr.dataset.row)); tr.classList.toggle('hl', Number(tr.dataset.row) === state.pin); });
+      none.hidden = shown.size > 0;
+      cnt.textContent = shown.size === 40 ? 'Showing all 40 pins. Click any pin on the chip.' : shown.size ? `Showing ${shown.size} pin${shown.size === 1 ? '' : 's'}: ${res.pins.join(', ')}` : 'No pin matches';
+      detail(); calc();
+    }
+    function save() { const h = makeHash(state); history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); }
+    function pick(n: number) { state = { ...state, pin: n }; apply(); save(); }
+    chip.addEventListener('click', (e) => { const g = (e.target as Element).closest('g[data-pin]') as SVGGElement | null; if (g) pick(Number(g.dataset.pin)); });
+    chip.addEventListener('keydown', (e) => { const g = (e.target as Element).closest('g[data-pin]') as SVGGElement | null; if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(Number(g.dataset.pin)); } });
+    q.addEventListener('input', () => {
+      const t = q.value.slice(0, 30);
+      const grp = search(t, state.grp).pins.length || !search(t, 'all').pins.length ? state.grp : 'all';
+      const res = search(t, grp);
+      state = { ...state, q: t, grp, pin: res.pin || (res.pins.includes(state.pin) ? state.pin : 0) };
+      apply(); save();
+    });
+    grps.forEach((b) => b.addEventListener('click', () => { state = { ...state, grp: b.dataset.grp as typeof state.grp, q: '', pin: 0 }; apply(); save(); }));
+    fIn.addEventListener('input', () => { const v = Number(fIn.value); if (Number.isFinite(v) && v > 0 && v <= 1000) { state = { ...state, f: v }; calc(); save(); } else { out.innerHTML = ''; err.textContent = 'Type a crystal frequency between 0.1 and 100 MHz.'; } });
+    root.querySelectorAll<HTMLButtonElement>('[data-i51-fp]').forEach((b) => b.addEventListener('click', () => { state = { ...state, f: Number(b.dataset.i51Fp) }; calc(); save(); }));
+    root.querySelector('[data-i51-clear]')!.addEventListener('click', () => { state = { q: '', grp: 'all', pin: 0, f: 11.0592 }; apply(); save(); });
+    root.querySelector<HTMLButtonElement>('[data-i51-share]')!.addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLElement, old = btn.textContent, h = makeHash(state);
+      try { await navigator.clipboard.writeText(location.origin + location.pathname + (h ? '#' + h : '')); btn.textContent = 'Copied'; } catch { btn.textContent = 'Copy failed'; }
+      setTimeout(() => (btn.textContent = old), 1400);
+    });
+    chart.querySelectorAll<HTMLButtonElement>('button[data-pin]').forEach((b) => b.addEventListener('click', () => { pick(Number(b.dataset.pin)); root.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
+    window.addEventListener('hashchange', () => { state = parseHash(location.hash); apply(); });
+    apply();
+  });
+</script>
+
+<style>
+  /* Finder inside the dark tool. */
+  .i51-main { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 12px; margin-top: 10px; align-items: start; }
+  .i51-chip { background: #fff; border-radius: 12px; padding: 6px; min-width: 0; }
+  .i51-chip :global(svg) { width: 100%; height: auto; display: block; }
+  .i51-chip :global(g.pin8051) { cursor: pointer; }
+  .i51-chip :global(g.pin8051:hover > rect:first-child) { fill: #e0f2fe; fill-opacity: 1; }
+  .i51-chip :global(g.pin8051:focus) { outline: none; }
+  .i51-chip :global(g.pin8051:focus-visible > rect:first-child) { stroke: #2563eb; stroke-width: 2; }
+  .i51-chip :global(g.dim) { opacity: 0.22; }
+  .i51-card { background: var(--bench-2); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+  .i51-hint { margin: 0; color: #cbd5e1; font-size: 14px; }
+  :global(.i51-dh) { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  :global(.i51-dn) { margin: 0; font: 700 26px var(--mono); color: #fff; }
+  :global(.i51-dt) { margin: 0; font: 700 20px var(--mono); color: #fda4af; }
+  :global(.i51-dt span) { display: block; font: 500 12px var(--mono); color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; }
+  :global(.i51-dt i) { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; border: 1px solid #94a3b8; }
+  :global(.i51-desc) { margin: 8px 0 0; font-size: 14.5px; color: #e2e8f0; }
+  .tool :global(.i51-at) { margin-top: 8px; font-family: var(--sans); font-size: 14px; }
+  .tool :global(.i51-at th) { position: static; text-align: left; background: none; font: 600 11px var(--mono); text-transform: uppercase; border-bottom: 1px solid #334155; padding: 4px 6px; }
+  .tool :global(.i51-at td) { text-align: left; white-space: normal; padding: 5px 6px; }
+  .tool :global(.i51-at td:first-child) { font: 700 14px var(--mono); color: #fff; width: 70px; }
+  .tool :global(.i51-at em) { color: #fcd34d; font-style: normal; }
+  :global(.i51-facts) { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; font-size: 14px; color: #e2e8f0; }
+  :global(.i51-facts b) { display: block; font: 600 11px var(--mono); color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; }
+  :global(.i51-note) { margin: 8px 0 0; font-size: 14px; color: #fde68a; }
+  .i51-calc { margin-top: 16px; border-top: 1px solid #334155; padding-top: 6px; }
+  .i51-frow { align-items: center; }
+  .i51-fl { font-size: 14px; color: #cbd5e1; }
+  .i51-frow .inp { flex: 0 1 160px; }
+  .i51-frow .ex { margin-top: 0; }
+  .i51-out :global(.cards) { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 8px; }
+  .i51-out :global(.res) { font-size: 18px; }
+  .i51-circ { background: #fff; border-radius: 12px; padding: 6px; margin-top: 12px; max-width: 620px; }
+  .i51-circ :global(svg) { width: 100%; height: auto; display: block; }
+  @media (max-width: 760px) {
+    .i51-main { grid-template-columns: 1fr; }
+    .i51-out :global(.cards) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 420px) { .i51-out :global(.res) { font-size: 15px; } .i51-out :global(.card2) { padding: 10px; } }
+
+  /* Printable chart. */
+  .i5c { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin: 0 0 30px; color: var(--ink); }
+  .i5c :global(.ovl), .i5c .ovl { text-decoration: overline; }
+  .i5c-head { border-bottom: 2px solid var(--red); padding-bottom: 10px; margin-bottom: 8px; }
+  .i5c-brand { margin: 0; font: 700 18px var(--sans); color: var(--red-dark); }
+  .i5c-sub { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+  .i5c-sec { margin-top: 18px; min-width: 0; }
+  .i5c-h { display: flex; align-items: center; gap: 10px; font-size: 21px; margin: 0 0 8px; }
+  .i5c-h span { width: 28px; height: 28px; border-radius: 50%; background: var(--red-tint); color: var(--red-dark); font-size: 15px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .i5c-two { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); gap: 14px; align-items: start; }
+  .i5c-svg { display: block; background: #fff; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+  .i5c-svg :global(svg) { width: 100%; height: auto; display: block; }
+  .i5c-side { display: grid; gap: 8px; min-width: 0; }
+  .i5c-key { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13.5px; }
+  .i5c-k { display: inline-flex; align-items: center; gap: 6px; }
+  .i5c-k i { width: 13px; height: 13px; border-radius: 3px; border: 1px solid #0f172a; display: inline-block; }
+  .i5c-box { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; font-size: 14px; break-inside: avoid; }
+  .i5c-box b { display: block; margin-bottom: 2px; }
+  .i5c-box p { margin: 0; color: #334155; line-height: 1.5; }
+  .i5c-tw { overflow-x: auto; }
+  .i5c-t { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .i5c-t th, .i5c-t td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  .i5c-t thead th { font: 600 11.5px var(--mono); color: var(--muted); text-transform: uppercase; background: var(--paper); }
+  .i5c-t tr[hidden] { display: none; }
+  .i5c-t tr.hl td { background: #fff7ed; }
+  .i5c-t td.n { font: 700 13px var(--mono); width: 40px; }
+  .i5c-t td.nm { font: 600 13px var(--mono); white-space: nowrap; }
+  .i5c-t td.nm i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; border: 1px solid #0f172a; }
+  .i5c-t td.alt { font: 600 13px var(--mono); white-space: nowrap; }
+  .i5c-t :global(i.only) { font: 500 10px var(--mono); font-style: normal; color: #92400e; background: #fef3c7; border-radius: 4px; padding: 0 4px; }
+  .i5c-pn { border: 1px solid #fecdd3; background: #fff1f2; color: var(--red-dark); border-radius: 6px; font: 700 13px var(--mono); padding: 1px 7px; cursor: pointer; }
+  .i5c-pn:hover { border-color: var(--red); }
+  .i5c-notes { margin: 8px 0 0; padding-left: 18px; font-size: 13.5px; color: #334155; line-height: 1.5; }
+  .i5c-facts { margin: 0; padding-left: 18px; font-size: 14px; color: #334155; line-height: 1.5; }
+  .i5c-fn { margin: 6px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .i5c-empty { color: var(--muted); }
+  .i5c-empty[hidden] { display: none; }
+  .i5c-src { margin: 14px 0 0; font-size: 12.5px; color: var(--muted); }
+  .i5c-foot { margin: 18px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-align: center; }
+  @media (max-width: 680px) {
+    .i5c { padding: 12px; margin-left: -8px; margin-right: -8px; }
+    .i5c-h { font-size: 18px; }
+    .i5c-two { grid-template-columns: 1fr; }
+    .i5c-t td.alt { white-space: normal; }
+    .i5c-pins thead { display: none; }
+    .i5c-pins, .i5c-pins tbody { display: block; }
+    .i5c-pins tr { display: grid; grid-template-columns: auto auto 1fr; gap: 2px 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+    .i5c-pins tr[hidden] { display: none; }
+    .i5c-pins td { border: 0; padding: 2px 0; }
+    .i5c-pins td:last-child { grid-column: 1 / -1; }
+    .i5c-alt td:last-child, .i5c-alt th:last-child { display: none; }
+    .i5c-clk thead { display: none; }
+    .i5c-clk, .i5c-clk tbody { display: block; }
+    .i5c-clk tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+    .i5c-clk th, .i5c-clk td { border: 0; padding: 2px 0; }
+    .i5c-clk tbody th { grid-column: 1 / -1; }
+    .i5c-clk td[data-l]::before { content: attr(data-l); display: block; font: 600 10.5px var(--mono); color: var(--muted); text-transform: uppercase; }
+    .i5c-t:not(.i5c-pins):not(.i5c-alt):not(.i5c-clk) { font-size: 13px; }
+  }
+  @media print {
+    .i5c { border: 0; padding: 0; border-radius: 0; }
+    .i5c-empty { display: none !important; }
+    .i5c-t tr[hidden] { display: table-row !important; }
+    .i5c-t tr.hl td { background: none; }
+    .i5c-brand { font-size: 15px; } .i5c-sub { font-size: 10.5px; }
+    .i5c-sec { margin-top: 10px; break-inside: avoid; }
+    .i5c-sec:has(.i5c-pins) { break-inside: auto; }
+    .i5c-h { font-size: 14px; margin-bottom: 5px; break-after: avoid; } .i5c-h span { width: 20px; height: 20px; font-size: 11px; }
+    .i5c-two { grid-template-columns: 1.25fr 0.75fr; gap: 10px; }
+    .i5c-top .i5c-svg :global(svg) { max-height: 560px; }
+    .i5c-key { font-size: 10px; } .i5c-box { font-size: 10px; padding: 6px 9px; }
+    .i5c-t { font-size: 9.5px; } .i5c-t th, .i5c-t td { padding: 2px 6px; } .i5c-t thead th { font-size: 8px; }
+    .i5c-t td.n, .i5c-t td.nm, .i5c-t td.alt, .i5c-pn { font-size: 9.5px; } .i5c-pn { padding: 0 4px; }
+    .i5c-notes, .i5c-facts { font-size: 9.5px; } .i5c-fn { font-size: 9px; } .i5c-src { font-size: 8.5px; }
+    .i5c-foot { margin-top: 6px; padding-top: 3px; font-size: 9px; }
+  }
+</style>
