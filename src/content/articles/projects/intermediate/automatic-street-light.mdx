@@ -1,0 +1,152 @@
+---
+title: 'Automatic Street Light: LDR, LM358 Hysteresis and Relay Driver'
+seoTitle: 'Automatic Street Light Circuit: LDR, Comparator, Relay Design'
+description: 'Build an automatic street light that switches cleanly at dusk: LDR divider, LM358 comparator with hysteresis, BC547 relay driver and calibration.'
+focusKeyword: 'automatic street light'
+category: projects
+subcategory: intermediate
+level: Intermediate
+author: santaji-gadepatil
+pubDate: '2026-12-11T00:00:00+05:30'
+readMinutes: 11
+shape: story
+ending: advice
+simulator: rehearse-the-switch-in-the-schmitt-lab
+shortAnswer: 'An automatic street light is a circuit that turns a lamp on at dusk and off at dawn by itself. A light dependent resistor (LDR) senses the light, a comparator with hysteresis decides when it is dark enough, and a transistor drives a relay that switches the lamp.'
+featured:
+  kicker: 'Projects and Applications'
+  line1: 'Automatic Street Light'
+  line2: 'LDR, comparator and relay'
+  art: streetlight
+image:
+  alt: 'Automatic street light featured image with a lamp post, light rays, an LDR symbol and light arrows'
+prerequisites:
+  - name: 'Comparator circuit'
+    href: '/analog/comparator-circuit/'
+  - name: 'Schmitt trigger'
+    href: '/analog/schmitt-trigger/'
+learn:
+  - Why a plain comparator makes a street light relay chatter at dusk
+  - How an LDR and a fixed resistor turn light level into a voltage
+  - How to set the two switching thresholds of an LM358 with three resistors
+  - How much LDR part spread moves the switching light level, and why you need a trim pot
+  - How to size the BC547 base resistor and protect it with a flyback diode
+interview:
+  - q: 'What does the LDR do in an automatic street light?'
+    a: 'It is the light sensor. Its resistance falls as light rises, so in a divider with a fixed resistor it turns the light level into a voltage that the comparator can read.'
+  - q: 'Why add hysteresis to the comparator?'
+    a: 'At dusk the light changes slowly and the sensor voltage carries noise, so a single threshold is crossed many times and the relay chatters. Hysteresis gives two thresholds, one to switch on and a higher one to switch off, so small wobbles cannot flip the output.'
+  - q: 'How does positive feedback create two thresholds?'
+    a: 'A resistor from the output to the non-inverting input shifts that input up when the output is high and down when it is low. The comparator therefore compares the sensor voltage with a different reference in each state.'
+  - q: 'Why is a diode placed across the relay coil?'
+    a: 'When the transistor turns off, the coil current has nowhere to go and the coil voltage spikes. The diode gives that current a path and clamps the spike, protecting the transistor.'
+  - q: 'Why must the sensor not see the street light itself?'
+    a: 'When the lamp turns on, its own light would raise the reading above the off threshold. The lamp would switch itself off, then on again, and keep cycling.'
+references:
+  - text: 'Advanced Photonix, PDV-P8001 CdS photoconductive photocell datasheet'
+    url: 'https://www.advancedphotonix.com/wp-content/uploads/2015/07/DS-PDV-P8001.pdf'
+  - text: 'Texas Instruments, LM358B, LM2904B and LM358 dual operational amplifiers datasheet'
+    url: 'https://www.ti.com/lit/ds/symlink/lm358.pdf'
+  - text: 'Texas Instruments, LM393B and LM2903B dual comparators datasheet'
+    url: 'https://www.ti.com/lit/ds/symlink/lm393.pdf'
+  - text: 'Texas Instruments, Comparator with Hysteresis Reference Design (TIDU020A)'
+    url: 'https://www.ti.com/lit/ug/tidu020a/tidu020a.pdf'
+  - text: 'onsemi, BC546, BC547, BC548 amplifier transistors datasheet'
+    url: 'https://www.onsemi.com/pdf/datasheet/bc546-d.pdf'
+  - text: 'NPTEL, Module 2 Lecture 5, light sensors'
+    url: 'https://archive.nptel.ac.in/content/storage2/courses/112103174/module2/lec5/6.html'
+---
+
+import OpAmpWaveSim from '../../../../components/sims/OpAmpWaveSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+An automatic street light is a circuit that switches a lamp on when it gets dark and off when daylight returns, with nobody touching a switch. It needs three parts: a light sensor, a decision maker and a power switch. Here they are a light dependent resistor (LDR), an LM358 comparator and a relay. The trouble starts in the few minutes when it is neither day nor night.
+
+## The evening the lamp would not stop clicking
+
+Picture the usual first build. An LDR and a resistor feed one input of an op amp. A potentiometer sets the other input. When the sensor voltage crosses the reference, the output flips and a transistor pulls in the relay.
+
+That is the classic hobby design. The street light circuit published by Electronics For You uses an LM741 as a plain comparator, a 2N2222 to drive a 12 V relay and an LM7812 supply.
+
+It works at noon and at midnight. At dusk, light fades over many minutes and the sensor voltage creeps toward the reference. A passing cloud, a car's headlights or mains flicker from a nearby lamp adds a small wobble. Each wobble crosses the single threshold again, and the relay clicks on, off, on.
+
+The fix is hysteresis: two thresholds instead of one. The lamp turns on at one light level and turns off only at a clearly brighter one. In the dead band between them, the output keeps its last state. The [Arduino Project Hub hysteresis tutorial](https://projecthub.arduino.cc/frenchy22/all-about-hysteresis-cc8a17) does the same thing in code. Its light switch sketch uses a threshold of 500 with a hysteresis of 100 on the 0 to 1023 ADC scale.
+
+## Sensor, threshold and a dead band
+
+Figure 1 shows the circuit. Everything runs from 12 V.
+
+<figure>
+  <img src="/images/figures/automatic-street-light-circuit.webp" alt="Automatic street light circuit. An LDR from +12 V and Rset to ground form a divider whose midpoint Vx goes to the inverting input of an LM358. Ra and Rb, both 100 kilohm, bias the non-inverting input, and Rh, 1 megohm, feeds the output back to it. The output drives a BC547 through a 6.8 kilohm base resistor. The relay coil K1 sits in the collector with a 1N4007 flyback diode, and the relay contact switches the lamp." width="1560" height="956" loading="lazy" />
+  <figcaption>Figure 1. LDR divider, LM358 comparator with hysteresis (Ra, Rb and Rh) and a BC547 relay driver. Rset is a 1 kΩ resistor in series with a 10 kΩ trim pot.</figcaption>
+</figure>
+
+**The sensor.** An LDR, also called a photoresistor, is a cadmium sulfide (CdS) cell whose resistance falls as light rises, as the [NPTEL lecture on light sensors](https://archive.nptel.ac.in/content/storage2/courses/112103174/module2/lec5/6.html) explains. We use the PDV-P8001 from the [Advanced Photonix datasheet](https://www.advancedphotonix.com/wp-content/uploads/2015/07/DS-PDV-P8001.pdf). At 10 lux it reads between 3 kΩ and 11 kΩ. In the dark it is at least 0.2 MΩ. Its gamma is 0.6, which means the resistance falls 0.6 decades for every decade of extra light. Rise time is 50 ms and fall time 20 ms, far faster than any sunset.
+
+<figure>
+  <img src="/images/figures/automatic-street-light-ldr-curve.webp" alt="Log log chart of LDR resistance against illuminance from 1 to 100 lux for three parts: 11 kilohm, 5.745 kilohm and 3 kilohm at 10 lux. All three are straight parallel lines falling with a slope of 0.6." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 2. The datasheet's 3 kΩ to 11 kΩ spread at 10 lux, drawn with gamma 0.6. The middle line is the geometric mean part, 5.745 kΩ.</figcaption>
+</figure>
+
+**The divider.** With the LDR on top and Rset below, the midpoint voltage is Vx = 12 V × Rset / (Rset + R_LDR). Bright light makes the LDR small and Vx high. Darkness makes it large and Vx low. With the minimum dark resistance of 0.2 MΩ and Rset at 3.45 kΩ, Vx falls to 0.20 V. The [voltage divider lesson](/basics/voltage-divider/) walks through the formula.
+
+**The decision.** Vx goes to the inverting input. Ra and Rb set a reference on the non-inverting input from the same 12 V. Rh, from the output back to that input, is the positive feedback that makes two thresholds: it pulls the reference down a little when the output is low and up when it is high. TI's [comparator with hysteresis reference design](https://www.ti.com/lit/ug/tidu020a/tidu020a.pdf) describes the same trick: with the output high, Rh sits in parallel with the top resistor and raises the upper threshold.
+
+Why an LM358 and not a dedicated comparator? Its push pull output can feed the base resistor directly. The [TI LM358 datasheet](https://www.ti.com/lit/ds/symlink/lm358.pdf) gives its inputs a common mode range from the negative rail to 1.5 V below the positive rail. For the LM358B it gives the output high level as typically 1.4 V below the supply at 1 mA, and the low level as typically 0.1 V at 50 µA. With 12 V that means about 10.6 V high and 0.1 V low.
+
+The three resistors fix the dead band in volts. In lux it depends on the LDR. The table uses Rset = 3.3 kΩ for all three parts.
+
+| LDR at 10 lux | Lamp turns on below | Lamp turns off above | Rset for 20 lux turn on |
+| --- | --- | --- | --- |
+| 3 kΩ (lowest) | 7.3 lux | 9.6 lux | 1.80 kΩ |
+| 5.745 kΩ (middle) | 21.5 lux | 28.5 lux | 3.45 kΩ |
+| 11 kΩ (highest) | 63.6 lux | 84.0 lux | 6.61 kΩ |
+
+The ratio between off and on stays 1.32 for every part, because it depends only on the two thresholds and gamma. The absolute light level moves almost ninefold across the datasheet spread. That is the real reason Rset includes a 10 kΩ trim pot: 1 kΩ to 11 kΩ covers every part in the table.
+
+## Rehearse the switch in the Schmitt lab
+
+The lab below runs an op amp Schmitt trigger on ±15 V supplies with a triangle input, not a 12 V single supply. Read the triangle as light fading and returning, and the noise as headlights and flicker.
+
+It opens with 0.5 V of noise. Drag R2, the feedback resistor, from 100 kΩ up to 1 MΩ. The dead band shrinks to about a tenth and the output starts to chatter at every crossing. Then set noise to 0 and watch the chatter vanish. That is the single threshold design from the first section. Finally set R2 back to 100 kΩ, raise the noise to 1 V and find where clean switching breaks again.
+
+<OpAmpWaveSim mode="sch" wave="tri" vp={2} f={10} noise={0.5} R1={10000} R2={100000} />
+
+<figure>
+  <img src="/images/figures/automatic-street-light-thresholds.webp" alt="Chart of Vx against illuminance from 2 to 100 lux for the middle LDR with Rset 3.3 kilohm. Vx rises from about 2 V to 8.3 V. Dashed lines mark VL 5.72 V and VH 6.22 V. A shaded dead band runs from 21.5 lux to 28.5 lux." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 3. The lamp turns on when Vx falls below VL and turns off only when it climbs past VH. Light can wander anywhere inside the green band without a click.</figcaption>
+</figure>
+
+Here are the numbers behind Figure 3, for a middle LDR and a 20 lux turn on target.
+
+<WorkedExample
+  given={[['Supply', '12 V'], ['LM358 output high, low', '10.6 V, 0.1 V'], ['Ra, Rb', '100 kΩ each'], ['Rh (output to + input)', '1 MΩ'], ['LDR at 10 lux, gamma', '5.745 kΩ, 0.6'], ['Turn on target', '20 lux'], ['Relay coil current', '30 mA']]}
+  find={['Turn on and turn off thresholds VL and VH', 'Rset for a 20 lux turn on', 'Turn off light level', 'BC547 base current with RB = 6.8 kΩ']}
+  steps={[
+    { t: 'Node equation at the + input', d: 'Sum the currents from 12 V, the output and ground.', math: ['V_+ = \\frac{12/R_a + V_o/R_h}{1/R_a + 1/R_b + 1/R_h}'] },
+    { t: 'Two thresholds', d: 'Put in the low output, then the high output.', math: ['V_L = 5.719\\,\\text{V}', 'V_H = 6.219\\,\\text{V}'] },
+    { t: 'LDR at 20 lux', math: ['R_{20} = 5745 \\times 2^{-0.6}', 'R_{20} = 3790\\,\\Omega'] },
+    { t: 'Rset so Vx equals VL', math: ['R_{set} = \\frac{R_{20}}{12/V_L - 1}', 'R_{set} = 3451\\,\\Omega'] },
+    { t: 'Turn off light level', math: ['R_{off} = R_{set}(12/V_H - 1)', 'R_{off} = 3208\\,\\Omega', 'E_{off} = 26.41\\,\\text{lux}'] },
+    { t: 'Base drive', d: 'Take 0.7 V across the base, the BC547 typical VBE(sat).', math: ['I_B = (10.6 - 0.7)/6.8\\,\\text{k}', 'I_B = 1.456\\,\\text{mA}', 'I_C/I_B = 20.6'] },
+  ]}
+  answer={[['VL (lamp turns on below)', '5.719 V'], ['VH (lamp turns off above)', '6.219 V'], ['Rset', '3.451 kΩ'], ['Turn off level', '26.41 lux'], ['Base current', '1.456 mA']]}
+  note="A collector to base current ratio near 20 matches the onsemi test condition for VCE(sat), so the BC547 is driven hard into saturation."
+/>
+
+## What to do before it goes on a pole
+
+**Drive the relay with margin.** The [onsemi BC547 datasheet](https://www.onsemi.com/pdf/datasheet/bc546-d.pdf) rates it at 100 mA collector current and 45 V VCEO. It gives VCE(sat) as 0.25 V maximum at 10 mA with 0.5 mA of base current, a ratio of 20. Keep a similar ratio for your coil current, as in the worked example. The [transistor base resistor calculator](https://zentacalculator.com/electronics/transistor-base-resistor/) does that sum for other relays. Pick a relay whose coil draws well under 100 mA. Put a 1N4007 across the coil, cathode to +12 V. The [Vishay 1N4007 datasheet](https://www.vishay.com/docs/88503/1n4001.pdf) rates it at 1000 V and 1 A, plenty for a coil spike.
+
+**Calibrate at the real dusk.** Set the pot to its middle and wait for the light level you want. Turn it slowly until the relay just pulls in, then leave it.
+
+**Keep the lamp out of the sensor's view.** Electronics For You stresses that the sensor must see daylight but not the street light's own glow. Otherwise the lamp lights the LDR, Vx jumps past VH and the lamp switches itself off, then on again, over and over. A short tube over the LDR, pointing at the sky, keeps the lamp out of view.
+
+<Callout type="warning">
+The relay contacts usually switch 230 V mains. Keep the mains side on its own terminal block, use a relay rated for the lamp's current and voltage, enclose everything, and never adjust the trim pot with the mains side live. If you have not wired mains before, test with a 12 V lamp first.
+</Callout>
+
+**A real comparator is optional.** The [TI LM393 datasheet](https://www.ti.com/lit/ds/symlink/lm393.pdf) gives a typical response time of 1.3 µs and an open collector output that needs a pull up resistor. TIDU020A keeps the threshold error small with Rh more than 100 times the pull up. For a lamp that switches twice a day, the LM358 is fine.
+
+**Or move the decision into code.** Wire the same divider to A0 of an Arduino and write the two thresholds as numbers, as the Project Hub sketch does. The [Arduino UNO pinout](/tools/arduino-uno-pinout/) shows which pins read analog voltages and which can drive the transistor. For a college project, our list of [final year projects for ECE](/tools/final-year-projects-for-ece/) has more ideas. The [comparator circuits guide on Instrumentation Blog](https://www.instrumentationblog.in/comparator-circuits-explained/) compares op amps with comparator chips.

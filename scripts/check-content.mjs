@@ -11,7 +11,8 @@ const ALLOWED = ['zentacircuits.com', 'zentacalculator.com', 'zentaengineering.c
   'wikipedia.org', 'britannica.com', 'openstax.org', 'mit.edu', 'nist.gov', 'nasa.gov', 'ieee.org', 'iec.ch', 'iso.org', 'ietf.org',
   'ti.com', 'analog.com', 'nxp.com', 'nexperia.com', 'onsemi.com', 'st.com', 'infineon.com', 'microchip.com', 'renesas.com', 'vishay.com',
   'rohm.com', 'toshiba.semicon-storage.com', 'murata.com', 'tdk.com', 'kemet.com', 'littelfuse.com', 'bourns.com', 'digikey.com', 'mouser.com',
-  'allaboutcircuits.com', 'khanacademy.org', 'hyperphysics.phy-astr.gsu.edu', 'nptel.ac.in', 'bis.gov.in', 'arduino.cc', 'raspberrypi.com', 'espressif.com'];
+  'allaboutcircuits.com', 'khanacademy.org', 'hyperphysics.phy-astr.gsu.edu', 'nptel.ac.in', 'bis.gov.in', 'arduino.cc', 'raspberrypi.com', 'espressif.com',
+  'fluke.com', 'keysight.com', 'advancedphotonix.com'];
 const AUTHORITY_TLD = /\.(gov|edu)(\.[a-z]{2})?$|\.ac\.[a-z]{2}$/;
 const files = [];
 const walk = (d) => readdirSync(d).forEach((f) => { const p = join(d, f); statSync(p).isDirectory() ? walk(p) : /\.mdx?$/.test(f) && files.push(p); });
@@ -28,9 +29,10 @@ for (const f of files) {
   // SEO slug rules: short, lowercase hyphenated keyword, no filler or stop words, no years.
   if (slug.length > 40) errors.push(`${rel}: slug is ${slug.length} characters (limit 40)`);
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) errors.push(`${rel}: slug must be lowercase words joined by single hyphens`);
-  if (slug.split('-').length > 4) errors.push(`${rel}: slug has ${slug.split('-').length} words (limit 4)`);
   const STOP = ['a', 'an', 'the', 'and', 'or', 'of', 'to', 'in', 'on', 'for', 'with', 'how', 'what', 'why', 'is', 'are', 'guide', 'tutorial', 'working', 'types', 'explained', 'complete', 'best', 'basics', 'introduction'];
   const kwWords = (((src.match(/^---\n([\s\S]*?)\n---/) || [])[1] || '').match(/^focusKeyword:\s*'([^']*)'/m)?.[1] ?? '').toLowerCase().replace(/'/g, '').split(/[\s-]+/);
+  // Max 4 words, unless the slug is exactly the plan's focus keyword (the plan's URL is the final word, e.g. how-to-test-a-capacitor).
+  if (slug.split('-').length > 4 && slug !== kwWords.join('-')) errors.push(`${rel}: slug has ${slug.split('-').length} words (limit 4)`);
   const bad = slug.split('-').filter((w) => (STOP.includes(w) && !kwWords.includes(w)) || /^(19|20)\d\d$/.test(w));
   if (bad.length) errors.push(`${rel}: slug contains filler or stop words: ${bad.join(', ')}`);
   if (seen.has(slug)) errors.push(`${rel}: slug "${slug}" is already used by ${seen.get(slug)}`); seen.set(slug, rel);

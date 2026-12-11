@@ -557,6 +557,84 @@ for (const c of cases) {
   console.log(`${bad ? 'FAIL' : 'PASS'}  internship report format: dates, budget for every target from ${IR.MIN_PAGES} to ${IR.MAX_PAGES} pages, ${rt} hash round trips, CRC-32, ZIP and DOCX fill, ${n} checks`);
   if (bad) fail++;
 }
+// CMOS inverter lab (src/sim/cmos.js, /vlsi/cmos-inverter/): the sampled curve against the square law region equations
+// at typical, small and large settings, the matched case against the closed forms VIL = (3VDD + 2VT)/8 and
+// VIH = (5VDD − 2VT)/8, and a corner sweep over every slider extreme.
+{
+  const cm = await import('../src/sim/cmos.js');
+  let bad = 0;
+  const cases = [
+    { name: 'typical 5 V, VT 0.7 V, Wp/Wn 2', s: { vdd: 5, vtn: 0.7, vtp: 0.7, wr: 2 } },
+    { name: 'typical 5 V, equal widths', s: { vdd: 5, vtn: 0.7, vtp: 0.7, wr: 1 } },
+    { name: 'small 1.8 V, VT 0.4 V, Wp/Wn 3', s: { vdd: 1.8, vtn: 0.4, vtp: 0.4, wr: 3 } },
+    { name: 'large 15 V, VTn 0.5, |VTp| 0.8, Wp/Wn 6', s: { vdd: 15, vtn: 0.5, vtp: 0.8, wr: 6 } },
+  ];
+  for (const c of cases) for (const r of cm.accuracy(c.s).rows) {
+    console.log(`${r.pass ? 'PASS' : 'FAIL'}  CMOS lab ${c.name}  ${r.name}: theory ${r.theory.toPrecision(5)} ${r.unit}, sim ${r.sim.toPrecision(5)} ${r.unit}, error ${r.err.toFixed(4)}% (limit ${r.tol}%)`);
+    if (!r.pass) bad++;
+  }
+  for (const vdd of [2.5, 5, 10]) {
+    const t = cm.theory({ vdd, vtn: 0.6, vtp: 0.6, wr: 2 }), e1 = Math.abs(t.vil - (3 * vdd + 1.2) / 8), e2 = Math.abs(t.vih - (5 * vdd - 1.2) / 8), e3 = Math.abs(t.vm - vdd / 2);
+    const ok = e1 < 1e-9 && e2 < 1e-9 && e3 < 1e-12; if (!ok) bad++;
+    console.log(`${ok ? 'PASS' : 'FAIL'}  CMOS lab matched ${vdd} V: VIL ${t.vil.toFixed(6)}, VIH ${t.vih.toFixed(6)}, VM ${t.vm.toFixed(6)} against the closed forms`);
+  }
+  const sr = cm.symmetricRatio({ vdd: 5, vtn: 0.7, vtp: 0.7 }); if (Math.abs(sr - 2) > 1e-9) bad++;
+  let n = 0, nb = 0;
+  for (const vdd of [cm.VDDS[0], cm.VDDS.at(-1)]) for (const vtn of [cm.VTS[0], cm.VTS.at(-1)]) for (const vtp of [cm.VTS[0], cm.VTS.at(-1)]) for (const wr of [cm.WRATIOS[0], cm.WRATIOS.at(-1)]) for (const x of [0, 0.5, 1]) {
+    n++; const s = { vdd, vtn, vtp, wr }, sim = cm.simulate(s, 801), acc = cm.accuracy(s, cm.simulate(s)), pt = cm.point(s, x);
+    let mono = true; for (let i = 1; i < sim.vo.length; i++) if (sim.vo[i] > sim.vo[i - 1] + 1e-9) mono = false;
+    const bounded = [...sim.vo].every((v) => v >= -1e-9 && v <= vdd + 1e-9) && [...sim.id].every((v) => Number.isFinite(v) && v >= 0);
+    const ok = mono && bounded && acc.rows.every((r) => r.pass) && Number.isFinite(pt.vout) && Number.isFinite(pt.id) && Number.isFinite(pt.gain) && Math.abs(sim.voh - vdd) < 1e-6 && Math.abs(sim.vol) < 1e-6;
+    if (!ok) { nb++; console.log(`  bad corner ${JSON.stringify(s)} x ${x}`); }
+  }
+  console.log(`${nb ? 'FAIL' : 'PASS'}  CMOS lab corner sweep: ${n} combinations, ${nb} bad; Wp/Wn for VM = VDD/2 at matched thresholds ${sr.toFixed(6)}`);
+  fail += bad + nb;
+}
+// Arduino UNO pinout (/tools/arduino-uno-pinout/): the port and DIP mapping typed again from the SJSU ME 106 handout,
+// the PWM, interrupt, SPI and I2C pins from the official UNO R3 pinout, analogRead() values from the Arduino reference
+// (0 to 5 V onto 0 to 1023, 4.9 mV per step), random round trips and edge cases.
+{
+  const U = await import('../src/sim/arduino-uno-pinout.js');
+  const { readFileSync: unoRead } = await import('node:fs');
+  let bad = 0, n = 0; const is = (c, m) => { n++; if (!c) { bad++; console.log('  FAIL ' + m); } };
+  const SJSU = { D0: ['PD0', 2], D1: ['PD1', 3], D2: ['PD2', 4], D3: ['PD3', 5], D4: ['PD4', 6], D5: ['PD5', 11], D6: ['PD6', 12], D7: ['PD7', 13], D8: ['PB0', 14], D9: ['PB1', 15], D10: ['PB2', 16], D11: ['PB3', 17], D12: ['PB4', 18], D13: ['PB5', 19], A0: ['PC0', 23], A1: ['PC1', 24], A2: ['PC2', 25], A3: ['PC3', 26], A4: ['PC4', 27], A5: ['PC5', 28] };
+  for (const [k, [port, dip]] of Object.entries(SJSU)) { const x = U.io(k); is(x && x.port === port && x.dip === dip, `${k} maps to ${port}, DIP ${dip}`); }
+  is(U.IOS.length === 20 && U.ALL_PINS.length === 32, 'UNO R3: 20 I/O pins, 32 header pins (18 digital, 8 power, 6 analog)');
+  is(U.HEADERS.digital.length === 18 && U.HEADERS.power.length === 8 && U.HEADERS.analog.length === 6, 'header lengths 18, 8, 6');
+  is(new Set(U.ALL_PINS.map((p) => p.id)).size === 32, 'every header pin id is unique');
+  const names = (f) => U.filterIos(f).join(',');
+  is(names('pwm') === 'D3,D5,D6,D9,D10,D11', 'PWM pins 3, 5, 6, 9, 10, 11');
+  is(names('int') === 'D2,D3' && names('uart') === 'D0,D1' && names('i2c') === 'A4,A5' && names('spi') === 'D10,D11,D12,D13', 'interrupts, UART, I2C and SPI pins');
+  is(names('analog') === 'A0,A1,A2,A3,A4,A5' && U.IOS.filter((x) => x.adc !== undefined).every((x) => x.num === 14 + x.adc), 'A0 to A5 are ADC0 to ADC5 and digital 14 to 19');
+  // Timer outputs and PCINT numbers from the ATmega328P pin configuration.
+  const oc = { D6: 'OC0A', D5: 'OC0B', D9: 'OC1A', D10: 'OC1B', D11: 'OC2A', D3: 'OC2B' };
+  for (const [k, v] of Object.entries(oc)) is(U.io(k).pwm === v, `${k} is ${v}`);
+  is(U.IOS.every((x) => (x.port[1] === 'B' ? x.pcint === +x.port[2] : x.port[1] === 'C' ? x.pcint === 8 + +x.port[2] : x.pcint === 16 + +x.port[2])), 'PCINT numbers follow PB0 to 7, PC0 to 5, PD0 to 7');
+  is(U.ICSP.length === 6 && U.ICSP[0].name.startsWith('CIPO') && U.ICSP[3].name.startsWith('COPI'), 'ICSP pin 1 CIPO, pin 4 COPI');
+  is(U.HEADERS.power.map((p) => p.name).join(',') === 'NC,IOREF,RESET,3.3V,5V,GND,GND,VIN', 'power header order');
+  // analogRead: 0 V gives 0, 5 V gives 1023, 2.5 V gives 512, one step 4.883 mV (4.9 mV on the Arduino page).
+  is(U.reading(0) === 0 && U.reading(5) === 1023 && U.reading(2.5) === 512 && Math.abs(U.LSB * 1000 - 4.8828125) < 1e-9, 'analogRead 0, 5 and 2.5 V, LSB 4.883 mV');
+  is(U.reading(-1) === 0 && U.reading(7) === 1023 && U.reading(NaN) === null && U.volts(1024) === null && U.volts(-1) === null && U.volts(1.5) === null, 'analogRead edge cases');
+  let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  for (let k = 0; k < 2000; k++) { const v = rnd() * 4.999, c = U.reading(v), b = U.volts(c); if (!(b && v >= b.lo - 1e-12 && v < b.hi + 1e-12)) { is(false, `round trip ${v} V`); break; } }
+  for (let c = 0; c <= 1023; c++) if (U.reading(U.volts(c).mid) !== c) { is(false, `code ${c} round trip`); break; }
+  n += 2;
+  const led = U.pinCurrent(5, 2, 220); is(Math.abs(led.i - 3 / 220) < 1e-12 && led.ok, 'LED 5 V, 2 V, 220 Ω gives 13.64 mA, inside 20 mA');
+  is(!U.pinCurrent(5, 2, 100).ok && U.pinCurrent(5, 2, 100).verdict.startsWith('Above 20') && U.pinCurrent(5, 0, 100).verdict.startsWith('Above the 40') && U.pinCurrent(5, 6, 100) === null && U.pinCurrent(5, 2, 0) === null, 'current check limits and invalid input');
+  // Picker: best pins have no second job; the USB serial pins never come first.
+  is(U.pick('pwm').pins[0].name === 'D3' && U.pick('analog').pins[0].name === 'A0' && U.pick('analog').pins.at(-1).name.match(/A[45]/) && U.pick('output').pins.every((p) => p.name !== 'D0' && p.name !== 'D1'), 'picker order');
+  is(U.pick('nope') === null && U.NEEDS.every((x) => U.pick(x.id).pins.length > 0), 'picker covers every need');
+  for (const st of [{ pin: 'D9', f: 'pwm', need: '', v: null }, { pin: 'A0', f: '', need: 'analog', v: 2.5 }, { pin: 'P4', f: '', need: '', v: 0 }, { pin: 'SDA', f: 'i2c', need: '', v: 5 }]) is(JSON.stringify(U.parseHash(U.makeHash(st))) === JSON.stringify(st), `hash round trip ${JSON.stringify(st)}`);
+  is(JSON.stringify(U.parseHash('#pin=ZZ&f=bogus&need=x&v=abc')) === JSON.stringify({ pin: '', f: '', need: '', v: null }) && U.parseHash('#v=9').v === 5, 'bad hash values are dropped or clamped');
+  is(U.pinInfo(U.pinById('SDA')).title === 'SDA (A4)' && U.pinInfo(U.pinById('P4')).rating === 'power' && U.pinInfo(null) === null, 'function cards');
+  const page = unoRead('src/tool-pages/arduino-uno-pinout.astro', 'utf8'), comp = unoRead('src/components/tools/ArduinoUnoPinoutTool.astro', 'utf8');
+  const dash = /[–—]|\p{Extended_Pictographic}/u;
+  is(!dash.test(page) && !dash.test(comp) && !/[–—]/.test(unoRead('src/sim/arduino-uno-pinout.js', 'utf8')), 'page, component and engine have no en or em dash or emoji');
+  is(comp.includes('data-print') && comp.includes('ZentaCircuits.com · Free to print and share') && page.includes('/downloads/arduino-uno-pinout.pdf'), 'printable block, footer and PDF link');
+  is(U.svg().includes('ATmega328P') && !/NaN|undefined/.test(U.svg()), 'board drawing renders');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  Arduino UNO pinout: ${n} checks (SJSU mapping, official pin jobs, analogRead values, 2000 random round trips, hash, edge cases)`);
+  fail += bad;
+}
 if (fail) { console.error(`\nSimulator tests failed: ${fail}`); process.exit(1); }
 console.log('\nSimulator tests: all passed.');
 

@@ -1,0 +1,293 @@
+---
+// Arduino UNO R3 pinout explorer: a dark tool (capability filters, a "find me a pin" picker, the three headers as
+// clickable pins, the function card of the selected pin, an analogRead converter, a pin current check, share link) over
+// the light printable chart (board drawing, header tables, ATmega328P mapping, ICSP, jobs and board limits).
+// All data comes from src/sim/arduino-uno-pinout.js.
+import '../../styles/tool.css';
+import { HEADERS, IOS, FILTERS, NEEDS, RATINGS, ICSP, LIMITS, SOURCES, ALL_PINS, svg, pick, pinRating, rateIo, io } from '../../sim/arduino-uno-pinout.js';
+const byHdr = (h: string) => ALL_PINS.filter((p) => p.hdr === h);
+const jobs = NEEDS.map((n) => ({ n, r: pick(n.id)! }));
+const fns = (x: any) => [x.pwm && `PWM (${x.pwm})`, x.uart && `UART ${x.uart}`, x.int, x.spi && `SPI ${x.spi}`, x.i2c && `I2C ${x.i2c}`, x.adc !== undefined && `ADC${x.adc}`, x.other, x.led && 'LED'].filter(Boolean).join(', ');
+---
+<section class="tool" data-uno-tool data-pagefind-ignore aria-label="Arduino UNO pinout explorer">
+  <div class="t-top"><div><p class="t-kick">Free download</p><p class="t-ttl">Arduino UNO R3 pinout explorer</p></div><span class="pill">32 header pins, ATmega328P mapping</span></div>
+
+  <p class="grp">Light up pins that can</p>
+  <div class="seg" data-uno-filters>
+    <button type="button" class="tb on" data-f="">Show all</button>
+    {FILTERS.map((f) => <button type="button" class="tb" data-f={f.id}>{f.name}</button>)}
+  </div>
+  <p class="grp">Find me a pin for</p>
+  <div class="seg" data-uno-needs>
+    {NEEDS.map((n) => <button type="button" class="tb" data-need={n.id}>{n.name}</button>)}
+  </div>
+  <div class="uno-pick" data-uno-pick aria-live="polite" hidden></div>
+
+  <div class="uno-wrap">
+    <div class="uno-board">
+      {(['digital', 'power', 'analog'] as const).map((h) => (
+        <div class={`uno-h uno-${h}`}>
+          <p class="uno-hn">{h === 'digital' ? 'Digital header (top edge)' : h === 'power' ? 'Power header' : 'Analog in'}</p>
+          <div class="uno-row">
+            {byHdr(h).map((p) => (
+              <button type="button" class={`uno-pin r-${pinRating(p)}`} data-pin={p.id} data-io={p.io ?? ''} aria-label={`${p.name}, ${h} header position ${p.pos}`}>
+                <i class="uno-dot"></i><span>{p.name}{p.io && io(p.io).pwm ? '~' : ''}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+    <div class="uno-side">
+      <div class="uno-key">{Object.values(RATINGS).map((r) => <span><i style={`background:${r.color}`}></i>{r.name}</span>)}</div>
+      <div class="uno-card" data-uno-card aria-live="polite"><p class="uno-hint" data-uno-hint>Tap any pin to see its ATmega328P port, every job it can do and what to watch for.</p></div>
+    </div>
+  </div>
+
+  <div class="cards">
+    <div class="card2">
+      <p class="grp">analogRead() converter, 5 V reference</p>
+      <label class="uno-l">Voltage on the analog pin (0 to 5 V)<input class="inp sm" data-uno-v type="number" min="0" max="5" step="0.001" value="2.5" /></label>
+      <p class="res" data-uno-code></p>
+      <p class="meta" data-uno-band></p>
+    </div>
+    <div class="card2">
+      <p class="grp">Pin current check (5 V output through a resistor)</p>
+      <div class="uno-two">
+        <label class="uno-l">Drop across the load, V<input class="inp sm" data-uno-vf type="number" min="0" max="4.9" step="0.1" value="2" /></label>
+        <label class="uno-l">Series resistor, Ω<input class="inp sm" data-uno-r type="number" min="1" step="1" value="220" /></label>
+      </div>
+      <p class="res" data-uno-i></p>
+      <p class="meta" data-uno-iv></p>
+    </div>
+  </div>
+
+  <div class="btns">
+    <button type="button" class="tb" data-uno-share>Copy link to this view</button>
+    <a class="tb" href="/downloads/arduino-uno-pinout.pdf" download>Download PDF</a>
+    <button type="button" class="tb" data-uno-clear>Reset</button>
+  </div>
+  <p class="note">Pin labels from the <a href={SOURCES.pinout.url}>Arduino UNO R3 full pinout</a> and <a href={SOURCES.datasheet.url}>datasheet</a>; port and DIP pins from the <a href={SOURCES.sjsu.url}>SJSU pin mapping handout</a> and the <a href={SOURCES.mcu.url}>ATmega328P datasheet summary</a>. The converter uses Vin × 1024 / 5, the 4.9 mV per step of the <a href={SOURCES.analog.url}>analogRead() reference</a>.</p>
+</section>
+
+<div class="esc" data-print>
+  <div class="esc-head">
+    <p class="esc-brand">ZentaCircuits · Arduino UNO R3 pinout</p>
+    <p class="esc-sub">Every header pin of the Arduino UNO R3 with its ATmega328P port, DIP pin and alternate functions, the ICSP header, which pin to use for which job, and the board limits. Checked against the Arduino UNO R3 pinout and datasheet.</p>
+  </div>
+
+  <section class="esc-sec">
+    <h2 class="esc-h"><span>1</span>Board pinout</h2>
+    <div class="esc-fig" set:html={svg()} />
+    <p class="esc-fn">~ marks the six PWM pins. SCL and SDA by AREF carry the same signals as A5 and A4. INT0 and INT1 are the external interrupts on D2 and D3.</p>
+  </section>
+
+  <section class="esc-sec">
+    <h2 class="esc-h"><span>2</span>Every I/O pin and its ATmega328P pin</h2>
+    <table class="esc-t uno-mt">
+      <thead><tr><th scope="col">Pin</th><th scope="col">Port</th><th scope="col">DIP</th><th scope="col">Functions</th><th scope="col">PCINT</th><th scope="col">Job on the board</th></tr></thead>
+      <tbody>{IOS.map((x) => (
+        <tr class={`r-${rateIo(x)[0]}`}>
+          <th scope="row">{x.name}{x.adc !== undefined ? ` (D${x.num})` : ''}</th>
+          <td data-l="Port">{x.port}</td><td data-l="DIP">{x.dip}</td>
+          <td data-l="Functions">{fns(x) || 'digital I/O'}</td>
+          <td data-l="PCINT">PCINT{x.pcint}</td>
+          <td data-l="Job on the board"><b style={`color:${RATINGS[rateIo(x)[0]].color}`}>{RATINGS[rateIo(x)[0]].name}</b></td>
+        </tr>
+      ))}</tbody>
+    </table>
+  </section>
+
+  <section class="esc-sec uno-keep">
+    <h2 class="esc-h"><span>3</span>Power header and ICSP header</h2>
+    <div class="esc-two">
+      <table class="esc-t">
+        <caption>Power header, left to right</caption>
+        <thead><tr><th scope="col">Pin</th><th scope="col">What it does</th></tr></thead>
+        <tbody>{HEADERS.power.map((p) => <tr><th scope="row">{p.name}</th><td>{p.fn}</td></tr>)}<tr><th scope="row">AREF</th><td>{HEADERS.digital[2].fn} (digital header)</td></tr></tbody>
+      </table>
+      <table class="esc-t">
+        <caption>ICSP header of the ATmega328P</caption>
+        <thead><tr><th scope="col">No.</th><th scope="col">Signal</th><th scope="col">Same as</th></tr></thead>
+        <tbody>{ICSP.map((p) => <tr><th scope="row">{p.no}</th><td>{p.name}</td><td>{p.port}</td></tr>)}</tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="esc-sec">
+    <h2 class="esc-h"><span>4</span>Which pin for which job</h2>
+    <table class="esc-t uno-jt">
+      <thead><tr><th scope="col">Job</th><th scope="col">Pins, best first</th><th scope="col">Keep in mind</th></tr></thead>
+      <tbody>{jobs.map(({ n, r }) => <tr><th scope="row">{n.name}</th><td data-l="Pins, best first">{r.pins.map((p) => p.name).join(', ')}</td><td data-l="Keep in mind">{r.tip}</td></tr>)}</tbody>
+    </table>
+  </section>
+
+  <section class="esc-sec">
+    <h2 class="esc-h"><span>5</span>Board limits</h2>
+    <table class="esc-t">
+      <tbody>{LIMITS.map(([a, b]) => <tr><th scope="row">{a}</th><td>{b}</td></tr>)}</tbody>
+    </table>
+    <p class="esc-fn">analogRead() maps 0 to 5 V onto 0 to 1023, about 4.9 mV per step, and one reading takes about 100 µs. Feeding power into the 5V or 3.3V pin bypasses the regulator and can damage the board.</p>
+  </section>
+
+  <p class="esc-src">Sources: <a href={SOURCES.pinout.url}>Arduino UNO R3 full pinout</a>, <a href={SOURCES.datasheet.url}>UNO R3 datasheet</a>, <a href={SOURCES.analog.url}>analogRead() reference</a>, <a href={SOURCES.sjsu.url}>SJSU ME 106 pin mapping</a>, <a href={SOURCES.mcu.url}>ATmega328P datasheet summary</a>, <a href={SOURCES.wiki.url}>Wikipedia, Arduino Uno</a>.</p>
+  <p class="esc-foot">ZentaCircuits.com · Free to print and share</p>
+</div>
+
+<script>
+  import { RATINGS, parseHash, makeHash, pick, pinInfo, pinById, filterPins, pinOfIo, reading, volts, pinCurrent } from '../../sim/arduino-uno-pinout.js';
+  import { fmtSI } from '../../sim/format.js';
+  document.querySelectorAll<HTMLElement>('[data-uno-tool]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const fBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-f]')], nBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-need]')];
+    const pins = [...root.querySelectorAll<HTMLButtonElement>('.uno-pin')];
+    const pk = $<HTMLElement>('[data-uno-pick]'), card = $<HTMLElement>('[data-uno-card]'), hint = $<HTMLElement>('[data-uno-hint]');
+    const vIn = $<HTMLInputElement>('[data-uno-v]'), vf = $<HTMLInputElement>('[data-uno-vf]'), rr = $<HTMLInputElement>('[data-uno-r]');
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    let state = parseHash(location.hash);
+
+    function showCard() {
+      card.querySelectorAll('.uno-d').forEach((e) => e.remove());
+      const info = pinInfo(pinById(state.pin));
+      hint.hidden = !!info;
+      if (!info) return;
+      const r = RATINGS[info.rating as keyof typeof RATINGS];
+      const d = document.createElement('div'); d.className = 'uno-d';
+      d.innerHTML = `<p class="uno-dt">${esc(info.title)}<span>${esc(info.where)}</span></p>
+        <p class="uno-rt" style="border-color:${r.color}"><b style="color:${r.color}">${esc(r.name)}</b> ${esc(info.why)}</p>
+        <table class="uno-ft"><tbody>${info.rows.map(([k, v]: string[]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`;
+      card.appendChild(d);
+    }
+    function showPick() {
+      const r = state.need ? pick(state.need) : null;
+      pk.hidden = !r;
+      pk.innerHTML = r ? `<p class="uno-pt">${esc(r.need.name)}: ${r.pins.length} pin${r.pins.length > 1 ? 's' : ''}</p>
+        <div class="uno-pl">${r.pins.map((p, i) => `<button type="button" class="uno-pc${i === 0 ? ' best' : ''}" data-n="${p.name}"><b>${p.name}</b><span>${esc(p.port)} · ${esc(p.note)}</span></button>`).join('')}</div>
+        <p class="uno-tip">${esc(r.tip)}</p>` : '';
+      pk.querySelectorAll<HTMLButtonElement>('.uno-pc').forEach((b) => b.addEventListener('click', () => { state = { ...state, pin: pinOfIo(b.dataset.n)!.id }; apply(); save(); }));
+    }
+    function calc() {
+      const v = Number(vIn.value), code = reading(v);
+      if (code === null || vIn.value === '' || v < 0 || v > 5) { $('[data-uno-code]').textContent = 'Enter 0 to 5 V'; $('[data-uno-band]').textContent = ''; }
+      else { const b = volts(code)!; $('[data-uno-code]').textContent = `analogRead() = ${code}`; $('[data-uno-band]').textContent = `Any voltage from ${fmtSI(b.lo, 'V')} to ${fmtSI(b.hi, 'V')} gives ${code}. One step is ${fmtSI(b.lsb, 'V')}.`; }
+      const c = pinCurrent(5, Number(vf.value), Number(rr.value));
+      if (!c || vf.value === '' || rr.value === '') { $('[data-uno-i]').textContent = 'Drop must be below 5 V and R above 0'; $('[data-uno-iv]').textContent = ''; }
+      else { $('[data-uno-i]').textContent = `I = ${fmtSI(c.i, 'A')}`; const iv = $<HTMLElement>('[data-uno-iv]'); iv.textContent = c.verdict; iv.className = `meta ${c.ok ? 'ok' : 'bad'}`; }
+    }
+    function apply() {
+      fBtns.forEach((b) => b.classList.toggle('on', b.dataset.f === state.f && !state.need));
+      nBtns.forEach((b) => { const on = b.dataset.need === state.need; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      const lit = state.need ? new Set(pick(state.need)!.pins.map((p) => p.name)) : null;
+      const fl = state.f ? new Set(filterPins(state.f)) : null;
+      pins.forEach((b) => {
+        const on = lit ? lit.has(b.dataset.io!) : fl ? fl.has(b.dataset.pin!) : true;
+        b.classList.toggle('dim', !on);
+        b.classList.toggle('sel', state.pin === b.dataset.pin);
+        b.setAttribute('aria-pressed', String(state.pin === b.dataset.pin));
+      });
+      if (state.v !== null) vIn.value = String(state.v);
+      showPick(); showCard(); calc();
+    }
+    function save() { const h = makeHash(state); history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); }
+    fBtns.forEach((b) => b.addEventListener('click', () => { state = { ...state, f: b.dataset.f || '', need: '' }; apply(); save(); }));
+    nBtns.forEach((b) => b.addEventListener('click', () => {
+      const need = state.need === b.dataset.need ? '' : b.dataset.need!;
+      const first = need ? pick(need)!.pins[0] : null;
+      state = { ...state, need, f: '', pin: first ? pinOfIo(first.name)!.id : state.pin }; apply(); save();
+    }));
+    pins.forEach((b) => b.addEventListener('click', () => { state = { ...state, pin: b.dataset.pin! }; apply(); save(); }));
+    vIn.addEventListener('input', () => { const v = Number(vIn.value); state = { ...state, v: vIn.value !== '' && v >= 0 && v <= 5 ? v : null }; calc(); save(); });
+    [vf, rr].forEach((e) => e.addEventListener('input', calc));
+    $('[data-uno-clear]').addEventListener('click', () => { state = { pin: '', f: '', need: '', v: null }; vIn.value = '2.5'; vf.value = '2'; rr.value = '220'; apply(); save(); });
+    $<HTMLButtonElement>('[data-uno-share]').addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLElement, old = btn.textContent, h = makeHash(state);
+      try { await navigator.clipboard.writeText(location.origin + location.pathname + (h ? '#' + h : '')); btn.textContent = 'Copied'; } catch { btn.textContent = 'Copy failed'; }
+      setTimeout(() => (btn.textContent = old), 1400);
+    });
+    window.addEventListener('hashchange', () => { state = parseHash(location.hash); apply(); });
+    apply();
+  });
+</script>
+
+<style>
+  .uno-pick { margin-top: 10px; background: var(--bench-2); border-radius: 12px; padding: 10px 12px; }
+  .uno-pick[hidden] { display: none; }
+  :global(.uno-pt) { margin: 0 0 6px; font-weight: 700; color: #fff; font-size: 15px; }
+  :global(.uno-pl) { display: flex; flex-wrap: wrap; gap: 6px; }
+  :global(.uno-pc) { border: 1px solid #334155; background: #0e1828; color: #e2e8f0; border-radius: 9px; padding: 5px 9px; text-align: left; cursor: pointer; font: inherit; max-width: 100%; }
+  :global(.uno-pc b) { display: block; font: 700 13.5px var(--mono); color: #fff; }
+  :global(.uno-pc span) { display: block; font-size: 12px; color: #94a3b8; overflow-wrap: anywhere; }
+  :global(.uno-pc.best) { border-color: #34d399; }
+  :global(.uno-tip) { margin: 8px 0 0; font-size: 13.5px; color: #fde68a; }
+  .tool .note a { color: #fda4af; }
+  .uno-wrap { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px; margin-top: 12px; align-items: start; }
+  .uno-board { background: #0f766e; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .uno-hn { margin: 0 0 4px; font: 600 11px var(--mono); color: #ccfbf1; text-transform: uppercase; }
+  .uno-row { display: flex; flex-wrap: wrap; gap: 4px; }
+  .uno-pin { display: inline-flex; align-items: center; gap: 5px; background: #fff; border: 2px solid transparent; border-radius: 7px; padding: 3px 7px; cursor: pointer; font: 700 12.5px var(--mono); color: #0f172a; transition: opacity 0.15s; }
+  .uno-pin.sel { border-color: var(--red); background: #fff1f2; }
+  .uno-pin.dim { opacity: 0.3; }
+  .uno-dot { width: 11px; height: 11px; border-radius: 50%; flex: none; }
+  .r-free .uno-dot { background: #059669; } .r-shared .uno-dot { background: #d97706; } .r-serial .uno-dot { background: #be123c; } .r-power .uno-dot { background: #475569; }
+  .uno-side { min-width: 0; }
+  .uno-key { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 13px; color: #e2e8f0; margin-bottom: 8px; }
+  .uno-key span { display: inline-flex; align-items: center; gap: 5px; }
+  .uno-key i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+  .uno-card { background: var(--bench-2); border-radius: 12px; padding: 12px 14px; }
+  .uno-hint { margin: 0; color: #cbd5e1; font-size: 14px; }
+  :global(.uno-dt) { margin: 0 0 6px; font: 700 26px var(--mono); color: #fff; }
+  :global(.uno-dt span) { display: block; font: 500 12px var(--mono); color: #94a3b8; text-transform: uppercase; letter-spacing: 0.4px; }
+  :global(.uno-rt) { margin: 0 0 8px; border-left: 4px solid; padding: 4px 0 4px 10px; font-size: 14px; color: #e2e8f0; line-height: 1.45; }
+  :global(.uno-rt b) { display: block; font-size: 13px; text-transform: uppercase; letter-spacing: 0.4px; }
+  .tool :global(.uno-ft) { width: 100%; border-collapse: collapse; font-size: 13.5px; color: #e2e8f0; }
+  .tool :global(.uno-ft th) { position: static; background: none; text-align: left; font: 600 11px var(--mono); color: #94a3b8; text-transform: uppercase; padding: 4px 8px 4px 0; border-bottom: 1px solid #1e293b; white-space: nowrap; vertical-align: top; width: 1%; }
+  .tool :global(.uno-ft td) { padding: 4px 0; border-top: 0; border-bottom: 1px solid #1e293b; text-align: left; white-space: normal; font-family: var(--sans); overflow-wrap: anywhere; }
+  .uno-l { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #cbd5e1; flex: 1 1 140px; }
+  .uno-two { display: flex; gap: 8px; flex-wrap: wrap; }
+  .uno-l .inp { flex: none; width: 100%; box-sizing: border-box; }
+  @media (max-width: 820px) { .uno-wrap { grid-template-columns: 1fr; } }
+
+  .esc { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin: 0 0 30px; color: var(--ink); }
+  .esc-head { border-bottom: 2px solid var(--red); padding-bottom: 10px; margin-bottom: 8px; }
+  .esc-brand { margin: 0; font: 700 18px var(--sans); color: var(--red-dark); }
+  .esc-sub { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+  .esc-sec { margin-top: 18px; min-width: 0; }
+  .esc-h { display: flex; align-items: center; gap: 10px; font-size: 21px; margin: 0 0 8px; }
+  .esc-h span { width: 28px; height: 28px; border-radius: 50%; background: var(--red-tint); color: var(--red-dark); font-size: 15px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .esc-fig { max-width: 680px; margin: 0 auto; }
+  .esc-fig :global(svg) { width: 100%; height: auto; display: block; }
+  .esc-fn { margin: 6px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .esc-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .esc-t { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .esc-t caption { text-align: left; font: 700 14px var(--mono); color: var(--red-dark); padding-bottom: 4px; }
+  .esc-t th, .esc-t td { padding: 4px 7px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; line-height: 1.35; }
+  .esc-t thead th { font: 600 11px var(--mono); color: var(--muted); text-transform: uppercase; background: var(--paper); }
+  .esc-t tbody th { font: 700 13px var(--mono); white-space: nowrap; }
+  .uno-mt tr.r-serial { background: #fff1f2; } .uno-mt tr.r-shared { background: #fffbeb; }
+  .esc-src { margin: 16px 0 0; font-size: 12.5px; color: var(--muted); }
+  .esc-foot { margin: 22px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-align: center; }
+  @media screen and (max-width: 760px) {
+    .esc { padding: 12px; margin-left: -8px; margin-right: -8px; }
+    .esc-h { font-size: 18px; }
+    .esc-two { grid-template-columns: 1fr; }
+    .uno-mt thead, .uno-jt thead { display: none; }
+    .uno-mt, .uno-mt tbody, .uno-jt, .uno-jt tbody { display: block; }
+    .uno-mt tr, .uno-jt tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+    .uno-mt th, .uno-mt td, .uno-jt th, .uno-jt td { border: 0; padding: 2px 0; }
+    .uno-mt tbody th, .uno-jt tbody th, .uno-jt td, .uno-mt td[data-l='Functions'] { grid-column: 1 / -1; }
+    .esc-t td[data-l]::before { content: attr(data-l); display: block; font: 600 10.5px var(--mono); color: var(--muted); text-transform: uppercase; }
+  }
+  @media print {
+    .esc { border: 0; padding: 0; border-radius: 0; }
+    .esc-brand { font-size: 15px; } .esc-sub { font-size: 10.5px; }
+    .esc-sec { margin-top: 10px; }
+    .esc-h { font-size: 14px; margin-bottom: 5px; break-after: avoid; } .esc-h span { width: 20px; height: 20px; font-size: 11px; }
+    .esc-fig { max-width: 560px; }
+    .esc-t { font-size: 9.5px; } .esc-t th, .esc-t td { padding: 2px 5px; } .esc-t thead th { font-size: 8px; } .esc-t tbody th { font-size: 9.5px; }
+    .esc-t tr { break-inside: avoid; }
+    .uno-keep, .esc-two { break-inside: avoid; page-break-inside: avoid; }
+    .esc-two { display: block; } .esc-two .esc-t + .esc-t { margin-top: 8px; }
+    .esc-fn, .esc-src { font-size: 9px; }
+    .esc-foot { margin-top: 6px; padding-top: 3px; font-size: 9px; }
+  }
+</style>

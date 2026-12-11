@@ -144,7 +144,7 @@ $$
 
 TI's [PWM DAC application report](https://www.ti.com/lit/pdf/spraa88) gives an example: a 100 MHz clock at 100 kHz PWM gives about 1000 steps, close to 10 bits. Halve the PWM frequency and you get twice the steps.
 
-On an Arduino Uno, `analogWrite()` takes 0 to 255, so you get 8 bits. The [Arduino analogWrite reference](https://reference.arduino.cc/reference/en/language/functions/analog-io/analogwrite/) lists the frequency: 490 Hz on pins 3, 9, 10 and 11, and 980 Hz on pins 5 and 6.
+On an Arduino Uno, `analogWrite()` takes 0 to 255, so you get 8 bits. The [Arduino analogWrite reference](https://reference.arduino.cc/reference/en/language/functions/analog-io/analogwrite/) lists the frequency: 490 Hz on pins 3, 9, 10 and 11, and 980 Hz on pins 5 and 6. Our [Arduino Uno pinout](/tools/arduino-uno-pinout/) shows which timer drives each of those six pins.
 
 ## Picking a PWM frequency for LEDs, motors and converters
 

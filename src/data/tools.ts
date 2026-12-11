@@ -70,6 +70,9 @@ export const TOOLS: Tool[] = [
   { slug: 'esp32-pinout', name: 'ESP32 Pinout', short: 'ESP32 pinout', sub: 'DevKitC GPIO, ADC, safe pins', group: 'downloads', live: '2026-12-10T00:00:00+05:30', fmt: 'PDF',
     blurb: 'Both DevKitC V4 headers from Espressif docs: ADC1 and ADC2, touch, strapping and input only pins, a pin picker and a free PDF.',
     icon: 'M7 3h10v18H7zM9 5h6v5H9zM4 7h3M4 11h3M4 15h3M17 7h3M17 11h3M17 15h3' },
+  { slug: 'arduino-uno-pinout', name: 'Arduino UNO Pinout', short: 'Arduino Uno pinout', sub: 'PWM, ADC, I2C, SPI, UART', group: 'downloads', live: '2026-12-11T00:00:00+05:30', fmt: 'PDF',
+    blurb: 'Every UNO R3 header pin with its ATmega328P port, PWM, ADC, I2C, SPI and interrupt jobs, a pin picker, analogRead converter and PDF.',
+    icon: 'M3 6h18v12H3zM6 6v2M9 6v2M12 6v2M15 6v2M18 6v2M8 18v-2M11 18v-2M14 18v-2M17 18v-2M7 11h5v3H7z' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live

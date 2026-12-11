@@ -204,6 +204,14 @@ const ART = {
   pwm: `<g stroke="#1E293B" stroke-width="2"><path d="M720 200H1110M720 290H1110M720 400H1110M720 490H1110M817 170V520M915 170V520M1012 170V520"/></g>
 <path d="M730 290V200H750V290H817V200H857V290H915V200H975V290H1012V200H1092V290H1100" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"/>
 <path d="M730 480C780 470 800 455 840 450S900 430 940 425S1020 410 1100 405" fill="none" stroke="#F472B6" stroke-width="5"/>`,
+  streetlight: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><path d="M800 520V230Q800 190 840 190H960"/><path d="M930 190H1010L990 230H950Z" fill="#FBBF24" stroke="#FBBF24"/><path d="M740 520H880"/></g>
+<g stroke="#FBBF24" stroke-width="3" opacity="0.8"><path d="M955 250L930 320M970 250V330M985 250L1010 320"/></g>
+<circle cx="1060" cy="420" r="34" fill="none" stroke="#22D3EE" stroke-width="4"/><path d="M1046 406L1074 434M1074 406L1046 434" stroke="#22D3EE" stroke-width="3"/><path d="M1000 360L1030 390M1012 346L1042 376" stroke="#F472B6" stroke-width="3"/>`,
+  cmos: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><path d="M840 150H1000M920 150V200M920 290V380M920 470V520M860 520H980"/><path d="M920 200V215H895V275H920V290M886 220V270M920 380V395H895V455H920V470M886 400V450"/><circle cx="878" cy="245" r="7"/><path d="M871 245H820V425H886M760 335H820M920 335H1040"/></g>
+<path d="M1050 200H1070Q1080 330 1090 335Q1100 340 1110 470" fill="none" stroke="#22D3EE" stroke-width="4"/>`,
+  captest: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><path d="M780 200V300M740 300H820M740 325H820M780 325V430"/><rect x="900" y="170" width="190" height="260" rx="22"/><rect x="930" y="200" width="130" height="70" rx="8"/></g>
+<path d="M945 245H975M990 245H1045" stroke="#34D399" stroke-width="6"/><circle cx="995" cy="350" r="40" fill="none" stroke="#FBBF24" stroke-width="4"/><path d="M995 350L1020 325" stroke="#FBBF24" stroke-width="4"/>
+<path d="M730 510Q800 420 880 400T1100 380" fill="none" stroke="#F472B6" stroke-width="4"/>`,
   generic: `<g stroke="#1E293B" stroke-width="2"><path d="M720 200H1110M720 300H1110M720 400H1110M720 500H1110M817 150V540M915 150V540M1012 150V540"/></g>
 <path d="M720 340C760 200 800 200 840 340S920 480 960 340S1040 200 1080 340L1110 380" fill="none" stroke="#22D3EE" stroke-width="5"/>
 <path d="M720 470H790V420H880V470H960V420H1040V470H1110" fill="none" stroke="#FBBF24" stroke-width="4"/>`,

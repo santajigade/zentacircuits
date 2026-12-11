@@ -1,0 +1,175 @@
+---
+title: 'CMOS Inverter: Transfer Curve, Noise Margins and PMOS Sizing'
+seoTitle: 'CMOS Inverter: VTC Regions, VM, Noise Margins, Sizing, Power'
+description: 'How a CMOS inverter works: the five regions of its transfer curve, switching threshold VM, noise margins, PMOS sizing, power and a live lab.'
+focusKeyword: 'cmos inverter'
+category: vlsi
+subcategory: cmos
+level: Intermediate
+author: santaji-gadepatil
+pubDate: '2026-12-11T00:00:00+05:30'
+readMinutes: 12
+shape: deep-analysis
+ending: outlook
+simulator: the-cmos-inverter-lab
+shortAnswer: 'A CMOS inverter is a NOT gate built from one PMOS transistor that pulls the output up to VDD and one NMOS transistor that pulls it down to ground, with both gates tied to the input. Only one of them conducts when the input is steady, so it draws almost no static current and its output swings rail to rail.'
+featured:
+  kicker: 'VLSI and Semiconductors'
+  line1: 'CMOS Inverter'
+  line2: 'Transfer curve, VM and sizing'
+  art: cmos
+image:
+  alt: 'CMOS inverter featured image with a PMOS and NMOS transistor pair between VDD and ground and a falling transfer curve'
+prerequisites:
+  - name: 'NOT gate'
+    href: '/digital/not-gate-digital-electronics/'
+  - name: 'Logic gates'
+    href: '/digital/logic-gates/'
+learn:
+  - How one PMOS and one NMOS make an inverter, and why it draws almost no static current
+  - The five operating regions of the voltage transfer curve
+  - How to calculate the switching threshold VM and the noise margins NML and NMH
+  - Why the PMOS is made about twice as wide as the NMOS
+  - How 74HC04 and CD4069UB datasheet numbers compare with the textbook model
+interview:
+  - q: 'What is a CMOS inverter?'
+    a: 'A PMOS transistor from VDD to the output and an NMOS transistor from the output to ground, with both gates driven by the input. A low input turns the PMOS on and gives a high output. A high input turns the NMOS on and gives a low output.'
+  - q: 'What is the switching threshold VM?'
+    a: 'The input voltage at which the output equals the input. Both transistors are saturated there. With matched transistors and equal threshold magnitudes it sits at VDD / 2.'
+  - q: 'How are VIL and VIH defined?'
+    a: 'They are the two points on the transfer curve where the slope dVout/dVin equals minus one. VIL is the one below VM and VIH the one above it.'
+  - q: 'Why is the PMOS made wider than the NMOS?'
+    a: 'Holes move about half as fast as electrons, so a PMOS of the same size passes less current. Making it about twice as wide balances the two currents, which centres VM and equalises the rise and fall delays.'
+  - q: 'Where does a CMOS inverter dissipate power?'
+    a: 'Mostly when it switches: each full charge and discharge of the load capacitance costs CL × VDD² of energy, so the power is CL × VDD² × f. A small extra part comes from the brief current through both transistors during the edge, and a tiny part from leakage.'
+  - q: 'What is a noise margin?'
+    a: 'How much noise a logic level can pick up and still be read correctly. NML = VIL − VOL for a low and NMH = VOH − VIH for a high.'
+references:
+  - text: 'MIT OpenCourseWare 6.012, Lecture 14, CMOS inverter'
+    url: 'https://www.ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2005/6bec6dd1b07b02a1a84098b78f068cc3_lec14.pdf'
+  - text: 'MIT OpenCourseWare 6.012, Lecture 12, digital logic and noise margins'
+    url: 'https://www.ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2005/74c08e0cdcdab837d4eaceaf2384d646_lec12.pdf'
+  - text: 'UC Santa Barbara ECE 122A, Lecture 7, CMOS inverter'
+    url: 'https://www.ece.ucsb.edu/courses/ECE122/122_F23Banerjee/Slides/Lecture_7.pdf'
+  - text: 'Texas Instruments, SN74HC04 hex inverters datasheet'
+    url: 'https://www.ti.com/lit/ds/symlink/sn74hc04.pdf'
+  - text: 'Texas Instruments, CD4069UB CMOS hex inverter datasheet'
+    url: 'https://www.ti.com/lit/ds/symlink/cd4069ub.pdf'
+  - text: 'Texas Instruments, CMOS Power Consumption and Cpd Calculation (SCAA035B)'
+    url: 'https://www.ti.com/lit/an/scaa035b/scaa035b.pdf'
+  - text: 'Wikipedia, CMOS'
+    url: 'https://en.wikipedia.org/wiki/CMOS'
+---
+
+import CMOSSim from '../../../../components/sims/CMOSSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+A CMOS inverter is a NOT gate made from two complementary transistors: a PMOS that connects the output to VDD and an NMOS that connects it to ground. Both gates share the input, so whenever one transistor is on, the other is off. The output swings from rail to rail and, with a steady input, almost no current flows. Every CMOS gate, from a NAND to a microprocessor, is built on this pair.
+
+## Two transistors, one output node
+
+Figure 1 shows the circuit. A low input turns the PMOS on and the NMOS off, so the output capacitor CL charges to VDD. A high input does the opposite and CL discharges to ground. CL stands for everything the output drives: the gates of the next stage and the wiring.
+
+<figure>
+  <img src="/images/figures/cmos-inverter-circuit.webp" alt="CMOS inverter circuit. A PMOS transistor connects VDD to Vout and an NMOS transistor connects Vout to ground. Both gates connect to Vin. A load capacitor CL hangs from Vout to ground." width="1320" height="744" loading="lazy" />
+  <figcaption>Figure 1. The CMOS inverter. The PMOS is the pull up, the NMOS the pull down, and CL is the load they charge and discharge.</figcaption>
+</figure>
+
+The idea dates from 1963. The [Wikipedia history of CMOS](https://en.wikipedia.org/wiki/CMOS) credits Chih-Tang Sah and Frank Wanlass at Fairchild, who published it in February 1963. Wanlass's patent, US 3,356,858, was granted in 1967, and RCA sold the first commercial CMOS chips in the late 1960s under the name COS-MOS.
+
+MIT's [6.012 lecture on the CMOS inverter](https://www.ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2005/6bec6dd1b07b02a1a84098b78f068cc3_lec14.pdf) gives the reason it won: one transistor is always off, so static power is zero in the ideal model. Older NMOS logic used a resistor or a transistor load that drew current whenever the output was low. If you met the inverter first as a [NOT gate](/digital/not-gate-digital-electronics/), this is the same circuit seen from the transistor side.
+
+## Five regions on one curve
+
+Sweep the input from 0 to VDD and plot the output. You get the voltage transfer curve (VTC) in Figure 2. Each transistor can be cut off, in its linear region (acting like a resistor) or saturated (acting like a current source). MIT's lecture divides the curve into five regions by which state each transistor is in.
+
+<figure>
+  <img src="/images/figures/cmos-inverter-transfer-regions.webp" alt="Transfer curve of a CMOS inverter at VDD 5 V with thresholds 0.7 V and Wp over Wn of 2. The output stays at 5 V up to 0.7 V, falls slowly, drops almost vertically at VM 2.50 V and settles at 0 V above 4.3 V. Five shaded regions A to E are marked, with VIL 2.05 V and VIH 2.95 V." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 2. The lab engine's transfer curve. In this long channel model with no channel length modulation, region C shrinks to the vertical step at VM.</figcaption>
+</figure>
+
+- **A, input below VTn.** NMOS off, PMOS linear. The output sits at VDD.
+- **B, from VTn to VM.** NMOS saturated, PMOS linear. The output starts to fall.
+- **C, at VM.** Both saturated. The gain is at its highest here.
+- **D, from VM to VDD − |VTp|.** NMOS linear, PMOS saturated.
+- **E, input above VDD − |VTp|.** NMOS linear, PMOS off. The output sits at 0 V.
+
+The switching threshold VM is where the output equals the input. In region C both drain currents follow the square law, so setting them equal gives (kn/2)(VM − VTn)² = (kp/2)(VDD − VM − |VTp|)². Here kn = µnCox(Wn/Ln) is the NMOS strength and kp is the same for the PMOS. Solve for VM:
+
+$$
+V_M = \frac{V_{Tn} + r\,(V_{DD} - |V_{Tp}|)}{1 + r}, \qquad r = \sqrt{k_p / k_n}
+$$
+
+Two more points mark what counts as a valid input. VIL and VIH are where the slope of the curve is −1. MIT's [noise margin lecture](https://www.ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2005/74c08e0cdcdab837d4eaceaf2384d646_lec12.pdf) defines them that way. Any input below VIL reads as a 0 and any input above VIH reads as a 1. The noise margins then follow: NML = VIL − VOL and NMH = VOH − VIH. For the curve in Figure 2, solving the region equations gives VIL = 2.05 V and VIH = 2.95 V, so both margins are 2.05 V.
+
+## Sizing the PMOS for a centred threshold
+
+With equally strong transistors, VM would sit at VDD / 2 and the two margins would match. They are not equally strong. MIT notes that electron mobility µn is about twice the hole mobility µp. With equal widths and lengths the PMOS is the weaker device, and VM slides toward ground.
+
+The fix is geometry: with Lp equal to Ln, MIT's rule is Wp ≈ 2Wn. Cornell's [ECE 4740 inverter lecture](https://ocw.ece.cornell.edu/files/2019/06/4740_lecture04-CMOS-inverter.pdf) states the direction too: a wider PMOS lowers its on resistance and raises VM. Figure 3 shows how strongly the width ratio moves VM at three supplies.
+
+<figure>
+  <img src="/images/figures/cmos-inverter-vm-sizing.webp" alt="Chart of switching threshold VM against Wp over Wn from 0.25 to 16 on a log scale for VDD 1.8 V, 3.3 V and 5 V with thresholds of 0.5 V. Each curve rises slowly. A dashed line at Wp over Wn of 2 marks where VM equals VDD over 2." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 3. VM against Wp/Wn. A 64 to 1 change in width ratio moves VM by less than 2 V at 5 V. That is why VM is fairly insensitive to sizing, as UCSB's lecture notes.</figcaption>
+</figure>
+
+The worked example compares equal widths with the 2:1 sizing, using the lab's kn = 100 µA/V².
+
+<WorkedExample
+  given={[['VDD', '5 V'], ['VTn, |VTp|', '0.7 V each'], ['kn (NMOS)', '100 µA/V²'], ['Mobility ratio µn/µp', '2'], ['Load CL', '1 pF']]}
+  find={['VM with equal widths and with Wp = 2Wn', 'Noise margins for both', 'Fall and rise delay for both']}
+  steps={[
+    { t: 'PMOS strength', d: 'kp is kn times Wp/Wn divided by 2. Equal widths first, then 2:1.', math: ['k_p = 50\\,\\mu\\text{A/V}^2', 'k_p = 100\\,\\mu\\text{A/V}^2'] },
+    { t: 'VM, equal widths', math: ['r = \\sqrt{0.5} = 0.7071', 'V_M = \\frac{0.7 + 0.7071 \\times 4.3}{1.7071}', 'V_M = 2.191\\,\\text{V}'] },
+    { t: 'VM, Wp = 2Wn', math: ['r = 1', 'V_M = (0.7 + 4.3)/2', 'V_M = 2.5\\,\\text{V}'] },
+    { t: 'Noise margins, equal widths', d: 'VIL and VIH come from the region equations at slope −1. At 2:1 both margins are 2.05 V.', math: ['N_{ML} = 1.654\\,\\text{V}', 'N_{MH} = 2.457\\,\\text{V}'] },
+    { t: 'Fall delay', d: 'NMOS saturated, discharging CL. The same for both sizings.', math: ['t_{PHL} = \\frac{C_L V_{DD}}{k_n (V_{DD} - V_{Tn})^2}', 't_{PHL} = 2.704\\,\\text{ns}'] },
+    { t: 'Rise delay', d: 'Same formula with kp. Equal widths first, then 2:1.', math: ['t_{PLH} = 5.408\\,\\text{ns}', 't_{PLH} = 2.704\\,\\text{ns}'] },
+  ]}
+  answer={[['VM, equal widths', '2.191 V'], ['VM, Wp = 2Wn', '2.500 V'], ['NML, NMH equal widths', '1.654 V, 2.457 V'], ['NML, NMH at 2:1', '2.05 V each'], ['tPHL, tPLH equal widths', '2.704 ns, 5.408 ns'], ['tPHL, tPLH at 2:1', '2.704 ns each']]}
+  note="Doubling the PMOS width costs area and input capacitance, but it buys equal margins and equal edges."
+/>
+
+The delay formulas are MIT's saturated current estimates. With equal widths, the weak PMOS makes the rising edge twice as slow.
+
+## The CMOS inverter lab
+
+The lab solves IDn = IDp at 2001 input voltages and checks VM, VIL, VIH and both noise margins against the region equations in its theory table. It opens at VDD = 5 V with Wp/Wn = 2.
+
+First drag the Wp/Wn slider from 2 down to 1 and watch VM slide left to 2.19 V. NML shrinks while NMH grows. Then open the Through current tab and move the Vin slider across. The current peaks at VM and is zero outside VTn to VDD − |VTp|. Finally drop VDD to 1.8 V with both thresholds at 0.8 V. The overlap window almost closes, and the peak current falls below a microamp.
+
+<CMOSSim />
+
+<figure>
+  <img src="/images/figures/cmos-inverter-through-current.webp" alt="Chart of drain current from VDD to ground against Vin at VDD 5 V for Wp over Wn of 1, 2 and 4. Each curve is zero below 0.7 V, rises to a sharp peak and returns to zero at 4.3 V. Peaks are 111 microamps at 2.19 V, 162 microamps at 2.50 V and 222.1 microamps at 2.81 V." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 4. Through current from the lab engine. A wider PMOS moves the peak to the right and makes it taller.</figcaption>
+</figure>
+
+Figure 4 is the short circuit current that TI's [CMOS power consumption note](https://www.ti.com/lit/an/scaa035b/scaa035b.pdf) describes: current that flows from VCC to ground while both transistors turn on briefly at the same time. TI adds that with fast input edges it is negligible compared with the switching current. A slow or floating input parks the inverter near the peak instead.
+
+## Datasheet check: 74HC04 against CD4069UB
+
+The table compares two TI hex inverters at about 5 V.
+
+| Quantity | SN74HC04 at 4.5 V | CD4069UB at 5 V |
+| --- | --- | --- |
+| VIH (minimum high input) | 3.15 V | 4 V |
+| VIL (maximum low input) | 1.35 V | 1 V |
+| VOH, light load | 4.4 V minimum | 4.95 V minimum |
+| VOL, light load | 0.1 V maximum | 0.05 V maximum |
+| Noise margins NMH and NML | 1.25 V and 1.25 V | 0.95 V and 0.95 V |
+| Propagation delay, typical | 9 ns | 55 ns (CL 50 pF) |
+| Quiescent supply current | 2 µA typical at 6 V | 0.01 µA typical |
+
+The [SN74HC04 datasheet](https://www.ti.com/lit/ds/symlink/sn74hc04.pdf) also lists a power dissipation capacitance Cpd of 20 pF per gate. TI's note gives switching power as Cpd × VCC² × f plus CL × VCC² × f for the load. One 74HC04 gate at 5 V and 1 MHz driving 50 pF uses 0.5 mW inside and 1.25 mW in the load. The [CD4069UB datasheet](https://www.ti.com/lit/ds/symlink/cd4069ub.pdf) trades speed for a tiny quiescent current and a wide 3 V to 18 V supply range.
+
+<Callout type="warning">
+Never leave a CMOS input floating. It drifts toward the middle of the curve, where both transistors conduct and through current flows all the time. Tie unused inputs to VDD or ground. The [TTL and CMOS logic families comparison on Instrumentation Blog](https://www.instrumentationblog.in/ttl-vs-cmos-logic-families/) covers the other interface rules.
+</Callout>
+
+## Where the inverter is heading
+
+The square law model in this article is a long channel model. UCSB's [ECE 122A inverter lecture](https://www.ece.ucsb.edu/courses/ECE122/122_F23Banerjee/Slides/Lecture_7.pdf) lists what changes as transistors shrink. Leakage grows from subthreshold conduction, gate tunnelling and junction leakage, and the subthreshold part rises exponentially with temperature. So the zero static power promise turns into a real budget at small geometries. Cornell's lecture already analyses the inverter with velocity saturation instead of the square law.
+
+The design levers stay the same. MIT's lecture notes that a higher VDD or a shorter channel cuts delay, with typical delays below 1 ns. Power is fixed by CL × VDD² × f, so supply voltage is the strongest knob. Wikipedia's CMOS page adds that most data switches with an activity factor of about 0.1, while a clock switches every cycle. Expect future gates to keep this two transistor shape, with lower supplies and more attention to leakage. The same pair, stacked in series and parallel, gives you the [NAND gate](/digital/nand-gate/) and every other static CMOS gate. To find real chips for each gate, see the [logic gate IC numbers](/tools/logic-gate-ic-numbers/) list.

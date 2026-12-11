@@ -1,0 +1,159 @@
+---
+title: 'How to Test a Capacitor: Meter, Time Constant and ESR Checks'
+seoTitle: 'How to Test a Capacitor: Safe Discharge, Meter, RC Time, ESR'
+description: 'How to test a capacitor safely: discharge it, then compare capacitance mode, ohms mode, the RC time constant method and ESR to find bad parts.'
+focusKeyword: 'how to test a capacitor'
+category: measurement
+subcategory: troubleshooting
+level: Beginner
+author: santaji-gadepatil
+pubDate: '2026-12-11T00:00:00+05:30'
+readMinutes: 11
+shape: comparison
+ending: decision-table
+simulator: ohms-mode-and-the-time-constant-method
+shortAnswer: 'To test a capacitor, first discharge it through a resistor and confirm 0 V with a meter. Then take it out of the circuit and measure it in capacitance mode: a reading within about 10 % of the marked value usually means a healthy part. For electrolytics in power supplies, also measure ESR, because a dried out capacitor can keep its capacitance while its ESR climbs.'
+featured:
+  kicker: 'Measurement and Test'
+  line1: 'How to Test a Capacitor'
+  line2: 'Discharge, measure, check ESR'
+  art: captest
+image:
+  alt: 'Featured image for how to test a capacitor with a capacitor symbol, a multimeter outline and a charging curve'
+prerequisites:
+  - name: 'RC circuit'
+    href: '/basics/rc-circuit/'
+  - name: 'Smoothing capacitor'
+    href: '/analog/smoothing-capacitor/'
+learn:
+  - How to discharge a capacitor safely and size the bleed resistor
+  - How a multimeter measures capacitance, and what OL means
+  - What the ohms mode test shows and what it misses
+  - How to measure capacitance with a resistor, a supply and a stopwatch or scope
+  - Why ESR finds failing electrolytic capacitors that pass a capacitance test
+interview:
+  - q: 'How does a digital multimeter measure capacitance?'
+    a: 'It charges the capacitor with a known current, measures the voltage that builds up and calculates the capacitance from them.'
+  - q: 'What does a healthy capacitor do on the ohms range?'
+    a: 'The reading starts low while the meter charges the capacitor, then climbs toward infinity. A reading that stays low points to a short, and one that never moves points to an open.'
+  - q: 'What is ESR?'
+    a: 'Equivalent series resistance: the resistance a real capacitor behaves as if it had in series with an ideal one. It includes lead, foil and electrolyte resistance, and it sets how hot the capacitor runs with ripple current.'
+  - q: 'How do you find C from a time constant measurement?'
+    a: 'Charge the capacitor through a known resistor R and measure the time τ it takes to reach 63.2 % of the supply. Then C = τ / R.'
+  - q: 'Why can an electrolytic capacitor fail while its capacitance looks fine?'
+    a: 'As the electrolyte dries out, ESR rises. The capacitance can stay within tolerance for a while, so only an ESR measurement shows the fault.'
+references:
+  - text: 'Fluke, How to measure capacitance with a digital multimeter'
+    url: 'https://www.fluke.com/en-gb/learn/blog/digital-multimeters/how-to-measure-capacitance'
+  - text: 'Keysight, How to test a capacitor'
+    url: 'https://www.keysight.com/used/ad/en/knowledge/guides/how-to-test-a-capacitor'
+  - text: 'Rubycon via Mouser, Aluminum Electrolytic Capacitor Technical Notes'
+    url: 'https://www.mouser.com/pdfDocs/al-technical-note_en.pdf'
+  - text: 'TDK Tech Mag, Electronics primer on aluminum electrolytic capacitors'
+    url: 'https://www.tdk.com/en/tech-mag/electronics_primer/10'
+  - text: 'Virginia Tech Environmental Health and Safety, Capacitors'
+    url: 'https://ehs.vt.edu/programs/occupational-safety/electrical-safety-in-research-operations/capacitors.html'
+  - text: 'UC Berkeley EH&S, Injury caused by high voltage capacitor discharge'
+    url: 'https://ehs.berkeley.edu/node/580'
+  - text: 'Wikipedia, Equivalent series resistance'
+    url: 'https://en.wikipedia.org/wiki/Equivalent_series_resistance'
+---
+
+import RLCSim from '../../../../components/sims/RLCSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+Testing a capacitor comes down to four checks: make it safe, measure its capacitance, see whether it holds charge, and measure its equivalent series resistance (ESR). Each check catches a different fault. A shorted ceramic fails the first meter test. A dried out electrolytic in a power supply can pass that same test and still be the reason the supply hums. This guide compares the methods side by side, so you know which one to reach for.
+
+## First, make it safe
+
+A charged capacitor keeps its charge after the power is off. Fluke's guide to [measuring capacitance with a multimeter](https://www.fluke.com/en-gb/learn/blog/digital-multimeters/how-to-measure-capacitance) says to switch off, confirm with the meter that power is off, and then discharge the part. Its example is a 20 kΩ, 5 W resistor across the terminals for five seconds, followed by another meter check. Keysight's [capacitor testing guide](https://www.keysight.com/used/ad/en/knowledge/guides/how-to-test-a-capacitor) suggests 10 kΩ at 5 W, and marks shorting the terminals as a method for professionals only.
+
+That second meter check matters more than the timer. UC Berkeley's safety office describes an [injury from a capacitor discharge](https://ehs.berkeley.edu/node/580). A worker changing a fan reached into a power supply that stepped 208 V up to 5 kV, and the stored charge arced into his hand. Berkeley's rule of thumb is a resistor of 100 to 500 Ω per volt, rated 2 W or more. For a 200 V capacitor that means 20 kΩ to 100 kΩ.
+
+Virginia Tech's [capacitor safety rules](https://ehs.vt.edu/programs/occupational-safety/electrical-safety-in-research-operations/capacitors.html) set the target. Bleed down to 50 V or less, and never let that take more than 5 minutes. Above 5 J of stored energy they require an automatic discharge device. The energy is E = ½CV², the same formula Rubycon gives in its technical notes.
+
+How long is long enough? It depends on the time constant τ = RC. Figure 1 shows a 470 µF bulk capacitor from a mains supply, charged to 400 V.
+
+<figure>
+  <img src="/images/figures/how-to-test-a-capacitor-discharge-time.webp" alt="Chart of a 470 microfarad capacitor discharging from 400 V through 20 kilohm, 40 kilohm and 200 kilohm. It reaches 50 V after 19.5 s, 39.1 s and 195.5 s. Peak resistor power is 8 W, 4 W and 0.8 W." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 1. The same capacitor through three resistors. Five seconds through 20 kΩ still leaves about 235 V on this part.</figcaption>
+</figure>
+
+So the five second rule fits small capacitors, not bulk ones. For those, plan the discharge.
+
+<WorkedExample
+  given={[['Capacitor', '470 µF'], ['Voltage before discharge', '400 V'], ['Bleed resistor', '100 kΩ (250 Ω per volt)'], ['Safe level', '50 V']]}
+  find={['Stored energy', 'Time to reach 50 V', 'Peak resistor power']}
+  steps={[
+    { t: 'Stored energy', math: ['E = \\tfrac{1}{2} C V^2', 'E = 0.5 \\times 470\\,\\mu\\text{F} \\times 400^2', 'E = 37.6\\,\\text{J}'] },
+    { t: 'Time constant', math: ['\\tau = R C = 100\\,\\text{k} \\times 470\\,\\mu', '\\tau = 47\\,\\text{s}'] },
+    { t: 'Time to 50 V', d: 'The voltage falls as V0 times e to the minus t over τ.', math: ['t = \\tau \\ln(400/50)', 't = 47 \\times 2.079', 't = 97.73\\,\\text{s}'] },
+    { t: 'Peak resistor power', d: 'The worst moment is the first instant.', math: ['P = V^2 / R = 400^2 / 100\\,\\text{k}', 'P = 1.6\\,\\text{W}'] },
+  ]}
+  answer={[['Stored energy', '37.6 J'], ['Time to 50 V', '97.73 s'], ['Peak power', '1.6 W']]}
+  note="37.6 J is more than seven times Virginia Tech's 5 J limit, which is why such parts deserve a permanent bleeder and a meter check every time."
+/>
+
+## Capacitance mode on a meter
+
+With the part discharged and out of the circuit, capacitance mode is the quickest test. Fluke explains how it works: the meter charges the capacitor with a known current, measures the voltage that builds up and calculates the capacitance. Fluke's steps are short:
+
+- Turn the dial to capacitance. Many meters need a function button press as well.
+- Take the capacitor out of the circuit, because other parts in parallel spoil the reading.
+- Hold the leads on for a few seconds so the meter can pick its range.
+- For small values, use Relative mode to subtract the capacitance of the test leads.
+
+If the display shows OL, either the value is above the meter's range or the capacitor is faulty. Keysight's rule for reading the result is simple. Within ±10 % of the marked value usually means a healthy part. A much lower reading points to an open or a part that has lost capacitance. A much higher one can mean a short.
+
+## Ohms mode and the time constant method
+
+No capacitance range? The ohms range gives a rough check. Keysight says a healthy capacitor reads low at first and climbs toward infinity as the meter's test current charges it. A reading that stays low means a short. One that never moves means an open. It tells you the part is alive, not what value it has.
+
+For a real number, use the time constant. Charge the capacitor through a known resistor and time how long it takes to reach 63.2 % of the supply, as in Figure 2. That time is τ = RC, so C = τ / R. Keysight lists this as its time constant method. The [RC circuit lesson](/basics/rc-circuit/) derives the 63.2 % point.
+
+<figure>
+  <img src="/images/figures/how-to-test-a-capacitor-time-constant-setup.webp" alt="Test circuit for the time constant method: a 5 V source, switch S1 and a 10 kilohm 1 percent resistor in series with the capacitor under test, marked 100 microfarad. A DC voltmeter or scope reads the capacitor voltage." width="1440" height="660" loading="lazy" />
+  <figcaption>Figure 2. The time constant test: 5 V, a 1 % resistor, the capacitor under test and a meter or scope across it.</figcaption>
+</figure>
+
+<figure>
+  <img src="/images/figures/how-to-test-a-capacitor-charging-curve.webp" alt="Charging curves through 10 kilohm from 5 V for 80, 100 and 110 microfarad. Each crosses the 3.16 V line, 63.2 percent of 5 V, at 0.80 s, 1.00 s and 1.10 s." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 3. With 10 kΩ, every 10 µF moves the 63.2 % crossing by 0.1 s. A part that lost 20 % reaches 3.16 V at 0.80 s instead of 1.00 s.</figcaption>
+</figure>
+
+Try it in the RC lab below, set to 10 kΩ and 100 µF. Drag cursor C2 to where V C reads 63.2 % of the source voltage and read Δt: it should be 1 s. Then drop C to 47 µF, as if the part had lost half its value, and find the new 63.2 % time. Finally raise the source amplitude: the crossing time does not move, because τ depends only on R and C.
+
+<RLCSim circ="rc" R={10000} C={0.0001} />
+
+The method needs no special meter and still works on large electrolytics that read OL on a meter's capacitance range. It also shows leakage. Keysight notes that a capacitor which loses its voltage quickly after charging is leaky.
+
+## ESR: the test that catches dried out electrolytics
+
+A real capacitor behaves like an ideal one in series with a small resistance, the equivalent series resistance. Rubycon's [aluminium electrolytic technical notes](https://www.mouser.com/pdfDocs/al-technical-note_en.pdf) explain why it matters as parts age. The electrolyte slowly dries up, capacitance falls and ESR rises. The Wikipedia article on [equivalent series resistance](https://en.wikipedia.org/wiki/Equivalent_series_resistance) adds the catch: the measured capacitance may stay within tolerance while ESR climbs. Heat and large ripple currents speed it up.
+
+<figure>
+  <img src="/images/figures/how-to-test-a-capacitor-esr-ranges.webp" alt="Bar chart of typical ESR ranges on a log scale. Standard aluminium: 22 microfarad 7 to 30 ohm, 100 microfarad 2 to 7 ohm, 470 microfarad 0.13 to 1.5 ohm. Low ESR aluminium: 22 microfarad 1 to 5 ohm, 100 microfarad 0.3 to 1.6 ohm." width="1440" height="744" loading="lazy" />
+  <figcaption>Figure 4. Typical ESR ranges from the Wikipedia ESR table. Compare a suspect part against the datasheet of its own series, not against a generic chart.</figcaption>
+</figure>
+
+An ESR meter measures it with a small AC signal. The test frequency matters. Wikipedia lists 100 kHz for switched mode supply parts and 120 Hz for linear supply parts. Rubycon links ESR to the loss figure on datasheets: tan δ = 2πfC × ESR. So a datasheet tan δ gives you the ESR the part had when new.
+
+Heat sets the pace of ageing. TDK's [primer on electrolytic capacitors](https://www.tdk.com/en/tech-mag/electronics_primer/10) says a 10 °C rise in operating temperature halves the service life, and a 10 °C drop doubles it. So the capacitor next to a hot heatsink is the first one to check. Look as well as measure. Keysight lists bulging, leaking and burn marks as signs of failure, and Rubycon notes that the safety vent opens when gas pressure builds inside. The [Instrumentation Blog guide to testing capacitors](https://www.instrumentationblog.in/how-to-test-a-capacitor/) has a worked RC timing example you can repeat on the bench.
+
+<Callout type="warning">
+Mind the polarity when you charge an electrolytic for the time constant test or a leakage test. Connect the supply + to the capacitor's + lead. TDK warns that reverse voltage heats the capacitor inside and builds up gas pressure, which can destroy it.
+</Callout>
+
+## Which test to use
+
+| Method | Tools | Finds | Misses |
+| --- | --- | --- | --- |
+| Look at it | Your eyes | Bulging top, leaking electrolyte, burn marks, open vent | Parts that fail without any visible sign |
+| Capacitance mode | DMM with a capacitance range | Lost capacitance, opens, shorts; ±10 % is a typical pass | High ESR, and leakage at full voltage |
+| Ohms mode | Any DMM | Dead shorts and opens | The value, ESR and leakage |
+| Time constant | Supply, 1 % resistor, scope or stopwatch | The value on large parts; leakage if the voltage sags | ESR |
+| ESR meter | ESR meter at 100 kHz | Dried out electrolytics in switching supplies | Small changes in capacitance |
+| Leakage at rated voltage | DC supply, series resistor, ammeter | Leaky dielectric | ESR |
+
+For a switching supply that hums or restarts, go straight to ESR. For a timing circuit running slow, measure capacitance. For an unknown part from the drawer, do the visual check and capacitance mode. A part that is already bulging or leaking has failed, so replace it without further tests. If you need to work out the energy before you touch a bank of capacitors, the [capacitor energy calculator](https://zentacalculator.com/electronics/capacitor-energy/) does the ½CV² sum for you.

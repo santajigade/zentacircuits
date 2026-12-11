@@ -1,0 +1,97 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import DownloadCard from '../components/tools/DownloadCard.astro';
+import ArduinoUnoPinoutTool from '../components/tools/ArduinoUnoPinoutTool.astro';
+import { IOS, SOURCES, rateIo, pick, reading, volts, pinCurrent, I_REC, I_MAX } from '../sim/arduino-uno-pinout.js';
+import { fmtSI } from '../sim/format.js';
+// Every pin and number below is read from the engine, which holds the Arduino and ATmega328P tables.
+const count = (r: string) => IOS.filter((x) => rateIo(x)[0] === r).length;
+const nFree = count('free'), nShared = count('shared'), nSerial = count('serial');
+const pwm = pick('pwm')!, an = pick('analog')!;
+// Worked example: an LDR divider on A0 that sits at 2.5 V, and a status LED on a PWM pin.
+const code = reading(2.5)!, band = volts(code)!;
+const led = pinCurrent(5, 2, 220)!, ledBad = pinCurrent(5, 2, 100)!;
+const lsb = fmtSI(band.lsb, 'V');
+const faq = [
+  { q: 'Which Arduino Uno pins are PWM?', a: `Six pins: ${pwm.pins.map((p) => p.name).sort((a, b) => +a.slice(1) - +b.slice(1)).join(', ')}. The board marks them with a ~ and analogWrite() gives an 8 bit duty cycle on each.` },
+  { q: 'Can I use pins 0 and 1?', a: 'Yes, but they are the hardware UART, wired to the USB to serial chip that uploads your sketch and runs the serial monitor. Anything connected to them can block uploads, so use them last.' },
+  { q: 'Can the analog pins work as digital pins?', a: 'Yes. A0 to A5 can be inputs or outputs under software control, numbered 14 to 19 in code. A4 and A5 also carry I2C, so leave them free if you use the Wire library.' },
+  { q: 'How much current can an Uno pin give?', a: `${fmtSI(I_REC, 'A')} is the recommended limit per pin, and ${fmtSI(I_MAX, 'A')} must not be exceeded or the ATmega328P can be damaged. The 3.3V pin can supply up to 50 mA.` },
+];
+---
+<ToolLayout
+  slug="arduino-uno-pinout"
+  title="Arduino Uno Pinout: R3 Pins, PWM, ADC | ZentaCircuits"
+  description="Arduino Uno pinout for the R3 board: every header pin with its ATmega328P port, PWM, analog, I2C, SPI and interrupt jobs, a pin picker and a free PDF chart."
+  h1="Arduino Uno Pinout"
+  lead={`All 32 header pins of the Arduino UNO R3, each traced to its pin on the ATmega328P. Tap a pin to see every job it can do, ask the picker for the right pin, or convert a voltage to an analogRead() value. The PDF holds the full chart for your lab file.`}
+  updated="2026-12-11"
+  faq={faq}
+>
+  <Fragment slot="tool">
+    <DownloadCard file="/downloads/arduino-uno-pinout.pdf" title="Arduino UNO R3 pinout chart" paper="A4" note="The board drawing, all 20 I/O pins with their ATmega328P port and DIP pin, the power and ICSP headers, a pin for every job and the board limits." includes={['Board pinout', 'ATmega328P mapping', 'Power and ICSP', 'Pin for each job', 'Board limits']} />
+    <ArduinoUnoPinoutTool />
+  </Fragment>
+
+  <h2>Not every pin is free</h2>
+  <p>The UNO R3 has 20 I/O pins: D0 to D13 and A0 to A5. The explorer colours them by whether the board already gives them a job.</p>
+  <div class="g-cards">
+    <div class="g-card c-green"><b class="h">Free I/O ({nFree})</b><p>No fixed job. Reach for these first for buttons, relays and sensors.</p></div>
+    <div class="g-card c-amber"><b class="h">Has a second job ({nShared})</b><p>D10 to D13 carry SPI, D13 also lights the built-in LED, and A4 and A5 carry I2C.</p></div>
+    <div class="g-card c-red"><b class="h">USB serial ({nSerial})</b><p>D0 and D1 are the UART that uploads sketches and talks to the serial monitor.</p></div>
+  </div>
+  <p>The labels come from the <a href={SOURCES.pinout.url}>official UNO R3 pinout</a>. Each port pin and DIP pin number matches the <a href={SOURCES.sjsu.url}>San Jose State pin mapping handout</a>, so you can follow a pin from the header to the chip with a meter.</p>
+
+  <h2>Worked example: a light sensor and a status LED</h2>
+  <p>Say you build the <a href="/projects/automatic-street-light/">automatic street light</a> with an Arduino instead of a comparator. The LDR divider feeds an analog pin, and an LED shows when the lamp is on.</p>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">1. Read the sensor</button><button type="button" role="tab">2. Size the LED</button><button type="button" role="tab">3. Pick the pins</button></div>
+    <div class="g-panel" role="tabpanel">
+      <p>The <a href={SOURCES.analog.url}>analogRead() reference</a> maps 0 to 5 V onto 0 to 1023, so one step is 5 V / 1024.</p>
+      <p class="g-math">Reading = 2.5 V × 1024 / 5 V = {code}</p>
+      <p class="g-math">One step = {lsb}</p>
+      <p>Any voltage from {fmtSI(band.lo, 'V')} up to {fmtSI(band.hi, 'V')} reads as {code}. One reading takes about 100 µs.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>The LED drops 2 V and sits behind a 220 Ω resistor on a 5 V pin.</p>
+      <p class="g-math">I = (5 V − 2 V) / 220 Ω = {fmtSI(led.i, 'A')}</p>
+      <p>That is inside the 20 mA recommended limit. With 100 Ω it would be {fmtSI(ledBad.i, 'A')}: {ledBad.verdict.toLowerCase()}. The <a href="https://zentacalculator.com/electronics/led-resistor/">LED resistor calculator</a> works it out for other LEDs.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>For the sensor the picker starts with {an.pins[0].name}, a pin with no second job. For a dimmable LED it starts with {pwm.pins[0].name}.</p>
+      <p class="g-math">Sensor: {an.pins[0].name} ({an.pins[0].port}). LED: {pwm.pins[0].name} ({pwm.pins[0].port})</p>
+      <p>A4 and A5 stay free for an I2C display later. D0 and D1 stay free for uploads.</p>
+    </div>
+  </div>
+  <div class="g-try"><span>Load each step into the explorer.</span><a class="g-trybtn" data-try href="#need=analog&pin=A0&v=2.5">Analog sensor ↑</a><a class="g-trybtn" data-try href="#need=pwm&pin=D3">PWM pins ↑</a><a class="g-trybtn" data-try href="#f=i2c&pin=A4">I2C pins ↑</a><a class="g-trybtn" data-try href="#pin=D0">D0 RX ↑</a></div>
+
+  <h2>Using the explorer</h2>
+  <ol class="g-steps">
+    <li>Tap a filter such as PWM or Interrupt. Pins that cannot do the job fade out.</li>
+    <li>Or tap a job under "Find me a pin for". The best pin is outlined in green, with the rest in order.</li>
+    <li>Tap any pin to read its card: the ATmega328P port and DIP pin, every function and its PCINT number.</li>
+    <li>Type a voltage into the converter to see the analogRead() value, or check the current an LED will pull.</li>
+    <li>Copy the link to share that view, or download the PDF.</li>
+  </ol>
+
+  <h2>Four mistakes the pinout prevents</h2>
+  <div class="g-ops">
+    <div class="g-op"><b>Upload fails</b><code>module on D0 or D1</code></div>
+    <div class="g-op"><b>I2C display dead</b><code>A4 or A5 used as analog</code></div>
+    <div class="g-op"><b>Only two interrupts</b><code>INT0 on D2, INT1 on D3</code></div>
+    <div class="g-op"><b>Board damaged</b><code>power fed into 5V or 3.3V</code></div>
+  </div>
+  <p>The last one matters most. <a href={SOURCES.wiki.url}>Wikipedia's Arduino Uno page</a> warns that supplying voltage through the 5V or 3.3V pins bypasses the regulator and can damage the board. Feed it through USB, the barrel jack or VIN, where the <a href={SOURCES.datasheet.url}>UNO R3 datasheet</a> recommends 7 to 12 V.</p>
+  <ul>
+    <li>Every pin has an internal pull-up of 20 to 50 kΩ, off until you turn it on in code.</li>
+    <li>The UNO is a 5 V board. For 3.3 V modules, this <a href="https://www.instrumentationblog.in/logic-level-shifter-3v3-5v/">guide to 3.3 V and 5 V logic level shifters</a> compares the ways to connect them.</li>
+    <li>Moving to Wi-Fi? Our <a href="/tools/esp32-pinout/">ESP32 pinout</a> does the same job for the DevKitC board.</li>
+  </ul>
+  <p>The six PWM pins are where <a href="/power-electronics/pulse-width-modulation/">pulse width modulation</a> comes out of the board. For other chips on your breadboard, see the <a href="/tools/ic-pin-diagram/">IC pin diagrams</a>.</p>
+
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>A rotary encoder needs two pins that can each fire an interrupt on every edge. Which two Uno pins do you use?</p>
+    <details><summary>Show answer</summary><p>D2 and D3. They carry INT0 and INT1, the only two external interrupts on the UNO R3. Every other pin has only a pin change interrupt (PCINT).</p></details>
+  </div>
+</ToolLayout>
