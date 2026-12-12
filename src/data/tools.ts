@@ -73,6 +73,12 @@ export const TOOLS: Tool[] = [
   { slug: 'arduino-uno-pinout', name: 'Arduino UNO Pinout', short: 'Arduino Uno pinout', sub: 'PWM, ADC, I2C, SPI, UART', group: 'downloads', live: '2026-12-11T00:00:00+05:30', fmt: 'PDF',
     blurb: 'Every UNO R3 header pin with its ATmega328P port, PWM, ADC, I2C, SPI and interrupt jobs, a pin picker, analogRead converter and PDF.',
     icon: 'M3 6h18v12H3zM6 6v2M9 6v2M12 6v2M15 6v2M18 6v2M8 18v-2M11 18v-2M14 18v-2M17 18v-2M7 11h5v3H7z' },
+  { slug: 'raspberry-pi-pinout', name: 'Raspberry Pi Pinout', short: 'Raspberry Pi pinout', sub: '40 pin header, BCM numbers', group: 'downloads', live: '2026-12-12T00:00:00+05:30', fmt: 'PDF',
+    blurb: 'The 40 pin GPIO header from the official docs: BCM and physical numbers, I2C, SPI, UART and PWM pins, the 3.3 V limit and a PDF.',
+    icon: 'M9 2h6v20H9zM11 5h.01M13 5h.01M11 9h.01M13 9h.01M11 13h.01M13 13h.01M11 17h.01M13 17h.01M5 7h4M5 15h4M15 11h4' },
+  { slug: 'breadboard-diagram', name: 'Breadboard Diagram', short: 'Breadboard diagram', sub: 'How rows and rails connect', group: 'downloads', live: '2026-12-12T00:00:00+05:30', fmt: 'PDF',
+    blurb: 'Full and half size breadboards you can click: tap a hole to light its strip, check an LED layout, and print the grids at actual size.',
+    icon: 'M3 5h18v14H3zM3 12h18M6 8h1M9 8h1M12 8h1M15 8h1M18 8h1M6 16h1M9 16h1M12 16h1M15 16h1M18 16h1' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live

@@ -196,7 +196,7 @@ The lab opens with a 10 kΩ load connected. Untick "Connect load RL" and watch V
 - **Sensor readout.** A thermistor or LDR forms one half of a divider, so its resistance change becomes a voltage for an ADC.
 - **Battery and supply monitoring.** A divider scales a high voltage into the ADC range, as in the worked example. On an ESP32 board, the [ESP32 pinout](/tools/esp32-pinout/) chart shows which ADC pins still read while Wi-Fi is on.
 - **Regulator feedback.** Adjustable regulators set their output with a divider to a reference pin.
-- **Logic level translation.** 1.8 kΩ over 3.3 kΩ turns a 5 V signal into 3.24 V for a 3.3 V input.
+- **Logic level translation.** 1.8 kΩ over 3.3 kΩ turns a 5 V signal into 3.24 V for a 3.3 V input. A Raspberry Pi input is a typical case, because its GPIO pins are not 5 V tolerant, as the [Raspberry Pi pinout](/tools/raspberry-pi-pinout/) chart warns.
 - **Biasing.** A divider sets the base voltage of a transistor amplifier.
 - **Bridge circuits.** A Wheatstone bridge is two dividers side by side, compared at their outputs.
 

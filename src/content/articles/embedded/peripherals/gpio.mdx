@@ -1,0 +1,165 @@
+---
+title: 'GPIO: Pin Drivers, Pull-Up Resistors and LED Current'
+seoTitle: 'GPIO Pins Explained: Driver, Pull-Ups, LED Resistor, Limits'
+description: 'What a GPIO pin is, how much current it can give, how to size an LED resistor and a pull-up, with ATmega328P and RP2040 datasheet numbers and a live lab.'
+focusKeyword: 'gpio'
+category: embedded
+subcategory: peripherals
+level: Beginner
+author: santaji-gadepatil
+pubDate: '2026-12-12T00:00:00+05:30'
+readMinutes: 12
+shape: q-and-a
+ending: advice
+simulator: why-does-an-input-pin-need-a-pull-up-or-pull-down-resistor
+shortAnswer: 'A GPIO (general purpose input/output) pin is a microcontroller pin that software can set as a digital input or a digital output. As an output it is a push-pull stage that behaves like a small resistance to VDD or to ground. As an input it draws almost no current, so it needs a pull-up or pull-down resistor to hold a defined level.'
+featured:
+  kicker: 'Microcontrollers and Embedded'
+  line1: 'GPIO'
+  line2: 'Pin driver, pull-ups and LEDs'
+  art: gpio
+image:
+  alt: 'GPIO featured image with a microcontroller block driving an LED through a resistor and a pull-up resistor on another pin'
+prerequisites:
+  - name: "Ohm's law"
+    href: '/basics/ohms-law/'
+  - name: 'Light emitting diode'
+    href: '/components/light-emitting-diode/'
+learn:
+  - What a GPIO pin is and what its push-pull output stage looks like from outside
+  - How to turn the datasheet VOH and VOL into a driver resistance you can calculate with
+  - How to size an LED resistor for source or sink wiring, including the driver drop
+  - Why an input pin floats, and how to size a pull-up or pull-down resistor
+  - Which current limits in the ATmega328P and RP2040 datasheets you must respect
+interview:
+  - q: 'What is a GPIO pin?'
+    a: 'A general purpose input/output pin. It has no fixed job: software sets it as a digital input or output at run time.'
+  - q: 'What is a push-pull output?'
+    a: 'An output with two transistors. The PMOS connects the pin to VDD for a HIGH and the NMOS connects it to ground for a LOW. Only one conducts at a time.'
+  - q: 'Why does a floating input give random readings?'
+    a: 'An input draws almost no current, so nothing holds its voltage. Noise and leakage move it across the threshold, and the input buffer toggles at random.'
+  - q: 'What is the difference between sourcing and sinking current?'
+    a: 'A pin sources current when it is HIGH and pushes current out into a load returned to ground. It sinks current when it is LOW and pulls current in from a load connected to VDD.'
+  - q: 'How do you estimate the output resistance of a GPIO pin?'
+    a: 'From the datasheet: RH = (VDD − VOH) / IOH and RL = VOL / IOL at the stated test current. For the ATmega328P at 5 V this gives 40 Ω and 45 Ω.'
+  - q: 'What happens if an output pin is shorted to ground?'
+    a: 'The only thing limiting the current is the driver resistance. On an ATmega328P at 5 V that is about 5 V / 40 Ω = 125 mA, three times the 40 mA absolute maximum.'
+references:
+  - text: 'Atmel ATmega328/P datasheet (42735B), Section 32 Electrical Characteristics (copy hosted by MIT)'
+    url: 'https://fab.cba.mit.edu/classes/863.17/EECS/people/akaspar/project/atmega328p-datasheet.pdf'
+  - text: 'Raspberry Pi Ltd, RP2040 datasheet, Section 5 Electrical and Mechanical (copy hosted by SparkFun)'
+    url: 'https://cdn.sparkfun.com/assets/b/2/6/7/2/rp2040-datasheet.pdf'
+  - text: 'STMicroelectronics AN4899, Guidelines for GPIO hardware settings and low-power consumption on STM32 MCUs'
+    url: 'https://www.st.com/resource/en/application_note/an4899-stm32-gpio-configuration-for-hardware-settings-and-lowpower-consumption-stmicroelectronics.pdf'
+  - text: 'Arduino language reference, INPUT, INPUT_PULLUP and OUTPUT'
+    url: 'https://docs.arduino.cc/language-reference/en/variables/constants/inputOutputPullup/'
+  - text: 'Wikipedia, General-purpose input/output'
+    url: 'https://en.wikipedia.org/wiki/General-purpose_input/output'
+next:
+  name: 'UART'
+  href: '/embedded/uart/'
+---
+
+import DCSim from '../../../../components/sims/DCSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+A GPIO pin (general purpose input/output) is a microcontroller pin that software can use as a digital input or a digital output. The [Wikipedia GPIO article](https://en.wikipedia.org/wiki/General-purpose_input/output) puts it well: an uncommitted pin with no predefined purpose. You decide in code whether it reads a button or lights an LED.
+
+That freedom raises two practical questions. How much current can the pin give, and what does it read when nothing drives it? The ATmega328P and RP2040 datasheets answer both.
+
+## What is a GPIO pin, and how much current can it give?
+
+Set a GPIO as an output and the chip connects the pin to a push-pull stage. ST's application note [AN4899 on STM32 GPIO configuration](https://www.st.com/resource/en/application_note/an4899-stm32-gpio-configuration-for-hardware-settings-and-lowpower-consumption-stmicroelectronics.pdf) describes it plainly. A PMOS transistor connects the pin to VDD when you write 1. An NMOS connects it to ground when you write 0. It is the same pair you meet in a [CMOS inverter](/vlsi/cmos-inverter/), sized to drive a pin.
+
+<figure>
+  <img src="/images/figures/gpio-push-pull-stage.webp" alt="Push-pull GPIO output. A PMOS connects VDD to the pin and is on for HIGH. An NMOS connects the pin to ground and is on for LOW. On the right, the model used in the lab: RH = 40 Ω from VDD and RL = 45 Ω to ground for an ATmega328P at 5 V." width="1400" height="612" loading="lazy" />
+  <figcaption>Figure 1. A push-pull output and its resistor model. Each transistor, when on, acts like a small resistance.</figcaption>
+</figure>
+
+A conducting transistor is not a perfect switch. The datasheet tells you how far the pin sags under load. The [ATmega328P datasheet](https://fab.cba.mit.edu/classes/863.17/EECS/people/akaspar/project/atmega328p-datasheet.pdf) guarantees at least 4.2 V while sourcing 20 mA from a 5 V supply. It also guarantees at most 0.9 V while sinking 20 mA. Divide the drop by the current and you get a resistance you can use in ordinary circuit maths.
+
+| Datasheet value | ATmega328P at 5 V | RP2040 at 3.3 V |
+|---|---|---|
+| Output HIGH, VOH minimum | 4.2 V at 20 mA | 2.62 V at the drive setting |
+| Output LOW, VOL maximum | 0.9 V at 20 mA | 0.5 V at the drive setting |
+| Input LOW, VIL maximum | 0.3 VDD = 1.5 V | 0.8 V |
+| Input HIGH, VIH minimum | 0.6 VDD = 3.0 V | 2 V |
+| Internal pull-up | 20 to 50 kΩ | 50 to 80 kΩ |
+| Input leakage, maximum | 1 µA | 1 µA |
+| Current limit | 40 mA per pin (absolute maximum), 100 mA per port group | 2, 4, 8 or 12 mA drive setting, 50 mA total for all pins |
+| High-side RH = (VDD − VOH) / IOH | 40 Ω | 170 Ω at 4 mA, 56.67 Ω at 12 mA |
+| Low-side RL = VOL / IOL | 45 Ω | 125 Ω at 4 mA, 41.67 Ω at 12 mA |
+
+The ATmega328P rows use the 85 °C column. The RP2040 rows come from Table 632 of its datasheet. The RP2040 default drive setting is 4 mA, and the datasheet says the four settings "are not hard limits". The bottom two rows are our own arithmetic.
+
+Notice the gap between 40 mA and 20 mA. The [Arduino reference for INPUT and OUTPUT](https://docs.arduino.cc/language-reference/en/variables/constants/inputOutputPullup/) says ATmega pins can source or sink up to 40 mA. The datasheet lists 40 mA as an absolute maximum, a damage limit. Its output levels are only guaranteed at 20 mA. Design for 20 mA or less and never plan to reach 40 mA.
+
+## How do I choose the resistor for an LED on a GPIO pin?
+
+You can wire an LED two ways. In source wiring, the pin goes HIGH and pushes current out through the resistor and LED to ground. In sink wiring, the LED hangs from VDD and the pin goes LOW to pull the current in. Figure 2 shows both with the same 270 Ω resistor.
+
+<figure>
+  <img src="/images/figures/gpio-led-source-sink.webp" alt="Two LED circuits on an ATmega328P at 5 V. Source: the pin is HIGH at 4.602 V and 9.955 mA flows out through 270 Ω and a red LED to ground. Sink: a red LED and 270 Ω from 5 V into the pin, which is LOW at 441.1 mV, with 9.802 mA flowing in." width="1440" height="632" loading="lazy" />
+  <figcaption>Figure 2. Source and sink wiring. The currents differ a little because RH is 40 Ω and RL is 45 Ω.</figcaption>
+</figure>
+
+The textbook formula is (VDD − Vf) / R, where Vf is the LED forward voltage. It leaves out the pin's own driver resistance. The worked example adds it back. It uses the red LED model from our [light emitting diode lab](/components/light-emitting-diode/), which has 2.0 V at 20 mA.
+
+<WorkedExample
+  given={[['Supply VDD', '5 V'], ['Chip', 'ATmega328P'], ['Wiring', 'source, pin HIGH'], ['Target LED current', '10 mA'], ['Red LED Vf at 10 mA', '1.914 V']]}
+  find={['Driver resistance RH', 'Series resistor Rs', 'Real current with the nearest E12 value']}
+  steps={[
+    { t: 'Driver resistance from the datasheet', math: ['R_H = (5 - 4.2) / 0.02', 'R_H = 40\\,\\Omega'] },
+    { t: 'Total resistance for 10 mA', d: 'The voltage left after the LED drops across RH and Rs together.', math: ['R_{tot} = (5 - 1.914) / 0.01', 'R_{tot} = 308.6\\,\\Omega'] },
+    { t: 'Subtract the driver', math: ['R_s = 308.6 - 40', 'R_s = 268.6\\,\\Omega'] },
+    { t: 'Pick the nearest E12 value', math: 'R_s = 270\\,\\Omega' },
+    { t: 'Solve the loop again with 270 Ω', d: 'The lab solves the LED equation exactly.', math: ['I = 9.955\\,\\text{mA}', 'V_{pin} = 4.602\\,\\text{V}'] },
+    { t: 'Power in the resistor', math: ['P = I^2 R_s', 'P = 26.76\\,\\text{mW}'] },
+  ]}
+  answer={[['RH', '40 Ω'], ['Rs', '270 Ω'], ['LED current', '9.955 mA'], ['Pin voltage', '4.602 V'], ['Power in Rs', '26.76 mW']]}
+  note="The quick formula (5 − 2.0) / 270 predicts 11.11 mA, about 12 % too high."
+/>
+
+You can check this on the bench. Measure the pin voltage with the LED lit. If it reads about 4.6 V instead of 5 V, that 0.4 V is the driver drop. Divide it by the LED current and you have measured RH for your own chip.
+
+Figure 3 sweeps the resistor for three drivers. At 10 Ω the ATmega328P pushes 55.41 mA, well past its 40 mA limit. The RP2040 at its default 4 mA setting already passes 4 mA below about 196 Ω. Its 170 Ω driver resistance keeps the current low, but the datasheet only promises VOH at the setting.
+
+<figure>
+  <img src="/images/figures/gpio-led-current.webp" alt="Chart of red LED current against series resistor from 10 Ω to 10 kΩ. ATmega328P at 5 V reaches 55.41 mA at 10 Ω and crosses its 40 mA absolute maximum near 30 Ω. RP2040 at 12 mA reaches about 20 mA at 10 Ω. RP2040 at 4 mA stays under 8 mA. A dashed estimate that ignores the driver rises far above all three at low resistance." width="1440" height="780" loading="lazy" />
+  <figcaption>Figure 3. LED current against Rs from the lab engine. Above about 1 kΩ the driver hardly matters. Below 100 Ω it sets the current.</figcaption>
+</figure>
+
+For a ready answer without the driver term, our [LED resistor calculator](https://zentacalculator.com/electronics/led-resistor/) gives the usual quick value. Then add RH if you want the last few percent.
+
+## Why does an input pin need a pull-up or pull-down resistor?
+
+As an input, the pin draws almost nothing. Arduino's reference compares it to a 100 MΩ resistor in front of the pin. That is great for reading a sensor, but it means nothing holds the voltage when a button is open. AN4899 says a floating input can toggle at random from noise and even raises power consumption.
+
+A pull-up resistor ties the pin to VDD so it reads HIGH until the button connects it to ground. A pull-down does the opposite. Figure 4 shows both with 10 kΩ, the value Arduino says is usually chosen. Open, the pull-up and the input leakage form a [voltage divider](/basics/voltage-divider/), which is why the pin sits at 4.991 V and not exactly 5 V.
+
+<figure>
+  <img src="/images/figures/gpio-pull-up-pull-down.webp" alt="Pull-up and pull-down inputs with a push button and 10 kΩ. Pull-up: open reads 4.991 V HIGH, pressed reads 0 V LOW with 500 µA in Rp. Pull-down: open reads 9.074 mV LOW, pressed reads 5 V HIGH with 500 µA in Rp." width="1480" height="636" loading="lazy" />
+  <figcaption>Figure 4. Pull-up and pull-down wiring on an ATmega328P at 5 V, with the 1 µA worst case leakage pulling against the resistor.</figcaption>
+</figure>
+
+How big can the resistor be? Leakage flows through it, so the pin sags by Ileak × Rp. It must stay above VIH. A quick bound is (VDD − VIH) / Ileak, which our code gives as 2 MΩ for the ATmega328P and 1.3 MΩ for the RP2040. How small? A pressed button burns VDD / Rp: 500 µA with 10 kΩ at 5 V, all the time it is held. The internal pull-ups sit comfortably between those limits.
+
+<DCSim mode="gpio" sub="pullup" chip="rp4" Rs={220} Rp={10000} />
+
+Start with the RP2040 and drag Rp up to 2.2 MΩ. The pin falls to 1.98 V and the lab reads it as not a valid level. Then tick "Switch closed" and "Mistake: pin left as an output" to see what a forgotten pinMode costs. Switch to "LED from pin" and open the Graph tab to sweep Rs against the pin limit.
+
+<Callout type="warning">
+A pin left as an output HIGH while a button shorts it to ground is limited only by its driver. On the ATmega328P that is 5 V / 40 Ω = 125 mA, more than three times the absolute maximum. On the RP2040 at 4 mA it is 19.41 mA. Arduino's reference warns that output pins can be damaged this way.
+</Callout>
+
+## What should you check before you wire a GPIO pin?
+
+Run through these checks before the board is powered.
+
+- Find the pin in the datasheet table, not on the board silkscreen. Check VOH, VOL, VIH and VIL at your supply voltage. Our [Arduino Uno pinout](/tools/arduino-uno-pinout/) maps board labels to ATmega328P port pins.
+- Design LED current from the test current, not the maximum. On the ATmega328P keep each pin at 20 mA or less and watch the 100 mA port group totals. On the RP2040 stay inside the drive setting and the 50 mA total.
+- Add the driver resistance when Rs is small. Below about 100 Ω, RH changes the answer by tens of percent.
+- Never leave an input floating. Use the internal pull-up or an external 10 kΩ. For PLC and field inputs, the [pull up and pull down resistor values guide](https://www.instrumentationblog.in/pull-up-pull-down-resistor-values/) on our sister site goes further. AN4899 adds that unused pins should be tied off or set to analog mode.
+- Choose pull-up or pull-down by the idle level you want. With a pull-up the button reads LOW when pressed, so your code checks for LOW.
+- Put a resistor in series with any pin that meets the outside world. A few hundred ohms limits the current if someone shorts it, or if your code leaves it as an output by mistake.

@@ -6,6 +6,7 @@
 
 export const DEFAULTS = { mode: 'ohm', topo: 'series', V: 12, V2: 6, R1: 1000, R2: 2200, R3: 3300, RL: 10000, load: false, meter: false, rating: 0.25, view: 'both', eq: 'orig' };
 export const METER_R = 10e6; // input resistance of a typical digital multimeter on DC volts
+import { model as ledModel, solve as ledSolve, lambert as ledLambert, LEDS } from './diode.js';
 
 /** E12 values from 10 Ω to 1 MΩ. */
 export const E12 = (() => {
@@ -80,6 +81,7 @@ export function solveNet(els) {
 
 /** Solve the chosen circuit and add the quantities the lab shows. */
 export function solve(p) {
+  if (p.mode === 'gpio') return gpioSolve(p);
   const els = netlist(p), s = solveNet(els), el = s.el, I = el.V.i, srcs = els.filter((e) => e.type === 'V');
   // Psrc is the total power the sources deliver (a source that absorbs power counts as negative).
   const res = { ...s, I, Req: p.mode === 'network' ? undefined : p.V / I, Psrc: srcs.reduce((a, e) => a + e.V * el[e.name].i, 0), srcs: srcs.map((e) => e.name), names: els.filter((e) => e.type === 'R' && e.name !== 'RM').map((e) => e.name) };
@@ -112,6 +114,7 @@ export function solve(p) {
 
 /** Textbook formulas for the same circuit, written out separately from the solver. */
 export function theory(p) {
+  if (p.mode === 'gpio') return gpioTheory(p);
   const t = {};
   if (p.mode === 'network') {
     const V1 = p.view === 'v2' ? 0 : p.V, V2 = p.view === 'v1' ? 0 : p.V2, G = 1 / p.R1 + 1 / p.R2 + 1 / p.R3;
@@ -143,6 +146,7 @@ export function theory(p) {
 
 /** Theory vs simulated rows for the accuracy table and the Node tests. */
 export function accuracy(p) {
+  if (p.mode === 'gpio') return gpioAccuracy(p);
   const s = solve(p), t = theory(p), e = s.el, rows = [];
   // ref: a magnitude typical of the circuit. When the theory value is near zero (two sources cancelling),
   // the error is taken against ref / 1000 instead, so rounding at the 1e-16 level does not count as a failure.
@@ -210,6 +214,7 @@ export function accuracy(p) {
 
 /** Quantities plotted against a swept parameter, grouped in bands of one unit. */
 export function bandsFor(p) {
+  if (p.mode === 'gpio') return GPIO_OUT.includes(p.sub) ? [{ unit: 'A', keys: ['iLed'] }, { unit: 'V', keys: ['vPin'] }] : [{ unit: 'V', keys: ['vPin'] }, { unit: 'A', keys: ['iRp'] }];
   if (p.mode === 'network') return [{ unit: 'V', keys: ['vA'], signed: true }, { unit: 'A', keys: ['i1', 'i2', 'i3'], signed: true }];
   if (p.mode === 'thevenin') return [{ unit: 'V', keys: ['vL'] }, { unit: 'A', keys: ['iL'] }, { unit: 'W', keys: ['PL'] }];
   if (p.mode === 'ohm') return [{ unit: 'A', keys: ['I'] }, { unit: 'W', keys: ['P1'] }];
@@ -217,10 +222,11 @@ export function bandsFor(p) {
   return [{ unit: 'V', keys: ['v1', 'v2', 'v3'] }, { unit: 'A', keys: ['I', 'i1', 'i2', 'i3'] }];
 }
 
-export const SWEEP_RANGE = { V: [0, 30], V2: [-30, 30], R1: [10, 1e6], R2: [10, 1e6], R3: [10, 1e6], RL: [10, 1e6] };
+export const SWEEP_RANGE = { V: [0, 30], V2: [-30, 30], R1: [10, 1e6], R2: [10, 1e6], R3: [10, 1e6], RL: [10, 1e6], Rs: [10, 1e4], Rp: [1e3, 1e7] };
 
 /** Values of every plotted quantity at one parameter set. */
 export function point(p) {
+  if (p.mode === 'gpio') { const g = gpioSolve(p); return { iLed: g.iLed, vPin: g.vPin, iRp: g.iRp, iPin: g.iPin }; }
   const s = solve(p), e = s.el, q = { I: s.I };
   for (const k of ['R1', 'R2', 'R3']) if (e[k]) { q['v' + k[1]] = e[k].v; q['i' + k[1]] = e[k].i; q['P' + k[1]] = e[k].p; }
   if (p.mode === 'divider') { q.vout = s.vout; if (e.RL) q.iL = e.RL.i; }
@@ -239,4 +245,134 @@ export function sweep(p, key, n = 241) {
     for (const kk in q) (data[kk] ||= []).push(q[kk]);
   }
   return { xs, data, log: !lin };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// GPIO mode: one microcontroller pin, as an output driving an LED or as an input read through a pull resistor.
+// The push-pull output stage is modelled by its Thevenin equivalent: a high-side resistance RH from VDD when the pin
+// is HIGH, a low-side resistance RL to ground when it is LOW. Each comes straight from the datasheet output levels:
+//   RH = (VDD − VOH min) / IOH,  RL = VOL max / IOL
+// ATmega328P (Atmel-42735B, Table 32-2, 85 °C): VOH 4.2 V at 20 mA, VOL 0.9 V at 20 mA, VCC 5 V; VIL 0.3 VCC,
+// VIH 0.6 VCC; leakage 1 µA at 5.5 V; absolute maximum 40 mA per I/O pin (Section 32.1).
+// RP2040 (datasheet Table 632, IOVDD 3.3 V): VOH 2.62 V, VOL 0.5 V at the drive setting (2, 4, 8 or 12 mA);
+// VIL 0.8 V, VIH 2 V; leakage 1 µA. The setting is not a hard limit, so the lab warns above it.
+// Input leakage is modelled as a resistance to the opposite rail that passes the datasheet leakage at the test
+// voltage (worst case: it pulls against the pull resistor). The LED uses the Shockley model of the diode lab
+// (src/sim/diode.js), solved by bisection, so it always converges; the Lambert W closed form checks it.
+// ---------------------------------------------------------------------------------------------------------------
+export const GPIO_CHIPS = {
+  avr: { name: 'ATmega328P', vdd: 5, voh: 4.2, ioh: 20e-3, vol: 0.9, iol: 20e-3, vil: 1.5, vih: 3.0, ileak: 1e-6, vleak: 5.5, imax: 40e-3, limit: 'absolute maximum', pull: [20e3, 50e3] },
+  rp4: { name: 'RP2040, 4 mA drive', vdd: 3.3, voh: 2.62, ioh: 4e-3, vol: 0.5, iol: 4e-3, vil: 0.8, vih: 2.0, ileak: 1e-6, vleak: 3.3, imax: 4e-3, limit: 'drive setting', pull: [50e3, 80e3] },
+  rp12: { name: 'RP2040, 12 mA drive', vdd: 3.3, voh: 2.62, ioh: 12e-3, vol: 0.5, iol: 12e-3, vil: 0.8, vih: 2.0, ileak: 1e-6, vleak: 3.3, imax: 12e-3, limit: 'drive setting', pull: [50e3, 80e3] },
+};
+export const GPIO_OUT = ['src', 'sink'];
+export const GPIO_LEDS = ['red', 'green', 'blue'];
+export const GPIO_DEFAULTS = { mode: 'gpio', sub: 'src', chip: 'avr', led: 'red', lvl: 'high', Rs: 220, Rp: 10000, closed: false, clash: false, rating: 0.25 };
+const E12_ALL = (() => { const base = [10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82], out = []; for (let d = 0; d < 7; d++) for (const b of base) out.push(Number((b * 10 ** d).toPrecision(3))); return out; })();
+/** Series resistor values (10 Ω to 10 kΩ) and pull resistor values (1 kΩ to 10 MΩ), E12. */
+export const E12_RS = E12_ALL.filter((r) => r >= 10 && r <= 1e4);
+export const E12_RP = [...E12_ALL.filter((r) => r >= 1e3 && r < 1e7), 1e7];
+
+export function gpioChip(p) {
+  const c = GPIO_CHIPS[p.chip] || GPIO_CHIPS.avr;
+  return { ...c, rh: (c.vdd - c.voh) / c.ioh, rl: c.vol / c.iol, rleak: c.vleak / c.ileak };
+}
+
+/** Solve one GPIO setting. Every element is reported with its voltage, current and power, like the MNA cases. */
+export function gpioSolve(p) {
+  const c = gpioChip(p), V = c.vdd, out = { gpio: true, chip: c, sub: p.sub, el: {}, names: [], srcs: [] };
+  const lvlHigh = p.lvl !== 'low';
+  if (GPIO_OUT.includes(p.sub)) {
+    // Output: one series loop. Loop source voltage and the driver resistance in the loop.
+    const m = ledModel({ dev: 'led', led: GPIO_LEDS.includes(p.led) ? p.led : 'red' });
+    const on = p.sub === 'src' ? lvlHigh : !lvlHigh, rdrv = lvlHigh ? c.rh : c.rl, vloop = on ? V : 0, rext = rdrv + p.Rs;
+    const q = ledSolve(m, vloop, rext), i = on ? Math.max(0, q.i) : 0;
+    let vPin;
+    if (p.sub === 'src') vPin = lvlHigh ? V - i * c.rh : 0; // LED off with the pin LOW: both LED ends sit at 0 V
+    else vPin = lvlHigh ? V : i * c.rl; // sink wiring: LED off with the pin HIGH, both ends at VDD
+    const vRs = i * p.Rs, vLed = q.vd;
+    out.el.DRV = { v: lvlHigh ? V - vPin : vPin, i, p: i * i * rdrv, R: rdrv };
+    out.el.Rs = { v: vRs, i, p: vRs * i, R: p.Rs };
+    out.el.LED = { v: vLed, i, p: vLed * i };
+    Object.assign(out, { m, on, vloop, rdrv, rext, i, iLed: i, iPin: i, vPin, vLed, vRs, pR: vRs * i, iRp: 0, dir: p.sub === 'src' ? 'sources' : 'sinks', resid: vloop - i * rext - vLed });
+    out.names = ['Rs'];
+    out.level = vPin >= c.vih ? 'HIGH' : vPin <= c.vil ? 'LOW' : 'NOT VALID';
+  } else {
+    // Input: VDD rail (node 1), pin (node 2). Pull resistor, leakage to the opposite rail, the switch, and the
+    // output driver only when the pin is wrongly left as an output fighting the switch.
+    const up = p.sub === 'pullup', els = [{ type: 'V', name: 'V', a: 1, b: 0, V }];
+    els.push(up ? { type: 'R', name: 'Rp', a: 1, b: 2, R: p.Rp } : { type: 'R', name: 'Rp', a: 2, b: 0, R: p.Rp });
+    els.push(up ? { type: 'R', name: 'LK', a: 2, b: 0, R: c.rleak } : { type: 'R', name: 'LK', a: 1, b: 2, R: c.rleak });
+    if (p.clash) els.push(up ? { type: 'R', name: 'DRV', a: 1, b: 2, R: c.rh } : { type: 'R', name: 'DRV', a: 2, b: 0, R: c.rl });
+    if (p.closed) els.push(up ? { type: 'V', name: 'SW', a: 2, b: 0, V: 0 } : { type: 'V', name: 'SW', a: 1, b: 2, V: 0 });
+    const s = solveNet(els), e = s.el, vPin = s.v[2];
+    // Pin current: what flows through the pin into the chip (leakage plus the driver when it fights the switch).
+    const iPin = Math.abs(e.LK.i) + (e.DRV ? Math.abs(e.DRV.i) : 0);
+    Object.assign(out.el, { Rp: e.Rp, LK: e.LK, ...(e.DRV ? { DRV: e.DRV } : {}), ...(e.SW ? { SW: { v: 0, i: e.SW.i, p: 0 } } : {}) });
+    Object.assign(out, { vPin, iPin, iRp: Math.abs(e.Rp.i), iLed: 0, pR: e.Rp.p, iSupply: e.V.i, net: s });
+    out.names = ['Rp'];
+    out.level = vPin >= c.vih ? 'HIGH' : vPin <= c.vil ? 'LOW' : 'NOT VALID';
+  }
+  out.over = out.iPin > c.imax;
+  out.I = out.iPin;
+  return out;
+}
+
+/** Textbook formulas for the same GPIO circuit, written separately from the solver. */
+export function gpioTheory(p) {
+  const c = gpioChip(p), V = c.vdd, t = {}, par2 = (a, b) => (a * b) / (a + b);
+  if (GPIO_OUT.includes(p.sub)) {
+    const lvlHigh = p.lvl !== 'low', on = p.sub === 'src' ? lvlHigh : !lvlHigh, rdrv = lvlHigh ? c.rh : c.rl;
+    const m = ledModel({ dev: 'led', led: GPIO_LEDS.includes(p.led) ? p.led : 'red' }), L = ledLambert(m, on ? V : 0, rdrv + p.Rs, 'fwd');
+    t.i = on ? Math.max(0, L.i) : 0; t.vloop = on ? V : 0; t.rdrv = rdrv; t.on = on;
+    t.vPin = p.sub === 'src' ? (lvlHigh ? V - t.i * c.rh : 0) : (lvlHigh ? V : t.i * c.rl);
+    t.pR = t.i * t.i * p.Rs;
+    // Quick hand estimate: VDD minus the LED's 20 mA forward voltage, over Rs alone (driver ignored).
+    t.est = on ? Math.max(0, (V - (LEDS[p.led] || LEDS.red).vNom) / p.Rs) : 0;
+    return t;
+  }
+  const up = p.sub === 'pullup';
+  if (p.closed) { t.vPin = up ? 0 : V; t.iRp = V / p.Rp; t.iPin = p.clash ? V / (up ? c.rh : c.rl) : 0; } // the pin sits on the switch's rail, so the leakage path has 0 V across it
+  else {
+    // Open switch: a divider between the pull resistor (in parallel with the driver if it is on) and the leakage.
+    const rtop = p.clash ? par2(p.Rp, up ? c.rh : c.rl) : p.Rp;
+    const vOther = (V * c.rleak) / (c.rleak + rtop); // voltage across the leakage path
+    t.vPin = up ? vOther : V - vOther;
+    t.iRp = Math.abs(up ? V - t.vPin : t.vPin) / p.Rp;
+    t.iLeak = V / (c.rleak + rtop);
+  }
+  return t;
+}
+
+export function gpioAccuracy(p) {
+  const s = gpioSolve(p), t = gpioTheory(p), c = s.chip, V = c.vdd, rows = [];
+  const row = (name, th, sim, unit, tol, ref) => {
+    const den = Math.max(Math.abs(th), ref * 1e-3);
+    const err = den ? (Math.abs(sim - th) / den) * 100 : Math.abs(sim) * 100;
+    rows.push({ name, theory: th, sim, unit, tol, err, pass: Number.isFinite(sim) && err <= tol });
+  };
+  if (GPIO_OUT.includes(p.sub)) {
+    const iref = V / s.rext;
+    row('LED current, exact Lambert W solution', t.i, s.iLed, 'A', 1e-6, iref);
+    row('KVL: I × (Rdrv + Rs) + VLED = loop voltage', t.vloop, s.i * s.rext + s.vLed, 'V', 1e-6, V);
+    row(p.sub === 'src' ? (p.lvl !== 'low' ? 'Pin voltage VDD − I × RH' : 'Pin voltage (LOW) = 0') : (p.lvl !== 'low' ? 'Pin voltage (HIGH) = VDD' : 'Pin voltage I × RL'), t.vPin, s.vPin, 'V', 1e-6, V);
+    row(p.sub === 'src' ? 'Pin voltage = VLED + I × Rs (LED path)' : 'Pin voltage = VDD − VLED − I × Rs (LED path)', p.sub === 'src' ? s.vLed + s.i * p.Rs : V - s.vLed - s.i * p.Rs, s.vPin, 'V', 1e-6, V);
+    row('Power in Rs = I² × Rs', t.pR, s.pR, 'W', 1e-6, (V * V) / s.rext);
+    // The LED's own equation: VLED = nVt ln(1 + I / Is) + I × Rled, evaluated at the solved current.
+    row('LED law VLED = nVt ln(1 + I/Is) + I Rled', s.m.a * Math.log1p(s.iLed / s.m.Is) + s.iLed * s.m.Rs, s.vLed, 'V', 1e-6, V);
+  } else {
+    const up = p.sub === 'pullup', iref = V / Math.min(p.Rp, p.clash ? (up ? c.rh : c.rl) : p.Rp);
+    if (p.closed) {
+      row(up ? 'Switch closed: pin voltage = 0' : 'Switch closed: pin voltage = VDD', t.vPin, s.vPin, 'V', 1e-6, V);
+      row('Pull resistor current VDD / Rp', t.iRp, s.iRp, 'A', 1e-6, iref);
+      row(p.clash ? 'Pin current = VDD / Rdrv (driver shorted)' : 'Pin current = 0 (no voltage across leakage)', t.iPin, s.iPin, 'A', 1e-6, iref);
+      row('Power in Rp = VDD² / Rp', (V * V) / p.Rp, Math.abs(s.pR), 'W', 1e-6, (V * V) / p.Rp);
+    } else {
+      row(up ? 'Pin voltage VDD − Ileak × Rp' : 'Pin voltage Ileak × Rp', t.vPin, s.vPin, 'V', 1e-6, V);
+      row('Pull resistor current from the divider', t.iRp, s.iRp, 'A', 1e-6, iref);
+      row('KCL at the pin: Rp current = leakage + driver', s.iRp, Math.abs(s.el.LK.i) - (s.el.DRV ? Math.abs(s.el.DRV.i) : 0), 'A', 1e-6, iref);
+      row('Power in Rp = I² × Rp', t.iRp * t.iRp * p.Rp, Math.abs(s.pR), 'W', 1e-6, (V * V) / p.Rp);
+    }
+  }
+  return { rows, s, t };
 }

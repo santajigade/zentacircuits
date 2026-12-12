@@ -1,0 +1,262 @@
+---
+// Breadboard diagram explorer: a dark tool (full or half board, continuous or split rails, a clickable SVG board that
+// lights every hole joined to the one you tap, layout overlays checked net by net, share link) over the light
+// printable sheet (actual size blank grids, the strips drawn under the holes, the board facts and the LED layout).
+// All data comes from src/sim/breadboard-diagram.js.
+import '../../styles/tool.css';
+import { BOARDS, OVERLAYS, SOURCES, LED, VS, PITCH_MM, counts, rowsOf, svg, size, overlayParts, analyse, ledResistor, holeName } from '../../sim/breadboard-diagram.js';
+import { fmtSI } from '../../sim/format.js';
+const cF = counts('full'), cH = counts('half');
+const L = ledResistor()!;
+const ledParts = overlayParts('led'), ledA = analyse('half', ledParts);
+const mm = (b: string, k = 1) => `${(size(b).w * 0.254 * k).toFixed(1)}mm`;
+const fullBlank = svg('full', { title: 'Blank 830 point breadboard grid at actual size' });
+const fullStrips = svg('full', { strips: true, title: '830 point breadboard with the metal strips drawn under the holes' });
+const halfBlank = svg('half', { title: 'Blank 400 point breadboard grid at actual size' });
+const halfStrips = svg('half', { strips: true, title: '400 point breadboard with the metal strips drawn under the holes' });
+const ledSvg = svg('half', { parts: ledParts, strips: true, title: `LED and ${L.rText} resistor laid out on a 400 point breadboard` });
+const facts = [
+  ['Tie points (holes)', String(cF.total), String(cH.total)],
+  ['IC circuit area', `${cF.term} points`, `${cH.term} points`],
+  ['Numbered rows', `1 to ${cF.rows}`, `1 to ${cH.rows}`],
+  ['Five hole strips', `${cF.strips} (2 per row)`, `${cH.strips} (2 per row)`],
+  ['Power rails', `4 × ${cF.perRail} points`, `4 × ${cH.perRail} points`],
+  ['Hole pitch', `0.1 in (${PITCH_MM} mm)`, `0.1 in (${PITCH_MM} mm)`],
+];
+---
+<section class="tool" data-bb-tool data-pagefind-ignore aria-label="Breadboard diagram explorer">
+  <div class="t-top"><div><p class="t-kick">Free download</p><p class="t-ttl">Breadboard diagram explorer</p></div><span class="pill">830 and 400 point boards</span></div>
+
+  <div class="bb-ctl">
+    <div><p class="grp">Board</p><div class="seg" data-bb-board>{Object.values(BOARDS).map((b) => <button type="button" class="tb" data-b={b.id}>{b.name}</button>)}</div></div>
+    <div><p class="grp">Power rails</p><div class="seg" data-bb-rails><button type="button" class="tb" data-split="0">Full length</button><button type="button" class="tb" data-split="1">Split in the middle</button></div></div>
+  </div>
+  <p class="grp">Lay out</p>
+  <div class="seg" data-bb-ex>
+    <button type="button" class="tb" data-ex="">Empty board</button>
+    {Object.entries(OVERLAYS).map(([id, o]) => <button type="button" class="tb" data-ex={id}>{o.name}</button>)}
+  </div>
+
+  <div class="bb-board" data-bb-wrap><div class="bb-svg" data-bb-svg></div></div>
+  <p class="bb-hintline">Tap any hole. Everything joined to it lights up green. On a phone, slide the board sideways.</p>
+
+  <div class="bb-side">
+    <div class="card2">
+      <p class="grp">Hole</p>
+      <label class="bb-go">Go to a hole (a1, j30, tp3)<input class="inp sm" data-bb-go type="text" maxlength="5" autocomplete="off" spellcheck="false" /></label>
+      <div data-bb-card aria-live="polite"><p class="bb-hint">Tap a hole to see which other holes share its metal strip.</p></div>
+    </div>
+    <div class="card2">
+      <p class="grp">Layout check</p>
+      <div data-bb-check aria-live="polite"><p class="bb-hint">Pick a layout above to place parts on named holes and trace every net.</p></div>
+    </div>
+  </div>
+
+  <div class="btns">
+    <button type="button" class="tb" data-bb-share>Copy link to this view</button>
+    <a class="tb" href="/downloads/breadboard-diagram.pdf" download>Download PDF</a>
+    <button type="button" class="tb" data-bb-clear>Reset</button>
+  </div>
+  <p class="note">Hole counts from the <a href={SOURCES.bb830.url}>BB830</a> and <a href={SOURCES.bb400.url}>BB400</a> datasheets; strips of five, columns a to j and split rails from <a href={SOURCES.wiki.url}>Wikipedia</a> and the <a href={SOURCES.nyu.url}>NYU ITP breadboard lab</a>. The LED uses the {LED.vfTyp} V typical forward voltage of the <a href={SOURCES.led.url}>Vishay {LED.part}</a>.</p>
+</section>
+
+<div class="esc" data-print>
+  <div class="esc-head">
+    <p class="esc-brand">ZentaCircuits · Breadboard diagram</p>
+    <p class="esc-sub">Printable 830 point and 400 point solderless breadboard grids, how the rows and rails connect, and an LED with its resistor laid out hole by hole. Counts checked against the BusBoard BB830 and BB400 datasheets.</p>
+  </div>
+
+  <section class="esc-sec">
+    <h2 class="esc-h"><span>1</span>Full size board, 830 points</h2>
+    <p class="esc-fn bb-tip">Print at 100 % (actual size): the holes then sit {PITCH_MM} mm apart, like a real board, so you can plan a layout with the parts laid on the paper.</p>
+    <div class="esc-fig bb-fig" style={`--mm:${mm('full')}`} set:html={fullBlank} />
+    <p class="esc-cap">The same board with the metal strips drawn in. Each yellow bar is one strip: five holes per row on each side of the notch, and four rails along the length.</p>
+    <div class="esc-fig bb-fig" style={`--mm:${mm('full')}`} set:html={fullStrips} />
+  </section>
+
+  <section class="esc-sec bb-page">
+    <h2 class="esc-h"><span>2</span>Half size board, 400 points</h2>
+    <div class="bb-two">
+      <figure class="bb-f"><div class="esc-fig bb-fig" style={`--mm:${mm('half')}`} set:html={halfBlank} /><figcaption class="esc-cap">Blank grid, actual size</figcaption></figure>
+      <figure class="bb-f"><div class="esc-fig bb-fig" style={`--mm:${mm('half')}`} set:html={halfStrips} /><figcaption class="esc-cap">The strips under the holes</figcaption></figure>
+    </div>
+    <h2 class="esc-h"><span>3</span>The two boards side by side</h2>
+    <table class="esc-t bb-ft">
+      <thead><tr><th scope="col">Feature</th><th scope="col">830 point (full)</th><th scope="col">400 point (half)</th></tr></thead>
+      <tbody>{facts.map(([a, b, c]) => <tr><th scope="row">{a}</th><td>{b}</td><td>{c}</td></tr>)}</tbody>
+    </table>
+    <ul class="bb-rules">
+      <li>Holes a to e in one numbered row are joined. So are f to j. The notch keeps the two halves apart.</li>
+      <li>Neighbouring rows are never joined. Two legs in one row of five are shorted together.</li>
+      <li>Each rail is one long strip. Red marks the supply, blue or black marks ground.</li>
+      <li>Some full size boards split each rail into two halves of 25. Bridge the gap with a jumper.</li>
+      <li>A DIP chip straddles the notch, its pins in columns e and f, so no two pins share a strip.</li>
+    </ul>
+  </section>
+
+  <section class="esc-sec bb-page">
+    <h2 class="esc-h"><span>4</span>Worked layout: a red LED on 5 V</h2>
+    <div class="esc-fig bb-fig bb-led" style={`--mm:${mm('half', 1.4)}`} set:html={ledSvg} />
+    <div class="bb-two">
+      <table class="esc-t">
+        <caption>Parts on named holes</caption>
+        <thead><tr><th scope="col">Part</th><th scope="col">Legs</th><th scope="col">What it is</th></tr></thead>
+        <tbody>{ledParts.map((p) => <tr><th scope="row">{p.id}</th><td>{p.legs.join(' to ')}</td><td>{p.label}</td></tr>)}</tbody>
+      </table>
+      <table class="esc-t">
+        <caption>Nets, traced through the strips</caption>
+        <thead><tr><th scope="col">Strip</th><th scope="col">Legs on it</th><th scope="col">Voltage</th></tr></thead>
+        <tbody>{ledA.nets.map((r) => <tr><th scope="row">{r.name}</th><td>{r.legs.join(', ')}</td><td>{r.node || 'LED anode'}</td></tr>)}</tbody>
+      </table>
+    </div>
+    <table class="esc-t bb-calc">
+      <caption>Resistor for the {LED.part} red LED</caption>
+      <tbody>
+        <tr><th scope="row">Supply on the rails</th><td>{VS} V</td></tr>
+        <tr><th scope="row">LED forward voltage at 20 mA</th><td>{LED.vfTyp} V typical, {LED.vfMax} V maximum</td></tr>
+        <tr><th scope="row">Exact resistor for 20 mA</th><td>({VS} − {LED.vfTyp}) V / 20 mA = {L.exact} Ω</td></tr>
+        <tr><th scope="row">Next E12 value up</th><td>{L.rText} ({L.bands.join(', ')})</td></tr>
+        <tr><th scope="row">LED current</th><td>{fmtSI(L.iTyp, 'A')} typical, {fmtSI(L.iLow, 'A')} at the maximum forward voltage</td></tr>
+        <tr><th scope="row">Resistor power</th><td>{fmtSI(L.p, 'W')}, so a 0.25 W part is plenty</td></tr>
+      </tbody>
+    </table>
+    <p class="esc-fn">Holes named on the {BOARDS.half.short} board; the same hole names work on the {BOARDS.full.short} board. If the LED stays dark, check that its legs sit in two different rows and that the longer leg (anode) faces the resistor.</p>
+  </section>
+
+  <p class="esc-src">Sources: <a href={SOURCES.bb830.url}>BusBoard BB830 datasheet</a>, <a href={SOURCES.bb400.url}>BusBoard BB400 datasheet</a>, <a href={SOURCES.wiki.url}>Wikipedia, Breadboard</a>, <a href={SOURCES.nyu.url}>NYU ITP breadboard lab</a>, <a href={SOURCES.hmc.url}>Harvey Mudd breadboarding guide</a>, <a href={SOURCES.led.url}>Vishay TLDR5400 datasheet</a>.</p>
+  <p class="esc-foot">ZentaCircuits.com · Free to print and share</p>
+</div>
+
+<script>
+  import { BOARDS, canSplit, parseHash, makeHash, svg, holeInfo, netHoles, overlayParts, analyse, parseHole, ledResistor, LED, VS } from '../../sim/breadboard-diagram.js';
+  import { fmtSI } from '../../sim/format.js';
+  document.querySelectorAll<HTMLElement>('[data-bb-tool]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const bBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-b]')], sBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-split]')], eBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-ex]')];
+    const box = $<HTMLElement>('[data-bb-svg]'), card = $<HTMLElement>('[data-bb-card]'), check = $<HTMLElement>('[data-bb-check]'), go = $<HTMLInputElement>('[data-bb-go]');
+    const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    let state = parseHash(location.hash);
+
+    function showCard() {
+      const info = state.h ? holeInfo(state.b, state.h, state.split) : null;
+      if (!info) { card.innerHTML = '<p class="bb-hint">Tap a hole to see which other holes share its metal strip.</p>'; return; }
+      const list = info.kind === 'term' ? info.holes.join(', ') : `${info.holes[0]} to ${info.holes[info.holes.length - 1]}`;
+      card.innerHTML = `<p class="bb-dt">${esc(info.id)}<span>${esc(info.name)}</span></p>
+        <p class="bb-net"><b>${esc(info.netName)}</b>${info.count} holes joined</p>
+        <p class="bb-why">${esc(info.why)}</p><p class="bb-list">${esc(list)}</p>`;
+    }
+    function showCheck() {
+      if (!state.ex) { check.innerHTML = '<p class="bb-hint">Pick a layout above to place parts on named holes and trace every net.</p>'; return; }
+      const a = analyse(state.b, overlayParts(state.ex), state.split);
+      let head = '';
+      if (a.loop) head = a.loop.lit
+        ? `<p class="bb-v ok">LED lights: ${esc(fmtSI(a.loop.iLed, 'A'))}</p><p class="bb-why">${esc(a.loop.why)} I = (${VS} V − ${LED.vfTyp} V) / ${ledResistor()!.rText}.</p>`
+        : `<p class="bb-v bad">LED stays dark</p><p class="bb-why">${esc(a.loop.why)}${a.loop.iR ? ` R1 carries ${esc(fmtSI(a.loop.iR, 'A'))}.` : ''}</p>`;
+      else head = a.ok ? `<p class="bb-v ok">${esc(a.parts.map((p: any) => p.text).join('. '))}</p><p class="bb-why">The chip straddles the notch, so pins 1 to 4 sit in column e and pins 5 to 8 in column f. Each pin gets its own strip and four free holes for wires.</p>` : `<p class="bb-v bad">Check the layout</p>`;
+      const rows = a.nets.map((r: any) => `<tr><th scope="row"><button type="button" class="bb-nb" data-goto="${esc(r.legs[0].match(/\(([^)]+)\)/)[1])}">${esc(r.name)}</button></th><td>${esc(r.legs.join(', '))}${r.node ? ` <i>${esc(r.node)}</i>` : ''}</td></tr>`).join('');
+      check.innerHTML = head + (a.issues.length ? `<p class="bb-iss">${a.issues.map(esc).join('. ')}.</p>` : '') + `<table class="bb-nt"><tbody>${rows}</tbody></table>`;
+      check.querySelectorAll<HTMLButtonElement>('[data-goto]').forEach((b) => b.addEventListener('click', () => { state = { ...state, h: b.dataset.goto! }; apply(); save(); }));
+    }
+    function apply() {
+      bBtns.forEach((b) => { const on = b.dataset.b === state.b; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      sBtns.forEach((b) => {
+        const on = (b.dataset.split === '1') === state.split; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+        b.disabled = !canSplit(state.b) && b.dataset.split === '1'; b.title = b.disabled ? 'Split rails are shown on the full size board' : '';
+      });
+      eBtns.forEach((b) => { const on = b.dataset.ex === state.ex; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      box.innerHTML = svg(state.b, { hit: true, split: state.split, parts: overlayParts(state.ex), hl: state.h ? netHoles(state.b, state.h, state.split) : [], sel: state.h, title: `${BOARDS[state.b].name} breadboard. Tap a hole to light up its strip.` });
+      box.classList.toggle('half', state.b === 'half');
+      const wrap = $<HTMLElement>('[data-bb-wrap]'), selEl = state.h ? box.querySelector<SVGGraphicsElement>(`[data-h="${state.h}"]`) : null;
+      if (selEl && wrap.scrollWidth > wrap.clientWidth) { const r = selEl.getBoundingClientRect(), w = wrap.getBoundingClientRect(); wrap.scrollLeft += r.left + r.width / 2 - (w.left + w.width / 2); }
+      showCard(); showCheck();
+    }
+    function save() { const h = makeHash(state); history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); }
+    bBtns.forEach((b) => b.addEventListener('click', () => { const nb = b.dataset.b!; state = { ...state, b: nb, split: canSplit(nb) && state.split, h: parseHole(nb, state.h) ? state.h : '' }; apply(); save(); }));
+    sBtns.forEach((b) => b.addEventListener('click', () => { state = { ...state, split: b.dataset.split === '1' && canSplit(state.b) }; apply(); save(); }));
+    eBtns.forEach((b) => b.addEventListener('click', () => { const ex = b.dataset.ex!, first = ex ? overlayParts(ex).find((p) => p.kind !== 'wire') : null; state = { ...state, ex, h: first ? first.legs[first.legs.length - 1] : state.h }; apply(); save(); }));
+    box.addEventListener('click', (e) => { const t = (e.target as Element).closest('[data-h]'); if (!t) return; state = { ...state, h: t.getAttribute('data-h')! }; go.value = ''; apply(); save(); });
+    go.addEventListener('input', () => { const h = parseHole(state.b, go.value); if (h) { state = { ...state, h: h.id }; apply(); save(); } });
+    $('[data-bb-clear]').addEventListener('click', () => { state = { b: 'full', split: false, h: '', ex: '' }; go.value = ''; apply(); save(); });
+    $<HTMLButtonElement>('[data-bb-share]').addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLElement, old = btn.textContent, h = makeHash(state);
+      try { await navigator.clipboard.writeText(location.origin + location.pathname + (h ? '#' + h : '')); btn.textContent = 'Copied'; } catch { btn.textContent = 'Copy failed'; }
+      setTimeout(() => (btn.textContent = old), 1400);
+    });
+    window.addEventListener('hashchange', () => { state = parseHash(location.hash); apply(); });
+    apply();
+  });
+</script>
+
+<style>
+  .bb-ctl { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+  .bb-board { margin-top: 12px; background: #fff; border-radius: 12px; padding: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .bb-svg { min-width: 760px; }
+  .bb-svg.half { min-width: 420px; max-width: 760px; margin: 0 auto; }
+  .bb-svg :global(svg) { width: 100%; height: auto; display: block; }
+  .bb-svg :global([data-h]) { cursor: pointer; }
+  .bb-hintline { margin: 6px 0 0; font-size: 13px; color: #94a3b8; }
+  .bb-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+  .bb-go { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #cbd5e1; margin-bottom: 10px; }
+  .bb-go .inp { flex: none; width: 100%; box-sizing: border-box; }
+  .tool :global(.bb-hint) { margin: 0; color: #cbd5e1; font-size: 14px; }
+  .tool :global(.bb-dt) { margin: 0 0 6px; font: 700 26px var(--mono); color: #fff; }
+  .tool :global(.bb-dt span) { display: block; font: 500 12px var(--mono); color: #94a3b8; text-transform: uppercase; letter-spacing: 0.4px; }
+  .tool :global(.bb-net) { margin: 0 0 6px; border-left: 4px solid #10b981; padding: 3px 0 3px 10px; color: #e2e8f0; font-size: 14px; }
+  .tool :global(.bb-net b) { display: block; color: #6ee7b7; font-size: 15px; }
+  .tool :global(.bb-why) { margin: 0 0 6px; font-size: 14px; color: #e2e8f0; line-height: 1.45; }
+  .tool :global(.bb-list) { margin: 0; font: 13px var(--mono); color: #94a3b8; overflow-wrap: anywhere; }
+  .tool :global(.bb-v) { margin: 0 0 4px; font: 700 18px var(--mono); }
+  .tool :global(.bb-iss) { margin: 0 0 6px; font-size: 14px; color: #fca5a5; }
+  .tool :global(.bb-nt) { font-family: var(--sans); font-size: 13px; }
+  .tool :global(.bb-nt th), .tool :global(.bb-nt td) { position: static; background: none; text-align: left; padding: 4px 6px 4px 0; border-top: 0; border-bottom: 1px solid #1e293b; white-space: normal; vertical-align: top; overflow-wrap: anywhere; }
+  .tool :global(.bb-nt th) { width: 38%; }
+  .tool :global(.bb-nt i) { font-style: normal; color: #fcd34d; font-family: var(--mono); white-space: nowrap; }
+  .tool :global(.bb-nb) { background: none; border: 0; padding: 0; color: #fda4af; font: 600 13px var(--sans); text-align: left; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  .tool .note a { color: #fda4af; }
+  @media (max-width: 820px) { .bb-side { grid-template-columns: 1fr; } }
+
+  .esc { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin: 0 0 30px; color: var(--ink); }
+  .esc-head { border-bottom: 2px solid var(--red); padding-bottom: 10px; margin-bottom: 8px; }
+  .esc-brand { margin: 0; font: 700 18px var(--sans); color: var(--red-dark); }
+  .esc-sub { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+  .esc-sec { margin-top: 18px; min-width: 0; }
+  .esc-h { display: flex; align-items: center; gap: 10px; font-size: 21px; margin: 0 0 8px; }
+  .esc-h span { width: 28px; height: 28px; border-radius: 50%; background: var(--red-tint); color: var(--red-dark); font-size: 15px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .esc-fig { margin: 0 auto; }
+  .esc-fig :global(svg) { width: 100%; height: auto; display: block; }
+  .bb-fig { max-width: 880px; }
+  .esc-cap, .esc-fn { margin: 8px 0 6px; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .bb-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 10px; }
+  .bb-f { margin: 0; min-width: 0; }
+  .bb-f .esc-cap { text-align: center; }
+  .esc-t { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 10px; }
+  .esc-t caption { text-align: left; font: 700 14px var(--mono); color: var(--red-dark); padding-bottom: 4px; }
+  .esc-t th, .esc-t td { padding: 4px 7px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; line-height: 1.35; }
+  .esc-t thead th { font: 600 11px var(--mono); color: var(--muted); text-transform: uppercase; background: var(--paper); }
+  .esc-t tbody th { font: 700 13px var(--mono); }
+  .bb-rules { margin: 10px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.5; }
+  .esc-src { margin: 16px 0 0; font-size: 12.5px; color: var(--muted); }
+  .esc-foot { margin: 22px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-align: center; }
+  @media screen and (max-width: 760px) {
+    .esc { padding: 12px; margin-left: -8px; margin-right: -8px; }
+    .esc-h { font-size: 18px; }
+    .bb-two { grid-template-columns: 1fr; }
+  }
+  @media print {
+    .esc { border: 0; padding: 0; border-radius: 0; }
+    .esc-brand { font-size: 15px; } .esc-sub { font-size: 10.5px; }
+    .esc-sec { margin-top: 8px; }
+    .bb-page { break-before: page; }
+    .esc-h { font-size: 14px; margin-bottom: 4px; break-after: avoid; } .esc-h span { width: 20px; height: 20px; font-size: 11px; }
+    .bb-fig { max-width: none; width: var(--mm); }
+    .bb-fig :global(svg) { width: var(--mm); }
+    .esc-cap, .esc-fn { font-size: 9.5px; margin: 4px 0; }
+    .bb-two { gap: 8px; margin-top: 4px; }
+    .bb-f .bb-fig { width: var(--mm); }
+    .esc-t { font-size: 9.5px; margin-top: 6px; } .esc-t th, .esc-t td { padding: 2px 5px; } .esc-t thead th { font-size: 8px; } .esc-t tbody th { font-size: 9.5px; } .esc-t caption { font-size: 10px; }
+    .esc-t tr { break-inside: avoid; }
+    .bb-rules { font-size: 10px; margin-top: 6px; }
+    .esc-src { font-size: 9px; }
+    .esc-foot { margin-top: 6px; padding-top: 3px; font-size: 9px; }
+  }
+</style>

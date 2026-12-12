@@ -1,0 +1,421 @@
+---
+// Live control lab: a P, PI, PD or PID controller closing the loop around a first order, second order or lagging
+// process. Step response, closed loop poles and a gain sweep. Runs in the browser (src/sim/control.js), no server.
+import { KPS, KIS, KDS, KS, TAU1S, TAU2S, DEFAULTS, PLANTS, MODES } from '../../sim/control.js';
+const props = Astro.props as { plant?: 'first' | 'second' | 'lag'; mode?: 'p' | 'pi' | 'pd' | 'pid'; Kp?: number; Ki?: number; Kd?: number; K?: number; tau1?: number; tau2?: number; R?: number; tab?: 'step' | 'poles' | 'sweep' };
+const d = { ...DEFAULTS, ...Object.fromEntries(Object.entries(props).filter(([, v]) => v !== undefined)) } as any;
+const tab0 = props.tab ?? 'step';
+const idx = (list: number[], v: number) => list.reduce((b, x, i) => (Math.abs(Math.log(x / v)) < Math.abs(Math.log(list[b] / v)) ? i : b), 0);
+const DS = [-50, -40, -30, -20, -10, -5, 5, 10, 20, 30, 40, 50];
+const ctl = [
+  { k: 'Kp', name: 'Proportional gain Kp', list: KPS, unit: '', i: idx(KPS, d.Kp), need: '' },
+  { k: 'Ki', name: 'Integral gain Ki', list: KIS, unit: '/s', i: idx(KIS, d.Ki), need: 'i' },
+  { k: 'Kd', name: 'Derivative gain Kd', list: KDS, unit: 's', i: idx(KDS, d.Kd), need: 'd' },
+];
+const plantS = [
+  { k: 'K', name: 'Process gain K', list: KS, unit: '', i: idx(KS, d.K), need: '' },
+  { k: 'tau1', name: 'Main time constant τ1', list: TAU1S, unit: 's', i: idx(TAU1S, d.tau1), need: '' },
+  { k: 'tau2', name: 'Second time constant τ2', list: TAU2S, unit: 's', i: idx(TAU2S, d.tau2), need: 't2' },
+];
+const tabs = [['step', 'Step response'], ['poles', 'Closed loop poles'], ['sweep', 'Gain sweep']];
+---
+<section class="sim" data-ctl-sim data-plant={d.plant} data-mode0={d.mode} data-tab0={tab0} data-pagefind-ignore aria-label="PID control lab simulator">
+  <div class="top">
+    <div><p class="kick">Simulator</p><p class="ttl">PID control lab</p></div>
+    <div class="topr"><span class="badge" data-badge>Stable</span><button type="button" class="tb" data-fs>Full screen</button></div>
+  </div>
+  <div class="tabs" role="tablist">
+    {tabs.map(([k, n]) => <button type="button" role="tab" class="tb" data-tab={k} aria-selected="false">{n}</button>)}
+  </div>
+  <div class="body">
+    <div class="panel">
+      <p class="grp">Controller</p>
+      <div class="seg">{Object.entries(MODES).map(([k, n]) => <button type="button" class="tb" data-modeb={k}>{n}</button>)}</div>
+      {ctl.map((s) => (
+        <label class="ctl" data-need={s.need || undefined}>
+          <span class="row"><span>{s.name}</span><output data-out={s.k}></output></span>
+          <input type="range" data-k={s.k} data-list={JSON.stringify(s.list)} data-unit={s.unit} data-def={s.i} min="0" max={s.list.length - 1} step="1" value={s.i} />
+        </label>
+      ))}
+      <label class="chk" data-need="d"><input type="checkbox" data-k="dmeas" data-def="0" /> Derivative on the measurement (no kick)</label>
+      <p class="grp">Process</p>
+      <div class="seg">{Object.entries(PLANTS).map(([k, n]) => <button type="button" class="tb" data-plantb={k}>{n}</button>)}</div>
+      {plantS.map((s) => (
+        <label class="ctl" data-need={s.need || undefined}>
+          <span class="row"><span>{s.name}</span><output data-out={s.k}></output></span>
+          <input type="range" data-k={s.k} data-list={JSON.stringify(s.list)} data-unit={s.unit} data-def={s.i} min="0" max={s.list.length - 1} step="1" value={s.i} />
+        </label>
+      ))}
+      <p class="grp">Test signals</p>
+      <label class="ctl">
+        <span class="row"><span>Setpoint step R</span><output data-out="R"></output></span>
+        <input type="range" data-k="R" data-lin="1" data-unit="%" data-def={d.R} min="1" max="50" step="1" value={d.R} />
+      </label>
+      <label class="chk"><input type="checkbox" data-k="dist" data-def="0" /> Load disturbance at half the window</label>
+      <label class="ctl" data-need="dist">
+        <span class="row"><span>Disturbance size</span><output data-out="dsize"></output></span>
+        <input type="range" data-k="dsize" data-list={JSON.stringify(DS)} data-unit="%" data-def={8} min="0" max={DS.length - 1} step="1" value="8" />
+      </label>
+      <div class="btns"><button type="button" class="tb" data-reset>Reset</button><button type="button" class="tb" data-share>Copy link</button><button type="button" class="tb" data-csv>Export CSV</button></div>
+    </div>
+    <div class="scopewrap">
+      <div class="chs" data-chs>
+        <label style="--c:#94A3B8"><input type="checkbox" data-ch="r" checked /> Setpoint</label>
+        <label style="--c:#22D3EE"><input type="checkbox" data-ch="y" checked /> Output y</label>
+        <label style="--c:#F472B6"><input type="checkbox" data-ch="e" /> Error e</label>
+        <label style="--c:#FBBF24"><input type="checkbox" data-ch="u" checked /> Controller output u</label>
+      </div>
+      <div class="chs" data-swp hidden>
+        <span class="lbl">Sweep</span>
+        <div class="seg sw"><button type="button" class="tb" data-sweepb="Kp">Kp</button><button type="button" class="tb" data-sweepb="Ki" data-need="i">Ki</button><button type="button" class="tb" data-sweepb="Kd" data-need="d">Kd</button></div>
+      </div>
+      <div class="chs" data-legend hidden></div>
+      <canvas class="scope" aria-label="Plot of the closed loop step response, the closed loop poles or a gain sweep" role="img"></canvas>
+      <p class="hint" data-hint></p>
+      <div class="reads" data-reads></div>
+    </div>
+  </div>
+  <div class="lower">
+    <div class="card2 wide">
+      <p class="grp">Theory vs simulated</p>
+      <div class="tblw"><table><thead><tr><th>Quantity</th><th>Theory</th><th>Simulated</th><th>Error</th><th>Test</th></tr></thead><tbody data-acc></tbody></table></div>
+      <p class="tnote" data-tnote></p>
+    </div>
+    <div class="card2">
+      <p class="grp">Loop values</p>
+      <div class="loss" data-model></div>
+    </div>
+  </div>
+  <p class="note">Model: parallel PID, C(s) = Kp + Ki/s + Kd·s/(Tf·s + 1) with the derivative filter Tf = Kd/(N·Kp), N = 10. Process K/(τ1·s + 1), K/((τ1·s + 1)(τ2·s + 1)) or K/((τ1·s + 1)(τ2·s + 1)³). Setpoint, output and controller output in % of span; the load disturbance adds to the controller output at the process input. The linear closed loop is solved exactly with the matrix exponential, stability from the Routh-Hurwitz test. No actuator limits, so the controller output can go beyond 0 to 100 %, which a real valve cannot.</p>
+</section>
+
+<script>
+  import { fmtSI } from '../../sim/format.js';
+  import { simulate, accuracy, analyse, sweepGain, windowOf as winOf, roots, step125, ultimate, zieglerNichols, polys, lags, Tf, hasI, hasD, KPS, KIS, KDS, MODES } from '../../sim/control.js';
+  const fmt = (v: number, u = '') => fmtSI(v, u, 1e-12);
+  // Plain numbers for dimensionless values, % and gains per second (an SI prefix would read as "m%" or "m/s").
+  const num = (v: number) => { if (!Number.isFinite(v)) return 'n/a'; const a = Math.abs(v); if (a < 1e-9) return '0'; const r = Number(v.toPrecision(4)); return a >= 1000 ? r.toExponential(2).replace('e+', ' × 10^') : String(r); };
+  const pct = (v: number) => Math.abs(v) >= 1e4 ? `${num(v)} %` : `${Math.abs(v) < 1e-9 ? '0.00' : Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2)} %`;
+  const minus = (s: string) => s.replace(/-/g, '−');
+  const C = { r: '#94A3B8', y: '#22D3EE', e: '#F472B6', u: '#FBBF24', d: '#A78BFA', mark: '#FB923C', bad: '#F87171', ok: '#34D399' };
+
+  document.querySelectorAll<HTMLElement>('[data-ctl-sim]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const $$ = <T extends Element>(s: string) => [...root.querySelectorAll<T>(s)];
+    const inputs = $$<HTMLInputElement>('input[data-k]');
+    const canvas = $<HTMLCanvasElement>('canvas'), ctx = canvas.getContext('2d')!;
+    const def = { plant: root.dataset.plant!, mode: root.dataset.mode0!, sweep: 'Kp' };
+    const st = { ...def };
+    let tab = root.dataset.tab0 || 'step';
+    let cur = [0.15, 0.5];
+    let sim: any = null, acc: any = null, an: any = null, sw: any = null;
+    const L = 60, R = 14, T = 10, B = 26;
+
+    const val = (el: HTMLInputElement) => (el.type === 'checkbox' ? el.checked : el.dataset.lin ? +el.value : JSON.parse(el.dataset.list!)[+el.value]);
+    const P = () => { const p: any = { N: 10, plant: st.plant, mode: st.mode }; inputs.forEach((el) => (p[el.dataset.k!] = val(el))); return p; };
+    const fromHash = () => {
+      const m = location.hash.match(/pid=([^&]+)/); if (!m) return;
+      const q = new URLSearchParams(decodeURIComponent(m[1]));
+      (['plant', 'mode', 'sweep'] as const).forEach((k) => { const v = q.get(k); if (v) st[k] = v; });
+      inputs.forEach((el) => { const v = q.get(el.dataset.k!); if (v == null) return; if (el.type === 'checkbox') el.checked = v === '1'; else el.value = v; });
+      const t = q.get('tab'); if (t) tab = t;
+    };
+    const setTab = (t: string) => { tab = t; $$<HTMLButtonElement>('[data-tab]').forEach((b) => { const on = b.dataset.tab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }); };
+
+    const grid = (x0: number, y0: number, w: number, h: number, nx: number, ys: number[], Y: (v: number) => number) => {
+      ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1; ctx.beginPath();
+      for (let g = 0; g <= nx; g++) { const x = x0 + (g * w) / nx; ctx.moveTo(x, y0); ctx.lineTo(x, y0 + h); }
+      ys.forEach((v) => { ctx.moveTo(x0, Y(v)); ctx.lineTo(x0 + w, Y(v)); }); ctx.stroke();
+    };
+    // Stepped 1, 2, 5 range that holds the data but never runs away: [lo, hi] capped at `cap`.
+    const range = (vals: number[], floor: number, cap: number) => {
+      let mx = floor, mn = 0;
+      for (const v of vals) { if (v > mx) mx = v; if (v < mn) mn = v; }
+      const hi = Math.min(step125(mx * 1.05), cap), lo = mn < -1e-9 ? -Math.min(step125(-mn * 1.05), cap) : 0;
+      return [lo, hi];
+    };
+    const tickList = (lo: number, hi: number) => { const s = step125((hi - lo) / 4.5), o: number[] = []; for (let v = Math.ceil(lo / s - 1e-9) * s; v <= hi + 1e-9; v += s) o.push(+v.toPrecision(6)); return o; };
+
+    function drawStep(W: number, H: number) {
+      const p = P(), rec = sim.rec, Tw = sim.T, pw = W - L - R, n = rec.t.length;
+      const on = (k: string) => !!root.querySelector<HTMLInputElement>(`[data-ch="${k}"]`)?.checked;
+      const X = (t: number) => L + (t / Tw) * pw;
+      const top = ['r', 'y', 'e'].filter(on), bands: { keys: string[]; w: number }[] = [];
+      if (top.length) bands.push({ keys: top, w: 2 });
+      if (on('u')) bands.push({ keys: ['u'], w: 1.2 });
+      const tw = bands.reduce((a, b) => a + b.w, 0) || 1;
+      let y0 = T;
+      const capY = step125(3 * Math.max(p.R, Math.abs(p.dist ? p.dsize * p.K : 0)));
+      bands.forEach((b) => {
+        const gap = bands.length > 1 ? 14 : 0, bh = ((H - T - B - gap * (bands.length - 1)) * b.w) / tw;
+        let lo: number, hi: number, clipNote = '';
+        if (b.keys[0] === 'u') {
+          // Axis from the controller output after the first 5 % of the window, so a derivative kick is drawn clipped.
+          const late = rec.u.slice(Math.ceil(n * 0.05));
+          const uss = p.R / p.K;
+          [lo, hi] = range(late.length ? late : rec.u, uss * 1.2, step125(8 * Math.max(uss, p.R, Math.abs(p.dsize))));
+          const upk = Math.max(...rec.u.map(Math.abs));
+          if (upk > Math.max(hi, -lo) * 1.001) clipNote = `peak ${pct(upk * Math.sign(rec.u.reduce((a: number, v: number) => (Math.abs(v) > Math.abs(a) ? v : a), 0)))}, clipped`;
+        } else [lo, hi] = range(b.keys.flatMap((k) => rec[k]), p.R * 1.1, capY);
+        const Y = (v: number) => y0 + 6 + (1 - (Math.max(lo - (hi - lo) * 0.05, Math.min(hi + (hi - lo) * 0.05, v)) - lo) / (hi - lo)) * (bh - 12);
+        const tl = tickList(lo, hi);
+        grid(L, y0, pw, bh, 8, tl, Y);
+        ctx.strokeStyle = '#334155'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(L, Y(0)); ctx.lineTo(L + pw, Y(0)); ctx.stroke(); ctx.setLineDash([]);
+        if (p.dist && b.keys[0] !== 'u') { const xd = X(sim.td); ctx.strokeStyle = C.d; ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(xd, y0); ctx.lineTo(xd, y0 + bh); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = C.d; ctx.textAlign = 'left'; ctx.font = '11px "IBM Plex Mono", monospace'; ctx.fillText('load step', xd + 4, y0 + bh - 8); }
+        const stepI = Math.max(1, Math.floor(n / (pw * 2)));
+        b.keys.forEach((k) => {
+          ctx.strokeStyle = (C as any)[k]; ctx.lineWidth = k === 'r' ? 1.6 : 2; ctx.setLineDash(k === 'r' ? [6, 4] : []); ctx.beginPath();
+          ctx.save(); ctx.beginPath(); ctx.rect(L, y0, pw, bh); ctx.clip(); ctx.beginPath();
+          for (let i = 0; i < n; i += stepI) { const x = X(rec.t[i]), y = Y(rec[k][i]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+          ctx.stroke(); ctx.restore(); ctx.setLineDash([]);
+        });
+        ctx.fillStyle = '#94A3B8'; ctx.font = '11px "IBM Plex Mono", monospace'; ctx.textAlign = 'right';
+        tl.forEach((v) => ctx.fillText(minus(pct(v).replace('.00 ', ' ')), L - 6, Y(v) + 4));
+        ctx.textAlign = 'left'; ctx.fillStyle = b.keys[0] === 'u' ? C.u : '#64748B';
+        if (b.keys[0] === 'u') ctx.fillText(`${W < 520 ? 'u' : 'controller output u'}${clipNote ? ' (' + clipNote + ')' : ''}`, L + 6, y0 + 14);
+        y0 += bh + gap;
+      });
+      ctx.fillStyle = '#64748B'; ctx.textAlign = 'center'; ctx.font = '11px "IBM Plex Mono", monospace';
+      for (let g = 0; g <= 4; g++) ctx.fillText(fmt((Tw * g) / 4, 's'), Math.min(W - 24, Math.max(L + 10, L + (g * pw) / 4)), H - 7);
+      if (sim.diverged || !an.stable) {
+        ctx.fillStyle = 'rgba(127,29,29,0.85)'; const msg = 'Unstable: the oscillation grows without limit'; ctx.font = '600 13px "IBM Plex Sans", sans-serif';
+        const mw = ctx.measureText(msg).width; ctx.fillRect(L + pw / 2 - mw / 2 - 10, T + 30, mw + 20, 28); ctx.fillStyle = '#FECACA'; ctx.textAlign = 'center'; ctx.fillText(msg, L + pw / 2, T + 49);
+      }
+      ctx.strokeStyle = C.mark; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5; ctx.font = '11px "IBM Plex Mono", monospace';
+      cur.forEach((c, i) => { const x = L + c * pw; ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, H - B); ctx.stroke(); ctx.fillStyle = '#FDBA74'; ctx.textAlign = 'left'; ctx.fillText(`C${i + 1}`, x + 5, T + 12); });
+      ctx.setLineDash([]);
+    }
+
+    function drawPoles(W: number, H: number) {
+      const p = P(), poles: number[][] = an.poles, olp = lags(p).map((t) => [-1 / t, 0]);
+      if (hasI(p)) olp.push([0, 0]); if (hasD(p)) olp.push([-1 / Tf(p), 0]);
+      const zer: number[][] = roots(polys(p).Nc); // controller zeros
+      const mags = poles.map((q) => Math.hypot(q[0], q[1])).filter((m) => m > 0).sort((a, b) => a - b);
+      const lim = (mags[0] ?? 1) * 25;
+      const shown = (q: number[]) => Math.hypot(q[0], q[1]) <= lim;
+      const S = step125(1.25 * Math.max(1e-6, ...[...poles, ...olp, ...zer].filter(shown).map((q) => Math.max(Math.abs(q[0]), Math.abs(q[1])))));
+      const pw = W - L - R, ph = H - T - B, x0 = -S, x1 = S / 2, X = (v: number) => L + ((v - x0) / (x1 - x0)) * pw, Y = (v: number) => T + ((S - v) / (2 * S)) * ph;
+      ctx.fillStyle = 'rgba(248,113,113,0.08)'; ctx.fillRect(X(0), T, X(x1) - X(0), ph);
+      const xt = tickList(x0, x1), yt = tickList(-S, S);
+      ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1; ctx.beginPath(); xt.forEach((v) => { ctx.moveTo(X(v), T); ctx.lineTo(X(v), T + ph); }); yt.forEach((v) => { ctx.moveTo(L, Y(v)); ctx.lineTo(L + pw, Y(v)); }); ctx.stroke();
+      ctx.strokeStyle = '#64748B'; ctx.beginPath(); ctx.moveTo(X(0), T); ctx.lineTo(X(0), T + ph); ctx.moveTo(L, Y(0)); ctx.lineTo(L + pw, Y(0)); ctx.stroke();
+      // Damping ratio 0.7 rays
+      const th = Math.acos(0.7); ctx.strokeStyle = '#475569'; ctx.setLineDash([4, 4]); ctx.beginPath();
+      [1, -1].forEach((sg) => { ctx.moveTo(X(0), Y(0)); ctx.lineTo(X(-S * Math.cos(th) * 1.4), Y(sg * S * Math.sin(th) * 1.4)); }); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#64748B'; ctx.font = '11px "IBM Plex Mono", monospace'; ctx.textAlign = 'left'; ctx.fillText('ζ = 0.7', X(-S * 0.62), Y(-S * 0.68) + 14);
+      ctx.fillStyle = '#FCA5A5'; ctx.textAlign = 'right'; ctx.fillText('unstable side', L + pw - 4, T + 14);
+      ctx.fillStyle = '#64748B'; ctx.textAlign = 'center'; xt.forEach((v) => ctx.fillText(minus(num(v)), X(v), H - 8));
+      ctx.textAlign = 'right'; yt.forEach((v) => ctx.fillText(minus(num(v)) + (v ? 'j' : ''), L - 6, Y(v) + 4));
+      const cross = (q: number[], col: string, s = 6, w = 2.5) => { const x = X(q[0]), y = Y(q[1]); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x - s, y - s); ctx.lineTo(x + s, y + s); ctx.moveTo(x + s, y - s); ctx.lineTo(x - s, y + s); ctx.stroke(); };
+      let off = 0;
+      const offEdge = (q: number[], col: string, txt: string) => { const y = T + 30 + 16 * off++; ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.fillText(`← ${txt} at ${minus(num(q[0]))}`, L + 6, y); };
+      olp.forEach((q) => (shown(q) ? cross(q, '#64748B', 5, 1.8) : offEdge(q, '#94A3B8', 'open loop pole')));
+      zer.forEach((q) => { if (!shown(q)) return offEdge(q, '#C4B5FD', 'zero'); ctx.strokeStyle = '#C4B5FD'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X(q[0]), Y(q[1]), 6, 0, 7); ctx.stroke(); });
+      poles.forEach((q) => (shown(q) ? cross(q, q[0] > 0 ? C.bad : C.y, 7, 3) : offEdge(q, C.y, 'fast closed loop pole')));
+      ctx.fillStyle = '#94A3B8'; ctx.textAlign = 'center'; ctx.fillText('real part σ (1/s)', L + pw / 2, T + ph - 6);
+    }
+
+    function drawSweep(W: number, H: number) {
+      const p = P(), key = st.sweep, list = key === 'Kp' ? KPS : key === 'Ki' ? KIS : KDS, lo = list[0], hi = list[list.length - 1];
+      const pw = W - L - R, X = (v: number) => L + (Math.log(v / lo) / Math.log(hi / lo)) * pw;
+      const bh = (H - T - B) / 2;
+      const osMax = step125(Math.max(5, ...sw.filter((s: any) => s.stable).map((s: any) => s.os)) * 1.05), osTop = Math.min(osMax, 100);
+      const stMax = Math.min(step125(Math.max(winOf(p) / 10, ...sw.filter((s: any) => s.stable && Number.isFinite(s.settle)).map((s: any) => s.settle)) * 1.05), 50 * winOf(p));
+      [[osTop, 'os', '#F472B6', 'Peak overshoot'], [stMax, 'settle', '#34D399', 'Settling time (2 %)']].forEach(([top, k, col, name]: any, bi) => {
+        const y0 = T + bi * bh, Y = (v: number) => y0 + 6 + (1 - Math.min(top * 1.04, v) / top) * (bh - 12), tl = tickList(0, top);
+        // shade unstable stretches
+        ctx.fillStyle = 'rgba(248,113,113,0.12)';
+        sw.forEach((s: any, i: number) => { if (s.stable) return; const a = i ? Math.sqrt(sw[i - 1].v * s.v) : s.v, b = i < sw.length - 1 ? Math.sqrt(sw[i + 1].v * s.v) : s.v; ctx.fillRect(X(a), y0, X(b) - X(a), bh); });
+        ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1; ctx.beginPath(); list.forEach((v) => { ctx.moveTo(X(v), y0); ctx.lineTo(X(v), y0 + bh); }); tl.forEach((v) => { ctx.moveTo(L, Y(v)); ctx.lineTo(L + pw, Y(v)); }); ctx.stroke();
+        ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.beginPath(); let pen = false;
+        sw.forEach((s: any) => { const v = s[k]; if (!s.stable || !Number.isFinite(v)) { pen = false; return; } const x = X(s.v), y = Y(v); pen ? ctx.lineTo(x, y) : ctx.moveTo(x, y); pen = true; }); ctx.stroke();
+        ctx.fillStyle = '#94A3B8'; ctx.font = '11px "IBM Plex Mono", monospace'; ctx.textAlign = 'right';
+        tl.forEach((v) => ctx.fillText(k === 'os' ? pct(v).replace('.00 ', ' ') : fmt(v, 's'), L - 6, Y(v) + 4));
+        ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.fillText(name, L + 6, y0 + 16);
+        if (sw.some((s: any) => !s.stable)) { ctx.fillStyle = '#FCA5A5'; ctx.textAlign = 'right'; ctx.fillText('shaded: unstable', L + pw - 4, y0 + 16); }
+      });
+      ctx.fillStyle = '#64748B'; ctx.textAlign = 'center';
+      let lastR = -1e9;
+      list.forEach((v) => { const t = num(v), w = ctx.measureText(t).width, x = X(v); if (x - w / 2 < lastR + 6) return; ctx.fillText(t, Math.min(W - w / 2 - 2, x), H - 8); lastR = x + w / 2; });
+      const cv = p[key];
+      ctx.strokeStyle = C.mark; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(X(cv), T); ctx.lineTo(X(cv), H - B); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#FDBA74'; ctx.textAlign = 'left'; ctx.fillText(`${key} = ${num(cv)}`, Math.min(X(cv) + 5, L + pw - 70), T + bh - 8);
+      if (key === 'Kp' && p.plant === 'lag' && p.mode === 'p') { const u = ultimate(p); if (u && u.Ku >= lo && u.Ku <= hi) { ctx.strokeStyle = C.bad; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(X(u.Ku), T); ctx.lineTo(X(u.Ku), H - B); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = '#FCA5A5'; ctx.fillText('Ku', X(u.Ku) + 4, T + bh + 16); } }
+    }
+
+
+    function draw() {
+      const dpr = Math.min(2, devicePixelRatio || 1), W = canvas.clientWidth, H = canvas.clientHeight;
+      canvas.width = W * dpr; canvas.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = '#0E1828'; ctx.fillRect(0, 0, W, H);
+      if (!sim) return;
+      ctx.font = '11px "IBM Plex Mono", monospace';
+      if (tab === 'step') drawStep(W, H); else if (tab === 'poles') drawPoles(W, H); else if (sw) drawSweep(W, H);
+      reads();
+    }
+
+    function reads() {
+      const p = P(), m = acc.m, items: [string, string, string?][] = [];
+      if (tab === 'step') {
+        const rec = sim.rec, at = (c: number) => { const t = c * sim.T, i = Math.round(t / sim.h); return i < rec.t.length ? i : -1; };
+        const ia = at(cur[0]), ib = at(cur[1]);
+        items.push(['C1 → C2 Δt', fmt((cur[1] - cur[0]) * sim.T, 's')]);
+        items.push(['Output y at C1 / C2', `${ia < 0 ? 'off scale' : pct(rec.y[ia])} / ${ib < 0 ? 'off scale' : pct(rec.y[ib])}`, C.y]);
+        items.push(['Controller u at C1 / C2', `${ia < 0 ? 'off scale' : pct(rec.u[ia])} / ${ib < 0 ? 'off scale' : pct(rec.u[ib])}`, C.u]);
+      }
+      if (tab === 'poles') {
+        an.poles.slice(0, 6).forEach((q: number[], i: number) => { if (q[1] < 0) return; items.push([`Pole ${i + 1}${q[1] > 0 ? ' pair' : ''}`, minus(q[1] > 0 ? `${num(q[0])} ± j${num(q[1])}` : num(q[0])), q[0] > 0 ? C.bad : C.y]); });
+        if (an.domPair) items.push(['Dominant pair ζ / ωn', `${an.domPair.zeta.toFixed(3)} / ${num(an.domPair.wn)} rad/s`]);
+      }
+      if (tab === 'sweep') {
+        const s0 = sw.filter((s: any) => s.stable);
+        const best = s0.length ? s0.reduce((a: any, b: any) => (b.settle < a.settle ? b : a)) : null;
+        items.push([`Stable range of ${st.sweep} swept`, s0.length ? `${num(s0[0].v)} to ${num(s0[s0.length - 1].v)}` : 'none']);
+        if (best) items.push([`Fastest settling in sweep`, `${fmt(best.settle, 's')} at ${st.sweep} = ${num(best.v)}`, '#34D399']);
+      }
+      if (an.stable) {
+        items.push(['Rise time 10 to 90 %', fmt(m.rise, 's')], ['Overshoot', pct(m.os), '#F472B6'], ['Peak time', m.os > 1e-6 ? fmt(m.tp, 's') : 'no peak'], ['Settling time (2 %)', fmt(m.settle, 's'), '#34D399'], ['Steady state error', pct(m.ess)], ['Controller output peak', pct(m.upk), C.u]);
+      } else items.push(['Loop', 'unstable', C.bad], ['Right half plane poles', String(an.rhp), C.bad]);
+      $('[data-reads]').innerHTML = items.map(([a, b, c]) => `<div><span>${a}</span><b style="color:${c ?? '#fff'}">${b}</b></div>`).join('');
+    }
+
+    function run() {
+      const p = P();
+      // Controls that do not act in this mode or plant are disabled with a tooltip.
+      const need: Record<string, [boolean, string]> = {
+        i: [hasI(p), 'Integral action is off in this mode. Choose PI or PID to use Ki.'],
+        d: [hasD(p), 'Derivative action is off in this mode. Choose PD or PID to use Kd.'],
+        t2: [p.plant !== 'first', 'The first order process has only τ1. Choose Second order or Process with lag.'],
+        dist: [!!p.dist, 'Tick the load disturbance box to set its size.'],
+      };
+      $$<HTMLElement>('[data-need]').forEach((el) => {
+        const [ok, tip] = need[el.dataset.need!];
+        el.classList.toggle('off', !ok); el.title = ok ? '' : tip;
+        el.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button').forEach((c) => (c.disabled = !ok));
+      });
+      if ((st.sweep === 'Ki' && !hasI(p)) || (st.sweep === 'Kd' && !hasD(p))) st.sweep = 'Kp';
+      inputs.forEach((el) => {
+        const o = root.querySelector(`[data-out="${el.dataset.k}"]`); if (!o) return; const v = val(el) as number, u = el.dataset.unit;
+        o.textContent = u === '%' ? minus(pct(v)) : u === '/s' ? `${num(v)} /s` : u === 's' ? fmt(v, 's') : num(v);
+      });
+      $$<HTMLButtonElement>('[data-modeb]').forEach((b) => b.classList.toggle('on', b.dataset.modeb === st.mode));
+      $$<HTMLButtonElement>('[data-plantb]').forEach((b) => b.classList.toggle('on', b.dataset.plantb === st.plant));
+      $$<HTMLButtonElement>('[data-sweepb]').forEach((b) => b.classList.toggle('on', b.dataset.sweepb === st.sweep));
+      sim = simulate(p); acc = accuracy(p); an = acc.m.an;
+      sw = tab === 'sweep' ? sweepGain(p, st.sweep) : null;
+      const badge = $('[data-badge]'); badge.textContent = an.stable ? 'Stable' : 'Unstable'; badge.classList.toggle('warn', !an.stable);
+      const cell = (r: any, v: number) => r.unit === 'count' ? String(v) : r.unit === '%' ? minus(pct(v)) : r.unit === 's' ? fmt(v, 's') : r.unit === 'rad/s' ? `${num(v)} rad/s` : r.unit === '%·s' ? `${num(v)} %·s` : num(v);
+      $('[data-acc]').innerHTML = acc.rows.map((r: any) => `<tr title="${r.formula}"><td>${r.name}</td><td>${cell(r, r.theory)}</td><td>${cell(r, r.sim)}</td><td>${r.unit === 'count' ? String(r.err) : r.err < 1e-4 ? '0.000 %' : r.err.toFixed(3) + ' %'}</td><td class="${r.pass ? 'sim-ok' : 'sim-bad'}">${r.pass ? '✓ Pass' : '✗ Fail'}</td></tr>`).join('');
+      $('[data-tnote]').textContent = acc.notes.join(' ');
+      const mrows: [string, string][] = [];
+      const lg = lags(p);
+      mrows.push(['Process', p.plant === 'first' ? `${num(p.K)} / (${num(lg[0])}s + 1)` : p.plant === 'second' ? `${num(p.K)} / ((${num(lg[0])}s + 1)(${num(lg[1])}s + 1))` : `${num(p.K)} / ((${num(lg[0])}s + 1)(${num(lg[1])}s + 1)³)`]);
+      mrows.push(['Controller', `${MODES[p.mode as 'p']}: Kp ${num(p.Kp)}${hasI(p) ? `, Ki ${num(p.Ki)} /s` : ''}${hasD(p) ? `, Kd ${fmt(p.Kd, 's')}` : ''}`]);
+      if (hasI(p)) mrows.push(['Integral time Ti = Kp / Ki', fmt(p.Kp / p.Ki, 's')]);
+      if (hasD(p)) mrows.push(['Derivative time Td = Kd / Kp', fmt(p.Kd / p.Kp, 's')], ['Derivative filter Tf', fmt(Tf(p), 's')], ['Kick size Kp·(1 + N)·R', p.dmeas ? 'none (on measurement)' : pct(p.Kp * 11 * p.R)]);
+      mrows.push(['Loop gain Kp·K', num(p.Kp * p.K)]);
+      const zn = zieglerNichols(p);
+      if (zn) mrows.push(['Ultimate gain Ku / period Pu', `${num(zn.Ku)} / ${fmt(zn.Pu, 's')}`], ['Kp / Ku', num(p.Kp / zn.Ku)], ['Ziegler-Nichols PID', `Kp ${num(zn.pid.Kp)}, Ki ${num(zn.pid.Ki)} /s, Kd ${fmt(zn.pid.Kd, 's')}`]);
+      else mrows.push(['Ultimate gain Ku', p.plant === 'first' ? 'none: P alone cannot make a first order loop unstable' : 'none: P alone cannot make a second order loop unstable']);
+      mrows.push(['Routh first column signs', an.routhCol.map((v: number) => (v > 0 ? '+' : '−')).join(' ')]);
+      $('[data-model]').innerHTML = mrows.map(([a, b]) => `<span>${a}</span><b>${b}</b>`).join('');
+      $('[data-chs]').hidden = tab !== 'step'; $('[data-swp]').hidden = tab !== 'sweep';
+      const leg = $('[data-legend]');
+      leg.hidden = tab === 'step';
+      leg.innerHTML = tab === 'poles' ? `<span style="color:${C.y}">× closed loop poles</span><span style="color:#94A3B8">× open loop poles</span><span style="color:#C4B5FD">○ controller zeros</span>` : `<span style="color:#F472B6">Overshoot</span><span style="color:#34D399">Settling time</span><span style="color:${C.mark}">Dashed: your ${st.sweep}</span>`;
+      $('[data-hint]').textContent = tab === 'step' ? `Setpoint step of ${pct(p.R)} at t = 0. Drag C1 and C2 to read the output and the controller output.` : tab === 'poles' ? 'Every gain moves the closed loop poles. A pole on the shaded right side means the loop is unstable.' : `Each point is a full step response with ${st.sweep} changed and every other setting held.`;
+      draw();
+      const q = new URLSearchParams({ plant: st.plant, mode: st.mode, sweep: st.sweep, tab, ...Object.fromEntries(inputs.map((el) => [el.dataset.k!, el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value])) });
+      history.replaceState(null, '', `#pid=${encodeURIComponent(q.toString())}`);
+    }
+
+    let pending = 0;
+    const schedule = () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(run); };
+    inputs.forEach((el) => el.addEventListener('input', schedule));
+    $$<HTMLButtonElement>('[data-modeb]').forEach((b) => b.addEventListener('click', () => { st.mode = b.dataset.modeb!; schedule(); }));
+    $$<HTMLButtonElement>('[data-plantb]').forEach((b) => b.addEventListener('click', () => { st.plant = b.dataset.plantb!; schedule(); }));
+    $$<HTMLButtonElement>('[data-sweepb]').forEach((b) => b.addEventListener('click', () => { st.sweep = b.dataset.sweepb!; schedule(); }));
+    $$<HTMLInputElement>('[data-ch]').forEach((el) => el.addEventListener('change', draw));
+    $$<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { setTab(b.dataset.tab!); schedule(); }));
+    $('[data-reset]').addEventListener('click', () => { Object.assign(st, def); inputs.forEach((el) => { if (el.type === 'checkbox') el.checked = el.dataset.def === '1'; else el.value = el.dataset.def!; }); schedule(); });
+    $('[data-share]').addEventListener('click', async (e) => { const b = e.currentTarget as HTMLButtonElement; try { await navigator.clipboard.writeText(location.href); b.textContent = 'Link copied'; } catch { b.textContent = 'Copy failed'; } setTimeout(() => (b.textContent = 'Copy link'), 2000); });
+    $('[data-csv]').addEventListener('click', () => {
+      const r = sim.rec, f = (x: number) => x.toPrecision(6);
+      const rows = tab === 'step' ? ['time_s,setpoint_pct,output_pct,error_pct,controller_output_pct,load_disturbance_pct', ...r.t.map((t: number, i: number) => [t, r.r[i], r.y[i], r.e[i], r.u[i], r.d[i]].map(f).join(','))]
+        : tab === 'poles' ? ['real_per_s,imag_rad_per_s', ...an.poles.map((q: number[]) => q.map(f).join(','))]
+        : [`${st.sweep},stable,overshoot_pct,settling_time_s`, ...sw.map((s: any) => [f(s.v), s.stable ? 1 : 0, s.stable ? f(s.os) : '', s.stable ? f(s.settle) : ''].join(','))];
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })); a.download = `pid-${tab}.csv`; a.click();
+    });
+    $('[data-fs]').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.()));
+    root.addEventListener('fullscreenchange', () => setTimeout(draw, 50));
+    window.addEventListener('hashchange', () => { if (!location.hash.includes('pid=')) return; fromHash(); setTab(tab); schedule(); });
+
+    let drag = -1;
+    const posOf = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left - L) / (r.width - L - R))); };
+    canvas.addEventListener('pointerdown', (e) => { if (tab !== 'step') return; const p = posOf(e); drag = Math.abs(p - cur[0]) < Math.abs(p - cur[1]) ? 0 : 1; cur[drag] = p; canvas.setPointerCapture(e.pointerId); draw(); });
+    canvas.addEventListener('pointermove', (e) => { if (drag < 0) return; cur[drag] = posOf(e); draw(); });
+    canvas.addEventListener('pointerup', () => (drag = -1));
+
+    new ResizeObserver(() => draw()).observe(canvas);
+    fromHash(); setTab(tab);
+    const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); run(); } }, { rootMargin: '200px' });
+    io.observe(root);
+  });
+</script>
+
+<style>
+  .sim { background: var(--bench); color: #e2e8f0; border-radius: 20px; padding: 22px; margin: 24px 0 16px; font-size: 15px; line-height: 1.5; }
+  .sim:fullscreen { overflow-y: auto; border-radius: 0; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kick { margin: 0; font-family: var(--mono); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: #fda4af; }
+  .ttl { margin: 2px 0 0; font-size: 22px; font-weight: 600; color: #fff; }
+  .topr { display: flex; gap: 8px; align-items: center; }
+  .badge { background: #064e3b; color: #6ee7b7; padding: 6px 10px; border-radius: 999px; font-family: var(--mono); font-size: 12px; }
+  .badge.warn { background: #7f1d1d; color: #fecaca; }
+  .tb { min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334155; background: var(--bench-2); color: #e2e8f0; font: 500 13px var(--sans); cursor: pointer; }
+  .tb.on { background: var(--red); border-color: var(--red); color: #fff; }
+  .tb:disabled { opacity: 0.4; cursor: not-allowed; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .body { display: flex; flex-wrap: wrap; gap: 16px; }
+  .panel { flex: 1 1 240px; background: var(--bench-2); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .grp { margin: 4px 0 0; font-family: var(--mono); font-size: 12px; color: #94a3b8; text-transform: uppercase; }
+  .ctl { display: flex; flex-direction: column; gap: 2px; }
+  .ctl.off, .chk.off { opacity: 0.45; }
+  .row { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+  output { font-family: var(--mono); color: #fff; white-space: nowrap; }
+  input[type='range'] { width: 100%; accent-color: var(--red); height: 24px; }
+  input[type='range']:disabled { cursor: not-allowed; }
+  .chk { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+  .chk input { width: 18px; height: 18px; accent-color: var(--red); flex: none; }
+  .seg { display: flex; gap: 4px; flex-wrap: wrap; }
+  .seg .tb { flex: 1 1 auto; }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .scopewrap { flex: 3 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .chs { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; font-family: var(--mono); font-size: 12px; }
+  .chs[hidden] { display: none; }
+  .chs label { color: var(--c); display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .chs input { accent-color: var(--c); }
+  .chs .lbl { color: #94a3b8; }
+  .seg.sw { flex: 0 1 auto; }
+  .seg.sw .tb { min-width: 52px; }
+  .scope { width: 100%; height: 440px; border-radius: 12px; touch-action: none; cursor: ew-resize; display: block; }
+  .hint { margin: 0; font-size: 12px; color: #64748b; }
+  .reads { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; font-family: var(--mono); font-size: 13px; }
+  .reads :global(div) { background: var(--bench-2); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+  .reads :global(span) { color: #94a3b8; font-size: 12px; }
+  .lower { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
+  .card2.wide { flex: 1 1 100%; }
+  .card2 { flex: 2 1 300px; min-width: 0; background: var(--bench-2); border-radius: 12px; padding: 14px 16px; }
+  .tblw { overflow-x: auto; }
+  .tnote { margin: 8px 0 0; font-size: 12px; color: #94a3b8; }
+  .tnote:empty { display: none; }
+  .sim :global(table) { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 13px; margin-top: 8px; }
+  .sim :global(th) { text-align: left; color: #94a3b8; font-weight: 400; padding: 6px 8px; background: none; }
+  .sim :global(td) { padding: 6px 8px; border-top: 1px solid var(--bench-line); color: #e2e8f0; white-space: nowrap; }
+  .sim :global(.sim-ok) { color: #34d399; }
+  .sim :global(.sim-bad) { color: #f87171; }
+  .loss { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(0, 1.4fr); gap: 4px 12px; font-family: var(--mono); font-size: 13px; margin-top: 8px; }
+  .loss :global(b) { font-weight: 500; color: #fff; overflow-wrap: anywhere; text-align: right; }
+  .note { margin: 12px 0 0; font-size: 12px; color: #64748b; }
+  @media (max-width: 700px) { .scopewrap { order: -1; } .scope { height: 380px; } .sim { padding: 14px; margin-left: -8px; margin-right: -8px; } .loss { grid-template-columns: 1fr; } .loss :global(b) { text-align: left; margin-bottom: 4px; } }
+</style>

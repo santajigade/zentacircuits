@@ -1,0 +1,199 @@
+---
+title: 'PID Controller: Gains, Step Response and Tuning'
+seoTitle: 'PID Controller: Kp, Ki, Kd Effects and Ziegler-Nichols Tuning'
+description: 'PID controller measured on one process: how Kp, Ki and Kd change offset, overshoot and settling, Ziegler-Nichols tuning, derivative kick and a live lab.'
+focusKeyword: 'pid controller'
+category: signals-systems
+subcategory: control
+level: Intermediate
+author: santaji-gadepatil
+pubDate: '2026-12-12T00:00:00+05:30'
+readMinutes: 11
+shape: data-led
+ending: decision-table
+simulator: run-the-loop-in-the-control-lab
+shortAnswer: 'A PID controller is a feedback controller that sets its output from the error between the setpoint and the measured value, using three terms: proportional (the error now), integral (the error added up over time) and derivative (how fast it is changing). P gives a fast response, I removes the steady offset and D damps overshoot.'
+featured:
+  kicker: 'Signals, Systems and Control'
+  line1: 'PID Controller'
+  line2: 'Gains, step response, tuning'
+  art: pid
+image:
+  alt: 'PID controller featured image with a feedback loop block diagram and a step response settling on a dashed setpoint'
+prerequisites:
+  - name: 'RC circuit'
+    href: '/basics/rc-circuit/'
+  - name: 'RLC circuit'
+    href: '/basics/rlc-circuit/'
+learn:
+  - What the P, I and D terms each do to the controller output
+  - Why P only control always leaves an offset, and how to calculate it
+  - How Kp, Ki and Kd change overshoot and settling time on a real step test
+  - How to tune with the Ziegler-Nichols ultimate gain method and why the result rings
+  - How derivative kick and integral windup show up on a plant, and the standard fixes
+interview:
+  - q: 'What is a PID controller?'
+    a: 'A feedback controller whose output is Kp times the error, plus Ki times the integral of the error, plus Kd times the derivative of the error. The error is the setpoint minus the measured process value.'
+  - q: 'Why does a P only controller leave a steady state error?'
+    a: 'A P controller needs a non-zero error to produce a non-zero output. On a process with a finite gain K the error settles at R / (1 + Kp·K), so it shrinks as Kp rises but never reaches zero.'
+  - q: 'What does integral action do?'
+    a: 'It keeps adding up the error, so the output keeps changing until the error is zero. That removes the offset, but too much integral gain adds overshoot and slows settling.'
+  - q: 'What is derivative kick?'
+    a: 'A spike in the controller output when the setpoint is stepped, because the derivative of the error is very large at that instant. Taking the derivative of the measurement instead of the error removes it.'
+  - q: 'What is integral windup?'
+    a: 'When the actuator saturates, the error stays large and the integral keeps growing. When the error finally reverses, the large integral holds the output at the limit and causes a big overshoot. Clamping or freezing the integrator while the output is saturated prevents it.'
+  - q: 'How does the Ziegler-Nichols closed loop method work?'
+    a: 'Set I and D to zero and raise Kp until the loop oscillates steadily. That gain is Ku and the oscillation period is Pu. Classic PID settings are then Kp = 0.6 Ku, Ti = Pu / 2 and Td = Pu / 8.'
+references:
+  - text: 'Wikipedia, Proportional integral derivative controller'
+    url: 'https://en.wikipedia.org/wiki/Proportional%E2%80%93integral%E2%80%93derivative_controller'
+  - text: 'Wikipedia, Ziegler-Nichols method'
+    url: 'https://en.wikipedia.org/wiki/Ziegler%E2%80%93Nichols_method'
+  - text: 'University of Michigan ENGR 100, Ziegler-Nichols tuning (closed loop, ultimate gain method)'
+    url: 'https://eng100.eecs.umich.edu/lec5/ZieglerNichols.html'
+  - text: 'Texas Instruments, PID Controller Tuning Guide (C2000 Digital Control Library)'
+    url: 'https://dev.ti.com/tirex/content/C2000Ware_5_03_00_00/libraries/control/DCL/c28/docs/PID%20Controller%20Tuning%20Guide.pdf'
+  - text: 'National Instruments, The PID Controller and Theory Explained'
+    url: 'https://www.ni.com/en/shop/labview/pid-theory-explained.html'
+  - text: 'Control Tutorials for MATLAB and Simulink, Introduction: PID Controller Design'
+    url: 'https://www.ece.ualberta.ca/~tchen/ctm/PID/PID.html'
+next:
+  name: 'Types of signals'
+  href: '/signals-systems/types-of-signals/'
+---
+
+import ControlSim from '../../../../components/sims/ControlSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+A PID controller is a feedback controller that compares the setpoint with the measured process value and drives the actuator from that error with three terms. The proportional term reacts to the error now, the integral term to the error added up over time, and the derivative term to how fast the error is changing. The [Wikipedia article on PID control](https://en.wikipedia.org/wiki/Proportional%E2%80%93integral%E2%80%93derivative_controller) calls it a loop for machines and processes that need continuous control. In the parallel form used here:
+
+$$
+u = K_p e + K_i \int e\,dt + K_d \frac{de}{dt}
+$$
+
+Rules of thumb about the three gains are easy to find. The numbers below are measured instead: every one comes from one simulated process, stepped and timed by the lab engine.
+
+## One process, one 10 % step, four values of Kp
+
+The test process is a slow main lag of τ1 = 10 s followed by three small lags of 1 s each, with a gain K = 1. Think of a heater warming a tank through a sensor pocket: the output creeps, then follows. Every value is a percentage of span, and every test is a 10 % setpoint step at t = 0.
+
+Three numbers describe each run. Overshoot is how far the output goes past its final value. Rise time runs from 10 to 90 % of the final value. Settling time is the moment the output stays within 2 % of it for good.
+
+Start with P only. Figure 1 shows four proportional gains.
+
+<figure>
+  <img src="/images/figures/pid-controller-p-only-offset.webp" alt="Step responses of the lag process under P only control for Kp of 1, 2, 5 and 10. None reaches the 10 % setpoint. Kp 1 settles at 5 %, Kp 2 at 6.67 %, Kp 5 at 8.33 % after ringing, and Kp 10 keeps oscillating between about 5 and 17 %." width="1440" height="780" loading="lazy" />
+  <figcaption>Figure 1. P only control. Raising Kp shrinks the offset but buys overshoot, and Kp = 10 is close to sustained oscillation.</figcaption>
+</figure>
+
+| Kp | Final value | Offset | Overshoot | Settling time (2 %) |
+| --- | --- | --- | --- | --- |
+| 0.5 | 3.33 % | 6.67 % | 0 % | 24.2 s |
+| 1 | 5.00 % | 5.00 % | 0.4 % | 14.3 s |
+| 2 | 6.67 % | 3.33 % | 9.6 % | 16.5 s |
+| 5 | 8.33 % | 1.67 % | 42.2 % | 29.2 s |
+| 10 | 9.09 % | 0.91 % | 83.4 % | 222.1 s |
+| 12 | unstable | unstable | unstable | never settles |
+
+No row reaches 10 %. A P controller needs some error to produce any output at all, so the loop parks where the error times Kp is just enough to hold the process there. For a process with gain K the offset is exact:
+
+$$
+e_{ss} = \frac{R}{1 + K_p K}
+$$
+
+With R = 10 % and Kp = 2 that gives 10 / 3 = 3.33 %, the number in the table. Wikipedia states the same trend: the error falls as the proportional gain rises. The price shows in the other columns. Above Kp = 2 the overshoot climbs fast, and somewhere between 10 and 12 the loop stops settling at all.
+
+## Run the loop in the control lab
+
+The lab below simulates this same process, plus a first order and a second order one. It solves the closed loop exactly, so a wild gain gives a true unstable answer rather than a numerical blow up. The Theory vs simulated table checks each run against the formulas that are exact for that case.
+
+<ControlSim />
+
+Try this. Choose P, set Kp to 12 and watch the badge turn to Unstable and the poles cross to the shaded side. Then choose PID, tick "Derivative on the measurement" and watch the controller output lose its spike at t = 0. Finally, open the Gain sweep tab to see overshoot and settling time across the whole Kp range at once.
+
+## What each gain did to the numbers
+
+Figure 2 keeps Kp = 2 and adds the other two terms one at a time.
+
+<figure>
+  <img src="/images/figures/pid-controller-four-modes.webp" alt="Step responses of P, PI, PD and PID control with Kp 2 on the lag process. P and PD settle at 6.67 % below the 10 % setpoint. PI and PID reach 10 %. PI overshoots 9.7 %, PID 2.5 %, PD 2.3 %." width="1440" height="780" loading="lazy" />
+  <figcaption>Figure 2. Same Kp, four controllers. Only the modes with I action reach the setpoint; D trims the overshoot.</figcaption>
+</figure>
+
+Integral action removed the offset, because the integral keeps growing while any error remains. Derivative action cut the overshoot from about 9.7 % to 2.5 %. The gain table in the Control Tutorials for MATLAB and Simulink predicts both effects. Moving one gain at a time from the PID setting shows the detail:
+
+| Change from Kp 2, Ki 0.2 /s, Kd 2 s | Rise time | Overshoot | Settling time |
+| --- | --- | --- | --- |
+| None (starting point) | 7.4 s | 2.5 % | 21.6 s |
+| Kp down to 1 | 10.4 s | 16.2 % | 55.6 s |
+| Kp up to 3 | 4.9 s | 3.0 % | 28.0 s |
+| Ki down to 0.1 /s | 22.2 s | 0 % | 63.4 s |
+| Ki up to 0.5 /s | 4.9 s | 37.2 % | 45.9 s |
+| Kd down to 0.5 s | 6.3 s | 7.1 % | 20.0 s |
+| Kd up to 10 s | 14.2 s | 2.7 % | 44.8 s |
+
+<Callout type="insight">
+Two rows break the textbook table. Lowering Kp to 1 raised the overshoot to 16.2 %, because the integral term then does most of the work and pushes past the setpoint. Raising Kd to 10 s slowed the rise from 7.4 s to 14.2 s. The tutorial warns that its table "may not be exactly accurate" because the gains depend on each other. The table shows by how much.
+</Callout>
+
+Integral gain was the most sensitive knob. Going from 0.2 to 0.5 /s took the overshoot from 2.5 % to 37.2 %. That matches the NI tutorial's warning that more integral action reduces steady state error but increases overshoot.
+
+Setpoint steps are only half the job. Most process loops hold a fixed setpoint while the load changes. In the lab, a 20 % load step at the process input moved the P loop (Kp = 2) from 6.67 % to 13.33 %, and it stayed there. That shift is K × d / (1 + Kp·K), the same offset formula with the load in place of the setpoint. With PI (Ki = 0.2 /s) the output peaked at 16.65 % and then came back to 10.00 %.
+
+## Ziegler-Nichols, worked on the lag process
+
+Hand tuning took a few tries. The Ziegler-Nichols closed loop method, published in 1942 by John Ziegler and Nathaniel Nichols, gives a start in one experiment. You set I and D to zero and raise Kp until the loop oscillates steadily. That gain is the ultimate gain Ku, and the oscillation period is Pu. For this process the lab finds Ku = 11.08 and Pu = 9.703 s, which is why Kp = 12 ran away. The [University of Michigan ENGR 100 notes](https://eng100.eecs.umich.edu/lec5/ZieglerNichols.html) list the classic PID row as Kp = 0.6 Ku, Ti = Pu / 2 and Td = Pu / 8.
+
+<WorkedExample
+  given={[['Ultimate gain Ku', '11.08'], ['Ultimate period Pu', '9.703 s'], ['Setpoint step R', '10 %']]}
+  find={['Kp, Ti and Td', 'Parallel form Ki and Kd', 'The overshoot this tuning gives']}
+  steps={[
+    { t: 'Proportional gain', d: 'Classic Ziegler-Nichols PID row.', math: 'K_p = 0.6 \\times 11.08 = 6.648' },
+    { t: 'Integral time', math: 'T_i = 9.703 / 2 = 4.851\\,\\text{s}' },
+    { t: 'Derivative time', math: 'T_d = 9.703 / 8 = 1.213\\,\\text{s}' },
+    { t: 'Convert to Ki', d: 'The parallel form divides Kp by Ti.', math: 'K_i = 6.648 / 4.851 = 1.370\\,\\text{s}^{-1}' },
+    { t: 'Convert to Kd', d: 'The parallel form multiplies Kp by Td.', math: 'K_d = 6.648 \\times 1.2128 = 8.063\\,\\text{s}' },
+    { t: 'Step the loop', d: 'Run the lab engine with these gains and a 10 % step.', math: ['\\text{overshoot} = 47.8\\,\\%', 't_s = 18.4\\,\\text{s}'] },
+  ]}
+  answer={[['Kp', '6.648'], ['Ki', '1.370 /s'], ['Kd', '8.063 s'], ['Overshoot', '47.8 %'], ['Settling time', '18.4 s']]}
+  note="Fast to settle, but the output swings almost half the step past the setpoint."
+/>
+
+<figure>
+  <img src="/images/figures/pid-controller-ziegler-nichols.webp" alt="Step responses with classic Ziegler-Nichols PID, the no overshoot row and a hand tuned PID on the lag process. Classic peaks near 14.8 % with 47.8 % overshoot and settles in 18.4 s. No overshoot row overshoots 14.7 % and takes 42 s. Hand tuned overshoots 2.5 % and settles in 21.6 s." width="1440" height="780" loading="lazy" />
+  <figcaption>Figure 3. Classic Ziegler-Nichols settles fastest but overshoots 47.8 %. Even the "no overshoot" row overshoots 14.7 % on this process.</figcaption>
+</figure>
+
+The [Wikipedia page on the method](https://en.wikipedia.org/wiki/Ziegler%E2%80%93Nichols_method) explains the ringing: the classic rule aims at a quarter wave decay and gives an aggressive gain with overshoot. It offers a "no overshoot" row (Kp = 0.2 Ku) for loops that cannot tolerate it. On this process that row still overshot 14.7 % and took 42.0 s to settle. Treat any rule as a first guess, then step the loop and trim.
+
+## Derivative kick and windup on a real plant
+
+The simulated output curves hide one number that matters at the valve: the controller output. Figure 4 shows it for the hand tuned PID.
+
+<figure>
+  <img src="/images/figures/pid-controller-derivative-kick.webp" alt="Controller output after a 10 % setpoint step for PID 2, 0.2, 2. With derivative on error the output jumps to 220 % at t = 0 then drops to about 21 %. With derivative on the measurement it starts at 20 % with no spike. Both settle to 10 %." width="1440" height="740" loading="lazy" />
+  <figcaption>Figure 4. Derivative kick. Acting on the error, D slams the output to 220 % for an instant; acting on the measurement, the output starts at 20 %.</figcaption>
+</figure>
+
+With D on the error, a setpoint step has an infinite slope, so the filtered derivative jumps to N × Kp × R. With the filter set to N = 10 that is 200 %, plus 20 % from the P term. Wikipedia notes that most commercial controllers take the derivative of the process variable for exactly this reason. The [TI PID tuning guide](https://dev.ti.com/tirex/content/C2000Ware_5_03_00_00/libraries/control/DCL/c28/docs/PID%20Controller%20Tuning%20Guide.pdf) gives the same fix: differentiate the feedback rather than the error. The trade is small. Here the overshoot rose from 2.5 % to 6.4 %, and the output peak fell from 220 % to 22 %.
+
+<Callout type="warning">
+A real valve stops at 0 and 100 %. The lab has no limit, so it shows outputs a valve cannot give. On a plant, a long saturation lets the integral keep growing: that is integral windup, and the stored integral then drives a large overshoot. TI's guide freezes the integrator while the output is clamped. Check that your controller has anti-windup turned on before you tune.
+</Callout>
+
+On a plant, tuning starts before you touch a gain. The [step by step PID tuning guide on Instrumentation Blog](https://www.instrumentationblog.in/how-to-tune-a-pid-controller/) says to put the loop in manual, check the sensor, stroke the valve from 0 to 100 % and confirm direct or reverse action, because many tuning faults are really valve or sensor faults. It also notes that most industrial loops run PI, and that fewer than 20 % use derivative. Keep D at zero on noisy signals such as flow and pressure. If you would rather not do the arithmetic by hand, the [Ziegler-Nichols PID tuning calculator](https://zentacalculator.com/engineering/ziegler-nichols-pid-tuning/) turns Ku and Pu into gains.
+
+## Which controller and which tuning to choose
+
+Use the measured numbers above as a guide, then test on your own loop. To check the theory first, the [control systems MCQ](/tools/control-systems-mcq/) covers transfer functions and stability.
+
+| Your situation | Choose | Why, from the data |
+| --- | --- | --- |
+| A small steady offset is acceptable, such as averaging level | P only | No integral to wind up; offset is R / (1 + Kp·K), 3.33 % at Kp = 2 |
+| Offset must be zero, noisy measurement such as flow | PI, D off | Offset 0 %; Ki 0.2 /s gave 9.7 % overshoot, keep Ki modest |
+| Slow process with lags, such as temperature | PID, D on measurement | D cut overshoot from 9.7 % to 2.5 % |
+| Setpoint changes often | D on measurement | Output peak 22 % instead of 220 % |
+| No model, need a first setting fast | Ziegler-Nichols, then reduce | Classic row overshot 47.8 %; trim Kp and Ki before handover |
+| Overshoot not allowed | Low Ki, then check by step test | Ki 0.1 /s gave 0 % overshoot but 63.4 s settling |
+| Loop rings after tuning | Cut Ki first, then Kp | Ki 0.5 /s alone took overshoot to 37.2 % |

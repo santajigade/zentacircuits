@@ -1,0 +1,337 @@
+---
+// Raspberry Pi pinout explorer: a dark tool (function filters, BCM or physical labels, a pin search, the 40 pin header
+// as clickable pins, the card of the selected pin, a 5 V divider check, an LED current check, share link) over the
+// light printable chart (header drawing, all 40 pins, bus pin maps, electrical limits, UART by model).
+// All data comes from src/sim/raspberry-pi-pinout.js.
+import '../../styles/tool.css';
+import { PINS, FILTERS, KINDS, GROUPS, FAMILIES, UART_MODELS, SOURCES, svg, kindOf } from '../../sim/raspberry-pi-pinout.js';
+const rows = Array.from({ length: 20 }, (_, i) => [PINS[2 * i], PINS[2 * i + 1]]);
+const fnText = (p: any) => p.fns.map((f: any) => f.label).join(', ');
+const groups = Object.entries(GROUPS).map(([id, g]) => ({ id, g, pins: PINS.flatMap((p) => p.fns.filter((f) => f.grp === id).map((f) => ({ sig: f.sig, gpio: p.gpio, phys: p.phys }))) }));
+const typeName: Record<string, string> = { '3v3': '3.3 V power', '5v': '5 V power', gnd: 'Ground', gpio: 'GPIO', id: 'ID EEPROM' };
+---
+<section class="tool" data-rpi-tool data-pagefind-ignore aria-label="Raspberry Pi pinout explorer">
+  <div class="t-top"><div><p class="t-kick">Free download</p><p class="t-ttl">Raspberry Pi 40 pin header explorer</p></div><span class="pill">BCM and physical numbers</span></div>
+
+  <p class="rpi-warn"><b>3.3 V logic.</b> The GPIO pins run at 3.3 V and are not 5 V tolerant. 5 V on a GPIO pin can permanently damage the chip.</p>
+
+  <p class="grp">Highlight pins by function</p>
+  <div class="seg" data-rpi-filters>
+    <button type="button" class="tb on" data-f="">Show all</button>
+    {FILTERS.map((f) => <button type="button" class="tb" data-f={f.id}>{f.name}</button>)}
+  </div>
+  <div class="rpi-bar">
+    <div class="rpi-lbl">
+      <p class="grp">Label pins with</p>
+      <div class="seg" data-rpi-lbls>
+        <button type="button" class="tb" data-lbl="bcm">GPIO (BCM)</button>
+        <button type="button" class="tb" data-lbl="phys">Physical</button>
+        <button type="button" class="tb on" data-lbl="both">Both</button>
+      </div>
+    </div>
+    <label class="rpi-l rpi-find">Find a pin (try 11, GPIO 17, SDA, CE0, ground)<input class="inp sm" data-rpi-q type="text" autocomplete="off" spellcheck="false" placeholder="pin 11 or GPIO 17" /></label>
+  </div>
+  <p class="meta" data-rpi-found aria-live="polite" hidden></p>
+
+  <div class="rpi-wrap">
+    <div class="rpi-hdr" role="group" aria-label="40 pin header, pin 1 at the top left">
+      <p class="rpi-hn"><span>Odd pins, inner row</span><span>Even pins, board edge</span></p>
+      {rows.map(([a, b]) => (
+        <div class="rpi-row">
+          {[a, b].map((p) => (
+            <button type="button" class={`rpi-pin k-${kindOf(p)} ${p.side}`} data-phys={p.phys} aria-label={`Pin ${p.phys}${p.gpio !== null ? `, GPIO ${p.gpio}` : `, ${p.name}`}${p.fns.length ? `, ${fnText(p)}` : ''}`}>
+              <i class="rpi-dot" style={`background:${KINDS[kindOf(p)].color}`}><b class="rpi-pn">{p.phys}</b></i>
+              <span class="rpi-tx">
+                <b class="rpi-bcm">{p.gpio !== null ? `GPIO ${p.gpio}` : p.name}</b>
+                <b class="rpi-ph">Pin {p.phys}</b>
+                {p.fns.length > 0 && <small>{fnText(p)}</small>}
+                {p.gpio === null && <small class="rpi-ty">{p.name}</small>}
+              </span>
+            </button>
+          ))}
+        </div>
+      ))}
+    </div>
+    <div class="rpi-side">
+      <div class="rpi-key">{Object.values(KINDS).map((k) => <span><i style={`background:${k.color}`}></i>{k.name}</span>)}</div>
+      <div class="rpi-card" data-rpi-card aria-live="polite"><p class="rpi-hint" data-rpi-hint>Tap any pin to see its physical number, GPIO number, bus jobs and what to watch for.</p></div>
+    </div>
+  </div>
+
+  <div class="cards">
+    <div class="card2">
+      <p class="grp">5 V signal into a GPIO: divider check</p>
+      <div class="rpi-two">
+        <label class="rpi-l">Signal, V<input class="inp sm" data-rpi-vin type="number" min="0" max="24" step="0.1" value="5" /></label>
+        <label class="rpi-l">R1 (top), Ω<input class="inp sm" data-rpi-r1 type="number" min="0" step="1" value="1800" /></label>
+        <label class="rpi-l">R2 (to GND), Ω<input class="inp sm" data-rpi-r2 type="number" min="1" step="1" value="3300" /></label>
+      </div>
+      <label class="rpi-l">Board<select class="inp sm" data-rpi-fam>{FAMILIES.map((f) => <option value={f.id} selected={f.id === 'bcm2711'}>{f.name}</option>)}</select></label>
+      <p class="res" data-rpi-vout></p>
+      <p class="meta" data-rpi-vv></p>
+    </div>
+    <div class="card2">
+      <p class="grp">LED on a GPIO pin (3.3 V high)</p>
+      <div class="rpi-two">
+        <label class="rpi-l">LED drop, V<input class="inp sm" data-rpi-vf type="number" min="0" max="3.2" step="0.1" value="2" /></label>
+        <label class="rpi-l">Resistor, Ω<input class="inp sm" data-rpi-r type="number" min="1" step="1" value="330" /></label>
+        <label class="rpi-l">LEDs on at once<input class="inp sm" data-rpi-n type="number" min="1" max="26" step="1" value="1" /></label>
+      </div>
+      <p class="res" data-rpi-i></p>
+      <p class="meta" data-rpi-iv></p>
+    </div>
+  </div>
+
+  <div class="btns">
+    <button type="button" class="tb" data-rpi-share>Copy link to this view</button>
+    <a class="tb" href="/downloads/raspberry-pi-pinout.pdf" download>Download PDF</a>
+    <button type="button" class="tb" data-rpi-clear>Reset</button>
+  </div>
+  <p class="note">Pin map, limits and the 3.3 V warning from the official <a href={SOURCES.gpio.url}>Raspberry Pi 40-pin GPIO header documentation</a>; SPI0 and SPI1 from the <a href={SOURCES.spi.url}>SPI pin mappings</a>; UART pins from <a href={SOURCES.uart.url}>Configure UARTs</a>. Fits Raspberry Pi B+ and later, every Zero and the keyboard computers.</p>
+</section>
+
+<div class="esc" data-print>
+  <div class="esc-head">
+    <p class="esc-brand">ZentaCircuits · Raspberry Pi pinout</p>
+    <p class="esc-sub">The 40 pin GPIO header of Raspberry Pi B+ and later, all Zero models and the keyboard computers: physical and GPIO (BCM) numbers, I2C, SPI, UART, PWM and PCM pins, and the electrical limits. Checked against the official Raspberry Pi documentation.</p>
+  </div>
+  <p class="rpi-pw"><b>Warning:</b> Raspberry Pi GPIO pins operate at 3.3 V and are not 5 V tolerant. Only the 5V power pins supply 5 V. Never apply 5 V directly to a GPIO pin; it can permanently damage the SoC.</p>
+
+  <section class="esc-sec">
+    <h2 class="esc-h"><span>1</span>Header drawing</h2>
+    <div class="esc-fig" set:html={svg()} />
+    <p class="esc-fn">Physical pin numbers (1 to 40) do not match the GPIO numbers used in code: GPIO 17 is physical pin 11. On keyboard computers the header is turned 180 degrees, with pins 1 and 40 labelled.</p>
+  </section>
+
+  <section class="esc-sec">
+    <h2 class="esc-h"><span>2</span>All 40 pins</h2>
+    <table class="esc-t rpi-mt">
+      <thead><tr><th scope="col">Pin</th><th scope="col">GPIO</th><th scope="col">Type</th><th scope="col">Typical function</th></tr></thead>
+      <tbody>{PINS.map((p) => (
+        <tr class={`t-${p.type}`}>
+          <th scope="row">{p.phys}</th>
+          <td data-l="GPIO">{p.gpio !== null ? `GPIO ${p.gpio}` : p.name}</td>
+          <td data-l="Type">{typeName[p.type]}</td>
+          <td data-l="Typical function">{p.type === 'gnd' ? 'Ground, 0 V' : p.fn || 'General purpose input or output'}</td>
+        </tr>
+      ))}</tbody>
+    </table>
+  </section>
+
+  <section class="esc-sec rpi-keep">
+    <h2 class="esc-h"><span>3</span>Bus pins</h2>
+    <table class="esc-t rpi-bt">
+      <thead><tr><th scope="col">Bus</th><th scope="col">Signal: GPIO (physical pin)</th></tr></thead>
+      <tbody>{groups.map(({ g, pins }) => <tr><th scope="row">{g.long}</th><td data-l="Signal: GPIO (physical pin)">{pins.map((x) => `${x.sig}: GPIO ${x.gpio} (pin ${x.phys})`).join(' · ')}</td></tr>)}</tbody>
+    </table>
+    <p class="esc-fn">GPIO 2 and 3 have fixed 1.8 kΩ pull-ups to 3.3 V. SPI1 is on every model except the original Pi 1 Model A and B. GPIO 0 and 1 (pins 27 and 28) are reserved for HAT ID EEPROMs.</p>
+  </section>
+
+  <section class="esc-sec rpi-keep">
+    <h2 class="esc-h"><span>4</span>Electrical limits</h2>
+    <table class="esc-t rpi-ft">
+      <thead><tr><th scope="col">Board (SoC)</th><th scope="col">Input low, max</th><th scope="col">Input high, min</th><th scope="col">Output high, min</th><th scope="col">Pull resistors</th><th scope="col">Drive strength</th></tr></thead>
+      <tbody>{FAMILIES.map((f) => <tr><th scope="row">{f.name}</th><td data-l="Input low, max">{f.vil} V</td><td data-l="Input high, min">{f.vih} V</td><td data-l="Output high, min">{f.voh} V</td><td data-l="Pull resistors">{f.pull}</td><td data-l="Drive strength">{f.drive}</td></tr>)}</tbody>
+    </table>
+    <p class="esc-fn">One GPIO pin can supply up to 16 mA and all GPIO pins together up to 50 mA. Use a series resistor with every LED and a driver for motors. Pins: 4 power (two 3V3, two 5V), 8 ground, 26 GPIO (GPIO 2 to 27), 2 ID EEPROM.</p>
+  </section>
+
+  <section class="esc-sec rpi-keep">
+    <h2 class="esc-h"><span>5</span>Which UART is on GPIO 14 and 15</h2>
+    <table class="esc-t">
+      <thead><tr><th scope="col">Model</th><th scope="col">Primary UART (Linux console)</th><th scope="col">Secondary</th></tr></thead>
+      <tbody>{UART_MODELS.map(([m, a, b]) => <tr><th scope="row">{m}</th><td>{a}</td><td>{b}</td></tr>)}</tbody>
+    </table>
+    <p class="esc-fn">On every model except the Pi 5 the primary UART uses GPIO 14 (TXD, pin 8) and GPIO 15 (RXD, pin 10). The Pi 5 sends it to its debug header unless config.txt moves it. All UARTs work at 3.3 V.</p>
+  </section>
+
+  <p class="esc-src">Sources: <a href={SOURCES.gpio.url}>Raspberry Pi documentation, 40-pin GPIO header</a>, <a href={SOURCES.spi.url}>SPI pin mappings</a>, <a href={SOURCES.uart.url}>Configure UARTs</a>.</p>
+  <p class="esc-foot">ZentaCircuits.com · Free to print and share</p>
+</div>
+
+<script>
+  import { KINDS, parseHash, makeHash, pinInfo, byPhys, filterPins, find, divider, ledCurrent } from '../../sim/raspberry-pi-pinout.js';
+  import { fmtSI } from '../../sim/format.js';
+  document.querySelectorAll<HTMLElement>('[data-rpi-tool]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const fBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-f]')], lBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-lbl]')];
+    const pins = [...root.querySelectorAll<HTMLButtonElement>('.rpi-pin')], hdr = $<HTMLElement>('.rpi-hdr');
+    const card = $<HTMLElement>('[data-rpi-card]'), hint = $<HTMLElement>('[data-rpi-hint]'), q = $<HTMLInputElement>('[data-rpi-q]'), found = $<HTMLElement>('[data-rpi-found]');
+    const vin = $<HTMLInputElement>('[data-rpi-vin]'), r1 = $<HTMLInputElement>('[data-rpi-r1]'), r2 = $<HTMLInputElement>('[data-rpi-r2]'), fam = $<HTMLSelectElement>('[data-rpi-fam]');
+    const vf = $<HTMLInputElement>('[data-rpi-vf]'), rr = $<HTMLInputElement>('[data-rpi-r]'), nn = $<HTMLInputElement>('[data-rpi-n]');
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    let state = parseHash(location.hash), hits: number[] = [];
+
+    function showCard() {
+      card.querySelectorAll('.rpi-d').forEach((e) => e.remove());
+      const info = pinInfo(byPhys(state.pin));
+      hint.hidden = !!info;
+      if (!info) return;
+      const k = KINDS[info.kind as keyof typeof KINDS];
+      const d = document.createElement('div'); d.className = 'rpi-d';
+      d.innerHTML = `<p class="rpi-dt">${esc(info.title)}<span>${esc(info.sub)}</span></p>
+        <p class="rpi-rt" style="border-color:${k.color}"><b style="color:${k.color}">${esc(k.name)}</b> ${esc(info.where)}</p>
+        <table class="rpi-ct"><tbody>${info.rows.map(([a, b]: string[]) => `<tr><th scope="row">${esc(a)}</th><td>${esc(b)}</td></tr>`).join('')}</tbody></table>
+        ${info.warn ? `<p class="rpi-cw">${esc(info.warn)}</p>` : ''}`;
+      card.appendChild(d);
+    }
+    function calc() {
+      const d = divider(Number(vin.value), Number(r1.value), Number(r2.value), fam.value);
+      const vo = $<HTMLElement>('[data-rpi-vout]'), vv = $<HTMLElement>('[data-rpi-vv]');
+      if (!d || [vin, r1, r2].some((e) => e.value === '')) { vo.textContent = 'Enter a signal above 0 V and R2 above 0 Ω'; vv.textContent = ''; vv.className = 'meta'; }
+      else { vo.textContent = `GPIO sees ${fmtSI(d.vout, 'V')}`; vv.textContent = `${d.verdict}. Divider current ${fmtSI(d.i, 'A')}.`; vv.className = `meta ${d.ok ? 'ok' : 'bad'}`; }
+      const c = ledCurrent(Number(vf.value), Number(rr.value), Number(nn.value));
+      const io = $<HTMLElement>('[data-rpi-i]'), iv = $<HTMLElement>('[data-rpi-iv]');
+      if (!c || [vf, rr, nn].some((e) => e.value === '')) { io.textContent = 'LED drop must be below 3.3 V, R above 0 and at least 1 LED'; iv.textContent = ''; iv.className = 'meta'; }
+      else { io.textContent = `I = ${fmtSI(c.i, 'A')} per pin${c.total !== c.i ? `, ${fmtSI(c.total, 'A')} in all` : ''}`; iv.textContent = c.verdict; iv.className = `meta ${c.ok ? 'ok' : 'bad'}`; }
+    }
+    function apply() {
+      fBtns.forEach((b) => { const on = b.dataset.f === state.f; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      lBtns.forEach((b) => { const on = b.dataset.lbl === state.lbl; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      hdr.dataset.lbl = state.lbl;
+      const lit = state.f ? new Set(filterPins(state.f)) : null, hs = new Set(hits);
+      pins.forEach((b) => {
+        const n = Number(b.dataset.phys);
+        b.classList.toggle('dim', hits.length ? !hs.has(n) : lit ? !lit.has(n) : false);
+        b.classList.toggle('sel', state.pin === n);
+        b.setAttribute('aria-pressed', String(state.pin === n));
+      });
+      fam.value = state.fam;
+      if (state.vin !== null) vin.value = String(state.vin);
+      if (state.r1 !== null) r1.value = String(state.r1);
+      if (state.r2 !== null) r2.value = String(state.r2);
+      showCard(); calc();
+    }
+    function save() { const h = makeHash(state); history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); }
+    fBtns.forEach((b) => b.addEventListener('click', () => { state = { ...state, f: b.dataset.f || '' }; hits = []; q.value = ''; (found.textContent = '', found.hidden = true); apply(); save(); }));
+    lBtns.forEach((b) => b.addEventListener('click', () => { state = { ...state, lbl: b.dataset.lbl as typeof state.lbl }; apply(); save(); }));
+    pins.forEach((b) => b.addEventListener('click', () => { state = { ...state, pin: Number(b.dataset.phys) }; apply(); save(); }));
+    q.addEventListener('input', () => {
+      hits = find(q.value);
+      found.hidden = !q.value.trim();
+      if (!q.value.trim()) (found.textContent = '', found.hidden = true);
+      else if (!hits.length) found.textContent = 'No pin matches. Try a pin number (1 to 40), GPIO 0 to 27, or a signal such as SDA or TXD.';
+      else {
+        found.textContent = hits.length === 1 ? `Found: ${pinInfo(byPhys(hits[0]))!.title}, physical pin ${hits[0]}` : `${hits.length} pins: physical ${hits.join(', ')}`;
+        state = { ...state, pin: hits[0], f: '' };
+        save();
+      }
+      apply();
+    });
+    [vin, r1, r2].forEach((e) => e.addEventListener('input', () => {
+      const v = (x: HTMLInputElement) => (x.value === '' || !Number.isFinite(Number(x.value)) ? null : Number(x.value));
+      state = { ...state, vin: v(vin), r1: v(r1), r2: v(r2) }; calc(); save();
+    }));
+    fam.addEventListener('change', () => { state = { ...state, fam: fam.value }; calc(); save(); });
+    [vf, rr, nn].forEach((e) => e.addEventListener('input', calc));
+    $('[data-rpi-clear]').addEventListener('click', () => {
+      state = parseHash(''); hits = []; q.value = ''; (found.textContent = '', found.hidden = true);
+      vin.value = '5'; r1.value = '1800'; r2.value = '3300'; vf.value = '2'; rr.value = '330'; nn.value = '1'; apply(); save();
+    });
+    $<HTMLButtonElement>('[data-rpi-share]').addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLElement, old = btn.textContent, h = makeHash(state);
+      try { await navigator.clipboard.writeText(location.origin + location.pathname + (h ? '#' + h : '')); btn.textContent = 'Copied'; } catch { btn.textContent = 'Copy failed'; }
+      setTimeout(() => (btn.textContent = old), 1400);
+    });
+    window.addEventListener('hashchange', () => { state = parseHash(location.hash); hits = []; q.value = ''; (found.textContent = '', found.hidden = true); apply(); });
+    apply();
+  });
+</script>
+
+<style>
+  .tool .note a { color: #fda4af; }
+  .rpi-warn { margin: 0 0 10px; background: #451a03; border: 1px solid #b45309; border-radius: 10px; padding: 8px 12px; color: #fde68a; font-size: 14px; line-height: 1.45; }
+  .rpi-warn b { color: #fff; }
+  .rpi-bar { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: flex-end; }
+  .rpi-lbl { flex: none; }
+  [data-rpi-found]:empty { display: none; }
+  .rpi-find { flex: 1 1 240px; }
+  .rpi-wrap { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; margin-top: 8px; align-items: start; }
+  .rpi-hdr { background: #0f766e; border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .rpi-hn { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 0 4px; font: 600 10.5px var(--mono); color: #ccfbf1; text-transform: uppercase; }
+  .rpi-hn span:first-child { text-align: right; padding-right: 22px; }
+  .rpi-hn span:last-child { padding-left: 22px; }
+  .rpi-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .rpi-pin { display: flex; align-items: center; gap: 6px; background: #fff; border: 2px solid transparent; border-radius: 7px; padding: 2px 6px; cursor: pointer; font: inherit; color: #0f172a; min-width: 0; transition: opacity 0.15s; text-align: left; }
+  .rpi-pin.odd { flex-direction: row-reverse; text-align: right; }
+  .rpi-pin.sel { border-color: var(--red); background: #fff1f2; }
+  .rpi-pin.dim { opacity: 0.25; }
+  .rpi-dot { width: 22px; height: 22px; border-radius: 50%; flex: none; display: inline-flex; align-items: center; justify-content: center; }
+  .rpi-pin[data-phys='1'] .rpi-dot { border-radius: 3px; }
+  .rpi-pn { font: 700 10px var(--mono); color: #fff; font-style: normal; }
+  .rpi-tx { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+  .rpi-tx b { font: 700 12.5px var(--mono); }
+  .rpi-tx small { font-size: 10.5px; color: #475569; overflow-wrap: anywhere; }
+  .rpi-ph, .rpi-ty { display: none; }
+  .rpi-pin { min-height: 34px; }
+  .rpi-hdr[data-lbl='phys'] .rpi-bcm { display: none; }
+  .rpi-hdr[data-lbl='phys'] .rpi-ph, .rpi-hdr[data-lbl='phys'] .rpi-ty { display: block; }
+  .rpi-hdr[data-lbl='bcm'] .rpi-pn { display: none; }
+  .rpi-hdr[data-lbl='bcm'] .rpi-dot { width: 14px; height: 14px; }
+  .rpi-side { min-width: 0; }
+  .rpi-key { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 13px; color: #e2e8f0; margin-bottom: 8px; }
+  .rpi-key span { display: inline-flex; align-items: center; gap: 5px; }
+  .rpi-key i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+  .rpi-card { background: var(--bench-2); border-radius: 12px; padding: 12px 14px; }
+  .rpi-hint { margin: 0; color: #cbd5e1; font-size: 14px; }
+  :global(.rpi-dt) { margin: 0 0 6px; font: 700 26px var(--mono); color: #fff; }
+  :global(.rpi-dt span) { display: block; font: 500 12px var(--mono); color: #94a3b8; text-transform: uppercase; letter-spacing: 0.4px; }
+  :global(.rpi-rt) { margin: 0 0 8px; border-left: 4px solid; padding: 4px 0 4px 10px; font-size: 14px; color: #e2e8f0; line-height: 1.45; }
+  :global(.rpi-rt b) { display: block; font-size: 13px; text-transform: uppercase; letter-spacing: 0.4px; }
+  :global(.rpi-cw) { margin: 8px 0 0; font-size: 13.5px; color: #fde68a; line-height: 1.45; }
+  .tool :global(.rpi-ct) { width: 100%; border-collapse: collapse; font-size: 13.5px; color: #e2e8f0; }
+  .tool :global(.rpi-ct th) { position: static; background: none; text-align: left; font: 600 11px var(--mono); color: #94a3b8; text-transform: uppercase; padding: 4px 8px 4px 0; border-bottom: 1px solid #1e293b; vertical-align: top; width: 38%; }
+  .tool :global(.rpi-ct td) { padding: 4px 0; border-top: 0; border-bottom: 1px solid #1e293b; text-align: left; white-space: normal; font-family: var(--sans); overflow-wrap: anywhere; }
+  .rpi-l { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #cbd5e1; flex: 1 1 110px; }
+  .rpi-two { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .rpi-l .inp { flex: none; width: 100%; box-sizing: border-box; }
+  @media (max-width: 820px) { .rpi-wrap { grid-template-columns: 1fr; } }
+  @media (max-width: 420px) {
+    .rpi-hdr { padding: 8px 6px; } .rpi-row { gap: 4px; } .rpi-pin { gap: 4px; padding: 2px 4px; }
+    .rpi-tx b { font-size: 11.5px; } .rpi-tx small { font-size: 9.5px; } .rpi-hn span:first-child { padding-right: 4px; } .rpi-hn span:last-child { padding-left: 4px; }
+  }
+
+  .esc { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin: 0 0 30px; color: var(--ink); }
+  .esc-head { border-bottom: 2px solid var(--red); padding-bottom: 10px; margin-bottom: 8px; }
+  .esc-brand { margin: 0; font: 700 18px var(--sans); color: var(--red-dark); }
+  .esc-sub { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+  .rpi-pw { margin: 10px 0 0; background: #fffbeb; border: 1px solid #f59e0b; border-radius: 10px; padding: 8px 12px; font-size: 14px; line-height: 1.45; }
+  .esc-sec { margin-top: 18px; min-width: 0; }
+  .esc-h { display: flex; align-items: center; gap: 10px; font-size: 21px; margin: 0 0 8px; }
+  .esc-h span { width: 28px; height: 28px; border-radius: 50%; background: var(--red-tint); color: var(--red-dark); font-size: 15px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .esc-fig { max-width: 700px; margin: 0 auto; }
+  .esc-fig :global(svg) { width: 100%; height: auto; display: block; }
+  .esc-fn { margin: 6px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .esc-t { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .esc-t th, .esc-t td { padding: 4px 7px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; line-height: 1.35; }
+  .esc-t thead th { font: 600 11px var(--mono); color: var(--muted); text-transform: uppercase; background: var(--paper); }
+  .esc-t tbody th { font: 700 13px var(--mono); }
+  .rpi-mt tbody th { white-space: nowrap; }
+  .rpi-mt tr.t-5v { background: #fef2f2; } .rpi-mt tr.t-3v3 { background: #fffbeb; } .rpi-mt tr.t-gnd { background: #f1f5f9; } .rpi-mt tr.t-id { background: #fdf4e7; }
+  .esc-src { margin: 16px 0 0; font-size: 12.5px; color: var(--muted); }
+  .esc-foot { margin: 22px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-align: center; }
+  @media screen and (max-width: 760px) {
+    .esc { padding: 12px; margin-left: -8px; margin-right: -8px; }
+    .esc-h { font-size: 18px; }
+    .rpi-mt thead, .rpi-ft thead, .rpi-bt thead { display: none; }
+    .rpi-mt, .rpi-mt tbody, .rpi-ft, .rpi-ft tbody, .rpi-bt, .rpi-bt tbody { display: block; }
+    .rpi-mt tr, .rpi-ft tr, .rpi-bt tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+    .rpi-mt th, .rpi-mt td, .rpi-ft th, .rpi-ft td, .rpi-bt th, .rpi-bt td { border: 0; padding: 2px 0; }
+    .rpi-ft tbody th, .rpi-bt tbody th, .rpi-bt td, .rpi-mt td[data-l='Typical function'], .rpi-ft td[data-l='Pull resistors'], .rpi-ft td[data-l='Drive strength'] { grid-column: 1 / -1; }
+    .esc-t td[data-l]::before { content: attr(data-l); display: block; font: 600 10.5px var(--mono); color: var(--muted); text-transform: uppercase; }
+  }
+  @media print {
+    .esc { border: 0; padding: 0; border-radius: 0; }
+    .esc-brand { font-size: 15px; } .esc-sub { font-size: 10.5px; }
+    .rpi-pw { font-size: 10.5px; padding: 5px 8px; }
+    .esc-sec { margin-top: 10px; }
+    .esc-h { font-size: 14px; margin-bottom: 5px; break-after: avoid; } .esc-h span { width: 20px; height: 20px; font-size: 11px; }
+    .esc-fig { max-width: 520px; }
+    .esc-t { font-size: 9.5px; } .esc-t th, .esc-t td { padding: 2px 5px; } .esc-t thead th { font-size: 8px; } .esc-t tbody th { font-size: 9.5px; }
+    .esc-t tr { break-inside: avoid; }
+    .rpi-keep { break-inside: avoid; page-break-inside: avoid; }
+    .esc-fn, .esc-src { font-size: 9px; }
+    .esc-foot { margin-top: 4px; padding-top: 2px; font-size: 9px; break-before: avoid; }
+    .esc-src { margin-top: 8px; }
+  }
+</style>

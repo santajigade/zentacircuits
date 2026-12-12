@@ -212,6 +212,14 @@ const ART = {
   captest: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><path d="M780 200V300M740 300H820M740 325H820M780 325V430"/><rect x="900" y="170" width="190" height="260" rx="22"/><rect x="930" y="200" width="130" height="70" rx="8"/></g>
 <path d="M945 245H975M990 245H1045" stroke="#34D399" stroke-width="6"/><circle cx="995" cy="350" r="40" fill="none" stroke="#FBBF24" stroke-width="4"/><path d="M995 350L1020 325" stroke="#FBBF24" stroke-width="4"/>
 <path d="M730 510Q800 420 880 400T1100 380" fill="none" stroke="#F472B6" stroke-width="4"/>`,
+  pid: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><circle cx="770" cy="210" r="22"/><path d="M720 210H748M792 210H840M960 210H990M1080 210H1110M1095 210V290H770V232"/><rect x="840" y="175" width="120" height="70" rx="8"/><rect x="990" y="180" width="90" height="60" rx="8"/><path d="M732 196V204M728 200H736M778 262H786"/></g>
+<text x="900" y="219" font-family="DejaVu Sans Mono, monospace" font-size="26" font-weight="700" fill="#FBBF24" text-anchor="middle">PID</text>
+<path d="M730 380H1110" stroke="#94A3B8" stroke-width="3" stroke-dasharray="12 9"/>
+<path d="M730 520C790 520 800 330 850 325S910 395 950 385S1010 372 1110 380" fill="none" stroke="#22D3EE" stroke-width="5"/>`,
+  gpio: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><rect x="740" y="190" width="130" height="260" rx="12"/><path d="M870 250H930M970 250H1040V290M1040 340V400M1010 400H1070M870 390H960V400M960 450V465M935 465H985"/><rect x="930" y="238" width="40" height="24" rx="4"/><rect x="948" y="400" width="24" height="50" rx="4"/><path d="M712 230H740M712 280H740M712 330H740M712 380H740"/></g>
+<path d="M1020 290H1060L1040 330Z" fill="#FB7185" stroke="#FFFFFF" stroke-width="3"/><path d="M1020 334H1060" stroke="#FFFFFF" stroke-width="4"/><g stroke="#FB7185" stroke-width="4"><path d="M1068 300l26 -22M1068 318l26 -22"/></g>
+<circle cx="870" cy="250" r="7" fill="#22D3EE"/><circle cx="870" cy="390" r="7" fill="#FBBF24"/><text x="805" y="330" font-family="DejaVu Sans Mono, monospace" font-size="28" font-weight="700" fill="#FFFFFF" text-anchor="middle">MCU</text>
+<path d="M740 530H800V495H880V530H960V495H1040V530H1100" fill="none" stroke="#22D3EE" stroke-width="4"/>`,
   generic: `<g stroke="#1E293B" stroke-width="2"><path d="M720 200H1110M720 300H1110M720 400H1110M720 500H1110M817 150V540M915 150V540M1012 150V540"/></g>
 <path d="M720 340C760 200 800 200 840 340S920 480 960 340S1040 200 1080 340L1110 380" fill="none" stroke="#22D3EE" stroke-width="5"/>
 <path d="M720 470H790V420H880V470H960V420H1040V470H1110" fill="none" stroke="#FBBF24" stroke-width="4"/>`,

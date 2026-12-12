@@ -1,0 +1,100 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import DownloadCard from '../components/tools/DownloadCard.astro';
+import RaspberryPiPinoutTool from '../components/tools/RaspberryPiPinoutTool.astro';
+import { PINS, SOURCES, FAMILIES, I_PIN, I_TOTAL, byGpio, divider, ledCurrent, filterPins } from '../sim/raspberry-pi-pinout.js';
+import { fmtSI } from '../sim/format.js';
+// Every pin and number below is read from the engine, which holds the official Raspberry Pi 40 pin table.
+const count = (t: string) => PINS.filter((p) => p.type === t).length;
+const nPow = count('3v3') + count('5v'), nGnd = count('gnd'), nGpio = count('gpio'), nId = count('id');
+const g17 = byGpio(17)!, uartPins = filterPins('uart'), pwmPins = filterPins('pwm');
+// Worked example: a 5 V signal into GPIO 15 (RXD) through 1.8 kΩ over 3.3 kΩ, then a too small R1, then an LED.
+const ok = divider(5, 1800, 3300, 'bcm2711')!, bad = divider(5, 1000, 3300, 'bcm2711')!;
+const vih = FAMILIES.map((f) => `${f.vih} V on the ${f.short}`).join(', ');
+const led = ledCurrent(2, 330)!, nLed = Math.floor(I_TOTAL / led.i);
+const faq = [
+  { q: 'What is the difference between BCM and physical pin numbers?', a: `Physical numbers count the header pins from 1 to 40. BCM numbers are the GPIO names the chip uses, and they are what your code expects. GPIO ${g17.gpio} sits on physical pin ${g17.phys}, for example.` },
+  { q: 'Are Raspberry Pi GPIO pins 5 V tolerant?', a: 'No. The GPIO pins work at 3.3 V and are not 5 V tolerant. Putting 5 V on one can permanently damage the chip. Use a divider or a level shifter for 5 V signals.' },
+  { q: 'Which pins are the UART on a Raspberry Pi?', a: `GPIO 14 is TXD on pin ${uartPins[0]} and GPIO 15 is RXD on pin ${uartPins[1]}. On a Raspberry Pi 5 the main serial console goes to the separate debug header unless you change config.txt.` },
+  { q: 'Is the pinout the same on a Pi 5, Pi 4 and Pi Zero?', a: 'Yes. Raspberry Pi B+ and later, every Zero model and the keyboard computers share the same 40 pin layout. The electrical limits differ a little between chips, which the PDF lists.' },
+];
+---
+<ToolLayout
+  slug="raspberry-pi-pinout"
+  title="Raspberry Pi Pinout: 40 GPIO Pins, BCM | ZentaCircuits"
+  description="Raspberry Pi pinout for the 40 pin header: BCM and physical numbers, I2C, SPI, UART and PWM pins, the 3.3 V logic warning, a pin finder and a free PDF chart."
+  h1="Raspberry Pi Pinout"
+  lead={`The 40 pin GPIO header shared by Raspberry Pi B+ and later, every Zero and the keyboard computers. Switch between GPIO (BCM) and physical numbers, light up the I2C, SPI, UART or PWM pins, and tap a pin to see what it does. The PDF has the full chart, ready to print.`}
+  updated="2026-12-12"
+  faq={faq}
+>
+  <Fragment slot="tool">
+    <DownloadCard file="/downloads/raspberry-pi-pinout.pdf" title="Raspberry Pi 40 pin GPIO pinout chart" paper="A4" note="The header drawing, all 40 pins with GPIO numbers, the I2C, SPI, UART, PWM and PCM pin maps, voltage limits for each Pi family, and which UART sits on GPIO 14 and 15." includes={['Header drawing', 'All 40 pins', 'Bus pin maps', 'Voltage limits', 'UART by model']} />
+    <RaspberryPiPinoutTool />
+  </Fragment>
+
+  <h2>Pin 11 or GPIO 17?</h2>
+  <p>The header carries two numbering systems, and they are easy to mix up. As the <a href={SOURCES.gpio.url}>official Raspberry Pi GPIO documentation</a> says, physical pin numbers do not match the GPIO numbers used in code. GPIO {g17.gpio} is physical pin {g17.phys}.</p>
+  <div class="g-cards">
+    <div class="g-card c-blue"><b class="h">Physical (board)</b><p>Count the pins: 1 to 40, odd numbers in one row, even numbers in the other. Use it when you plug in a jumper wire.</p></div>
+    <div class="g-card c-violet"><b class="h">GPIO, also called BCM</b><p>The chip's own name for the pin, GPIO 0 to 27. Use it in your code.</p></div>
+    <div class="g-card c-amber"><b class="h">What the 40 pins are</b><p>{nPow} power, {nGnd} ground, {nGpio} GPIO (GPIO 2 to 27) and {nId} reserved for HAT ID EEPROMs.</p></div>
+  </div>
+  <div class="g-try"><span>See both numbers on the header.</span><a class="g-trybtn" data-try href="#pin=11&lbl=phys">Physical labels ↑</a><a class="g-trybtn" data-try href="#pin=11&lbl=bcm">GPIO labels ↑</a></div>
+
+  <h2>Which pins each bus takes</h2>
+  <div class="g-ops">
+    <div class="g-op"><b>I2C</b><code>SDA GPIO 2 (pin 3), SCL GPIO 3 (pin 5)</code></div>
+    <div class="g-op"><b>SPI0</b><code>MOSI GPIO 10, MISO 9, SCLK 11, CE0 8, CE1 7</code></div>
+    <div class="g-op"><b>UART</b><code>TXD GPIO 14 (pin 8), RXD GPIO 15 (pin 10)</code></div>
+    <div class="g-op"><b>PWM</b><code>PWM0 GPIO 12 (pin {pwmPins[0]}), PWM1 GPIO 13 (pin {pwmPins[1]})</code></div>
+  </div>
+  <p>GPIO 2 and 3 have fixed 1.8 kΩ pull-ups to 3.3 V, so the I2C lines already have their pull-ups on the board. The <a href={SOURCES.spi.url}>SPI pin mappings</a> add a second bus, SPI1, on GPIO 16 to 21 with three chip enables. Choosing between the two buses for a sensor? This <a href="https://www.instrumentationblog.in/spi-vs-i2c-protocol-comparison/">comparison of SPI and I2C wiring and speed</a> sets them side by side.</p>
+  <div class="g-try"><span>Light up a bus.</span><a class="g-trybtn" data-try href="#f=i2c&pin=3">I2C ↑</a><a class="g-trybtn" data-try href="#f=spi&pin=24">SPI ↑</a><a class="g-trybtn" data-try href="#f=uart&pin=8">UART ↑</a><a class="g-trybtn" data-try href="#f=pwm&pin=32">PWM ↑</a></div>
+
+  <h2>Reading a 5 V signal without hurting the Pi</h2>
+  <p>Say a 5 V board, such as an <a href="/tools/arduino-uno-pinout/">Arduino Uno</a>, sends serial data to the Pi's RXD pin. The 5 V high is too much for a 3.3 V pin, so a <a href="/basics/voltage-divider/">voltage divider</a> cuts it down first.</p>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">1. Divide it</button><button type="button" role="tab">2. Wrong resistor</button><button type="button" role="tab">3. An LED output</button></div>
+    <div class="g-panel" role="tabpanel">
+      <p>Put R1 = 1.8 kΩ from the 5 V signal to GPIO 15, and R2 = 3.3 kΩ from GPIO 15 to ground.</p>
+      <p class="g-math">V = 5 V × 3.3 kΩ / (1.8 kΩ + 3.3 kΩ) = {fmtSI(ok.vout, 'V')}</p>
+      <p>That is below 3.3 V, and above the input high level ({vih}), so a high reads as high. The divider draws {fmtSI(ok.i, 'A')}.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>Swap R1 for 1 kΩ and keep R2 at 3.3 kΩ.</p>
+      <p class="g-math">V = 5 V × 3.3 kΩ / (1 kΩ + 3.3 kΩ) = {fmtSI(bad.vout, 'V')}</p>
+      <p>That is over 3.3 V, and the checker shows it in red. For fast or two way lines, this <a href="https://www.instrumentationblog.in/logic-level-shifter-3v3-5v/">guide to 3.3 V and 5 V logic level shifters</a> compares better options.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>A GPIO high is 3.3 V. With an <a href="/components/light-emitting-diode/">LED</a> that drops 2 V and a 330 Ω resistor:</p>
+      <p class="g-math">I = (3.3 V − 2 V) / 330 Ω = {fmtSI(led.i, 'A')}</p>
+      <p>That is inside the {fmtSI(I_PIN, 'A')} limit for one pin. All GPIO pins together may supply {fmtSI(I_TOTAL, 'A')}, so about {nLed} such LEDs can be on at once.</p>
+    </div>
+  </div>
+  <div class="g-try"><span>Load each case into the checkers.</span><a class="g-trybtn" data-try href="#pin=10&vin=5&r1=1800&r2=3300">1.8 kΩ and 3.3 kΩ ↑</a><a class="g-trybtn" data-try href="#pin=10&vin=5&r1=1000&r2=3300">1 kΩ, too high ↑</a><a class="g-trybtn" data-try href="#pin=10&vin=5&r1=1800&r2=3300&fam=bcm2837">Same on a Pi 3 ↑</a></div>
+
+  <h2>Getting around the explorer</h2>
+  <ol class="g-steps">
+    <li>Pick a function such as SPI or Ground. Pins that do not match fade out.</li>
+    <li>Switch the labels to GPIO, physical or both, to match your code or your wiring.</li>
+    <li>Type in the search box: a pin number, "GPIO 17", or a signal such as SDA or CE0.</li>
+    <li>Tap a pin to read its card: both numbers, its type, every bus it carries and a warning where one applies.</li>
+    <li>Check a divider or an LED resistor, then copy the link to share that exact view.</li>
+  </ol>
+
+  <h2>Before you power it up</h2>
+  <ul>
+    <li>Check the header orientation. On keyboard computers like the Pi 400 and 500, the header is turned 180 degrees.</li>
+    <li>Keep the two 5V pins (2 and 4) away from every GPIO pin.</li>
+    <li>Leave GPIO 0 and 1 (pins 27 and 28) free. They are for HAT ID EEPROMs.</li>
+    <li>Drive motors through a driver board, never straight from a pin.</li>
+  </ul>
+  <p>GPIO 14 and 15 are the primary UART on every model except the Pi 5, according to the <a href={SOURCES.uart.url}>Raspberry Pi UART guide</a>. Our <a href="/power-electronics/pulse-width-modulation/">pulse width modulation</a> lesson explains what the two PWM pins put out. For a Wi-Fi microcontroller instead, see the <a href="/tools/esp32-pinout/">ESP32 pinout</a>.</p>
+
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>Your code reads a button on GPIO 12. Which physical pin do you wire the button to?</p>
+    <details><summary>Show answer</summary><p>Physical pin 32. GPIO 12 (PWM0) sits on pin 32. Physical pin 12 is a different pin, GPIO 18, so always check which kind of number a diagram uses.</p></details>
+  </div>
+</ToolLayout>

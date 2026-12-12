@@ -635,6 +635,151 @@ for (const c of cases) {
   console.log(`${bad ? 'FAIL' : 'PASS'}  Arduino UNO pinout: ${n} checks (SJSU mapping, official pin jobs, analogRead values, 2000 random round trips, hash, edge cases)`);
   fail += bad;
 }
+// Raspberry Pi pinout (/tools/raspberry-pi-pinout/): the 40 pin table typed again from the official Raspberry Pi
+// documentation (gpio-on-raspberry-pi.adoc, "Pin names, types, and typical functions"), checked pin by pin; SPI0 and
+// SPI1 from the SPI pin and GPIO mappings; primary UART on GPIO 14 and 15 from Configure UARTs; divider and LED checks
+// against hand values, random round trips, hash and edge cases.
+{
+  const R = await import('../src/sim/raspberry-pi-pinout.js');
+  const { readFileSync: rpiRead } = await import('node:fs');
+  let bad = 0, n = 0; const is = (c, m) => { n++; if (!c) { bad++; console.log('  FAIL ' + m); } };
+  // Official table: pin -> name. 3V3, 5V, GND or GPn.
+  const OFFICIAL = ['3V3', '5V', 'GP2', '5V', 'GP3', 'GND', 'GP4', 'GP14', 'GND', 'GP15', 'GP17', 'GP18', 'GP27', 'GND', 'GP22', 'GP23', '3V3', 'GP24', 'GP10', 'GND',
+    'GP9', 'GP25', 'GP11', 'GP8', 'GND', 'GP7', 'GP0', 'GP1', 'GP5', 'GND', 'GP6', 'GP12', 'GP13', 'GND', 'GP19', 'GP16', 'GP26', 'GP20', 'GND', 'GP21'];
+  is(R.PINS.length === 40, '40 pins');
+  OFFICIAL.forEach((name, i) => { const p = R.byPhys(i + 1); is(p && p.name === name && p.phys === i + 1, `pin ${i + 1} is ${name}`); });
+  OFFICIAL.forEach((name, i) => { if (name.startsWith('GP')) { const g = +name.slice(2); is(R.physOf(g) === i + 1 && R.gpioOf(i + 1) === g, `GPIO ${g} round trip to pin ${i + 1}`); } });
+  const ofType = (t) => R.PINS.filter((p) => p.type === t).map((p) => p.phys).join(',');
+  is(ofType('3v3') === '1,17' && ofType('5v') === '2,4', 'power: 3V3 on 1 and 17, 5V on 2 and 4');
+  is(ofType('gnd') === '6,9,14,20,25,30,34,39', 'ground on 6, 9, 14, 20, 25, 30, 34, 39 (8 pins)');
+  is(ofType('id') === '27,28' && R.byPhys(27).gpio === 0 && R.byPhys(28).gpio === 1, 'ID EEPROM GPIO 0 and 1 on pins 27 and 28');
+  const gp = R.PINS.filter((p) => p.type === 'gpio').map((p) => p.gpio).sort((a, b) => a - b);
+  is(gp.length === 26 && gp.every((g, i) => g === i + 2), '26 GPIO pins, GPIO 2 to 27');
+  is(new Set(R.PINS.filter((p) => p.gpio !== null).map((p) => p.gpio)).size === 28, 'every GPIO number 0 to 27 appears once');
+  // Functions: [group, signal, GPIO, physical pin] from the official table and the SPI pin mappings.
+  const FNS = [['i2c', 'SDA', 2, 3], ['i2c', 'SCL', 3, 5], ['uart', 'TXD', 14, 8], ['uart', 'RXD', 15, 10], ['pwm', 'PWM0', 12, 32], ['pwm', 'PWM1', 13, 33],
+    ['gpclk', 'GPCLK0', 4, 7], ['id', 'ID_SD', 0, 27], ['id', 'ID_SC', 1, 28],
+    ['spi0', 'MOSI', 10, 19], ['spi0', 'MISO', 9, 21], ['spi0', 'SCLK', 11, 23], ['spi0', 'CE0', 8, 24], ['spi0', 'CE1', 7, 26],
+    ['spi1', 'MOSI', 20, 38], ['spi1', 'MISO', 19, 35], ['spi1', 'SCLK', 21, 40], ['spi1', 'CE0', 18, 12], ['spi1', 'CE1', 17, 11], ['spi1', 'CE2', 16, 36],
+    ['pcm', 'PCM_CLK', 18, 12], ['pcm', 'PCM_FS', 19, 35], ['pcm', 'PCM_DIN', 20, 38], ['pcm', 'PCM_DOUT', 21, 40]];
+  for (const [grp, sig, g, ph] of FNS) { const p = R.byPhys(ph); is(p.gpio === g && p.fns.some((f) => f.grp === grp && f.sig === sig), `${grp} ${sig} is GPIO ${g} on pin ${ph}`); }
+  is(R.PINS.reduce((s, p) => s + p.fns.length, 0) === FNS.length, 'no function beyond the official list');
+  const plain = R.PINS.filter((p) => p.type === 'gpio' && !p.fns.length).map((p) => p.phys).join(',');
+  is(plain === '13,15,16,18,22,29,31,37' && R.PINS.filter((p) => p.type === 'gpio' && !p.fns.length).every((p) => p.fn === ''), 'plain GPIO pins have no typical function in the table');
+  is(R.byPhys(3).fn.includes('1.8 kΩ') && R.byPhys(5).fn.includes('1.8 kΩ') && R.PULLUP_I2C === 1800, 'I2C pull-ups 1.8 kΩ');
+  const fl = (f) => R.filterPins(f).join(',');
+  is(fl('pwm') === '32,33' && fl('uart') === '8,10' && fl('i2c') === '3,5' && fl('spi0') === '19,21,23,24,26' && fl('spi') === '11,12,19,21,23,24,26,35,36,38,40', 'filters PWM, UART, I2C, SPI');
+  is(fl('power') === '1,2,4,17' && fl('gnd').split(',').length === 8 && fl('id') === '27,28' && fl('plain') === plain && R.filterPins('nope').length === 0, 'filters power, ground, ID, plain');
+  is(R.byPhys(0) === null && R.byPhys(41) === null && R.byGpio(28) === null && R.byGpio('') === null && R.physOf(99) === null, 'out of range pins');
+  // Search.
+  const f = (q) => R.find(q).join(',');
+  is(f('pin 11') === '11' && f('GPIO17') === '11' && f('gp 17') === '11' && f('bcm 2') === '3' && f('17') === '17,11' && f('3') === '3,5' && f('40') === '40', 'search by pin and GPIO number');
+  is(f('SDA') === '3' && f('txd') === '8' && f('CE0') === '12,24' && f('spi1') === '11,12,35,36,38,40' && f('ground').split(',').length === 8 && f('3v3') === '1,17' && f('5V') === '2,4', 'search by signal and power');
+  is(f('') === '' && f('zz') === '' && f('pin 0') === '' && f('gpio 30') === '' && f('x') === '', 'search misses');
+  // Electrical limits from the official voltage specification tables.
+  is(R.LOGIC_V === 3.3 && R.I_PIN === 0.016 && R.I_TOTAL === 0.05, '3.3 V logic, 16 mA per pin, 50 mA total');
+  const fam = Object.fromEntries(R.FAMILIES.map((x) => [x.id, x]));
+  is(fam.bcm2837.vil === 0.9 && fam.bcm2837.vih === 1.6 && fam.bcm2837.voh === 3.0 && fam.bcm2711.vil === 0.8 && fam.bcm2711.vih === 2.0 && fam.bcm2711.voh === 2.6 && fam.rp1.vih === 2.0 && fam.rp1.voh === 2.9, 'VIL, VIH, VOH per family');
+  // Divider: 5 V, 1.8 kΩ over 3.3 kΩ gives 3.2353 V; 1 kΩ over 3.3 kΩ gives 3.8372 V.
+  const d1 = R.divider(5, 1800, 3300), d2 = R.divider(5, 1000, 3300), d3 = R.divider(3.3, 10000, 12000, 'bcm2711');
+  is(Math.abs(d1.vout - 5 * 3300 / 5100) < 1e-12 && d1.ok && Math.abs(d1.i - 5 / 5100) < 1e-15, 'divider 1.8 k over 3.3 k is safe and high');
+  is(Math.abs(d2.vout - 5 * 3300 / 4300) < 1e-12 && !d2.safe && d2.verdict.startsWith('Too high'), 'divider 1 k over 3.3 k is too high');
+  is(d3.safe && !d3.high && R.divider(3.3, 10000, 12000, 'bcm2837').high && Math.abs(d3.vout - 1.8) < 1e-12, 'a 1.8 V level fails VIH 2.0 V (Pi 4) but passes 1.6 V (Pi 3)');
+  is(R.divider(5, 0, 1000).vout === 5 && !R.divider(5, 0, 1000).safe && R.divider(0, 1, 1) === null && R.divider(5, 1, 0) === null && R.divider(5, 1, 1, 'x') === null && R.divider(NaN, 1, 1) === null, 'divider edge cases');
+  let seed = 11; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  for (let k = 0; k < 2000; k++) { const vin = 1 + rnd() * 23, vt = 0.1 + rnd() * (vin - 0.2), r2 = 100 + rnd() * 1e5, r1 = R.r1For(vin, vt, r2), d = R.divider(vin, r1, r2); if (!(d && Math.abs(d.vout - vt) < 1e-9 * vin)) { is(false, `r1For round trip ${vin} ${vt}`); break; } }
+  n++;
+  is(R.r1For(5, 5, 1000) === null && R.r1For(5, 0, 1000) === null && Math.abs(R.r1For(5, 3.3, 3300) - 1700) < 1e-9, 'r1For edge cases and 5 V to 3.3 V');
+  // LED: (3.3 − 2) / 330 = 3.939 mA.
+  const l = R.ledCurrent(2, 330); is(Math.abs(l.i - 1.3 / 330) < 1e-15 && l.ok, 'LED 2 V, 330 Ω gives 3.939 mA');
+  is(!R.ledCurrent(1.8, 68).ok && R.ledCurrent(1.8, 68).verdict.startsWith('Above the 16') && !R.ledCurrent(2, 330, 13).ok && R.ledCurrent(2, 330, 12).ok, 'LED per pin and total limits');
+  is(R.ledCurrent(3.3, 100) === null && R.ledCurrent(2, 0) === null && R.ledCurrent(2, 100, 0) === null && R.ledCurrent(2, 100, 1.5) === null, 'LED edge cases');
+  // Cards and hash.
+  is(R.PINS.every((p) => { const c = R.pinInfo(p); return c && c.rows.length >= 2 && c.rows.every(([a, b]) => a && b && !/undefined|NaN/.test(b)); }), 'every pin has a card with no empty rows');
+  is(R.pinInfo(R.byPhys(2)).warn.includes('not 5 V tolerant') && R.pinInfo(R.byPhys(11)).title === 'GPIO 17' && R.pinInfo(null) === null, 'cards: 5 V warning, GPIO 17 title');
+  for (const st of [{ pin: 11, f: 'spi', lbl: 'phys', fam: 'bcm2711', vin: null, r1: null, r2: null }, { pin: 10, f: '', lbl: 'both', fam: 'bcm2837', vin: 5, r1: 1800, r2: 3300 }, { pin: 0, f: 'gnd', lbl: 'bcm', fam: 'rp1', vin: 0, r1: 0, r2: 1 }])
+    is(JSON.stringify(R.parseHash(R.makeHash(st))) === JSON.stringify(st), `hash round trip ${JSON.stringify(st)}`);
+  const bh = R.parseHash('#pin=99&f=bogus&lbl=x&fam=y&vin=abc&r1=-5&r2=0');
+  is(bh.pin === 0 && bh.f === '' && bh.lbl === 'both' && bh.fam === 'bcm2711' && bh.vin === null && bh.r1 === 0 && bh.r2 === 1, 'bad hash values are dropped or clamped');
+  const page = rpiRead('src/tool-pages/raspberry-pi-pinout.astro', 'utf8'), comp = rpiRead('src/components/tools/RaspberryPiPinoutTool.astro', 'utf8');
+  const dash = /[–—]|\p{Extended_Pictographic}/u;
+  is(!dash.test(page) && !dash.test(comp) && !/[–—]/.test(rpiRead('src/sim/raspberry-pi-pinout.js', 'utf8')), 'page, component and engine have no en or em dash or emoji');
+  is(comp.includes('data-print') && comp.includes('ZentaCircuits.com · Free to print and share') && comp.includes('not 5 V tolerant') && page.includes('/downloads/raspberry-pi-pinout.pdf'), 'printable block, footer, 3.3 V warning and PDF link');
+  is(R.svg().includes('GPIO 17') && (R.svg().match(/<circle|<rect x="\d+(\.\d+)?" y="\d+(\.\d+)?" width="14"/g) || []).length >= 40 && !/NaN|undefined/.test(R.svg()), 'header drawing renders all pins');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  Raspberry Pi pinout: ${n} checks (official 40 pin table pin by pin, SPI0 and SPI1 maps, limits, divider and LED, 2000 random round trips, hash, edge cases)`);
+  fail += bad;
+}
+// Breadboard diagram (/tools/breadboard-diagram/): hole counts typed again from the BusBoard datasheets (BB830: 830
+// tie points, 630 point IC area, four 50 point rails; BB400: 400 tie points, 300 point IC area, 100 rail points, 60
+// vertical columns), Wikipedia's five clip strips either side of the notch with columns a to e and f to j, rails split
+// into groups of 25 on some boards, the LED resistor from the Vishay TLDR5400 forward voltage, layout checks and edge cases.
+{
+  const B = await import('../src/sim/breadboard-diagram.js');
+  const { readFileSync: bbRead } = await import('node:fs');
+  let bad = 0, n = 0; const is = (c, m) => { n++; if (!c) { bad++; console.log('  FAIL ' + m); } };
+  const DS = { full: { total: 830, ic: 630, rail: 200, perRail: 50 }, half: { total: 400, ic: 300, rail: 100, perRail: 25 } };
+  for (const [b, d] of Object.entries(DS)) {
+    const c = B.counts(b), all = B.holes(b);
+    is(c.total === d.total && all.length === d.total && new Set(all).size === d.total, `${b}: ${d.total} holes, all unique`);
+    is(c.term === d.ic && c.rail === d.rail && c.rail === 4 * d.perRail, `${b}: ${d.ic} point IC area and ${d.rail} rail points in four rails of ${d.perRail}`);
+    const nets = B.nets(b); let cover = 0;
+    for (const [k, v] of nets) { cover += v.length; if (k.startsWith('r') ? v.length !== 5 : v.length !== d.perRail) is(false, `${b} net ${k} has ${v.length} holes`); }
+    is(cover === d.total && [...nets.keys()].filter((k) => k.startsWith('r')).length === 2 * c.rows, `${b}: every hole in exactly one net, two strips per row`);
+    is(all.every((h) => B.parseHole(b, h) && B.netOf(b, h) !== null), `${b}: every hole parses`);
+    is(B.railPositions(b).every((p) => p >= 1 && p <= c.rows) && B.railPositions(b).length === d.perRail, `${b}: rail holes line up inside the rows`);
+  }
+  is(B.rowsOf('full') === 63 && B.rowsOf('half') === 30, 'IC area / 10 holes per row: 63 and 30 rows');
+  is(B.counts('half').strips === 60, 'BB400 has 60 vertical five hole columns in the circuit area');
+  // Connectivity: a to e of one row share a strip; the notch splits e from f; neighbouring rows are separate.
+  is(B.connected('full', 'a1', 'e1') && B.connected('full', 'f63', 'j63') && B.connected('half', 'c17', 'd17'), 'a to e and f to j joined within a row');
+  is(!B.connected('full', 'e1', 'f1') && !B.connected('full', 'a1', 'a2') && !B.connected('half', 'j30', 'f29'), 'notch and row boundaries isolate');
+  is(B.connected('full', 'tp2', 'tp60') && !B.connected('full', 'tp2', 'tn2') && !B.connected('full', 'tp2', 'bp2'), 'rails run the full length and stay separate');
+  is(!B.connected('full', 'tp2', 'tp60', true) && B.connected('full', 'tp2', 'tp30', true) && B.connected('full', 'tp32', 'tp60', true), 'split rails: two groups of 25');
+  is(B.counts('full', true).railNets === 8 && [...B.nets('full', true).entries()].filter(([k]) => !k.startsWith('r')).every(([, v]) => v.length === 25), 'split board has 8 rail nets of 25');
+  is(B.counts('half', true).railNets === 4 && B.parseHash('#b=half&split=1').split === false, 'split option only on the full board');
+  // Edge cases: holes off the board, gaps between rail groups, junk input.
+  is(B.parseHole('full', 'a64') === null && B.parseHole('half', 'a31') === null && B.parseHole('full', 'k5') === null && B.parseHole('full', 'a0') === null, 'rows outside the board rejected');
+  is(B.parseHole('full', 'tp7') === null && B.parseHole('full', 'tp1') === null && B.parseHole('half', 'tp6') === null && B.parseHole('full', 'TP8')?.id === 'tp8', 'rail gaps rejected, case ignored');
+  is(B.netOf('full', '') === null && B.netOf('nope', 'a1') === null && !B.connected('full', 'a1', 'zz') && B.holeInfo('full', 'q9') === null && B.holes('x').length === 0, 'junk input');
+  is(B.holeInfo('full', 'c12').count === 5 && B.holeInfo('full', 'c12').netName === 'Row 12, a to e' && B.holeInfo('full', 'tn10').count === 50 && B.holeInfo('full', 'tn10', true).netName === 'Top − rail, left half', 'hole cards');
+  // LED resistor: (5 − 1.8) / 20 mA = 160 Ω, next E12 value up 180 Ω, 17.78 mA typical, 15.56 mA at VF max.
+  const L = B.ledResistor();
+  is(Math.abs(L.exact - 160) < 1e-9 && L.r === 180 && Math.abs(L.iTyp - 3.2 / 180) < 1e-12 && Math.abs(L.iLow - 2.8 / 180) < 1e-12, 'LED resistor 160 Ω exact, 180 Ω E12');
+  is(L.bands.join(',') === 'brown,grey,brown,gold' && Math.abs(L.p - (3.2 / 180) ** 2 * 180) < 1e-12 && L.iTyp < B.LED.iMax, 'colour bands, power and current inside the 50 mA rating');
+  is(B.nextE12(160) === 180 && B.nextE12(180) === 180 && B.nextE12(0) === null && B.ledResistor(1.5) === null && B.ledResistor(5, 1.8, 0) === null, 'E12 pick and invalid LED inputs');
+  // Layout checker: the LED loop lights, the one row mistake shorts the LED, the DIP keeps 8 pins apart.
+  for (const b of ['full', 'half']) {
+    const ok = B.analyse(b, B.overlayParts('led')), sh = B.analyse(b, B.overlayParts('short')), ic = B.analyse(b, B.overlayParts('dip'));
+    is(ok.ok && ok.loop.lit && Math.abs(ok.loop.iLed - L.iTyp) < 1e-12 && ok.nets.length === 5, `${b}: LED layout closes the loop at ${L.iTyp}`);
+    is(!sh.ok && !sh.loop.lit && sh.loop.iLed === 0 && Math.abs(sh.loop.iR - 5 / 180) < 1e-12 && sh.issues.length === 1, `${b}: LED with both legs in one row is shorted`);
+    is(ic.ok && ic.parts[0].ok && ic.nets.length === 8, `${b}: 8 pin DIP across the notch, 8 separate strips`);
+  }
+  const wrong = B.analyse('half', [{ id: 'X', kind: 'wire', legs: ['a1', 'a40'] }]);
+  is(!wrong.ok && wrong.issues[0].includes('a40'), 'part off the board is reported');
+  const open = B.analyse('full', B.overlayParts('led').filter((p) => p.id !== 'W2'));
+  is(!open.ok && !open.loop.lit && open.loop.iLed === 0, 'missing ground jumper leaves the loop open');
+  // Random connectivity: holes share a net exactly when they share a row and a side, or a rail.
+  let seed = 11; const rnd = (k) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % k; };
+  for (const b of ['full', 'half']) {
+    const all = B.holes(b); let wrongPairs = 0;
+    for (let k = 0; k < 3000; k++) {
+      const x = B.parseHole(b, all[rnd(all.length)]), y = B.parseHole(b, all[rnd(all.length)]);
+      const want = x.kind === 'term' && y.kind === 'term' ? x.row === y.row && (B.COLS.indexOf(x.col) < 5) === (B.COLS.indexOf(y.col) < 5) : x.kind === 'rail' && y.kind === 'rail' && x.rail === y.rail;
+      if (B.connected(b, x.id, y.id) !== want) wrongPairs++;
+    }
+    is(wrongPairs === 0, `${b}: 3000 random hole pairs agree with the strip rule`);
+  }
+  for (const st of [{ b: 'full', split: false, h: '', ex: '' }, { b: 'half', split: false, h: 'c7', ex: 'led' }, { b: 'full', split: true, h: 'tp32', ex: 'dip' }, { b: 'full', split: false, h: 'bn60', ex: 'short' }]) is(JSON.stringify(B.parseHash(B.makeHash(st))) === JSON.stringify(st), `hash round trip ${JSON.stringify(st)}`);
+  is(JSON.stringify(B.parseHash('#b=huge&h=z9&ex=nope&split=2')) === JSON.stringify({ b: 'full', split: false, h: '', ex: '' }) && B.parseHash('#b=half&h=a45').h === '', 'bad hash values are dropped');
+  const sv = B.svg('full', { parts: B.overlayParts('led'), hl: B.netHoles('full', 'a5'), sel: 'a5', hit: true }), sh = B.svg('half', { strips: true });
+  is(!/NaN|undefined|Infinity/.test(sv + sh) && (sv.match(/data-h=/g) || []).length === 830 && B.svg('nope') === '', 'drawings render with one hit target per hole');
+  const page = bbRead('src/tool-pages/breadboard-diagram.astro', 'utf8'), comp = bbRead('src/components/tools/BreadboardDiagramTool.astro', 'utf8');
+  const dash = /[–—]|\p{Extended_Pictographic}/u;
+  is(!dash.test(page) && !dash.test(comp) && !/[–—]/.test(bbRead('src/sim/breadboard-diagram.js', 'utf8')), 'page, component and engine have no en or em dash or emoji');
+  is(comp.includes('data-print') && comp.includes('ZentaCircuits.com · Free to print and share') && page.includes('/downloads/breadboard-diagram.pdf'), 'printable block, footer and PDF link');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  Breadboard diagram: ${n} checks (830 and 400 hole counts, strips and rails, split rails, LED resistor, layout checker, 6000 random pairs, hash, edge cases)`);
+  fail += bad;
+}
 if (fail) { console.error(`\nSimulator tests failed: ${fail}`); process.exit(1); }
 console.log('\nSimulator tests: all passed.');
 
@@ -2640,4 +2785,135 @@ import { readFileSync as espRead } from 'node:fs';
   ok(S.autoProbes(S.EXAMPLES['RC charging']).B.id === 'C1', 'scope channel B defaults to the capacitor');
   console.log(`${bad ? 'FAIL' : 'PASS'}  Circuit editor: ${n} netlist, example and current flow checks`);
   if (bad) process.exit(1);
+}
+
+// Control lab (PID): exact closed forms at typical, small and large values, then a corner sweep over every slider.
+{
+  const C = await import('../src/sim/control.js');
+  const D = C.DEFAULTS;
+  let bad = 0, n = 0;
+  const ok = (c, m) => { n++; if (!c) { bad++; console.log(`FAIL  Control: ${m}`); } };
+  const close = (a, b, tol) => Math.abs(a - b) <= tol * Math.max(1e-12, Math.abs(b));
+  // First order plant, P control: y(t) = yf (1 − e^(−t/τcl)), τcl = τ / (1 + Kp K), at every sample of the run.
+  for (const [Kp, K, tau1, R] of [[2, 1, 10, 10], [0.1, 0.5, 0.5, 1], [50, 5, 50, 50]]) {
+    const p = { ...D, plant: 'first', mode: 'p', Kp, K, tau1, R }, s = C.simulate(p), KL = Kp * K, tc = tau1 / (1 + KL), yf = (R * KL) / (1 + KL);
+    const worst = Math.max(...s.rec.t.map((t, i) => Math.abs(s.rec.y[i] - yf * (1 - Math.exp(-t / tc)))));
+    ok(worst < 1e-9 * R, `first order P (Kp ${Kp}, K ${K}, τ ${tau1}): waveform off by ${worst}`);
+    const m = C.metrics(p);
+    ok(close(m.t63, tc, 1e-6) && close(m.rise, tc * Math.log(9), 1e-6) && close(m.yf, yf, 1e-9), `first order P (Kp ${Kp}): τcl, rise time or final value`);
+  }
+  // Second order plant, P control: standard second order loop, exact waveform, overshoot and peak time.
+  for (const [Kp, K, tau1, tau2] of [[10, 1, 10, 1], [0.5, 1, 1, 1], [50, 5, 50, 0.1], [3, 2, 0.5, 0.2]]) {
+    const p = { ...D, plant: 'second', mode: 'p', Kp, K, tau1, tau2 }, KL = Kp * K;
+    const wn = Math.sqrt((1 + KL) / (tau1 * tau2)), z = (tau1 + tau2) / (2 * Math.sqrt(tau1 * tau2 * (1 + KL))), yf = (p.R * KL) / (1 + KL);
+    const s = C.simulate(p), m = C.metrics(p);
+    if (z < 1) {
+      const wd = wn * Math.sqrt(1 - z * z), yt = (t) => yf * (1 - Math.exp(-z * wn * t) * (Math.cos(wd * t) + (z / Math.sqrt(1 - z * z)) * Math.sin(wd * t)));
+      const worst = Math.max(...s.rec.t.map((t, i) => Math.abs(s.rec.y[i] - yt(t))));
+      ok(worst < 1e-9 * p.R, `second order P (Kp ${Kp}): waveform off by ${worst}`);
+      const os = 100 * Math.exp((-z * Math.PI) / Math.sqrt(1 - z * z)), tp = Math.PI / wd;
+      ok(Math.abs(m.os - os) < 1e-6 && close(m.tp, tp, 1e-6), `second order P (Kp ${Kp}, ζ ${z.toFixed(3)}): overshoot ${m.os} vs ${os}, peak time ${m.tp} vs ${tp}`);
+    } else ok(m.os < 1e-6, `second order P (Kp ${Kp}, ζ ${z.toFixed(3)}): no overshoot when ζ ≥ 1`);
+  }
+  // Integral action: zero steady state error and integrator final value R / (K Ki), with and without a load step.
+  for (const [plant, mode, Kp, Ki, Kd, K] of [['first', 'pi', 1, 0.2, 0, 1], ['second', 'pi', 0.5, 0.05, 0, 2], ['lag', 'pid', 2, 0.2, 5, 1], ['first', 'pi', 0.1, 0.005, 0, 0.5], ['lag', 'pid', 1, 0.05, 2, 5]]) {
+    const p = { ...D, plant, mode, Kp, Ki, Kd, K }, m = C.metrics(p);
+    ok(m.stable && Math.abs(m.ess) < 1e-6 * p.R && close(m.xiF, p.R / (K * Ki), 1e-6), `${plant} ${mode}: e_ss ${m.ess}, integrator ${m.xiF} vs ${p.R / (K * Ki)}`);
+    const d = C.distMetrics({ ...p, dist: true, dsize: 20 });
+    ok(close(d.yf, p.R, 1e-6), `${plant} ${mode}: output returns to R after a load step (${d.yf})`);
+  }
+  // Without integral action a load step leaves an offset: y = (Kp K R + K d) / (1 + Kp K).
+  { const p = { ...D, plant: 'second', mode: 'pd', Kp: 3, Kd: 1, K: 2, dist: true, dsize: -20 }, d = C.distMetrics(p); ok(close(d.yf, (6 * 10 + 2 * -20) / 7, 1e-6), `PD load step offset ${d.yf}`); }
+  // Derivative kick: u(0+) = Kp R (1 + N) on the error, Kp R on the measurement.
+  { const p = { ...D, mode: 'pid' }, a = C.simulate(p).rec.u[0], b = C.simulate({ ...p, dmeas: true }).rec.u[0]; ok(close(a, p.Kp * p.R * 11, 1e-12) && close(b, p.Kp * p.R, 1e-12), `derivative kick ${a}, on measurement ${b}`); }
+  // Ultimate gain of the lag plant: Routh flips exactly at Ku, and at Ku the loop oscillates with period Pu.
+  for (const [K, tau1, tau2] of [[1, 10, 1], [5, 0.5, 0.1], [0.5, 50, 5]]) {
+    const p = { ...D, plant: 'lag', mode: 'p', K, tau1, tau2 }, u = C.ultimate(p);
+    ok(C.analyse({ ...p, Kp: u.Ku * 0.999 }).stable && !C.analyse({ ...p, Kp: u.Ku * 1.001 }).stable, `lag plant K ${K}: Routh boundary at Ku ${u.Ku}`);
+    const s = C.simulate({ ...p, Kp: u.Ku }, { N: 40000, T: 20 * u.Pu }), y = s.rec.y, yf = (u.Ku * K * p.R) / (1 + u.Ku * K), up = [];
+    for (let i = 20000; i < y.length - 1; i++) if (y[i] < yf && y[i + 1] >= yf) up.push(s.rec.t[i] + (s.rec.t[i + 1] - s.rec.t[i]) * (yf - y[i]) / (y[i + 1] - y[i]));
+    const per = (up[up.length - 1] - up[0]) / (up.length - 1);
+    ok(close(per, u.Pu, 1e-4), `lag plant K ${K}: oscillation period ${per} vs Pu ${u.Pu}`);
+  }
+  // Corner sweep: every slider at both ends in every mode and plant. Outputs finite and bounded, stability flag
+  // consistent with the pole real parts, every theory row passes.
+  const ends = (l) => [l[0], l[l.length - 1]];
+  let corners = 0;
+  for (const plant of Object.keys(C.PLANTS)) for (const mode of Object.keys(C.MODES)) for (const Kp of ends(C.KPS)) for (const Ki of ends(C.KIS)) for (const Kd of ends(C.KDS))
+    for (const K of ends(C.KS)) for (const tau1 of ends(C.TAU1S)) for (const tau2 of ends(C.TAU2S)) for (const [dist, dmeas, R, dsize] of [[false, false, 1, 0], [true, true, 50, -50], [true, false, 50, 50]]) {
+      const p = { ...D, plant, mode, Kp, Ki, Kd, K, tau1, tau2, dist, dmeas, R, dsize }; corners++;
+      const a = C.accuracy(p), s = C.simulate(p), an = a.m.an, lim = 1e6 * 50;
+      const finite = ['y', 'u', 'e'].every((k) => s.rec[k].every((v) => Number.isFinite(v) && Math.abs(v) < 2 * lim));
+      const rhp = an.poles.some((q) => q[0] > 0);
+      const fl = a.rows.filter((r) => !r.pass).map((r) => `${r.name} ${r.theory} vs ${r.sim}`);
+      const mOk = !an.stable || [a.m.rise, a.m.settle, a.m.os, a.m.upk, a.m.yf].every(Number.isFinite);
+      if (!finite || rhp === an.stable || fl.length || !mOk || (an.stable && s.diverged)) { bad++; if (bad < 10) console.log(`FAIL  Control corner ${JSON.stringify(p)}: finite ${finite}, stable ${an.stable}, ${fl.join('; ')}`); }
+    }
+  n += corners;
+  console.log(`${bad ? 'FAIL' : 'PASS'}  Control lab: ${n - corners} closed form checks and ${corners} slider corners (P, PI, PD, PID on three plants)`);
+  if (bad) process.exit(1);
+}
+
+// DC lab, GPIO mode: datasheet driver model, LED source and sink wiring, pull-up and pull-down inputs, pin limits.
+{
+  const G = await import('../src/sim/dc.js'), D = await import('../src/sim/diode.js');
+  let n = 0, bad = 0;
+  const ok = (c, msg) => { n++; if (!c) bad++; console.log(`${c ? 'PASS' : 'FAIL'}  DC GPIO ${msg}`); };
+  const rel = (a, b) => Math.abs(a - b) / Math.max(Math.abs(b), 1e-30);
+  const P = (x) => ({ ...G.GPIO_DEFAULTS, ...x });
+  // Driver resistances straight from the datasheet levels.
+  const avr = G.gpioChip(P({ chip: 'avr' })), rp4 = G.gpioChip(P({ chip: 'rp4' })), rp12 = G.gpioChip(P({ chip: 'rp12' }));
+  ok(rel(avr.rh, 40) < 1e-12 && rel(avr.rl, 45) < 1e-12, 'ATmega328P RH 40 Ω, RL 45 Ω from VOH 4.2 V and VOL 0.9 V at 20 mA');
+  ok(rel(rp4.rh, 170) < 1e-12 && rel(rp4.rl, 125) < 1e-12, 'RP2040 4 mA: RH 170 Ω, RL 125 Ω');
+  ok(rel(rp12.rh, 0.68 / 0.012) < 1e-12 && rel(rp12.rl, 0.5 / 0.012) < 1e-12, 'RP2040 12 mA: RH 56.67 Ω, RL 41.67 Ω');
+  // Accuracy cases: typical, small and large values. Every theory row must pass.
+  const cases = [
+    ['typical: ATmega328P, red LED, 220 Ω, sourcing', P({})],
+    ['typical: ATmega328P, red LED, 330 Ω, sinking', P({ sub: 'sink', lvl: 'low', Rs: 330 })],
+    ['small: RP2040 4 mA, blue LED, 10 kΩ', P({ chip: 'rp4', led: 'blue', Rs: 1e4 })],
+    ['large: ATmega328P, red LED, 10 Ω (over 40 mA)', P({ Rs: 10 })],
+    ['LED off: source wiring, pin LOW', P({ lvl: 'low' })],
+    ['pull-up 10 kΩ, switch open', P({ sub: 'pullup' })],
+    ['pull-up 10 kΩ, switch closed', P({ sub: 'pullup', closed: true })],
+    ['pull-up 10 MΩ on RP2040 (weak)', P({ sub: 'pullup', chip: 'rp4', Rp: 1e7 })],
+    ['pull-down 1 kΩ, switch closed', P({ sub: 'pulldown', Rp: 1000, closed: true })],
+    ['mistake: output HIGH shorted by the switch', P({ sub: 'pullup', closed: true, clash: true })],
+  ];
+  for (const [name, p] of cases) for (const r of G.accuracy(p).rows) {
+    console.log(`${r.pass ? 'PASS' : 'FAIL'}  DC GPIO ${name}  ${r.name}: theory ${r.theory.toPrecision(6)} ${r.unit}, sim ${r.sim.toPrecision(6)} ${r.unit}, error ${r.err.toExponential(2)}%`);
+    n++; if (!r.pass) bad++;
+  }
+  // Independent checks written out here, not taken from the engine's theory().
+  { const s = G.solve(P({ sub: 'pullup', closed: true })); ok(s.vPin === 0 && rel(s.iRp, 5 / 1e4) < 1e-12 && s.level === 'LOW', 'pull-up closed: Vpin 0, I = VDD / Rp = 500 µA, reads LOW'); }
+  { const s = G.solve(P({ sub: 'pullup' })); ok(rel(s.vPin, 5 * 5.5e6 / (5.5e6 + 1e4)) < 1e-12 && s.level === 'HIGH', 'pull-up open: Vpin = VDD × Rleak / (Rleak + Rp), reads HIGH'); }
+  { const s = G.solve(P({ sub: 'pullup', chip: 'rp4', Rp: 2.2e6 })); ok(s.level === 'NOT VALID' && s.vPin > 0.8 && s.vPin < 2, `RP2040, 2.2 MΩ pull-up with 1 µA worst leakage sits between VIL and VIH (${s.vPin.toFixed(3)} V)`); }
+  { const s = G.solve(P({ sub: 'pullup', closed: true, clash: true })); ok(rel(s.iPin, 5 / 40) < 1e-9 && s.over, 'output HIGH into a closed switch: 125 mA, flagged over 40 mA'); }
+  { // LED current by a separate bisection on the KVL residual.
+    const m = D.model({ dev: 'led', led: 'red' }), rt = 40 + 220;
+    let lo = 0, hi = 5 / rt; const f = (i) => 5 - i * rt - (m.a * Math.log1p(i / m.Is) + i * m.Rs);
+    for (let k = 0; k < 200; k++) { const mid = (lo + hi) / 2; if (f(mid) > 0) lo = mid; else hi = mid; }
+    const s = G.solve(P({})); ok(rel(s.iLed, lo) < 1e-9 && Math.abs(s.resid) < 1e-9, `red LED 220 Ω from ATmega328P: ${(s.iLed * 1e3).toFixed(3)} mA by two bisections, KVL residual ${s.resid.toExponential(1)} V`);
+    ok(G.gpioTheory(P({})).est > s.iLed, 'the (VDD − Vf) / Rs estimate overstates the current (driver resistance ignored)');
+  }
+  // Corner sweep: every gpio control at its extremes. Outputs finite, currents bounded by VDD / R, KVL holds.
+  let nc = 0, bc = 0;
+  for (const chip of Object.keys(G.GPIO_CHIPS)) for (const led of G.GPIO_LEDS) for (const sub of ['src', 'sink', 'pullup', 'pulldown']) for (const lvl of ['high', 'low'])
+    for (const closed of [false, true]) for (const clash of [false, true]) for (const Rs of [G.E12_RS[0], G.E12_RS.at(-1)]) for (const Rp of [G.E12_RP[0], G.E12_RP.at(-1)]) for (const rating of [0.125, 1]) {
+      const p = P({ chip, led, sub, lvl, closed, clash, Rs, Rp, rating }); nc++;
+      const a = G.accuracy(p), s = a.s, c = s.chip, V = c.vdd;
+      let good = a.rows.every((r) => r.pass) && [s.vPin, s.iPin, s.iLed, s.iRp, s.pR].every(Number.isFinite) && s.vPin >= -1e-12 && s.vPin <= V * (1 + 1e-12);
+      if (G.GPIO_OUT.includes(sub)) good &&= s.iLed >= 0 && s.iLed <= V / (s.rdrv + Rs) && Math.abs(s.resid) <= 1e-9 * V;
+      else {
+        const rmin = Math.min(Rp, clash ? (sub === 'pullup' ? c.rh : c.rl) : Infinity);
+        good &&= s.iRp <= V / Rp * (1 + 1e-12) && s.iPin <= V / rmin * (1 + 1e-9) + V / c.rleak;
+        // KCL at the pin node of the MNA solution.
+        const e = s.el, inPin = (sub === 'pullup' ? 1 : -1) * (e.Rp.i - e.LK.i + (e.DRV ? e.DRV.i : 0) + (e.SW ? e.SW.i : 0));
+        good &&= Math.abs(inPin) <= 1e-9 * V / Math.min(Rp, rmin);
+      }
+      for (const key of ['Rs', 'Rp']) { const sw = G.sweep(p, key, 25); if (!Object.values(sw.data).every((arr) => arr.every(Number.isFinite))) good = false; }
+      if (!good) { bc++; console.log(`FAIL  DC GPIO corner ${JSON.stringify(p)}`); }
+    }
+  console.log(`${bc ? 'FAIL' : 'PASS'}  DC GPIO corner sweep: ${nc} combinations, ${bc} bad`);
+  console.log(`${bad ? 'FAIL' : 'PASS'}  DC GPIO: ${n} checks, ${bad} bad`);
+  if (bad || bc) { console.error('DC GPIO tests failed.'); process.exit(1); }
 }

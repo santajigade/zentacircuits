@@ -1,10 +1,11 @@
 ---
 // Live DC circuit lab: Ohm's law, voltage divider, series, parallel and mixed resistor circuits,
-// a two source network (Kirchhoff's laws, superposition) and a Thevenin / Norton load network.
+// a two source network (Kirchhoff's laws, superposition), a Thevenin / Norton load network and a GPIO pin
+// (push-pull driver model, LED source and sink wiring, pull-up and pull-down inputs with a switch).
 // Runs in the browser (src/sim/dc.js, modified nodal analysis), no server.
-import { E12 } from '../../sim/dc.js';
-type Mode = 'ohm' | 'divider' | 'series' | 'network' | 'thevenin';
-const { mode = 'ohm', topo = 'series', V = 12, V2 = 6, R1 = 1000, R2 = 2200, R3 = 3300, RL = 10000, load = false, view = 'both', eq = 'orig', tab = 'circuit' } = Astro.props as { mode?: Mode; topo?: 'series' | 'parallel' | 'mixed'; V?: number; V2?: number; R1?: number; R2?: number; R3?: number; RL?: number; load?: boolean; view?: 'both' | 'v1' | 'v2'; eq?: 'orig' | 'thev' | 'norton'; tab?: 'circuit' | 'graph' };
+import { E12, E12_RS, E12_RP } from '../../sim/dc.js';
+type Mode = 'ohm' | 'divider' | 'series' | 'network' | 'thevenin' | 'gpio';
+const { mode = 'ohm', topo = 'series', V = 12, V2 = 6, R1 = 1000, R2 = 2200, R3 = 3300, RL = 10000, load = false, view = 'both', eq = 'orig', tab = 'circuit', sub = 'src', chip = 'avr', led = 'red', lvl = 'high', Rs = 220, Rp = 10000 } = Astro.props as { mode?: Mode; topo?: 'series' | 'parallel' | 'mixed'; V?: number; V2?: number; R1?: number; R2?: number; R3?: number; RL?: number; load?: boolean; view?: 'both' | 'v1' | 'v2'; eq?: 'orig' | 'thev' | 'norton'; tab?: 'circuit' | 'graph'; sub?: 'src' | 'sink' | 'pullup' | 'pulldown'; chip?: 'avr' | 'rp4' | 'rp12'; led?: 'red' | 'green' | 'blue'; lvl?: 'high' | 'low'; Rs?: number; Rp?: number };
 const near = (list: number[], v: number) => list.reduce((b, x, i) => (Math.abs(Math.log(x / v)) < Math.abs(Math.log(list[b] / v)) ? i : b), 0);
 const sl = [
   { k: 'V', label: 'Source voltage V', min: 1, max: 30, step: 0.5, val: V, unit: 'V', show: 'ohm divider series network thevenin' },
@@ -13,11 +14,14 @@ const sl = [
   { k: 'R2', label: 'Resistor R2', val: R2, show: 'divider series network thevenin' },
   { k: 'R3', label: 'Resistor R3', val: R3, show: 'series network thevenin' },
   { k: 'RL', label: 'Load resistor RL', val: RL, show: 'divider thevenin' },
+  { k: 'Rs', label: 'Series resistor Rs', val: Rs, show: 'gpio', list: 'rs' },
+  { k: 'Rp', label: 'Pull resistor Rp', val: Rp, show: 'gpio', list: 'rp' },
 ];
-const sweeps = [['V', 'Voltage V', 'ohm'], ['R1', 'Resistance R', 'ohm'], ['R2', 'R2', 'divider'], ['RL', 'Load RL', 'divider'], ['R1', 'R1', 'series'], ['R2', 'R2', 'series'], ['R3', 'R3', 'series'], ['V2', 'Source V2', 'network'], ['R3', 'R3', 'network'], ['RL', 'Load RL', 'thevenin'], ['R2', 'R2', 'thevenin']];
-const name = mode === 'ohm' ? "Ohm's law lab" : mode === 'divider' ? 'Voltage divider lab' : mode === 'network' ? 'Two source network lab' : mode === 'thevenin' ? 'Thevenin lab' : 'Series and parallel lab';
+const LISTS: Record<string, number[]> = { e12: E12, rs: E12_RS, rp: E12_RP };
+const sweeps = [['V', 'Voltage V', 'ohm'], ['R1', 'Resistance R', 'ohm'], ['R2', 'R2', 'divider'], ['RL', 'Load RL', 'divider'], ['R1', 'R1', 'series'], ['R2', 'R2', 'series'], ['R3', 'R3', 'series'], ['V2', 'Source V2', 'network'], ['R3', 'R3', 'network'], ['RL', 'Load RL', 'thevenin'], ['R2', 'R2', 'thevenin'], ['Rs', 'Series resistor Rs', 'gpio'], ['Rp', 'Pull resistor Rp', 'gpio']];
+const name = mode === 'ohm' ? "Ohm's law lab" : mode === 'divider' ? 'Voltage divider lab' : mode === 'network' ? 'Two source network lab' : mode === 'thevenin' ? 'Thevenin lab' : mode === 'gpio' ? 'GPIO pin lab' : 'Series and parallel lab';
 ---
-<section class="sim" data-dc-sim data-mode0={mode} data-topo0={topo} data-load0={load ? '1' : '0'} data-view0={view} data-eq0={eq} data-tab0={tab} data-pagefind-ignore aria-label={`${name} simulator`}>
+<section class="sim" data-dc-sim data-mode0={mode} data-topo0={topo} data-load0={load ? '1' : '0'} data-view0={view} data-eq0={eq} data-tab0={tab} data-sub0={sub} data-chip0={chip} data-led0={led} data-lvl0={lvl} data-pagefind-ignore aria-label={`${name} simulator`}>
   <div class="top">
     <div><p class="kick">Simulator</p><p class="ttl">DC circuit lab</p></div>
     <div class="topr"><span class="badge" data-badge>Within rating</span><button type="button" class="tb" data-fs>Full screen</button></div>
@@ -29,7 +33,12 @@ const name = mode === 'ohm' ? "Ohm's law lab" : mode === 'divider' ? 'Voltage di
   <div class="body">
     <div class="panel">
       <p class="grp">Circuit</p>
-      <div class="seg"><button type="button" class="tb" data-m="ohm">Ohm's law</button><button type="button" class="tb" data-m="divider">Divider</button><button type="button" class="tb" data-m="series">Series / parallel</button><button type="button" class="tb" data-m="network">Two sources</button><button type="button" class="tb" data-m="thevenin">Thevenin</button></div>
+      <div class="seg"><button type="button" class="tb" data-m="ohm">Ohm's law</button><button type="button" class="tb" data-m="divider">Divider</button><button type="button" class="tb" data-m="series">Series / parallel</button><button type="button" class="tb" data-m="network">Two sources</button><button type="button" class="tb" data-m="thevenin">Thevenin</button><button type="button" class="tb" data-m="gpio">GPIO pin</button></div>
+      <div class="seg" data-show="gpio"><button type="button" class="tb" data-sub="src">LED from pin</button><button type="button" class="tb" data-sub="sink">LED into pin</button><button type="button" class="tb" data-sub="pullup">Pull-up + switch</button><button type="button" class="tb" data-sub="pulldown">Pull-down + switch</button></div>
+      <p class="grp" data-show="gpio">Chip and pin</p>
+      <div class="seg" data-show="gpio"><button type="button" class="tb" data-chip="avr">ATmega328P 5 V</button><button type="button" class="tb" data-chip="rp4">RP2040 4 mA</button><button type="button" class="tb" data-chip="rp12">RP2040 12 mA</button></div>
+      <div class="seg" data-show="gpio"><button type="button" class="tb" data-lvl="high">Output HIGH</button><button type="button" class="tb" data-lvl="low">Output LOW</button></div>
+      <div class="seg" data-show="gpio"><button type="button" class="tb" data-led="red">Red LED</button><button type="button" class="tb" data-led="green">Green LED</button><button type="button" class="tb" data-led="blue">Blue LED</button></div>
       <div class="seg" data-show="series"><button type="button" class="tb" data-topo="series">Series</button><button type="button" class="tb" data-topo="parallel">Parallel</button><button type="button" class="tb" data-topo="mixed">R1 + R2 ‖ R3</button></div>
       <div class="seg" data-show="network"><button type="button" class="tb" data-view="both">Both sources</button><button type="button" class="tb" data-view="v1">V1 only</button><button type="button" class="tb" data-view="v2">V2 only</button></div>
       <div class="seg" data-show="thevenin"><button type="button" class="tb" data-eq="orig">Full circuit</button><button type="button" class="tb" data-eq="thev">Thevenin equivalent</button><button type="button" class="tb" data-eq="norton">Norton equivalent</button></div>
@@ -38,11 +47,13 @@ const name = mode === 'ohm' ? "Ohm's law lab" : mode === 'divider' ? 'Voltage di
           <span class="row"><span data-lab={s.k}>{s.label}</span><output data-out-v={s.k}></output></span>
           {s.k === 'V' || s.k === 'V2'
             ? <input type="range" data-k={s.k} data-scale="lin" data-unit="V" data-def={s.val} min={s.min} max={s.max} step={s.step} value={s.val} />
-            : <input type="range" data-k={s.k} data-scale="list" data-unit="Ω" data-def={near(E12, s.val)} min="0" max={E12.length - 1} step="1" value={near(E12, s.val)} />}
+            : <input type="range" data-k={s.k} data-scale="list" data-list={s.list ?? 'e12'} data-unit="Ω" data-def={near(LISTS[s.list ?? 'e12'], s.val)} min="0" max={LISTS[s.list ?? 'e12'].length - 1} step="1" value={near(LISTS[s.list ?? 'e12'], s.val)} />}
         </label>
       ))}
       <label class="chk" data-show="divider"><input type="checkbox" data-k="load" data-def={load ? '1' : '0'} checked={load} /> Connect load RL</label>
       <label class="chk" data-show="divider"><input type="checkbox" data-k="meter" data-def="0" /> 10 MΩ voltmeter on Vout</label>
+      <label class="chk" data-show="gpio"><input type="checkbox" data-k="closed" data-def="0" /> Switch closed (button pressed)</label>
+      <label class="chk" data-show="gpio"><input type="checkbox" data-k="clash" data-def="0" /> Mistake: pin left as an output</label>
       <p class="grp">Resistor power rating</p>
       <div class="seg"><button type="button" class="tb" data-rating="0.125">1/8 W</button><button type="button" class="tb" data-rating="0.25">1/4 W</button><button type="button" class="tb" data-rating="0.5">1/2 W</button><button type="button" class="tb" data-rating="1">1 W</button></div>
       <p class="grp">Graph against <span class="srcnote">(opens the Graph tab)</span></p>
@@ -66,19 +77,21 @@ const name = mode === 'ohm' ? "Ohm's law lab" : mode === 'divider' ? 'Voltage di
       <div class="tblw"><table><thead><tr><th>Part</th><th>Voltage</th><th>Current</th><th>Power</th><th>Rating</th></tr></thead><tbody data-parts></tbody></table></div>
     </div>
   </div>
-  <p class="note">Model: ideal resistors and ideal DC voltage sources (a source that is switched off is replaced by a short). The circuit is solved by modified nodal analysis (an exact linear solve with pivoting), and the theory column uses the textbook formulas separately, so the table checks one against the other. Resistor values follow the E12 series from 10 Ω to 1 MΩ.</p>
+  <p class="note">Model: ideal resistors and ideal DC voltage sources (a source that is switched off is replaced by a short). The circuit is solved by modified nodal analysis (an exact linear solve with pivoting), and the theory column uses the textbook formulas separately, so the table checks one against the other. Resistor values follow the E12 series from 10 Ω to 1 MΩ.<span data-show="gpio"> GPIO pin: the push-pull driver is a resistance RH = (VDD − VOH) / IOH to VDD or RL = VOL / IOL to ground, from the datasheet output levels (ATmega328P at 5 V and 85 °C; RP2040 at 3.3 V, 4 or 12 mA drive). Input leakage is the datasheet maximum, 1 µA, pulling against the pull resistor (worst case). The LED is a Shockley diode with series resistance (red 2.0 V, green 3.0 V, blue 3.1 V at 20 mA), solved by bisection and checked against the exact Lambert W solution.</span></p>
 </section>
 
 <script>
   import { fmtSI } from '../../sim/format.js';
-  import { accuracy, solve, sweep, point, E12, SWEEP_RANGE } from '../../sim/dc.js';
+  import { accuracy, solve, sweep, point, E12, E12_RS, E12_RP, SWEEP_RANGE, GPIO_OUT } from '../../sim/dc.js';
+  import { LEDS } from '../../sim/diode.js';
+  const LIST: Record<string, number[]> = { e12: E12, rs: E12_RS, rp: E12_RP };
 
   // Values smaller than a trillionth of the circuit's own scale are rounding noise (two sources cancelling), shown as 0.
   const ZERO: Record<string, number> = { V: 1e-15, A: 1e-15, W: 1e-15 };
   const fmt = (v: number, unit = '') => fmtSI(v, unit, ZERO[unit] ?? 1e-15);
-  const COL: Record<string, string> = { I: '#22D3EE', P1: '#FBBF24', P2: '#F472B6', P3: '#34D399', vout: '#F472B6', v1: '#A78BFA', v2: '#F472B6', v3: '#34D399', iL: '#22D3EE', i1: '#A78BFA', i2: '#F472B6', i3: '#34D399', vA: '#FBBF24', vL: '#F472B6', PL: '#FBBF24' };
-  const NAME: Record<string, string> = { I: 'Source current', P1: 'Power in R', vout: 'Vout', v1: 'V across R1', v2: 'V across R2', v3: 'V across R3', iL: 'Load current', i1: 'I in R1', i2: 'I in R2', i3: 'I in R3', vA: 'Node voltage VA', vL: 'Load voltage VL', PL: 'Load power PL' };
-  const DEF_SW: Record<string, string> = { ohm: 'V', divider: 'RL', series: 'R2', network: 'V2', thevenin: 'RL' };
+  const COL: Record<string, string> = { I: '#22D3EE', P1: '#FBBF24', P2: '#F472B6', P3: '#34D399', vout: '#F472B6', v1: '#A78BFA', v2: '#F472B6', v3: '#34D399', iL: '#22D3EE', i1: '#A78BFA', i2: '#F472B6', i3: '#34D399', vA: '#FBBF24', vL: '#F472B6', PL: '#FBBF24', iLed: '#22D3EE', vPin: '#F472B6', iRp: '#22D3EE' };
+  const NAME: Record<string, string> = { I: 'Source current', P1: 'Power in R', vout: 'Vout', v1: 'V across R1', v2: 'V across R2', v3: 'V across R3', iL: 'Load current', i1: 'I in R1', i2: 'I in R2', i3: 'I in R3', vA: 'Node voltage VA', vL: 'Load voltage VL', PL: 'Load power PL', iLed: 'LED current', vPin: 'Pin voltage', iRp: 'Current in Rp' };
+  const DEF_SW: Record<string, string> = { ohm: 'V', divider: 'RL', series: 'R2', network: 'V2', thevenin: 'RL', gpio: 'Rs' };
 
   document.querySelectorAll<HTMLElement>('[data-dc-sim]').forEach((root) => {
     const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
@@ -86,13 +99,14 @@ const name = mode === 'ohm' ? "Ohm's law lab" : mode === 'divider' ? 'Voltage di
     const inputs = $$<HTMLInputElement>('input[data-k]');
     const canvas = $<HTMLCanvasElement>('canvas');
     const ctx = canvas.getContext('2d')!;
-    const def = { mode: root.dataset.mode0!, topo: root.dataset.topo0!, rating: '0.25', sw: DEF_SW[root.dataset.mode0!], view: root.dataset.view0!, eq: root.dataset.eq0! };
+    const def = { mode: root.dataset.mode0!, topo: root.dataset.topo0!, rating: '0.25', sw: DEF_SW[root.dataset.mode0!], view: root.dataset.view0!, eq: root.dataset.eq0!, sub: root.dataset.sub0!, chip: root.dataset.chip0!, led: root.dataset.led0!, lvl: root.dataset.lvl0! };
+    if (def.mode === 'gpio' && !GPIO_OUT.includes(def.sub)) def.sw = 'Rp';
     const st = { ...def };
     let tab: 'circuit' | 'graph' = root.dataset.tab0 === 'graph' ? 'graph' : 'circuit';
     let cur = 0.5, sw: any = null;
 
-    const valOf = (el: HTMLInputElement) => (el.type === 'checkbox' ? el.checked : el.dataset.scale === 'list' ? E12[+el.value] : +el.value);
-    const P = () => { const p: any = { mode: st.mode, topo: st.topo, rating: +st.rating, view: st.view, eq: st.eq }; inputs.forEach((el) => (p[el.dataset.k!] = valOf(el))); return p; };
+    const valOf = (el: HTMLInputElement) => (el.type === 'checkbox' ? el.checked : el.dataset.scale === 'list' ? LIST[el.dataset.list || 'e12'][+el.value] : +el.value);
+    const P = () => { const p: any = { mode: st.mode, topo: st.topo, rating: +st.rating, view: st.view, eq: st.eq, sub: st.sub, chip: st.chip, led: st.led, lvl: st.lvl }; inputs.forEach((el) => (p[el.dataset.k!] = valOf(el))); return p; };
     // The load sweep always has the load connected: it shows what any load would do to Vout.
     // The V2 sweep always has both sources on: with V2 shorted, sweeping it would change nothing.
     const G = () => { const p = P(); return p.mode === 'divider' && st.sw === 'RL' ? { ...p, load: true } : p.mode === 'network' && st.sw === 'V2' ? { ...p, view: 'both' } : p; };
@@ -102,12 +116,13 @@ const name = mode === 'ohm' ? "Ohm's law lab" : mode === 'divider' ? 'Voltage di
       const m = location.hash.match(/dc=([^&]+)/);
       if (!m) return;
       const q = new URLSearchParams(decodeURIComponent(m[1]));
-      (['mode', 'topo', 'rating', 'sw', 'view', 'eq'] as const).forEach((k) => { if (q.get(k)) st[k] = q.get(k)!; });
+      (['mode', 'topo', 'rating', 'sw', 'view', 'eq', 'sub', 'chip', 'led', 'lvl'] as const).forEach((k) => { if (q.get(k)) st[k] = q.get(k)!; });
       if (q.get('tab') === 'graph' || q.get('tab') === 'circuit') tab = q.get('tab') as any;
       inputs.forEach((el) => { const v = q.get(el.dataset.k!); if (v == null) return; if (el.type === 'checkbox') el.checked = v === '1'; else el.value = v; });
     };
     const nice = (v: number) => { if (v <= 0) return 1e-12; const e = 10 ** Math.floor(Math.log10(v)), m = v / e; return (m <= 1.0001 ? 1 : m <= 2.0001 ? 2 : m <= 5.0001 ? 5 : 10) * e; };
     const bands = (p: any): { unit: string; keys: string[]; signed?: boolean }[] => {
+      if (p.mode === 'gpio') return GPIO_OUT.includes(p.sub) ? [{ unit: 'A', keys: ['iLed'] }, { unit: 'V', keys: ['vPin'] }] : [{ unit: 'V', keys: ['vPin'] }, { unit: 'A', keys: ['iRp'] }];
       if (p.mode === 'network') return [{ unit: 'V', keys: ['vA'], signed: true }, { unit: 'A', keys: ['i1', 'i2', 'i3'], signed: true }];
       if (p.mode === 'thevenin') return [{ unit: 'V', keys: ['vL'] }, { unit: 'A', keys: ['iL'] }, { unit: 'W', keys: ['PL'] }];
       if (p.mode === 'ohm') return [{ unit: 'A', keys: ['I'] }, { unit: 'W', keys: ['P1'] }];
@@ -157,6 +172,7 @@ const name = mode === 'ohm' ? "Ohm's law lab" : mode === 'divider' ? 'Voltage di
     function arrow(x: number, y: number, dir: 1 | -1) { ctx.fillStyle = '#22D3EE'; ctx.beginPath(); ctx.moveTo(x + 6 * dir, y); ctx.lineTo(x - 5 * dir, y - 5); ctx.lineTo(x - 5 * dir, y + 5); ctx.closePath(); ctx.fill(); }
 
     function drawCircuit(W: number, H: number) {
+      if (st.mode === 'gpio') return drawGpio(W, H);
       const p = P(), s = solve(p), e = s.el, compact = W < 440;
       const xL = Math.max(44, W * 0.1), yT = H * 0.17, yB = H * 0.78, ym = (yT + yB) / 2;
       const use = (k: string) => Math.abs(e[k].p) / p.rating;
@@ -258,6 +274,70 @@ const name = mode === 'ohm' ? "Ohm's law lab" : mode === 'divider' ? 'Voltage di
       }
     }
 
+
+    // ----- GPIO pin: the chip's push-pull driver on the left, the external circuit on the right -----
+    function ground(x: number, y: number) { ctx.strokeStyle = WIRE; ctx.lineWidth = 2; ctx.beginPath(); [[12, 0], [8, 5], [4, 10]].forEach(([w, dy]) => { ctx.moveTo(x - w, y + dy); ctx.lineTo(x + w, y + dy); }); ctx.stroke(); }
+    function rail(x: number, y: number, lab: string) { ctx.strokeStyle = WIRE; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 12, y); ctx.lineTo(x + 12, y); ctx.stroke(); ctx.fillStyle = '#A78BFA'; ctx.font = '12px "IBM Plex Mono", monospace'; ctx.textAlign = 'center'; ctx.fillText(lab, x, y - 6); }
+    // LED pointing down (anode on top), lit in proportion to its current (full at 20 mA).
+    function ledSym(x: number, y: number, col: string, lit: number) {
+      if (lit > 0.01) { const g = ctx.createRadialGradient(x, y, 2, x, y, 30); g.addColorStop(0, col); g.addColorStop(1, 'rgba(14,24,40,0)'); ctx.globalAlpha = Math.min(1, lit) * 0.7; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 30, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+      ctx.fillStyle = lit > 0.01 ? col : '#1E293B'; ctx.strokeStyle = '#F8FAFC'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x - 11, y - 9); ctx.lineTo(x + 11, y - 9); ctx.lineTo(x, y + 9); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x - 11, y + 9); ctx.lineTo(x + 11, y + 9); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + 14, y - 2); ctx.lineTo(x + 22, y - 8); ctx.moveTo(x + 14, y + 6); ctx.lineTo(x + 22, y); ctx.stroke();
+    }
+    // Switch drawn vertically between y1 (top) and y2 (bottom).
+    function switchSym(x: number, y1: number, y2: number, closed: boolean) {
+      const yc = (y1 + y2) / 2, a = yc - 14, b = yc + 14;
+      wire([[x, y1], [x, a]]); wire([[x, b], [x, y2]]);
+      ctx.fillStyle = WIRE; [a, b].forEach((y) => { ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 7); ctx.fill(); });
+      ctx.strokeStyle = closed ? '#34D399' : '#F8FAFC'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x, b); ctx.lineTo(closed ? x : x + 15, closed ? a : a + 4); ctx.stroke();
+    }
+    function drawGpio(W: number, H: number) {
+      const p = P(), s: any = solve(p), c = s.chip, compact = W < 440, out = GPIO_OUT.includes(p.sub), hi = p.lvl !== 'low';
+      const yT = H * 0.17, yB = H * 0.8, ym = (yT + yB) / 2, x0 = 6, x1 = W * (compact ? 0.42 : 0.38), xd = x1 - (compact ? 26 : 40), xE = W * (compact ? 0.72 : 0.7);
+      const use = (k: string) => Math.abs(s.el[k].p) / p.rating;
+      // Chip box and its push-pull stage. The active half is drawn bright, the idle half dim.
+      ctx.strokeStyle = '#475569'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1; ctx.strokeRect(x0, yT - 48, x1 - x0, yB - yT + 70); ctx.setLineDash([]);
+      text([[c.name.replace(', ', ' '), '#94A3B8'], [`VDD ${fmt(c.vdd, 'V')}`, '#A78BFA']], x0 + 5, yT - 44, 'l', 'below');
+      rail(xd, yT, '');
+      const hiOn = (out && hi) || (!out && p.clash && p.sub === 'pullup'), loOn = (out && !hi) || (!out && p.clash && p.sub === 'pulldown');
+      ctx.globalAlpha = hiOn ? 1 : 0.3; wire([[xd, yT], [xd, ym]]); resistor(xd, (yT + ym) / 2, true, 0); ctx.globalAlpha = 1;
+      ctx.globalAlpha = loOn ? 1 : 0.3; wire([[xd, ym], [xd, yB]]); resistor(xd, (ym + yB) / 2, true, 0); ctx.globalAlpha = 1;
+      ground(xd, yB);
+      wire([[xd, ym], [x1, ym]]); dot(xd, ym);
+      text([['RH', hiOn ? '#FFFFFF' : '#64748B'], [fmt(c.rh, 'Ω'), hiOn ? '#CBD5E1' : '#64748B']], xd - 14, (yT + ym) / 2, 'r');
+      text([['RL', loOn ? '#FFFFFF' : '#64748B'], [fmt(c.rl, 'Ω'), loOn ? '#CBD5E1' : '#64748B']], xd - 14, (ym + yB) / 2, 'r');
+      ctx.fillStyle = '#F8FAFC'; ctx.fillRect(x1 - 5, ym - 5, 10, 10);
+      const lvCol = s.level === 'HIGH' ? '#34D399' : s.level === 'LOW' ? '#60A5FA' : '#F87171';
+      text([[out ? `Output ${hi ? 'HIGH' : 'LOW'}` : p.clash ? 'Output (mistake)' : 'Input', '#E2E8F0'], [`reads ${s.level}`, lvCol]], x0 + 5, yB + 26, 'l', 'below');
+      text([[`Vpin ${fmt(s.vPin, 'V')}`, '#F472B6']], x1 + 8, ym - 24, 'l', 'above');
+      const ipin = s.iPin, arrowOn = ipin > 1e-7;
+      if (out) {
+        const col = (LEDS as any)[p.led].color, lit = s.iLed / 20e-3, xr = (x1 + xE) / 2, yl = p.sub === 'src' ? (ym + yB) / 2 : (yT + ym) / 2;
+        wire([[x1, ym], [xE, ym]]); resistor(xr, ym, false, use('Rs'));
+        if (p.sub === 'src') { wire([[xE, ym], [xE, yB]]); ground(xE, yB); }
+        else { wire([[xE, yT], [xE, ym]]); rail(xE, yT, 'VDD'); }
+        ledSym(xE, yl, col, lit);
+        if (arrowOn) arrow(x1 + 14, ym, p.sub === 'src' ? 1 : -1);
+        const rl: [string, string][] = [['Rs', '#FFFFFF'], [fmt(p.Rs, 'Ω'), '#CBD5E1']];
+        if (!compact) rl.push([fmt(s.vRs, 'V'), '#F472B6'], [fmt(s.pR, 'W'), use('Rs') > 1 ? '#F87171' : '#FBBF24']);
+        text(rl, xr, ym + 14, 'c', 'below');
+        text([[`${(LEDS as any)[p.led].name} LED`, '#FFFFFF'], [fmt(s.vLed, 'V'), '#F472B6'], [fmt(s.iLed, 'A'), '#22D3EE']], xE + 26, yl, 'l');
+      } else {
+        const up = p.sub === 'pullup', yr = up ? (yT + ym) / 2 : (ym + yB) / 2;
+        wire([[x1, ym], [xE, ym]]); dot(xE, ym); rail(xE, yT, 'VDD');
+        if (up) { wire([[xE, yT], [xE, ym]]); resistor(xE, yr, true, use('Rp')); switchSym(xE, ym, yB, p.closed); ground(xE, yB); }
+        else { switchSym(xE, yT, ym, p.closed); wire([[xE, ym], [xE, yB]]); resistor(xE, yr, true, use('Rp')); ground(xE, yB); }
+        if (arrowOn && p.clash && p.closed) arrow(x1 + 14, ym, up ? 1 : -1);
+        const L: [string, string][] = [['Rp', '#FFFFFF'], [fmt(p.Rp, 'Ω'), '#CBD5E1'], [fmt(s.iRp, 'A'), '#22D3EE']];
+        if (!compact) L.push([fmt(s.pR, 'W'), use('Rp') > 1 ? '#F87171' : '#FBBF24']);
+        text(L, xE + 16, yr, 'l');
+        text([[p.closed ? 'closed' : 'open', p.closed ? '#34D399' : '#CBD5E1']], xE + 22, up ? (ym + yB) / 2 : (yT + ym) / 2, 'l');
+      }
+      if (s.over) text([[`Pin current ${fmt(ipin, 'A')}`, '#F87171'], [`over ${fmt(c.imax, 'A')} ${c.limit}`, '#F87171']], W - 6, 6, 'r', 'below');
+    }
+
     // ----- Graph -----
     const left = 70, right = 12, top = 10, bottom = 24;
     function drawGraph(W: number, H: number) {
@@ -285,11 +365,16 @@ const name = mode === 'ohm' ? "Ohm's law lab" : mode === 'divider' ? 'Voltage di
           ctx.strokeStyle = '#475569'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(left, Y(0)); ctx.lineTo(left + pw, Y(0)); ctx.stroke();
         } else { ctx.fillText(fmt(mx, b.unit), 4, Y(mx) + 4); ctx.fillText(fmt(mx / 2, b.unit), 4, Y(mx / 2) + 4); ctx.fillText('0', 4, Y(0) + 4); }
         // Power bands: the chosen resistor rating, so you can see where the part would overheat.
+        if (p.mode === 'gpio') {
+          const c = solve(p).chip, hl = (v: number, lab: string, col: string) => { if (v > mx) return; const y = Y(v); ctx.strokeStyle = col; ctx.setLineDash([6, 4]); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(left + pw, y); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = col; const r = b.unit === 'A'; ctx.textAlign = r ? 'right' : 'left'; ctx.fillText(lab, r ? left + pw - 4 : left + 6, y - 4); ctx.textAlign = 'left'; };
+          if (b.unit === 'V') { hl(c.vih, `VIH ${fmt(c.vih, 'V')}`, '#34D399'); hl(c.vil, `VIL ${fmt(c.vil, 'V')}`, '#60A5FA'); }
+          if (b.unit === 'A' && GPIO_OUT.includes(p.sub)) hl(c.imax, `pin limit ${fmt(c.imax, 'A')}`, '#F87171');
+        }
         if (b.unit === 'W' && p.rating <= mx) { const yr = Y(p.rating); ctx.strokeStyle = '#F87171'; ctx.setLineDash([6, 4]); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(left, yr); ctx.lineTo(left + pw, yr); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = '#FCA5A5'; ctx.textAlign = 'right'; ctx.fillText(`rating ${fmt(p.rating, 'W')}`, left + pw - 4, yr - 4); ctx.textAlign = 'left'; }
       });
       // x axis ticks: decades for resistance, 5 V steps for voltage; labels never overlap.
       ctx.fillStyle = '#64748B'; ctx.font = '11px "IBM Plex Mono", monospace';
-      const ticks = sw.log ? [10, 100, 1e3, 1e4, 1e5, 1e6] : key === 'V2' ? [-30, -20, -10, 0, 10, 20, 30] : [0, 5, 10, 15, 20, 25, 30];
+      const ticks = sw.log ? [10, 100, 1e3, 1e4, 1e5, 1e6, 1e7].filter((t) => t >= lo && t <= hi) : key === 'V2' ? [-30, -20, -10, 0, 10, 20, 30] : [0, 5, 10, 15, 20, 25, 30];
 
       let lastR = -1e9;
       ctx.strokeStyle = '#1E293B'; ctx.beginPath(); ticks.forEach((t) => { ctx.moveTo(X(t), top); ctx.lineTo(X(t), H - bottom); }); ctx.stroke();
@@ -321,6 +406,7 @@ const name = mode === 'ohm' ? "Ohm's law lab" : mode === 'divider' ? 'Voltage di
       reads();
     }
 
+    const acc0 = (p: any) => accuracy(p);
     function reads() {
       const p = P(), s = solve(p), e = s.el, items: [string, string, string?][] = [];
       if (tab === 'graph' && sw) {
@@ -328,8 +414,15 @@ const name = mode === 'ohm' ? "Ohm's law lab" : mode === 'divider' ? 'Voltage di
         items.push([`C1: ${st.sw === 'V' ? (p.mode === 'network' || p.mode === 'thevenin' ? 'V1' : 'V') : st.sw === 'R1' && p.mode === 'ohm' ? 'R' : st.sw}`, fmt(x, isLin(st.sw) ? 'V' : 'Ω'), '#FDBA74']);
         bands(pg).forEach((b) => b.keys.forEach((k) => q[k] !== undefined && items.push([`${label(k, p)} at C1`, fmt(q[k], b.unit), COL[k]])));
         $('[data-legend]').innerHTML = bands(pg).flatMap((b) => b.keys.map((k) => `<span style="color:${COL[k]}">${label(k, p)}</span>`)).join('') + '<span style="color:#E2E8F0">Dotted: present value</span>' + (pg.mode === 'thevenin' && st.sw === 'RL' ? '<span style="color:#6EE7B7">Green: RL = Rth</span>' : '');
-      } else $('[data-legend]').innerHTML = '<span style="color:#A78BFA">Source V</span><span style="color:#F472B6">Voltage</span><span style="color:#22D3EE">Current</span><span style="color:#FBBF24">Power</span><span style="color:#FCA5A5">Hot resistor: over 50% or 100% of rating</span>';
-      if (p.mode === 'ohm') items.push(['Current I = V / R', fmt(s.I, 'A'), '#22D3EE'], ['Power P = V × I', fmt(e.R1.p, 'W'), '#FBBF24'], ['Conductance 1 / R', fmt(1 / p.R1, 'S')]);
+      } else if (p.mode === 'gpio') $('[data-legend]').innerHTML = '<span style="color:#A78BFA">Supply VDD</span><span style="color:#F472B6">Voltage</span><span style="color:#22D3EE">Current</span><span style="color:#FBBF24">Power</span><span style="color:#94A3B8">Dim: idle half of the driver</span>';
+      else $('[data-legend]').innerHTML = '<span style="color:#A78BFA">Source V</span><span style="color:#F472B6">Voltage</span><span style="color:#22D3EE">Current</span><span style="color:#FBBF24">Power</span><span style="color:#FCA5A5">Hot resistor: over 50% or 100% of rating</span>';
+      if (p.mode === 'gpio') {
+        const c = s.chip, out = GPIO_OUT.includes(p.sub), lvCol = s.level === 'HIGH' ? '#34D399' : s.level === 'LOW' ? '#60A5FA' : '#F87171';
+        items.push(['Pin voltage', fmt(s.vPin, 'V'), '#F472B6'], [out ? `Pin current (${s.dir})` : 'Pin current (into chip)', fmt(s.iPin, 'A'), s.over ? '#F87171' : '#22D3EE'], ['Logic level read', s.level, lvCol]);
+        if (out) items.push(['LED current', fmt(s.iLed, 'A'), '#22D3EE'], ['LED voltage', fmt(s.vLed, 'V')], ['Power in Rs', fmt(s.pR, 'W'), '#FBBF24'], [`Driver ${p.lvl !== 'low' ? 'RH' : 'RL'}`, fmt(s.rdrv, 'Ω')], ['Estimate (VDD − Vf) / Rs', fmt(acc0(p).t.est, 'A')]);
+        else items.push(['Current in Rp', fmt(s.iRp, 'A'), '#22D3EE'], ['Power in Rp', fmt(Math.abs(s.pR), 'W'), '#FBBF24'], ['VIL / VIH', `${fmt(c.vil, 'V')} / ${fmt(c.vih, 'V')}`], ['Internal pull-up', `${fmt(c.pull[0], 'Ω')} to ${fmt(c.pull[1], 'Ω')}`]);
+        items.push(['Pin limit use', `${((s.iPin / c.imax) * 100).toFixed(1)} % of ${fmt(c.imax, 'A')}`, s.over ? '#F87171' : s.iPin > 0.5 * c.imax ? '#FBBF24' : '#34D399']);
+      } else if (p.mode === 'ohm') items.push(['Current I = V / R', fmt(s.I, 'A'), '#22D3EE'], ['Power P = V × I', fmt(e.R1.p, 'W'), '#FBBF24'], ['Conductance 1 / R', fmt(1 / p.R1, 'S')]);
       else if (p.mode === 'divider') {
         const v0 = s.voc, drop = ((v0 - s.vout) / v0) * 100;
         items.push(['Vout', fmt(s.vout, 'V'), '#F472B6'], ['Vout with no load', fmt(v0, 'V')], ['Ratio Vout / V', (s.vout / p.V).toFixed(4)], ['Loading error', `${drop.toFixed(2)} %`, drop > 1 ? '#FBBF24' : undefined], ['Thevenin R1 ‖ R2', fmt(s.rth, 'Ω')]);
@@ -366,9 +459,39 @@ const name = mode === 'ohm' ? "Ohm's law lab" : mode === 'divider' ? 'Voltage di
       $$<HTMLButtonElement>('button[data-sw]').forEach((b) => b.classList.toggle('on', b.dataset.sw === st.sw && b.dataset.show === p.mode && tab === 'graph'));
       const rl = root.querySelector<HTMLInputElement>('input[data-k="RL"]')!, rlOn = p.load || p.mode === 'thevenin'; rl.disabled = !rlOn;
       rl.closest('label')!.style.opacity = rlOn ? '' : '0.45'; rl.closest('label')!.title = rlOn ? '' : 'Tick "Connect load RL" to use this.';
-      const acc = accuracy(p), s = acc.s;
-      const worst = Math.max(...s.names.map((k) => Math.abs(s.el[k].p) / p.rating));
-      const badge = $('[data-badge]'); badge.textContent = worst > 1 ? 'Over power rating' : 'Within rating'; badge.classList.toggle('warn', worst > 1);
+      const acc = accuracy(p), s: any = acc.s;
+      const worst = Math.max(...s.names.map((k: string) => Math.abs(s.el[k].p) / p.rating));
+      const badge = $('[data-badge]'); badge.textContent = s.over ? 'Over pin current limit' : worst > 1 ? 'Over power rating' : 'Within rating'; badge.classList.toggle('warn', worst > 1 || !!s.over);
+      if (p.mode === 'gpio') {
+        const out = GPIO_OUT.includes(p.sub);
+        $$<HTMLButtonElement>('button[data-sub]').forEach((b) => b.classList.toggle('on', b.dataset.sub === st.sub));
+        $$<HTMLButtonElement>('button[data-chip]').forEach((b) => b.classList.toggle('on', b.dataset.chip === st.chip));
+        $$<HTMLButtonElement>('button[data-lvl]').forEach((b) => { b.classList.toggle('on', b.dataset.lvl === st.lvl); b.disabled = !out; b.title = out ? '' : 'Output level applies to the two LED circuits. An input pin does not drive.'; });
+        $$<HTMLButtonElement>('button[data-led]').forEach((b) => { b.classList.toggle('on', b.dataset.led === st.led); b.disabled = !out; b.title = out ? '' : 'Choose an LED circuit to use this.'; });
+        const dis = (k: string, off: boolean, tip: string) => { const el = root.querySelector<HTMLInputElement>(`input[data-k="${k}"]`)!; el.disabled = off; const l = el.closest('label')!; l.style.opacity = off ? '0.45' : ''; l.title = off ? tip : ''; };
+        dis('Rs', !out, 'Series resistor Rs is part of the LED circuits.');
+        dis('Rp', out, 'Pull resistor Rp is part of the input circuits.');
+        dis('closed', out, 'The switch is part of the input circuits.');
+        dis('clash', out, 'This mistake applies to the input circuits.');
+        $$<HTMLButtonElement>('button[data-sw]').forEach((b) => { if (b.dataset.show !== 'gpio') return; const ok = (b.dataset.sw === 'Rs') === out; b.disabled = !ok; b.title = ok ? '' : b.dataset.sw === 'Rs' ? 'Rs is used in the LED circuits.' : 'Rp is used in the input circuits.'; });
+        $('[data-acc]').innerHTML = acc.rows.map((r: any) => `<tr><td>${r.name}</td><td>${fmt(r.theory, r.unit)}</td><td>${fmt(r.sim, r.unit)}</td><td>${r.err < 1e-6 ? '< 0.000001%' : r.err.toFixed(6) + '%'}</td><td class="${r.pass ? 'sim-ok' : 'sim-bad'}">${r.pass ? '✓ Pass' : '✗ Fail'}</td></tr>`).join('');
+        const c = s.chip, e = s.el, pin = (s.iPin / c.imax) * 100;
+        const R = (nm: string, x: any, rate: string, cls = '') => `<tr><td>${nm}</td><td>${fmt(x.v, 'V')}</td><td>${fmt(Math.abs(x.i), 'A')}</td><td>${fmt(Math.abs(x.p), 'W')}</td><td class="${cls}">${rate}</td></tr>`;
+        const rr = (k: string) => { const u = (Math.abs(e[k].p) / p.rating) * 100; return [`${u.toFixed(1)} %`, u > 100 ? 'sim-bad' : u > 50 ? 'sim-warn' : 'sim-ok'] as const; };
+        const rows: string[] = [`<tr><td>Supply VDD</td><td>${fmt(c.vdd, 'V')}</td><td>${fmt(out ? s.iLed : Math.abs(s.iSupply), 'A')}</td><td>${fmt(c.vdd * (out ? (s.on ? s.iLed : 0) : Math.abs(s.iSupply)), 'W')}</td><td>delivers</td></tr>`];
+        if (e.DRV) rows.push(R(`Driver ${p.sub === 'pullup' || (out && p.lvl !== 'low') ? 'RH' : 'RL'} ${fmt(e.DRV.R, 'Ω')}`, e.DRV, `${pin.toFixed(1)} % of pin limit`, pin > 100 ? 'sim-bad' : pin > 50 ? 'sim-warn' : 'sim-ok'));
+        if (out) { const [u, cl] = rr('Rs'); rows.push(R(`Rs ${fmt(p.Rs, 'Ω')}`, e.Rs, u, cl), R(`${(LEDS as any)[p.led].name} LED`, e.LED, `${((s.iLed / 0.03) * 100).toFixed(1)} % of 30 mA`, s.iLed > 0.03 ? 'sim-bad' : 'sim-ok')); }
+        else { const [u, cl] = rr('Rp'); rows.push(R(`Rp ${fmt(p.Rp, 'Ω')}`, e.Rp, u, cl), R(`Input leakage ${fmt(c.ileak, 'A')} max`, e.LK, 'datasheet max'), ...(e.SW ? [R('Switch (closed)', e.SW, '')] : [])); }
+        $('[data-parts]').innerHTML = rows.join('');
+        if (tab === 'graph') sw = sweep(G(), st.sw, 241);
+        $('[data-hint]').textContent = tab === 'circuit'
+          ? (out ? 'Live schematic: the pin driver is a resistance to VDD (HIGH) or to ground (LOW), worked out from the datasheet VOH and VOL. The idle half is dim. The LED glows in proportion to its current.' : 'Live schematic: an input pin draws almost nothing, so the pull resistor sets the level when the switch is open. The pin reads HIGH above VIH, LOW below VIL, and is not a valid level in between.')
+          : `Graph of the circuit as ${st.sw} sweeps from ${fmt(SWEEP_RANGE[st.sw as 'Rs'][0], 'Ω')} to ${fmt(SWEEP_RANGE[st.sw as 'Rs'][1], 'Ω')} (log scale), with every other value held. Dashed lines mark VIH, VIL${out ? ' and the pin current limit' : ''}. Drag C1 to read any point; the dotted line is the present setting.`;
+        draw();
+        const q = new URLSearchParams({ ...st, tab, ...Object.fromEntries(inputs.map((el) => [el.dataset.k!, el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value])) });
+        history.replaceState(null, '', `#dc=${encodeURIComponent(q.toString())}`);
+        return;
+      }
       $('[data-acc]').innerHTML = acc.rows.map((r: any) => `<tr><td>${r.name}</td><td>${fmt(r.theory, r.unit)}</td><td>${fmt(r.sim, r.unit)}</td><td>${r.err < 1e-6 ? '< 0.000001%' : r.err.toFixed(6) + '%'}</td><td class="${r.pass ? 'sim-ok' : 'sim-bad'}">${r.pass ? '✓ Pass' : '✗ Fail'}</td></tr>`).join('');
       const parts = [...s.names, ...(s.el.RM ? ['RM'] : [])];
       const srcRow = (k: string) => { const vv = k === 'V2' ? (p.view === 'v1' ? 0 : p.V2) : p.mode === 'network' && p.view === 'v2' ? 0 : p.V, ii = s.el[k].i, pp = vv * ii, two = p.mode === 'network' || p.mode === 'thevenin'; const off = p.mode === 'network' && ((k === 'V2' && p.view === 'v1') || (k === 'V' && p.view === 'v2')); return `<tr><td>${k === 'V2' ? 'Source V2' : two ? 'Source V1' : 'Source'}</td><td>${fmt(vv, 'V')}</td><td>${fmt(ii, 'A')}</td><td>${fmt(pp, 'W')}</td><td>${off ? 'off (short)' : pp < -ZERO.W ? 'absorbs' : 'delivers'}</td></tr>`; };
@@ -386,8 +509,12 @@ const name = mode === 'ohm' ? "Ohm's law lab" : mode === 'divider' ? 'Voltage di
     const schedule = () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(run); };
     const setTab = (t: 'circuit' | 'graph') => { tab = t; $$<HTMLButtonElement>('[data-tab]').forEach((x) => { x.classList.toggle('on', x.dataset.tab === t); x.setAttribute('aria-selected', String(x.dataset.tab === t)); }); };
     inputs.forEach((el) => el.addEventListener('input', schedule));
-    $$<HTMLButtonElement>('button[data-m]').forEach((b) => b.addEventListener('click', () => { st.mode = b.dataset.m!; st.sw = DEF_SW[st.mode]; schedule(); }));
+    $$<HTMLButtonElement>('button[data-m]').forEach((b) => b.addEventListener('click', () => { st.mode = b.dataset.m!; st.sw = st.mode === 'gpio' && !GPIO_OUT.includes(st.sub) ? 'Rp' : DEF_SW[st.mode]; schedule(); }));
     $$<HTMLButtonElement>('button[data-topo]').forEach((b) => b.addEventListener('click', () => { st.topo = b.dataset.topo!; schedule(); }));
+    $$<HTMLButtonElement>('button[data-sub]').forEach((b) => b.addEventListener('click', () => { st.sub = b.dataset.sub!; st.sw = GPIO_OUT.includes(st.sub) ? 'Rs' : 'Rp'; if (st.sub === 'src') st.lvl = 'high'; if (st.sub === 'sink') st.lvl = 'low'; schedule(); }));
+    $$<HTMLButtonElement>('button[data-chip]').forEach((b) => b.addEventListener('click', () => { st.chip = b.dataset.chip!; schedule(); }));
+    $$<HTMLButtonElement>('button[data-lvl]').forEach((b) => b.addEventListener('click', () => { st.lvl = b.dataset.lvl!; schedule(); }));
+    $$<HTMLButtonElement>('button[data-led]').forEach((b) => b.addEventListener('click', () => { st.led = b.dataset.led!; schedule(); }));
     $$<HTMLButtonElement>('button[data-rating]').forEach((b) => b.addEventListener('click', () => { st.rating = b.dataset.rating!; schedule(); }));
     $$<HTMLButtonElement>('button[data-view]').forEach((b) => b.addEventListener('click', () => { st.view = b.dataset.view!; schedule(); }));
     $$<HTMLButtonElement>('button[data-eq]').forEach((b) => b.addEventListener('click', () => { st.eq = b.dataset.eq!; setTab('circuit'); schedule(); }));

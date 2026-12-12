@@ -1,0 +1,202 @@
+---
+title: 'LTspice: Netlists, .tran and .meas, and an RLC Step Test'
+seoTitle: 'LTspice Tutorial: Build and Check a Series RLC Step Simulation'
+description: 'Learn LTspice by simulating a series RLC step: shortcuts, .tran, .meas and .step directives, and numbers checked against the closed form and a live lab.'
+focusKeyword: 'ltspice'
+category: pcb-design
+subcategory: tools
+level: Beginner
+author: santaji-gadepatil
+pubDate: '2026-12-12T00:00:00+05:30'
+readMinutes: 11
+shape: explainer
+ending: checklist
+simulator: check-the-same-circuit-in-the-rlc-lab
+shortAnswer: 'LTspice is a free SPICE circuit simulator from Analog Devices with schematic capture and a waveform viewer built in. You draw the circuit, add text directives such as .tran for a time run or .ac for a frequency sweep, then probe voltages and currents. It runs on Windows and macOS.'
+featured:
+  kicker: 'PCB and Design'
+  line1: 'LTspice'
+  line2: 'Simulate an RLC step and check it'
+  art: rlc
+image:
+  alt: 'LTspice featured image with a series RLC circuit drawn in white on a green background'
+prerequisites:
+  - name: 'RLC circuit'
+    href: '/basics/rlc-circuit/'
+  - name: 'RC circuit'
+    href: '/basics/rc-circuit/'
+learn:
+  - What LTspice is, where it came from and which systems it runs on
+  - How to draw a series RLC circuit with the single key shortcuts
+  - How to write .tran, .meas and .step directives and what each field means
+  - How to predict the step response by hand so you can tell a good run from a bad one
+  - What to check before you trust a simulation enough to lay out a PCB
+interview:
+  - q: 'What is LTspice?'
+    a: 'A free SPICE simulator from Analog Devices, first released by Linear Technology. It combines schematic capture, the simulator and a waveform viewer, and it ships with a library of models.'
+  - q: 'What does the .tran directive do?'
+    a: 'It runs a transient analysis, which is a time domain simulation. The full form is .tran Tstep Tstop Tstart dTmax, where Tstop is the length of the run and dTmax caps the internal time step.'
+  - q: 'What is the difference between .op and .tran?'
+    a: 'The .op directive finds only the DC operating point, with capacitors treated as open circuits and inductors as short circuits. The .tran directive solves the circuit over time from that starting point.'
+  - q: 'How do you sweep a component value in LTspice?'
+    a: 'Write the value as a parameter in curly braces, for example {Rval}, and add a directive such as .step param Rval list 22 47 100. LTspice runs once per value and overlays the traces.'
+  - q: 'Why can an LTspice inductor give a different result from a hand calculation?'
+    a: 'LTspice gives every inductor a default series resistance of 1 milliohm unless you set Rser=0. In a very high Q circuit that small resistance changes the damping.'
+  - q: 'What is the difference between .include and .lib?'
+    a: 'The .include directive pastes the whole file into the netlist. The .lib directive takes only the model and subcircuit definitions from the file and ignores any circuit elements in it.'
+references:
+  - text: 'Analog Devices, LTspice simulator product and download page'
+    url: 'https://www.analog.com/en/resources/design-tools-and-calculators/ltspice-simulator.html'
+  - text: 'Analog Devices, LTspice How-to: Using the .STEP Directive to Perform Repeated Analysis (Anne Mahaffey)'
+    url: 'https://www.analog.com/en/resources/technical-articles/ltspice-using-the-step-command-to-perform-repeated-analysis.html'
+  - text: 'Analog Devices, LTspice keyboard shortcuts'
+    url: 'https://www.analog.com/en/technical-articles/ltspice-keyboard-shortcuts.html'
+  - text: 'LTspice help manual (PDF copy hosted at Georgia Tech, Rincón-Mora group)'
+    url: 'https://rincon-mora.gatech.edu/spice/ltspice.pdf'
+  - text: 'University of Illinois ECE 343, LTspice tutorial'
+    url: 'https://courses.grainger.illinois.edu/ece343/sp2021/tutorial/ltspice_tut.pdf'
+  - text: 'Wikipedia, SPICE'
+    url: 'https://en.wikipedia.org/wiki/SPICE'
+  - text: 'Wikipedia, LTspice'
+    url: 'https://en.wikipedia.org/wiki/LTspice'
+prev:
+  name: 'RLC circuit'
+  href: '/basics/rlc-circuit/'
+next:
+  name: 'PCB design'
+  href: '/pcb-design/pcb-design-basics/'
+---
+
+import RLCSim from '../../../../components/sims/RLCSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+LTspice is a free circuit simulator from Analog Devices. You draw a schematic, add a line of text that says what kind of analysis to run, and it shows the voltages and currents in a waveform viewer. Under the hood it is a SPICE engine. That means you can test a filter, a power stage or a sensor front end on your computer before you order a single board.
+
+Below, you build one small circuit from start to finish: a 10 V step into a series RLC. Then you check every number LTspice would report against a hand calculation and our own RLC lab.
+
+## A free SPICE engine with a schematic on top
+
+SPICE stands for Simulation Program with Integrated Circuit Emphasis. The [Wikipedia history of SPICE](https://en.wikipedia.org/wiki/SPICE) says Laurence Nagel wrote it at UC Berkeley under Prof. Donald Pederson, and SPICE1 was first shown at a conference in 1973. A SPICE program reads a text netlist, which is a list of parts and the nodes they connect to. It can then run three classic analyses: a DC operating point, an AC small signal sweep and a transient run in time.
+
+LTspice wraps that engine in a schematic editor. Mike Engelhardt wrote it at Linear Technology, and LTspice III came out in October 1999. Linear Technology merged into Analog Devices in March 2017, and ADI still maintains it.
+
+The [LTspice download page](https://www.analog.com/en/resources/design-tools-and-calculators/ltspice-simulator.html) calls it fast, free and unlimited. It lists version 26.2.1 for Windows 10 and 11 (x64) and for macOS. Wikipedia adds that Linux users run it through Wine, and that there is no limit on nodes, parts or subcircuits.
+
+You will use three directives most of the time:
+
+- **.op** finds the DC operating point only. The help manual says capacitors are treated as open circuits and inductors as short circuits.
+- **.ac** sweeps frequency. Its form is `.ac <oct, dec, lin> <Nsteps> <StartFreq> <EndFreq>`. The University of Illinois tutorial suggests decade spacing with at least 20 points per decade.
+- **.tran** runs in time. Its full form is `.tran <Tstep> <Tstop> [Tstart [dTmax]]`.
+
+<figure>
+  <img src="/images/figures/ltspice-workflow.webp" alt="Six step LTspice workflow in boxes: draw with single key shortcuts, add directives, run and probe, read the .meas results in the log, check against a hand calculation, then lay out the PCB with vendor models." width="1440" height="704" loading="lazy" />
+  <figcaption>Figure 1. The loop we follow in this article. Step 5 is the one beginners skip.</figcaption>
+</figure>
+
+## Building the series RLC step test
+
+Open a new schematic. ADI's keyboard shortcut list gives single keys for the common parts: R for a resistor, C for a capacitor, L for an inductor, G for ground and W for a wire. P opens the full component list, N labels a net, and the period key places a SPICE directive.
+
+Draw the loop in Figure 2. Label the nodes in, mid and out so the results are easy to read. Every circuit needs a ground, or LTspice has no reference node.
+
+<figure>
+  <img src="/images/figures/ltspice-rlc-schematic.webp" alt="Series RLC test circuit. A pulse source V1 drives R1 47 ohms, then L1 10 mH with Rser set to zero, then C1 1 microfarad to ground. Node names in, mid and out are marked. Below the circuit, four SPICE directives: .tran 1u 3m 0 1u and three .meas lines." width="1360" height="976" loading="lazy" />
+  <figcaption>Figure 2. The test circuit, redrawn in our own style. The directive block is the text you place with the period key.</figcaption>
+</figure>
+
+Here is the same circuit as a netlist. You can paste it into a text file or read it as a key to the schematic.
+
+```spice
+* Series RLC step test: 10 V step, 47 ohm, 10 mH, 1 uF
+V1 in 0 PULSE(0 10 0 1n 1n 10m 20m)
+R1 in mid 47
+L1 mid out 10m Rser=0
+C1 out 0 1u
+.tran 1u 3m 0 1u
+.meas TRAN vpeak MAX V(out)
+.meas TRAN trise TRIG V(out) VAL=1 RISE=1 TARG V(out) VAL=9 RISE=1
+.meas TRAN tring TRIG V(out) VAL=10 RISE=1 TARG V(out) VAL=10 RISE=2
+```
+
+The PULSE fields are V1, V2, Tdelay, Trise, Tfall, Ton and Tperiod. So the source jumps from 0 V to 10 V in 1 ns and stays high for 10 ms, far longer than the run. In `.tran 1u 3m 0 1u` the last field is dTmax, the largest time step the solver may take. At 1 µs that gives about 646 points per ringing cycle.
+
+Before you press Run, work out what you expect to see. That prediction is what lets you trust the run.
+
+<WorkedExample
+  given={[['Step size V', '10 V'], ['R1', '47 Ω'], ['L1', '10 mH'], ['C1', '1 µF']]}
+  find={['Natural frequency f0 and damping ratio ζ', 'Peak voltage and when it happens', 'A safe .tran stop time']}
+  steps={[
+    { t: 'Natural frequency', math: ['\\omega_0 = 1/\\sqrt{LC}', '\\omega_0 = 10\\,000\\,\\text{rad/s}', 'f_0 = 1591.5\\,\\text{Hz}'] },
+    { t: 'Decay rate and damping', math: ['\\alpha = R/2L = 2350\\,\\text{s}^{-1}', '\\zeta = \\alpha/\\omega_0 = 0.235'] },
+    { t: 'Ringing frequency', d: 'Below 1, so the output overshoots and rings.', math: ['\\omega_d = \\omega_0\\sqrt{1 - \\zeta^2}', '\\omega_d = 9720\\,\\text{rad/s}', 'f_d = 1547.0\\,\\text{Hz}'] },
+    { t: 'Peak time and overshoot', math: ['t_p = \\pi/\\omega_d = 323.2\\,\\mu\\text{s}', 'OS = e^{-\\zeta\\pi/\\sqrt{1-\\zeta^2}}', 'OS = 46.79\\,\\%'] },
+    { t: 'Peak voltage', math: ['V_{pk} = 10 \\times 1.4679', 'V_{pk} = 14.68\\,\\text{V}'] },
+    { t: 'Stop time', d: 'The envelope falls to 2 % when e to the minus αt equals 0.02.', math: ['t_s = \\ln 50/\\alpha', 't_s = 1.665\\,\\text{ms}'] },
+  ]}
+  answer={[['f0, ζ', '1591.5 Hz, 0.235'], ['Peak', '14.68 V at 323.2 µs'], ['Ringing period', '646.4 µs'], ['2 % settling', '1.665 ms, so stop at 3 ms']]}
+  note="A capacitor rated for the 10 V supply would see almost 15 V here, which is the kind of surprise you want on screen, not on the bench."
+/>
+
+These are the classic results for a series RLC, the same ones our [RLC circuit article](/basics/rlc-circuit/) derives. For the physics of the tank itself, the [LC resonant circuit guide](https://www.instrumentationblog.in/lc-resonant-circuit-frequency/) on Instrumentation Blog covers series and parallel resonance with worked numbers. If you want a quick check of f0 alone, the [resonant frequency calculator](https://zentacalculator.com/electronics/resonant-frequency/) gives it from L and C.
+
+## Reading .meas numbers and sweeping R
+
+After the run, click the out wire. The help manual explains that clicking a wire plots its voltage and clicking the body of a two terminal part plots its current. Dragging from one node to another plots the voltage between them. Figure 3 is what the out trace should look like.
+
+<figure>
+  <img src="/images/figures/ltspice-step-response.webp" alt="Chart of V(out) against time for the 47 ohm series RLC after a 10 V step. The trace rises past 10 V to a peak of 14.68 V at 323 microseconds, rings down and stays inside a 2 percent band around 10 V after 1.664 milliseconds. Dashed lines mark 1 V and 9 V." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 3. The step response from our lab engine. LTspice should draw the same shape for the netlist above.</figcaption>
+</figure>
+
+Reading values off a trace with cursors is slow and error prone. The `.meas` directive does it for you. The manual gives two forms. A point measurement uses FIND with WHEN or AT. A range measurement uses TRIG and TARG and returns the time between them, unless you ask for MAX, MIN, AVG, PP, RMS or INTEG instead. RISE=2 means the second time the signal rises through the level.
+
+Our three lines measure the peak, the 10 to 90 % rise time and one full ringing period. The table compares the closed form answer with the value our RLC lab engine computes from the same netlist values.
+
+| Quantity | .meas line | Closed form | Lab engine | Difference |
+|---|---|---|---|---|
+| Peak V(out) | vpeak MAX | 14.679 V | 14.679 V | 0.0001 % |
+| Time of peak | cursor on the peak | 323.2 µs | 323.4 µs | 0.06 %, one 0.53 µs sample |
+| Rise time, 1 V to 9 V | trise | 124.23 µs | 124.23 µs | 0.0002 % |
+| Ringing period | tring | 646.42 µs | 646.42 µs | below 0.0001 % |
+| Overshoot | (vpeak − 10)/10 | 46.79 % | 46.79 % | below 0.0001 points |
+| 2 % settling time | cursor, or ln 50/α | 1.665 ms | 1.664 ms | 0.02 % |
+
+<Callout type="insight">
+When two independent methods agree to four digits, the circuit you drew is the circuit you meant. If LTspice gives 13 V instead of 14.68 V, look for a typo in a value or a stray series resistance before you blame the simulator.
+</Callout>
+
+Now ask the design question: how much resistance tames the overshoot? ADI's [.step how-to](https://www.analog.com/en/resources/technical-articles/ltspice-using-the-step-command-to-perform-repeated-analysis.html) shows the method. Write the resistor value as `{Rval}`, since curly braces mark a variable. Then add `.step param Rval list 22 47 100`. LTspice runs once per value and overlays the traces, as in Figure 4.
+
+<figure>
+  <img src="/images/figures/ltspice-step-family.webp" alt="Three step responses on one chart for R 22, 47 and 100 ohms with L 10 mH and C 1 microfarad. Damping ratios are 0.110, 0.235 and 0.500 with peaks of 17.06 V, 14.68 V and 11.63 V. The 22 ohm trace still rings at 2.5 milliseconds." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 4. What a three value .step run shows. More resistance buys less overshoot at the cost of a slower rise.</figcaption>
+</figure>
+
+## Check the same circuit in the RLC lab
+
+The lab below opens on the same circuit: a 10 V step into 47 Ω, 10 mH and 1 µF. It solves the circuit exactly with a matrix exponential, and its theory table checks f0, Q, bandwidth, ringing frequency and overshoot against the formulas.
+
+First read the peak on the time plot and compare it with 14.68 V. Then drop R to 22 Ω and watch the overshoot climb toward the pink trace in Figure 4. Finally switch to the Frequency response tab and note the resonant peak at 1591.5 Hz, which is what `.ac dec` would show in LTspice.
+
+<RLCSim circ="rlc" R={47} L={0.01} C={1e-6} />
+
+To draw your own circuit instead of a fixed one, use our [browser circuit simulator](/tools/circuit-simulator/): you place the parts and watch the current flow.
+
+## Checklist before the circuit goes on a PCB
+
+A clean RLC run is the warm up. The real work is a filter or a power stage where the parts are not ideal. A second order [low pass filter](/analog/low-pass-filter/) behaves just like our example, and a ringing output stage stresses parts the same way. Before you send that design to layout, run through this list:
+
+- **Predict one number by hand.** f0, a gain or a time constant. If the run disagrees, stop and find out why.
+- **Check the inductors.** LTspice gives every inductor a default series resistance of 1 mΩ unless you set Rser=0. Here it changes the overshoot by less than 0.001 points, but in a high Q tank it can matter.
+- **Look at the time step.** If a waveform looks jagged, set dTmax in .tran to a small fraction of the fastest period.
+- **Use real models.** Download the vendor model and pull it in with `.lib <filename>` or `.include <filename>`. The manual says .include pastes the whole file, while .lib takes only the model and subcircuit definitions. Give the full file name, because neither one adds an extension.
+- **Add the parasitics you know.** Capacitor ESR, trace resistance and the source resistance of your supply all damp a resonance.
+- **Sweep the tolerances.** Use .step on the parts that matter and confirm the worst case still meets the spec.
+- **Measure the built board.** The simulation is a prediction. Probe the same node on the bench and compare it with the .meas numbers.
+
+<Callout type="warning">
+A simulation shows 14.68 V across C1 as calmly as it shows 10 V. Read every peak voltage and current from .meas and check it against the datasheet limits yourself.
+</Callout>
+
+The full directive reference, with every .meas and .tran option, lives in the [LTspice help manual](https://rincon-mora.gatech.edu/spice/ltspice.pdf).

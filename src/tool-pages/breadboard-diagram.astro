@@ -1,0 +1,98 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import DownloadCard from '../components/tools/DownloadCard.astro';
+import BreadboardDiagramTool from '../components/tools/BreadboardDiagramTool.astro';
+import { SOURCES, LED, VS, PITCH_MM, counts, ledResistor, analyse, overlayParts, holeInfo } from '../sim/breadboard-diagram.js';
+import { fmtSI } from '../sim/format.js';
+// Every count and value below is read from the engine, which builds both boards hole by hole from the datasheets.
+const cF = counts('full'), cH = counts('half'), cS = counts('full', true);
+const L = ledResistor()!;
+const ok = analyse('full', overlayParts('led')).loop!, bad = analyse('full', overlayParts('short')).loop!;
+const rail = holeInfo('full', 'tp3')!, railS = holeInfo('full', 'tp3', true)!;
+const faq = [
+  { q: 'Which holes on a breadboard are connected?', a: `In the main area, the five holes a to e of one numbered row share a metal clip, and so do f to j. The notch down the middle keeps the two groups apart, and no row is joined to the next. Each power rail along the edge is one long strip, ${rail.count} holes on a full size board.` },
+  { q: 'How many holes does a full size breadboard have?', a: `A standard full size board has ${cF.total} tie points: ${cF.term} in the main area (${cF.rows} rows of 10) and ${cF.rail} on four power rails of ${cF.perRail}. The half size board has ${cH.total}: ${cH.term} in ${cH.rows} rows and ${cH.rail} on its rails.` },
+  { q: 'Why does my circuit work on one half of the board only?', a: `Some full size boards split each power rail in the middle into two groups of ${railS.count}. Power fed into the left half never reaches the right half. A short jumper across the gap joins them.` },
+  { q: 'Is the hole spacing the same as an IC?', a: `The holes are 0.1 in (${PITCH_MM} mm) apart, and DIP chips plug straight in across the notch. Surface mount parts, and parts with a different lead spacing, usually do not fit without an adapter board.` },
+];
+---
+<ToolLayout
+  slug="breadboard-diagram"
+  title="Breadboard Diagram: Rows, Rails, Layout | ZentaCircuits"
+  description="Breadboard diagram for 830 and 400 point boards: tap a hole to see what it connects to, split rails, an LED circuit laid out hole by hole, and a free PDF."
+  h1="Breadboard Diagram"
+  lead={`A clickable map of the two standard solderless breadboards, ${cF.total} points and ${cH.total} points. Tap any hole and every hole joined to it lights up. Load an LED circuit or a chip to see how the parts share strips, and print the PDF grids to plan your own layout.`}
+  updated="2026-12-12"
+  faq={faq}
+  wide
+>
+  <Fragment slot="tool">
+    <DownloadCard file="/downloads/breadboard-diagram.pdf" title="Breadboard diagram, 830 and 400 point" paper="A4 landscape" note="Blank full and half size grids at actual size, the same boards with every metal strip drawn in, the board facts and an LED circuit laid out on named holes." includes={['830 point grid', '400 point grid', 'How strips connect', 'Board facts', 'LED layout']} />
+    <BreadboardDiagramTool />
+  </Fragment>
+
+  <h2>Which holes share a strip</h2>
+  <p>Under the plastic sit rows of spring clips. Every hole on the same clip is the same electrical point, one node of your circuit, and three rules tell you which holes those are.</p>
+  <div class="g-cards">
+    <div class="g-card c-amber"><b class="h">Rows of five</b><p>Holes a to e in one numbered row are joined. So are f to j. Row 12 is never joined to row 13.</p></div>
+    <div class="g-card c-slate"><b class="h">The notch splits them</b><p>The gap down the middle cuts every row in two. A chip sits across it, one side in column e, the other in f.</p></div>
+    <div class="g-card c-red"><b class="h">Rails run long</b><p>Each edge rail is one strip along the board. The red line marks the supply, blue or black marks ground.</p></div>
+  </div>
+  <p>The <a href={SOURCES.wiki.url}>Wikipedia breadboard article</a> describes these groups of five clips, the a to j letters and the 0.1 in ({PITCH_MM} mm) pitch. The <a href={SOURCES.nyu.url}>NYU ITP breadboard lab</a> adds a warning: on some boards the rails break in the middle, so the two halves are not connected.</p>
+
+  <h2>830 points or 400 points</h2>
+  <p>Both sizes follow the same rules; only the length changes. The counts come from the <a href={SOURCES.bb830.url}>BB830 datasheet</a> and the <a href={SOURCES.bb400.url}>BB400 datasheet</a>, and the explorer rebuilds them hole by hole.</p>
+  <div class="g-cards">
+    <div class="g-card c-blue"><b class="h">Full size: {cF.total}</b><p>{cF.term} points in {cF.rows} rows of 10, plus four rails of {cF.perRail}. Room for several chips side by side.</p></div>
+    <div class="g-card c-green"><b class="h">Half size: {cH.total}</b><p>{cH.term} points in {cH.rows} rows, plus four rails of {cH.perRail}. That is {cH.strips} five hole strips, plenty for a 555 timer or a sensor test.</p></div>
+  </div>
+  <p>Switch on "Split in the middle" and the full board shows {cS.railNets} rail strips of {railS.count} instead of 4 of {rail.count}. If you are not sure which kind you own, put a meter on continuity mode across the two ends of a rail.</p>
+
+  <h2>An LED and resistor, hole by hole</h2>
+  <p>Here is a first circuit with {VS} V on the rails, from a USB supply or the 5V pin of an <a href="/tools/arduino-uno-pinout/">Arduino UNO</a>. The LED is a red <a href={SOURCES.led.url}>Vishay {LED.part}</a>, which drops {LED.vfTyp} V typical and {LED.vfMax} V maximum at 20 mA.</p>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">1. Size the resistor</button><button type="button" role="tab">2. Place the parts</button><button type="button" role="tab">3. Trace the nets</button></div>
+    <div class="g-panel" role="tabpanel">
+      <p>The resistor takes whatever voltage the LED does not, and by <a href="/basics/ohms-law/">Ohm's law</a> it sets the current.</p>
+      <p class="g-math">R = ({VS} V − {LED.vfTyp} V) / 20 mA = {L.exact} Ω</p>
+      <p class="g-math">Next E12 value up: {L.rText}</p>
+      <p class="g-math">I = {VS - LED.vfTyp} V / {L.rText} = {fmtSI(L.iTyp, 'A')}</p>
+      <p>With a {LED.vfMax} V LED the current falls to {fmtSI(L.iLow, 'A')}. The resistor burns {fmtSI(L.p, 'W')}, so a 0.25 W part is fine. Its bands read {L.bands.join(', ')}, as the <a href="/tools/resistor-color-code-chart/">resistor colour code chart</a> shows.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>A red jumper takes the + rail to j3. R1 goes from i3 to i8. The LED anode, the longer leg, goes in f8 and the cathode in f9. A black jumper runs from j9 to the − rail.</p>
+      <p class="g-math">+ rail → row 3 → R1 → row 8 → LED → row 9 → − rail</p>
+      <p>Every part leg sits in its own row, except where two legs are meant to meet.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>Row 3 holds the jumper and one end of R1. Row 8 joins R1 to the anode. Row 9 joins the cathode to the ground jumper. The checker follows these strips and finds a closed loop.</p>
+      <p class="g-math">I(LED) = {fmtSI(ok.iLed, 'A')}</p>
+      <p>Now move the LED so both legs sit in row 8. The strip shorts it, R1 carries {fmtSI(bad.iR, 'A')} straight to ground, and the LED stays dark.</p>
+    </div>
+  </div>
+  <div class="g-try"><span>Load each layout into the board.</span><a class="g-trybtn" data-try href="#ex=led&h=f8">LED circuit ↑</a><a class="g-trybtn" data-try href="#ex=short&h=g8">LED in one row ↑</a><a class="g-trybtn" data-try href="#ex=dip&h=e20">Chip across the notch ↑</a><a class="g-trybtn" data-try href="#split=1&h=tp32">Split rails ↑</a><a class="g-trybtn" data-try href="#b=half&h=c12">Half board ↑</a></div>
+
+  <h2>Getting around the explorer</h2>
+  <ol class="g-steps">
+    <li>Pick the full or half board, and full length or split rails.</li>
+    <li>Tap a hole, or type its name such as c12 or tp3. Its strip lights green and the card lists every hole on it.</li>
+    <li>Load a layout. The checker lists each strip, the legs on it and whether it sits at 5 V or 0 V.</li>
+    <li>Tap a strip name in the checker to jump to it on the board.</li>
+    <li>Copy the link to share the view, or print the PDF and sketch your own layout on the actual size grid.</li>
+  </ol>
+
+  <h2>Three layouts that never light</h2>
+  <div class="g-ops">
+    <div class="g-op"><b>Part shorted</b><code>both legs in one row</code></div>
+    <div class="g-op"><b>Chip pins joined</b><code>DIP not across the notch</code></div>
+    <div class="g-op"><b>Half the board dead</b><code>split rail not bridged</code></div>
+  </div>
+  <p>A part needs its legs in two different strips, or it is shorted. The <a href={SOURCES.hmc.url}>Harvey Mudd breadboarding guide</a> makes the same point for chips: an IC only goes across the isolation gap. Before you place a chip, check its pin numbers on our <a href="/tools/ic-pin-diagram/">IC pin diagrams</a>.</p>
+  <p>Our <a href="/components/light-emitting-diode/">light emitting diode</a> lesson explains forward voltage and why the series resistor matters. For other supplies and colours, the <a href="https://www.instrumentationblog.in/led-resistor-calculation/">LED resistor calculation guide with a Vf chart</a> on Instrumentation Blog lists typical values, and the <a href="https://zentacalculator.com/electronics/led-resistor/">LED resistor calculator</a> does the sum.</p>
+
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>A resistor has one leg in a7 and the other in e7. Does current flow through it?</p>
+    <details><summary>Show answer</summary><p>No. a7 and e7 are on the same five hole strip, so both legs sit on one node and the resistor is shorted out. Move one leg to another row, or across the notch to f7.</p></details>
+  </div>
+</ToolLayout>
