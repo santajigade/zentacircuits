@@ -1,13 +1,14 @@
 ---
 // Logic gate playground: single gates and NAND only builds, live schematic, truth table and timing with propagation delay.
 // Runs in the browser (src/sim/logic.js), no server.
-const { gate = 'AND', mode = 'gate', target = 'XOR' } = Astro.props as { gate?: string; mode?: 'gate' | 'nand'; target?: string };
+const { gate = 'AND', mode = 'gate', target = 'XOR', adder = 'HA' } = Astro.props as { gate?: string; mode?: 'gate' | 'nand' | 'adder'; target?: string; adder?: 'HA' | 'HAN' | 'FA' };
+const adders = [['HA', 'Half adder'], ['HAN', 'Half adder from NAND'], ['FA', 'Full adder']];
 const gates = ['BUF', 'NOT', 'AND', 'NAND', 'OR', 'NOR', 'XOR', 'XNOR'];
 const targets = ['NOT', 'AND', 'OR', 'NOR', 'XOR', 'XNOR'];
 const fams = ['74HC', '74HCT', '74LS', '74LVC', 'CD4000B'];
-const name = mode === 'nand' ? 'NAND gate lab' : 'Logic gate lab';
+const name = mode === 'nand' ? 'NAND gate lab' : mode === 'adder' ? 'Adder lab' : 'Logic gate lab';
 ---
-<section class="sim" data-logic-sim data-gate={gate} data-mode={mode} data-target={target} data-pagefind-ignore aria-label={`${name} simulator`}>
+<section class="sim" data-logic-sim data-gate={gate} data-mode={mode} data-target={target} data-adder={adder} data-pagefind-ignore aria-label={`${name} simulator`}>
   <div class="top">
     <div><p class="kick">Simulator</p><p class="ttl">{name}</p></div>
     <div class="topr"><span class="badge" data-badge>Output 0</span><button type="button" class="tb" data-fs>Full screen</button></div>
@@ -15,11 +16,13 @@ const name = mode === 'nand' ? 'NAND gate lab' : 'Logic gate lab';
   <div class="tabs" role="tablist">
     <button type="button" role="tab" class="tb" data-tab="gate">Single gate</button>
     <button type="button" role="tab" class="tb" data-tab="nand">Build from NAND</button>
+    <button type="button" role="tab" class="tb" data-tab="adder">Adders</button>
   </div>
   <div class="body">
     <div class="panel">
       <div data-show="gate"><p class="grp">Gate</p><div class="seg">{gates.map((g) => <button type="button" class="tb" data-gate={g}>{g}</button>)}</div></div>
       <div data-show="nand"><p class="grp">Build this gate with NAND only</p><div class="seg">{targets.map((g) => <button type="button" class="tb" data-target={g}>{g}</button>)}</div></div>
+      <div data-show="adder"><p class="grp">Adder circuit</p><div class="seg">{adders.map(([k, l]) => <button type="button" class="tb" data-adder={k}>{l}</button>)}</div></div>
       <div data-show="gate"><p class="grp">Number of inputs</p><div class="seg">{[1, 2, 3, 4].map((n) => <button type="button" class="tb" data-n={n}>{n}</button>)}</div></div>
       <p class="grp">Inputs (click to toggle)</p>
       <div class="sw">{['A', 'B', 'C', 'D'].map((k, i) => <button type="button" data-in={i}><span>{k}</span><b>0</b></button>)}</div>
@@ -58,7 +61,7 @@ const name = mode === 'nand' ? 'NAND gate lab' : 'Logic gate lab';
 
 <script>
   import { fmtSI } from '../../sim/format.js';
-  import { GATES, NAMES, FAMILIES, NAND_NETS, MIN_NANDS, margins, evalGate, evalNet, truthTable, timing, depth, accuracy } from '../../sim/logic.js';
+  import { GATES, NAMES, FAMILIES, NAND_NETS, MIN_NANDS, margins, evalGate, evalNet, truthTable, timing, depth, accuracy, ADDER_NETS, evalAdder, adderTiming, adderAccuracy, adderDepth } from '../../sim/logic.js';
 
   const fmt = (v: number, unit = '') => fmtSI(v, unit, 1e-15);
   const HI = '#FB7185', LO = '#475569', W = '#E2E8F0';
@@ -84,17 +87,18 @@ const name = mode === 'nand' ? 'NAND gate lab' : 'Logic gate lab';
     const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
     const $$ = <T extends Element>(s: string) => [...root.querySelectorAll<T>(s)];
     const canvas = $<HTMLCanvasElement>('canvas'), ctx = canvas.getContext('2d')!;
-    const def = { mode: root.dataset.mode!, gate: root.dataset.gate!, target: root.dataset.target!, n: GATES[root.dataset.gate!].n.includes(2) ? 2 : 1, fam: '74HC', x: [0, 0, 0, 0], skew: 0 };
+    const def = { mode: root.dataset.mode!, gate: root.dataset.gate!, target: root.dataset.target!, adder: root.dataset.adder!, n: GATES[root.dataset.gate!].n.includes(2) ? 2 : 1, fam: '74HC', x: [0, 0, 0, 0], skew: 0 };
     const st: any = JSON.parse(JSON.stringify(def));
     let tim: any = null, cur = [0.1, 0.3];
 
-    const nIn = () => (st.mode === 'nand' ? NAND_NETS[st.target].n : st.n);
+    const nIn = () => (st.mode === 'nand' ? NAND_NETS[st.target].n : st.mode === 'adder' ? ADDER_NETS[st.adder].n : st.n);
+    const inName = (i: number) => (st.mode === 'adder' ? ADDER_NETS[st.adder].ins[i] : NAMES[i]);
     const tpd = () => FAMILIES[st.fam].tpd;
 
     const fromHash = () => {
       const m = location.hash.match(/logic=([^&]+)/); if (!m) return;
       const q = new URLSearchParams(decodeURIComponent(m[1]));
-      ['mode', 'gate', 'target', 'fam'].forEach((k) => q.get(k) && (st[k] = q.get(k)));
+      ['mode', 'gate', 'target', 'fam', 'adder'].forEach((k) => q.get(k) && (st[k] = q.get(k)));
       if (q.get('n')) st.n = +q.get('n')!; if (q.get('x')) st.x = q.get('x')!.split('').map(Number); if (q.get('skew')) st.skew = +q.get('skew')!;
       ($<HTMLInputElement>('[data-skew]')).value = String(st.skew);
     };
@@ -102,6 +106,7 @@ const name = mode === 'nand' ? 'NAND gate lab' : 'Logic gate lab';
     function schematic() {
       const n = nIn(), x = st.x.slice(0, n);
       let s = '';
+      if (st.mode === 'adder') return adderSchematic(x);
       if (st.mode === 'gate') {
         const g = GATES[st.gate], h = Math.max(70, n * 26), gx = 250, gy = 125, y = evalGate(st.gate, x);
         const ys = n === 1 ? [gy] : x.map((_, i) => gy - h / 2 + ((i + 0.5) * h) / n);
@@ -130,25 +135,48 @@ const name = mode === 'nand' ? 'NAND gate lab' : 'Logic gate lab';
       return s;
     }
 
+    function adderSchematic(x: number[]) {
+      const net = ADDER_NETS[st.adder], v = evalAdder(net, x), n = net.n;
+      const colX = (c: number) => 170 + c * 150, rowY = (r: number) => 125 + r * 68;
+      const pos: Record<string, number[]> = {};
+      net.ins.forEach((k, i) => (pos[k] = [62, n === 2 ? 80 + i * 90 : 50 + i * 75]));
+      net.gates.forEach(([id, type, , , c, r]: any) => (pos[id] = [colX(c) + 70 + (GATES[type].bubble ? 10 : 0), rowY(r)]));
+      let s = '';
+      net.gates.forEach(([id, type, a, b, c, r]: any, gi: number) => {
+        const gx = colX(c), gy = rowY(r), sym = GATES[type].sym;
+        [[a, gy - 12], [b, gy + 12]].forEach(([src, yy]: any, k) => {
+          const [sx, sy] = pos[src], isIn = net.ins.includes(src);
+          const mx = gx - 16 - (k ? 0 : 10) - (isIn ? 7 * net.ins.indexOf(src) + 4 * (gi % 2) : 0);
+          s += wire([[sx, sy], [mx, sy], [mx, yy], [inX(sym, gx), yy]], v[src]);
+          s += `<circle cx="${mx}" cy="${sy}" r="3" fill="${v[src] ? HI : LO}"/>`;
+        });
+      });
+      net.gates.forEach(([id, type, , , c, r]: any) => { const gx = colX(c), gy = rowY(r); s += symbol(GATES[type].sym, !!GATES[type].bubble, gx, gy, 44, '#1E293B') + label(gx + 30, gy + 4, type, '#94A3B8', 'middle', 10); });
+      (['S', 'C'] as const).forEach((o) => { const id = net.outs[o], [lx, ly] = pos[id], y = v[id]; s += wire([[lx, ly], [574, ly]], y) + led(596, ly, y) + label(596, ly + 38, `${id}=${y}`, y ? HI : '#94A3B8', 'middle', 12); });
+      net.ins.forEach((k, i) => (s += label(30, pos[k][1] + 5, `${k}=${x[i]}`, x[i] ? HI : '#94A3B8', 'middle', 12)));
+      return s;
+    }
+
     function drawTiming() {
       const dpr = Math.min(2, devicePixelRatio || 1), Wd = canvas.clientWidth, Hd = canvas.clientHeight;
       canvas.width = Wd * dpr; canvas.height = Hd * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = '#0E1828'; ctx.fillRect(0, 0, Wd, Hd);
       if (!tim) return;
-      const rows = [...tim.ins, ...(st.mode === 'nand' ? tim.nodes : [tim.out])];
+      const rows = [...tim.ins, ...(st.mode === 'gate' ? [tim.out] : tim.nodes)];
+      const outIds = st.mode === 'adder' ? Object.values(tim.outs) : [tim.out];
       const left = 56, right = 12, top = 10, bottom = 22, pw = Wd - left - right, rh = (Hd - top - bottom) / rows.length, n = tim.t.length, T = tim.t[n - 1];
       ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1; ctx.beginPath();
       const states = Math.round(T / tim.hold);
       for (let k = 0; k <= states; k++) { const x = left + (k * tim.hold / T) * pw; ctx.moveTo(x, top); ctx.lineTo(x, Hd - bottom); }
       ctx.stroke();
       rows.forEach((k, ri) => {
-        const y0 = top + ri * rh, yh = y0 + rh * 0.2, yl = y0 + rh * 0.8, isOut = k === tim.out, data = tim.sig[k];
+        const y0 = top + ri * rh, yh = y0 + rh * 0.2, yl = y0 + rh * 0.8, isOut = outIds.includes(k), data = tim.sig[k];
         ctx.strokeStyle = isOut ? '#FBBF24' : ri < tim.ins.length ? '#A78BFA' : '#22D3EE'; ctx.lineWidth = isOut ? 2.5 : 2; ctx.beginPath();
         let prev = data[0]; ctx.moveTo(left, prev ? yh : yl);
         for (let i = 1; i < n; i++) if (data[i] !== prev) { const x = left + (i / (n - 1)) * pw; ctx.lineTo(x, prev ? yh : yl); ctx.lineTo(x, data[i] ? yh : yl); prev = data[i]; }
         ctx.lineTo(left + pw, prev ? yh : yl); ctx.stroke();
         ctx.fillStyle = isOut ? '#FBBF24' : '#94A3B8'; ctx.font = '12px "IBM Plex Mono", monospace'; ctx.textAlign = 'left';
-        ctx.fillText(isOut ? 'Y' : k, 8, (yh + yl) / 2 + 4);
+        ctx.fillText(isOut && st.mode !== 'adder' ? 'Y' : k, 8, (yh + yl) / 2 + 4);
       });
       ctx.fillStyle = '#64748B'; ctx.textAlign = 'center'; ctx.font = '11px "IBM Plex Mono", monospace';
       for (let g = 0; g <= 4; g++) ctx.fillText(fmt((T * g) / 4, 's'), left + (g * pw) / 4, Hd - 6);
@@ -174,6 +202,7 @@ const name = mode === 'nand' ? 'NAND gate lab' : 'Logic gate lab';
 
     function run() {
       const n = nIn(), x = st.x.slice(0, n);
+      if (st.mode === 'adder') return runAdder(n, x);
       // Controls state
       $$<HTMLElement>('[data-show]').forEach((e) => (e.style.display = e.dataset.show === st.mode ? '' : 'none'));
       $$<HTMLButtonElement>('[data-tab]').forEach((b) => { const on = b.dataset.tab === st.mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
@@ -181,7 +210,7 @@ const name = mode === 'nand' ? 'NAND gate lab' : 'Logic gate lab';
       $$<HTMLButtonElement>('[data-target]').forEach((b) => b.classList.toggle('on', b.dataset.target === st.target));
       $$<HTMLButtonElement>('[data-fam]').forEach((b) => b.classList.toggle('on', b.dataset.fam === st.fam));
       $$<HTMLButtonElement>('[data-n]').forEach((b) => { b.classList.toggle('on', +b.dataset.n! === st.n); b.disabled = !GATES[st.gate].n.includes(+b.dataset.n!); b.style.opacity = b.disabled ? '0.35' : ''; });
-      $$<HTMLButtonElement>('[data-in]').forEach((b, i) => { b.hidden = i >= n; b.classList.toggle('hi', !!st.x[i]); b.querySelector('b')!.textContent = String(st.x[i]); });
+      $$<HTMLButtonElement>('[data-in]').forEach((b, i) => { b.hidden = i >= n; b.classList.toggle('hi', !!st.x[i]); b.querySelector('span')!.textContent = inName(i); b.querySelector('b')!.textContent = String(st.x[i]); });
       $('[data-skew-v]').textContent = `${st.skew.toFixed(1)} × tpd = ${fmt(st.skew * tpd(), 's')}`;
       // Output, schematic, expression
       const y = st.mode === 'gate' ? evalGate(st.gate, x) : (() => { const net = NAND_NETS[st.target]; return evalNet(net, x)[net.gates[net.gates.length - 1][0]]; })();
@@ -206,8 +235,47 @@ const name = mode === 'nand' ? 'NAND gate lab' : 'Logic gate lab';
       history.replaceState(null, '', `#logic=${encodeURIComponent(q.toString())}`);
     }
 
+    function controls(n: number) {
+      $$<HTMLElement>('[data-show]').forEach((e) => (e.style.display = e.dataset.show === st.mode ? '' : 'none'));
+      $$<HTMLButtonElement>('[data-tab]').forEach((b) => { const on = b.dataset.tab === st.mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+      $$<HTMLButtonElement>('[data-adder]').forEach((b) => b.classList.toggle('on', b.dataset.adder === st.adder));
+      $$<HTMLButtonElement>('[data-fam]').forEach((b) => b.classList.toggle('on', b.dataset.fam === st.fam));
+      $$<HTMLButtonElement>('[data-in]').forEach((b, i) => { b.hidden = i >= n; b.classList.toggle('hi', !!st.x[i]); b.querySelector('span')!.textContent = inName(i); b.querySelector('b')!.textContent = String(st.x[i]); });
+      $('[data-skew-v]').textContent = `${st.skew.toFixed(1)} × tpd = ${fmt(st.skew * tpd(), 's')}`;
+    }
+
+    function runAdder(n: number, x: number[]) {
+      controls(n);
+      const net = ADDER_NETS[st.adder], v = evalAdder(net, x), sId = net.outs.S, cId = net.outs.C;
+      $('[data-schem]').innerHTML = schematic();
+      const fa = n === 3;
+      $('[data-expr]').innerHTML = fa
+        ? `S = <b>A ⊕ B ⊕ Cin</b> = ${v[sId]} · Cout = <b>A·B + Cin·(A ⊕ B)</b> = ${v[cId]} · ${x.join(' + ')} = ${x.reduce((a, b) => a + b, 0)}`
+        : `S = <b>A ⊕ B</b> = ${v[sId]} · C = <b>A·B</b> = ${v[cId]} · ${x.join(' + ')} = ${x[0] + x[1]}${st.adder === 'HAN' ? ' · built with 5 NAND gates' : ''}`;
+      const row = parseInt(x.join(''), 2);
+      $('[data-tth]').innerHTML = `<tr>${net.ins.map((k) => `<th>${k}</th>`).join('')}<th>${fa ? 'Cout' : 'C'}</th><th>S</th></tr>`;
+      $('[data-ttb]').innerHTML = Array.from({ length: 1 << n }, (_, k) => {
+        const xs = Array.from({ length: n }, (_, i) => (k >> (n - 1 - i)) & 1), vv = evalAdder(net, xs);
+        return `<tr class="tt ${k === row ? 'cur' : ''}" data-row="${k}">${xs.map((b) => `<td class="${b ? 'one' : ''}">${b}</td>`).join('')}<td class="${vv[cId] ? 'one' : ''}"><b>${vv[cId]}</b></td><td class="${vv[sId] ? 'one' : ''}"><b>${vv[sId]}</b></td></tr>`;
+      }).join('');
+      $$<HTMLElement>('[data-row]').forEach((tr) => tr.addEventListener('click', () => { const k = +tr.dataset.row!; for (let i = 0; i < n; i++) st.x[i] = (k >> (n - 1 - i)) & 1; schedule(); }));
+      tim = adderTiming({ type: st.adder, tpd: tpd(), skew: st.skew * tpd() });
+      const glitch = Math.round(tim.glitches), badge = $('[data-badge]');
+      badge.textContent = glitch ? `${glitch} glitch${glitch > 1 ? 'es' : ''} per walk` : `Sum ${v[sId]} carry ${v[cId]}`; badge.classList.toggle('warn', !!glitch);
+      $('[data-acc]').innerHTML = adderAccuracy({ type: st.adder, tpd: tpd() }).rows.map((r: any) => `<tr><td>${r.name}</td><td>${r.unit ? fmt(r.theory, r.unit) : r.theory}</td><td>${r.unit ? fmt(r.sim, r.unit) : r.sim}</td><td class="${r.pass ? 'sim-ok' : 'sim-bad'}">${r.pass ? '✓ Pass' : '✗ Fail'}</td></tr>`).join('');
+      levels(); drawTiming(); reads();
+      const q = new URLSearchParams({ mode: st.mode, gate: st.gate, target: st.target, adder: st.adder, n: String(st.n), fam: st.fam, x: st.x.join(''), skew: String(st.skew) });
+      history.replaceState(null, '', `#logic=${encodeURIComponent(q.toString())}`);
+    }
+
     function reads() {
       if (!tim) return;
+      if (st.mode === 'adder') {
+        const T = tim.t[tim.t.length - 1], d = (cur[1] - cur[0]) * T, worst = Math.max(tim.S.maxDelay, tim.C.maxDelay);
+        const items: [string, string, string?][] = [['C1 → C2 Δt', fmt(d, 's')], ['Delay per gate tpd', fmt(tpd(), 's'), '#FBBF24'], ['Gates used', String(ADDER_NETS[st.adder].gates.length)], ['Sum path levels', String(tim.depth.S)], ['Carry path levels', String(tim.depth.C)], ['Worst sum delay', fmt(tim.S.maxDelay, 's'), '#FBBF24'], ['Worst carry delay', fmt(tim.C.maxDelay, 's'), '#FBBF24'], ['Max useful rate (≈ 1 / 2t)', fmt(1 / (2 * worst), 'Hz')], ['Glitches in this run', String(Math.round(tim.glitches)), tim.glitches ? '#F87171' : '#34D399']];
+        $('[data-reads]').innerHTML = items.map(([a, b, c]) => `<div><span>${a}</span><b style="color:${c ?? '#fff'}">${b}</b></div>`).join('');
+        return;
+      }
       const T = tim.t[tim.t.length - 1], d = (cur[1] - cur[0]) * T, dep = tim.depth;
       const items: [string, string, string?][] = [['C1 → C2 Δt', fmt(d, 's')], ['Delay per gate tpd', fmt(tpd(), 's'), '#FBBF24'], ['Gate levels in path', String(dep)], ['Worst case delay', fmt(tim.maxDelay, 's'), '#FBBF24'], ['Max useful rate (≈ 1 / 2t)', fmt(1 / (2 * tim.maxDelay), 'Hz')], ['Glitches in this run', String(Math.round(tim.glitches)), tim.glitches ? '#F87171' : '#34D399']];
       if (st.mode === 'nand') items.splice(2, 0, ['NAND gates used', `${NAND_NETS[st.target].gates.length} (minimum ${MIN_NANDS[st.target]})`]);
@@ -219,6 +287,7 @@ const name = mode === 'nand' ? 'NAND gate lab' : 'Logic gate lab';
     $$<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { st.mode = b.dataset.tab; schedule(); }));
     $$<HTMLButtonElement>('[data-gate]').forEach((b) => b.addEventListener('click', () => { st.gate = b.dataset.gate; const ns = GATES[st.gate].n; if (!ns.includes(st.n)) st.n = ns[0] === 1 ? 1 : 2; schedule(); }));
     $$<HTMLButtonElement>('[data-target]').forEach((b) => b.addEventListener('click', () => { st.target = b.dataset.target; schedule(); }));
+    $$<HTMLButtonElement>('[data-adder]').forEach((b) => b.addEventListener('click', () => { st.adder = b.dataset.adder; schedule(); }));
     $$<HTMLButtonElement>('[data-n]').forEach((b) => b.addEventListener('click', () => { st.n = +b.dataset.n!; schedule(); }));
     $$<HTMLButtonElement>('[data-fam]').forEach((b) => b.addEventListener('click', () => { st.fam = b.dataset.fam; schedule(); }));
     $$<HTMLButtonElement>('[data-in]').forEach((b, i) => b.addEventListener('click', () => { st.x[i] = 1 - st.x[i]; schedule(); }));
@@ -226,9 +295,9 @@ const name = mode === 'nand' ? 'NAND gate lab' : 'Logic gate lab';
     $('[data-reset]').addEventListener('click', () => { Object.assign(st, JSON.parse(JSON.stringify(def))); $<HTMLInputElement>('[data-skew]').value = '0'; schedule(); });
     $('[data-share]').addEventListener('click', async (e) => { const b = e.currentTarget as HTMLButtonElement; try { await navigator.clipboard.writeText(location.href); b.textContent = 'Link copied'; } catch { b.textContent = 'Copy failed'; } setTimeout(() => (b.textContent = 'Copy link'), 2000); });
     $('[data-csv]').addEventListener('click', () => {
-      const keys = [...tim.ins, ...(st.mode === 'nand' ? tim.nodes : [tim.out])];
+      const keys = [...tim.ins, ...(st.mode === 'gate' ? [tim.out] : tim.nodes)];
       const rows = [['time_s', ...keys].join(','), ...Array.from(tim.t, (t: number, i: number) => [t.toPrecision(6), ...keys.map((k: string) => tim.sig[k][i])].join(','))];
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })); a.download = `logic-${st.mode === 'gate' ? st.gate : 'nand-' + st.target}.csv`; a.click();
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })); a.download = `logic-${st.mode === 'gate' ? st.gate : st.mode === 'adder' ? 'adder-' + st.adder : 'nand-' + st.target}.csv`; a.click();
     });
     $('[data-fs]').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.()));
     root.addEventListener('fullscreenchange', () => setTimeout(drawTiming, 50));

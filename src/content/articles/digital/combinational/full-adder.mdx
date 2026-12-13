@@ -1,0 +1,177 @@
+---
+title: 'Full Adder: Truth Table, Circuit and Carry Delay'
+seoTitle: 'Full Adder: Truth Table, Two Half Adder Circuit, Ripple Carry Delay'
+description: 'A full adder adds A, B and a carry in. Get the truth table, the two half adder circuit, the carry glitch and the ripple delay of a 16 bit full adder chain.'
+focusKeyword: 'full adder'
+category: digital
+subcategory: combinational
+level: Beginner
+author: santaji-gadepatil
+pubDate: '2026-12-13T00:00:00+05:30'
+readMinutes: 11
+shape: story
+ending: advice
+simulator: watch-the-carry-in-the-adder-lab
+shortAnswer: 'A full adder is a combinational circuit that adds three bits, A, B and a carry in, and gives a sum S = A ⊕ B ⊕ Cin and a carry out Cout = A · B + Cin · (A ⊕ B). It is built from two half adders and an OR gate, and chaining one full adder per bit makes a ripple carry adder of any width.'
+featured:
+  kicker: 'Digital Electronics'
+  line1: 'Full Adder'
+  line2: 'Truth table, circuit and carry delay'
+  art: fulladder
+image:
+  alt: 'Full adder featured image with two half adder blocks and an OR gate joining their carries'
+prerequisites:
+  - name: 'Half adder'
+    href: '/digital/half-adder/'
+  - name: 'XOR gate'
+    href: '/digital/xor-gate/'
+learn:
+  - Why every column above the first needs three inputs
+  - The full adder truth table and its sum and carry expressions
+  - How two half adders and an OR gate make a full adder
+  - Why the carry output can glitch even when its final value does not change
+  - How long a 16 bit ripple carry add takes, from gates and from the 74HC283 datasheet
+interview:
+  - q: 'What is a full adder?'
+    a: 'A combinational circuit that adds three bits, A, B and a carry in, and gives a sum bit and a carry out bit.'
+  - q: 'Write the sum and carry expressions of a full adder.'
+    a: 'S = A ⊕ B ⊕ Cin and Cout = A · B + Cin · (A ⊕ B). The carry can also be written A · B + B · Cin + A · Cin.'
+  - q: 'How do you make a full adder from half adders?'
+    a: 'Add A and B in the first half adder, add its sum to Cin in the second half adder, and OR the two carries to get Cout.'
+  - q: 'What is a ripple carry adder?'
+    a: 'A chain of full adders, one per bit, where each carry out feeds the next carry in. The carry has to pass through every stage, so the add time grows with the number of bits.'
+  - q: 'How many full adders does a 4 bit ripple carry adder need?'
+    a: 'Four, or three if the lowest column uses a half adder because it never has a carry in.'
+  - q: 'What is the carry out for A = 1, B = 1, Cin = 1?'
+    a: 'Sum 1 and carry 1, because 1 + 1 + 1 = 3, which is 11 in binary.'
+references:
+  - text: 'University of Maryland, CMSC 250 notes: Adder Circuits'
+    url: 'https://www.math.umd.edu/~immortal/CMSC250/notes/adders.pdf'
+  - text: 'Texas Instruments, CD74HC283 High-Speed CMOS Logic 4-Bit Binary Full Adder with Fast Carry datasheet (SCHS176E)'
+    url: 'https://www.ti.com/lit/gpn/cd74hc283'
+  - text: 'Motorola, SN54/74LS283 4-Bit Binary Full Adder with Fast Carry datasheet (University of Wisconsin copy)'
+    url: 'https://www.physics.wisc.edu/courses/home/spring2021/623/ds/74LS283.pdf'
+  - text: 'All About Circuits, Half-Adder, Lessons in Electric Circuits Volume IV, Chapter 9'
+    url: 'https://www.allaboutcircuits.com/textbook/digital/chpt-9/half-adder/'
+prev:
+  name: 'Half adder'
+  href: '/digital/half-adder/'
+next:
+  name: 'Multiplexer'
+  href: '/digital/multiplexer/'
+---
+
+import LogicSim from '../../../../components/sims/LogicSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+A full adder is a combinational circuit that adds three bits: A, B and a carry in, Cin. It gives two outputs, a sum bit S and a carry out bit Cout. Chain one full adder per bit and you can add numbers of any width. That chain is the arithmetic heart of every processor.
+
+The best way to see why you need it is to add two numbers by hand and watch where a half adder gets stuck.
+
+## Adding 0111 and 0110 on paper
+
+Take 7 + 6. In 4 bit binary that is 0111 + 0110. Work from the right, one column at a time, just as you would in decimal.
+
+In column 0 you add 1 and 0. The answer is 1 with no carry. A [half adder](/digital/half-adder/) handles that column perfectly.
+
+In column 1 you add 1 and 1. That gives 0, and a carry of 1 moves left. Still fine for a half adder, as long as someone remembers the carry.
+
+Column 2 is where it breaks. You now add 1, 1 and the carry from column 1. Three bits. 1 + 1 + 1 = 3, which is 11 in binary, so you write 1 and carry 1 again. A half adder has only two inputs. It has nowhere to put that third bit.
+
+Column 3 adds 0, 0 and the carry, giving 1 with no carry out. The result is 1101, which is 13. Every column above column 0 had a carry input, used or not. That is the job of the full adder.
+
+## Two half adders and an OR gate
+
+A full adder has to cover eight input cases. Here they are, with the decimal sum alongside so you can check each row in your head:
+
+| A | B | Cin | Cout | S | A + B + Cin |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 0 | 0 | 0 | 0 | 0 |
+| 0 | 0 | 1 | 0 | 1 | 1 |
+| 0 | 1 | 0 | 0 | 1 | 1 |
+| 0 | 1 | 1 | 1 | 0 | 2 |
+| 1 | 0 | 0 | 0 | 1 | 1 |
+| 1 | 0 | 1 | 1 | 0 | 2 |
+| 1 | 1 | 0 | 1 | 0 | 2 |
+| 1 | 1 | 1 | 1 | 1 | 3 |
+
+S is 1 when an odd number of inputs are 1. That is a three input XOR. Cout is 1 when at least two inputs are 1. You can build both from parts you already know. The [UMD notes on adder circuits](https://www.math.umd.edu/~immortal/CMSC250/notes/adders.pdf) point out that a full adder can be made from two half adders and an OR gate:
+
+$$
+S = A \oplus B \oplus C_{in}
+$$
+
+$$
+C_{out} = A \cdot B + C_{in} \cdot (A \oplus B)
+$$
+
+The first half adder adds A and B. The second adds that partial sum to Cin. Either half adder can produce a carry, but never both at once, so an OR gate merges them.
+
+<figure>
+  <img src="/images/figures/full-adder-circuit-truth-table.webp" alt="Full adder circuit: XOR x1 and AND a1 form the first half adder on A and B, XOR S and AND a2 form the second half adder on x1 and Cin, and an OR gate joins a1 and a2 into Cout, with the eight row truth table beside it." width="1720" height="692" loading="lazy" />
+  <figcaption>Figure 1. Five gates: two XOR, two AND and one OR. The gate names match the lab's timing trace.</figcaption>
+</figure>
+
+If you want to see the carry fall out of a K map, enter minterms 3, 5, 6 and 7 in the free [K map calculator](/tools/k-map-calculator/), with C standing for Cin. It returns AB + AC + BC, the three term form of the same carry.
+
+## Watch the carry in the adder lab
+
+Now run it. The lab steps the inputs through all eight rows, changing only one input at a time, and draws every internal node.
+
+<LogicSim mode="adder" adder="FA" />
+
+Try three things. First, set A = 1, B = 1, Cin = 1 and check that both LEDs light. Next, look at the Cout row on the timing trace and find the short spike near the middle of the run. Last, read the worst carry delay in the readouts and compare it with the worst sum delay.
+
+<figure>
+  <img src="/images/figures/full-adder-timing.webp" alt="Full adder timing at 8 ns per gate. Inputs step through 000, 001, 101, 100, 110, 111, 011 and 010. The sum settles within 16 ns of each edge and the carry within 24 ns. Cout shows one short low glitch when A falls from 111 to 011." width="1440" height="784" loading="lazy" />
+  <figcaption>Figure 2. Full adder timing from the lab engine at the 74HC setting. The carry path is three gates deep, and Cout glitches once.</figcaption>
+</figure>
+
+The worst carry delay is 24 ns, three gate levels at 8 ns. That path runs from A through x1, then a2, then the OR gate. The sum is only two levels deep, so it settles in 16 ns.
+
+The spike is the interesting part. Going from 111 to 011, Cout should stay at 1. But a1 drops one gate delay after A falls, while a2 only rises one gate delay later, once x1 has changed. For 8 ns neither AND gate is high, so the OR output dips to 0 and comes back.
+
+<Callout type="warning">
+A glitch like this is harmless if the next stage waits for the adder to settle, which is what a clocked register does. It is a real fault if Cout drives an edge sensitive input directly, such as a counter clock. Never clock anything from an adder output.
+</Callout>
+
+## How long a 16 bit add takes
+
+One full adder per bit, with each carry out wired to the next carry in, makes a ripple carry adder. The worst case is when a carry starts in bit 0 and has to walk all the way to the top. Figure 3 simulates that case gate by gate: A all ones, B all zeros, and the carry in rising.
+
+<figure>
+  <img src="/images/figures/full-adder-ripple-delay.webp" alt="Chart of worst case ripple carry add time against word length from 1 to 32 bits. With 8 ns 74HC gates it rises in a straight line to 256 ns at 16 bits and 512 ns at 32 bits. With 3 ns 74LVC gates it reaches 96 ns at 16 bits and 192 ns at 32 bits." width="1440" height="860" loading="lazy" />
+  <figcaption>Figure 3. Worst case ripple carry add time from the gate level model. Each bit adds two gate delays to the carry.</figcaption>
+</figure>
+
+Each extra bit adds two gate delays, one AND and one OR, so the line is straight. With 74HC gates a 16 bit add takes 256 ns. Real adder chips do better because they work out carries in parallel. The [CD74HC283 datasheet](https://www.ti.com/lit/gpn/cd74hc283) lists full internal look ahead on a 4 bit adder, with a fast ripple carry for joining chips. Here is what four of them give.
+
+<WorkedExample
+  given={[['Chip', 'CD74HC283, 4 bits each'], ['Chips for 16 bits', '4'], ['An, Bn to COUT (4.5 V, 50 pF)', '39 ns max at 25 °C'], ['CIN to COUT', '39 ns max at 25 °C'], ['CIN to S3', '46 ns max at 25 °C']]}
+  find={['Worst case 16 bit add time at 25 °C', 'The same over −40 to 85 °C', 'Speed up over the 74HC gate model']}
+  steps={[
+    { t: 'First chip makes a carry', math: 't_1 = 39\\,\\text{ns}' },
+    { t: 'Chips 2 and 3 pass it on', math: 't_{2,3} = 2 \\times 39 = 78\\,\\text{ns}' },
+    { t: 'Chip 4 settles its top sum', math: 't_4 = 46\\,\\text{ns}' },
+    { t: 'Add the path', math: 't = 39 + 78 + 46 = 163\\,\\text{ns}' },
+    { t: 'Over −40 to 85 °C', d: 'Use 49, 49, 49 and 58 ns.', math: 't = 3 \\times 49 + 58 = 205\\,\\text{ns}' },
+    { t: 'Compare with gates', math: '256 / 163 = 1.57' },
+  ]}
+  answer={[['16 bit add, 25 °C', '163 ns'], ['16 bit add, −40 to 85 °C', '205 ns'], ['Gate level ripple, 74HC', '256 ns (1.57 times slower)']]}
+  note="These are datasheet maximums, so a real board is usually faster, but you design to the maximum."
+/>
+
+Where does that speed come from? Look again at the carry expression. Write G = A · B and P = A ⊕ B for each bit. G says this bit makes a carry on its own. P says this bit passes an incoming carry along. Then Cout = G + P · Cin. Apply that to bit 1 and substitute bit 0's carry, and you get the carry out of bit 1 straight from the inputs, with no waiting for bit 0 to finish. Do the same for every bit of a 4 bit block and all four carries arrive in a few gate levels. That is carry look ahead. It costs more gates, which is why chips do it inside 4 bit blocks and ripple between blocks.
+
+Older TTL parts tell the same story. The [74LS283 datasheet](https://www.physics.wisc.edu/courses/home/spring2021/623/ds/74LS283.pdf) gives a typical C0 to C4 carry delay of 11 ns at 5 V for its internal carry look ahead.
+
+## Advice for your first adder build
+
+If you are building an adder on a breadboard for a lab, start with one full adder from two half adders and an OR gate. Check all eight rows with switches and LEDs before you copy it four times. A wrong wire in one cell copied four times is four wrong cells.
+
+For a 4 bit adder, use a single 74HC283 instead of a pile of gates. Tie its carry input low if nothing drives it, as the datasheet says.
+
+When you need more speed than ripple carry gives, do not reach for faster gates first. Reach for carry look ahead, which is what the 283 already uses inside. The chart above shows why: every bit you add costs two more gate delays in a ripple adder.
+
+And when you measure, put a register after the adder and clock it only after the worst case delay. That one habit makes both the glitch and the ripple delay invisible to the rest of your circuit.

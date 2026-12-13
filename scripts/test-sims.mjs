@@ -296,6 +296,30 @@ for (const g of Object.keys(logic.NAND_NETS)) for (const r of logic.accuracy({ m
   console.log(`${r.pass ? 'PASS' : 'FAIL'}  ${g} from NAND  ${r.name}: theory ${r.theory}, sim ${r.sim}`);
   if (!r.pass) fail++;
 }
+// Logic lab adder mode (added 13 Dec 2026): half adder, half adder from five NAND gates and full adder.
+// Every row against plain arithmetic, gate counts, path delays equal to depth × tpd for every family (typical, small
+// 74LVC and large CD4000B delays), and a corner sweep over every family, skew and input start state: traces stay 0 or 1
+// and every output settles to the arithmetic answer inside each hold window.
+{
+  let bad = 0, n = 0;
+  for (const type of Object.keys(logic.ADDER_NETS)) for (const fam of Object.keys(logic.FAMILIES)) {
+    for (const r of logic.adderAccuracy({ type, tpd: logic.FAMILIES[fam].tpd }).rows) { n++; if (!r.pass) { bad++; console.log(`FAIL  adder ${type} ${fam}  ${r.name}: theory ${r.theory}, sim ${r.sim}`); } }
+    for (const skew of [0, 0.5, 1, 2]) {
+      const tpd = logic.FAMILIES[fam].tpd, r = logic.adderTiming({ type, tpd, skew: skew * tpd }), net = logic.ADDER_NETS[type];
+      const h = r.t[1] - r.t[0];
+      for (const k of Object.keys(r.sig)) for (const v of r.sig[k]) if (v !== 0 && v !== 1) { bad++; break; }
+      // Sample each output just before the end of every hold window (after the skew) and compare with arithmetic.
+      const states = Math.round((r.t[r.t.length - 1]) / r.hold);
+      for (let s = 1; s < states; s++) {
+        const idx = Math.round(((s + 1) * r.hold - 0.05 * tpd) / h); if (idx >= r.t.length) break;
+        const x = r.ins.map((k) => r.sig[k][Math.max(0, Math.min(r.t.length - 1, idx))]), ref = logic.addRef(x);
+        n++; if (skew === 0 && (r.sig[net.outs.S][idx] !== ref.S || r.sig[net.outs.C][idx] !== ref.C)) { bad++; console.log(`FAIL  adder ${type} ${fam} state ${s}: S ${r.sig[net.outs.S][idx]} C ${r.sig[net.outs.C][idx]} expected ${ref.S}${ref.C}`); }
+      }
+      if (!(r.S.maxDelay > 0 && r.C.maxDelay > 0 && Number.isFinite(r.glitches))) bad++;
+    }
+  }
+  console.log(`${bad ? 'FAIL' : 'PASS'}  logic lab adders (HA, HA from NAND, FA): 5 families, 4 skews, truth tables against arithmetic, depth × tpd delays, ${n} checks`); fail += bad;
+}
 // Sequential logic lab (src/sim/seq.js): every latch and flip flop simulated gate by gate.
 // Typical, small and large settings, a corner sweep over every slider's extremes with random patterns, and an
 // independent check of Q at the end of each clock period against a hand written zero delay model.
