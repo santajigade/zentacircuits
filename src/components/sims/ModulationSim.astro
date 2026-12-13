@@ -1,0 +1,333 @@
+---
+// Modulation lab: double sideband full carrier AM in time and frequency, power against modulation index, and a diode
+// envelope detector. Runs in the browser (src/sim/am.js), no server.
+import { DEFAULTS, FCS, FMS, ACS, RS, CS, VDS, M_MAX } from '../../sim/am.js';
+const props = Astro.props as { fc?: number; fm?: number; Ac?: number; m?: number; R?: number; C?: number; vd?: number; tab?: 'time' | 'spec' | 'power' };
+const d = { ...DEFAULTS, ...Object.fromEntries(Object.entries(props).filter(([k, v]) => v !== undefined && k !== 'tab')) } as any;
+const tab = props.tab ?? 'time';
+const near = (list: number[], v: number) => list.reduce((b, x, i) => (Math.abs(Math.log(x + 1e-12) - Math.log(v + 1e-12)) < Math.abs(Math.log(list[b] + 1e-12) - Math.log(v + 1e-12)) ? i : b), 0);
+const idx = (list: number[], v: number) => list.reduce((b, x, i) => (Math.abs(x - v) < Math.abs(list[b] - v) ? i : b), 0);
+const sliders = [
+  { k: 'fc', name: 'Carrier frequency fc', list: FCS, unit: 'Hz', i: near(FCS, d.fc) },
+  { k: 'fm', name: 'Message (tone) frequency fm', list: FMS, unit: 'Hz', i: near(FMS, d.fm) },
+  { k: 'Ac', name: 'Carrier amplitude Ac', list: ACS, unit: 'V', i: near(ACS, d.Ac) },
+  { k: 'R', name: 'Detector load R', list: RS, unit: 'Ω', i: near(RS, d.R), grp: 'det' },
+  { k: 'C', name: 'Detector capacitor C', list: CS, unit: 'F', i: near(CS, d.C), grp: 'det' },
+  { k: 'vd', name: 'Diode forward drop Vd', list: VDS, unit: 'V', i: idx(VDS, d.vd), grp: 'det' },
+];
+---
+<section class="sim" data-am-sim data-tab0={tab} data-pagefind-ignore aria-label="Modulation lab simulator">
+  <div class="top">
+    <div><p class="kick">Simulator</p><p class="ttl">Modulation lab · AM</p></div>
+    <div class="topr"><span class="badge" data-badge>Normal AM</span><button type="button" class="tb" data-fs>Full screen</button></div>
+  </div>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" class="tb" data-tab="time" aria-selected="false">Scope</button>
+    <button type="button" role="tab" class="tb" data-tab="spec" aria-selected="false">Spectrum</button>
+    <button type="button" role="tab" class="tb" data-tab="power" aria-selected="false">Power vs m</button>
+  </div>
+  <div class="body">
+    <div class="panel">
+      <p class="grp">Transmitter</p>
+      <label class="ctl">
+        <span class="row"><span>Modulation index m</span><output data-out="m"></output></span>
+        <input type="range" data-k="m" data-def={d.m} min="0" max={M_MAX} step="0.05" value={d.m} />
+      </label>
+      {sliders.filter((s) => !s.grp).map((s) => (
+        <label class="ctl">
+          <span class="row"><span>{s.name}</span><output data-out={s.k}></output></span>
+          <input type="range" data-k={s.k} data-list={JSON.stringify(s.list)} data-unit={s.unit} data-def={s.i} min="0" max={s.list.length - 1} step="1" value={s.i} />
+        </label>
+      ))}
+      <p class="grp">Envelope detector</p>
+      {sliders.filter((s) => s.grp).map((s) => (
+        <label class="ctl">
+          <span class="row"><span>{s.name}</span><output data-out={s.k}></output></span>
+          <input type="range" data-k={s.k} data-list={JSON.stringify(s.list)} data-unit={s.unit} data-def={s.i} min="0" max={s.list.length - 1} step="1" value={s.i} />
+        </label>
+      ))}
+      <svg class="sch" viewBox="0 0 300 150" role="img" aria-label="Diode envelope detector: the AM source feeds a diode into C and R in parallel">
+        <g fill="none" stroke="#94A3B8" stroke-width="2">
+          <circle cx="34" cy="70" r="18" fill="#16233A" />
+          <path d="M24 70q5 -10 10 0t10 0" stroke="#FBBF24" />
+          <path d="M34 52V30H96M34 88V120H270M140 30H190V60M190 84V120M190 60H178M190 60H202M178 84H202M240 30V56M240 92V120M190 30H270" />
+          <rect x="232" y="56" width="16" height="36" rx="2" fill="#16233A" />
+          <circle cx="270" cy="30" r="3.5" /><circle cx="270" cy="120" r="3.5" />
+        </g>
+        <path d="M96 18V42L124 30Z" fill="#E2E8F0" /><path d="M126 16V44" stroke="#E2E8F0" stroke-width="3" /><path d="M126 30H140" stroke="#94A3B8" stroke-width="2" />
+        <g font-family="IBM Plex Mono, monospace" font-size="11">
+          <text x="34" y="108" text-anchor="middle" fill="#FBBF24">AM in</text>
+          <text x="111" y="60" text-anchor="middle" fill="#E2E8F0" data-s="vd">Vd</text>
+          <text x="174" y="76" text-anchor="end" fill="#E2E8F0" data-s="C">C</text>
+          <text x="252" y="78" fill="#E2E8F0" data-s="R">R</text>
+          <text x="270" y="18" text-anchor="middle" fill="#22D3EE">Vo</text>
+          <text x="160" y="144" text-anchor="middle" fill="#64748B" data-s="rc"></text>
+        </g>
+      </svg>
+      <div class="btns"><button type="button" class="tb" data-reset>Reset</button><button type="button" class="tb" data-share>Copy link</button><button type="button" class="tb" data-csv>Export CSV</button></div>
+    </div>
+    <div class="scopewrap">
+      <canvas class="scope" aria-label="Plot of the AM wave, its spectrum or its power" role="img"></canvas>
+      <p class="hint" data-hint>Drag the cursors C1 and C2 to read the traces.</p>
+      <div class="reads" data-reads></div>
+    </div>
+  </div>
+  <div class="lower">
+    <div class="card2">
+      <p class="grp">Theory vs simulated · sampled AM wave and diode detector</p>
+      <p class="note2" data-tnote></p>
+      <div class="tblw"><table><thead><tr><th>Quantity</th><th>Theory</th><th>Simulated</th><th>Error</th><th>Test</th></tr></thead><tbody data-acc></tbody></table></div>
+    </div>
+  </div>
+  <p class="note">Model: s(t) = Ac · (1 + m cos 2πfm t) · cos 2πfc t, sampled 64 times per carrier cycle. Above m = 1 the envelope is held at zero instead of going negative, as a real modulated amplifier cuts off, so extra sidebands appear. The detector is a diode with a fixed forward drop and 50 Ω of source and diode resistance, feeding C with R across it; each step uses the exact exponential solution, stable for any R and C. Spectrum lines come from a discrete Fourier transform over one whole message period, so they fall exactly on fc and fc ± k·fm. Power is into 1 Ω.</p>
+</section>
+
+<script>
+  import { fmtSI } from '../../sim/format.js';
+  import { analyse, powerCurve, NOTES, M_MAX, rcMax } from '../../sim/am.js';
+
+  const fmt = (v: number, u = '') => fmtSI(v, u, 1e-12).replace(/^-/, '−');
+  const dec = (v: number, u: string) => fmtSI(v, u).replace(/(\.\d*?)0+( |$)/, '$1$2').replace(/\.( |$)/, '$1').replace(/^-/, '−');
+  const SCALES = [1, 2, 5, 10, 20, 50];
+  const pct = (v: number) => (Math.abs(v) < 0.005 ? '0.00 %' : `${v.toFixed(Math.abs(v) < 10 ? 3 : 2)} %`);
+  const val = (v: number, u: string) => (u === '%' ? pct(v) : fmt(v, u));
+  const PC = powerCurve(151);
+
+  document.querySelectorAll<HTMLElement>('[data-am-sim]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const $$ = <T extends Element>(s: string) => [...root.querySelectorAll<T>(s)];
+    const inputs = $$<HTMLInputElement>('input[data-k]');
+    const canvas = $<HTMLCanvasElement>('canvas'), ctx = canvas.getContext('2d')!;
+    const D = { tab: root.dataset.tab0! };
+    let tab = D.tab, cur = [0.25, 0.75], A: any = null, P: any = null;
+
+    const valOf = (el: HTMLInputElement) => (el.dataset.list ? JSON.parse(el.dataset.list)[+el.value] : +el.value);
+    const params = () => { const p: any = {}; inputs.forEach((el) => (p[el.dataset.k!] = valOf(el))); return p; };
+    const showVals = (p: any) => inputs.forEach((el) => {
+      const k = el.dataset.k!, o = root.querySelector(`[data-out="${k}"]`)!;
+      o.textContent = k === 'm' ? `${p.m.toFixed(2)} (${Math.round(p.m * 100)} %)` : k === 'vd' && !p.vd ? '0 V (ideal)' : dec(p[k], el.dataset.unit!);
+    });
+    const fromHash = () => {
+      const mm = location.hash.match(/am=([^&]+)/); if (!mm) return;
+      const q = new URLSearchParams(decodeURIComponent(mm[1]));
+      if (['time', 'spec', 'power'].includes(q.get('tab') || '')) tab = q.get('tab')!;
+      inputs.forEach((el) => { const v = q.get(el.dataset.k!); if (v == null || !Number.isFinite(+v)) return; el.value = v; });
+    };
+
+    const G = () => { const W = canvas.clientWidth, H = canvas.clientHeight, left = 58, right = 14, top = 14, bottom = 30; return { W, H, left, right, top, bottom, pw: W - left - right, ph: H - top - bottom }; };
+    function line(pts: [number, number][], col: string, w = 2, dash: number[] = [], g = G()) {
+      ctx.save(); ctx.beginPath(); ctx.rect(g.left, g.top, g.pw, g.ph); ctx.clip();
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash); ctx.beginPath();
+      pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); ctx.restore();
+    }
+    const label = (s: string, x: number, y: number, col = '#94A3B8', al: CanvasTextAlign = 'left') => { ctx.fillStyle = col; ctx.textAlign = al; ctx.fillText(s, x, y); };
+    const tag = (s: string, x: number, y: number, col: string, al: CanvasTextAlign = 'left') => {
+      const w = ctx.measureText(s).width, W = canvas.clientWidth;
+      const x0 = Math.max(4, Math.min(W - w - 6, al === 'right' ? x - w : al === 'center' ? x - w / 2 : x));
+      ctx.fillStyle = 'rgba(14,24,40,0.85)'; ctx.fillRect(x0 - 3, y - 11, w + 6, 15); label(s, x0, y, col, 'left');
+    };
+    const dot = (x: number, y: number, c: string) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill(); };
+    function grid(g: any, nx = 10, ny = 8) {
+      const xr = g.left + g.pw, yb = g.top + g.ph;
+      ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1; ctx.strokeRect(g.left, g.top, g.pw, g.ph);
+      ctx.beginPath(); for (let k = 1; k < nx; k++) { ctx.moveTo(g.left + (k * g.pw) / nx, g.top); ctx.lineTo(g.left + (k * g.pw) / nx, yb); } for (let k = 1; k < ny; k++) { ctx.moveTo(g.left, g.top + (k * g.ph) / ny); ctx.lineTo(xr, g.top + (k * g.ph) / ny); } ctx.stroke();
+    }
+    function cursors(g: any) {
+      ctx.strokeStyle = '#FB923C'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
+      cur.forEach((c, i) => { const x = g.left + c * g.pw; ctx.beginPath(); ctx.moveTo(x, g.top); ctx.lineTo(x, g.top + g.ph); ctx.stroke(); label(`C${i + 1}`, x + (c > 0.9 ? -8 : 8), g.top + g.ph - 8, '#FDBA74', c > 0.9 ? 'right' : 'left'); });
+      ctx.setLineDash([]);
+    }
+
+    function drawTime(g: any) {
+      const p = P, s = A.sim, n = s.N, T = s.t[n - 1] + s.h, xr = g.left + g.pw;
+      const peak = p.Ac * (1 + Math.min(p.m, M_MAX)) * 1.1, ymax = SCALES.find((x) => x >= peak) ?? 50;
+      const X = (t: number) => g.left + (t / T) * g.pw, Y = (v: number) => g.top + g.ph / 2 - (v / ymax) * (g.ph / 2);
+      grid(g);
+      ctx.strokeStyle = '#475569'; ctx.beginPath(); ctx.moveTo(g.left, Y(0)); ctx.lineTo(xr, Y(0)); ctx.stroke();
+      // AM wave: min and max per pixel column, so a dense carrier still reads as a filled band.
+      ctx.save(); ctx.beginPath(); ctx.rect(g.left, g.top, g.pw, g.ph); ctx.clip();
+      ctx.strokeStyle = 'rgba(251,191,36,0.75)'; ctx.lineWidth = 1; ctx.beginPath();
+      const cols = Math.max(1, Math.round(g.pw)), per = n / cols;
+      if (per > 3) {
+        for (let c = 0; c < cols; c++) { let lo = Infinity, hi = -Infinity; for (let k = Math.floor(c * per); k < Math.min(n, Math.floor((c + 1) * per) + 1); k++) { lo = Math.min(lo, s.s[k]); hi = Math.max(hi, s.s[k]); } const x = g.left + c + 0.5; ctx.moveTo(x, Y(hi)); ctx.lineTo(x, Y(lo) + 0.5); }
+      } else { for (let k = 0; k < n; k++) (k ? ctx.lineTo(X(s.t[k]), Y(s.s[k])) : ctx.moveTo(X(s.t[k]), Y(s.s[k]))); }
+      ctx.stroke(); ctx.restore();
+      const stride = Math.max(1, Math.floor(n / 1500));
+      const pts = (f: (k: number) => number) => { const o: [number, number][] = []; for (let k = 0; k < n; k += stride) o.push([X(s.t[k]), Y(f(k))]); return o; };
+      line(pts((k) => s.env[k]), '#F472B6', 1.6, [6, 4], g); line(pts((k) => -s.env[k]), '#F472B6', 1.6, [6, 4], g);
+      line(pts((k) => s.vo[k]), '#22D3EE', 2.6, [], g);
+      for (let v = -ymax; v <= ymax; v += ymax / 2) label(dec(v, 'V'), g.left - 6, Y(v) + 4, '#94A3B8', 'right');
+      label(`${dec(T / 10, 's')}/div`, xr, g.H - 10, '#94A3B8', 'right'); label('0', g.left, g.H - 10, '#94A3B8', 'left');
+      tag('AM wave', g.left + 8, g.top + 16, '#FBBF24'); tag('envelope ±Ac(1 + m cos)', g.left + 8, g.top + 32, '#F472B6'); tag('detector output Vo', g.left + 8, g.top + 48, '#22D3EE');
+      cursors(g);
+      const k1 = Math.min(n - 1, Math.round(cur[0] * (n - 1))), k2 = Math.min(n - 1, Math.round(cur[1] * (n - 1))), dt = Math.abs(s.t[k2] - s.t[k1]);
+      return [['C1 t', fmt(s.t[k1], 's')], ['Envelope / Vo at C1', `${fmt(s.env[k1], 'V')} / ${fmt(s.vo[k1], 'V')}`], ['C1 → C2 Δt', fmt(dt, 's')], ['1 / Δt', dt > 0 ? fmt(1 / dt, 'Hz') : 'move a cursor']] as [string, string][];
+    }
+
+    function drawSpec(g: any) {
+      const p = P, sp = A.spec, xr = g.left + g.pw, yb = g.top + g.ph, lo = -60, hi = 30;
+      const f0 = p.fc - 10.5 * p.fm, f1 = p.fc + 10.5 * p.fm;
+      const X = (f: number) => g.left + ((f - f0) / (f1 - f0)) * g.pw, Y = (db: number) => g.top + ((hi - Math.max(lo, Math.min(hi, db))) / (hi - lo)) * g.ph;
+      grid(g, 21, 9);
+      for (let v = lo; v <= hi; v += 20) label(`${v} dBV`.replace('-', '−'), g.left - 6, Y(v) + 4, '#94A3B8', 'right');
+      const bw = Math.max(3, Math.min(18, g.pw / 21 * 0.5));
+      sp.forEach((b: any) => {
+        if (b.f < f0 || b.f > f1) return;
+        const db = 20 * Math.log10(Math.max(b.amp, 1e-9)); if (db < lo) return;
+        ctx.fillStyle = b.j === 0 ? '#FBBF24' : Math.abs(b.j) === 1 ? '#22D3EE' : '#F87171';
+        ctx.fillRect(X(b.f) - bw / 2, Y(db), bw, yb - Y(db));
+      });
+      const narrow = g.pw < 420;
+      [-10, -5, 0, 5, 10].forEach((j) => { if (narrow && Math.abs(j) === 5) return; label(j === 0 ? 'fc' : `fc ${j > 0 ? '+' : '−'} ${Math.abs(j)}fm`, X(p.fc + j * p.fm), g.H - 10, '#94A3B8', j === -10 ? 'left' : j === 10 ? 'right' : 'center'); });
+      const car = sp.find((b: any) => b.j === 0), usb = sp.find((b: any) => b.j === 1);
+      tag(`carrier ${dec(car.amp, 'V')} at ${dec(p.fc, 'Hz')}`, g.left + 8, g.top + 16, '#FBBF24');
+      tag(`sidebands ${dec(usb.amp, 'V')} at fc ± ${dec(p.fm, 'Hz')}`, g.left + 8, g.top + 32, '#22D3EE');
+      if (p.m > 1) tag('red: splatter from overmodulation', g.left + 8, g.top + 48, '#F87171');
+      cursors(g);
+      const pick = (c: number) => { const f = f0 + c * (f1 - f0); return sp.reduce((a: any, b: any) => (Math.abs(b.f - f) < Math.abs(a.f - f) ? b : a)); };
+      const b1 = pick(cur[0]), b2 = pick(cur[1]);
+      return [['Line at C1', `${fmt(b1.f, 'Hz')}: ${b1.amp < 1e-6 ? 'none' : fmt(b1.amp, 'V')}`], ['Line at C2', `${fmt(b2.f, 'Hz')}: ${b2.amp < 1e-6 ? 'none' : fmt(b2.amp, 'V')}`], ['C1 → C2 Δf', fmt(Math.abs(b2.f - b1.f), 'Hz')]] as [string, string][];
+    }
+
+    function drawPower(g0: any) {
+      const p = P, xr = g0.left + g0.pw;
+      const gt = { ...g0, ph: g0.ph * 0.46 }, gb = { ...g0, top: g0.top + g0.ph * 0.54, ph: g0.ph * 0.46 };
+      const X = (m: number) => g0.left + (m / M_MAX) * g0.pw;
+      const Yt = (v: number) => gt.top + ((2.5 - v) / 1.5) * gt.ph, Yb = (v: number) => gb.top + ((50 - v) / 50) * gb.ph;
+      grid(gt, 6, 3); grid(gb, 6, 5);
+      [1, 1.5, 2, 2.5].forEach((v) => label(v.toFixed(1), g0.left - 6, Yt(v) + 4, '#94A3B8', 'right'));
+      [0, 10, 20, 30, 40, 50].forEach((v) => label(`${v} %`, g0.left - 6, Yb(v) + 4, '#94A3B8', 'right'));
+      [0, 0.5, 1, 1.5].forEach((m) => label(`m ${m}`, X(m), g0.H - 10, '#94A3B8', m === 0 ? 'left' : m === 1.5 ? 'right' : 'center'));
+      line([[X(1), gt.top], [X(1), gb.top + gb.ph]], '#475569', 1.2, [3, 4], g0);
+      const th = (f: (m: number) => number, Y: (v: number) => number) => { const o: [number, number][] = []; for (let i = 0; i <= 100; i++) { const m = i / 100; o.push([X(m), Y(f(m))]); } return o; };
+      line(th((m) => 1 + m * m / 2, Yt), '#CBD5E1', 1.4, [6, 5], gt); line(th((m) => (m * m) / (2 + m * m) * 100, Yb), '#CBD5E1', 1.4, [6, 5], gb);
+      line(PC.m.map((m: number, i: number) => [X(m), Yt(PC.pt[i])] as [number, number]), '#FBBF24', 2.4, [], gt);
+      line(PC.m.map((m: number, i: number) => [X(m), Yb(PC.eta[i])] as [number, number]), '#22D3EE', 2.4, [], gb);
+      const M = A.meas, ptpc = M.P / (p.Ac * p.Ac / 2);
+      dot(X(p.m), Yt(ptpc), '#F472B6'); dot(X(p.m), Yb(M.eta * 100), '#F472B6');
+      tag('total power Pt / Pc', g0.left + 8, gt.top + 16, '#FBBF24'); tag('share of power in the sidebands', g0.left + 8, gb.top + 16, '#22D3EE');
+      tag(g0.pw < 420 ? 'dashed: formula' : 'dashed: textbook formula · pink: this setting', xr - 8, gt.top + gt.ph - 8, '#CBD5E1', 'right');
+      const xs = [X(cur[0] * M_MAX), X(cur[1] * M_MAX)];
+      ctx.strokeStyle = '#FB923C'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
+      xs.forEach((x, i) => { ctx.beginPath(); ctx.moveTo(x, g0.top); ctx.lineTo(x, g0.top + g0.ph); ctx.stroke(); label(`C${i + 1}`, x + (cur[i] > 0.9 ? -8 : 8), gb.top + gb.ph - 8, '#FDBA74', cur[i] > 0.9 ? 'right' : 'left'); });
+      ctx.setLineDash([]);
+      const at = (c: number) => { const i = Math.round(c * (PC.m.length - 1)); return { m: PC.m[i], pt: PC.pt[i], eta: PC.eta[i] }; };
+      const a = at(cur[0]), b = at(cur[1]);
+      return [['m at C1', `${a.m.toFixed(2)}: Pt/Pc ${a.pt.toFixed(3)}, ${pct(a.eta)}`], ['m at C2', `${b.m.toFixed(2)}: Pt/Pc ${b.pt.toFixed(3)}, ${pct(b.eta)}`]] as [string, string][];
+    }
+
+    function draw() {
+      const dpr = Math.min(2, devicePixelRatio || 1), g = G();
+      canvas.width = g.W * dpr; canvas.height = g.H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = '#0E1828'; ctx.fillRect(0, 0, g.W, g.H);
+      if (!A) return;
+      ctx.font = '11px "IBM Plex Mono", monospace';
+      const extra = tab === 'time' ? drawTime(g) : tab === 'spec' ? drawSpec(g) : drawPower(g);
+      reads(extra);
+    }
+
+    function reads(extra: [string, string][]) {
+      const p = P, M = A.meas, items: [string, string, string?][] = [];
+      items.push(['Carrier fc', fmt(p.fc, 'Hz'), '#FBBF24'], ['Sidebands at', `${fmt(p.fc - p.fm, 'Hz')} and ${fmt(p.fc + p.fm, 'Hz')}`, '#22D3EE']);
+      items.push(['Occupied bandwidth', fmt(M.bw, 'Hz')], ['Vmax / Vmin', `${fmt(M.vmax, 'V')} / ${fmt(M.vmin, 'V')}`]);
+      items.push(['Total power into 1 Ω', fmt(M.P, 'W')], ['Power in the sidebands', `${fmt(M.P - M.Pc, 'W')} (${pct(M.eta * 100)})`]);
+      items.push(['Detector R·C', fmt(M.RC, 's')], ['Diagonal clipping limit', p.m <= 0 ? 'none at m = 0' : p.m >= 1 ? 'clips at any RC' : fmt(M.rcLim, 's')]);
+      items.push(['Recovered tone (peak)', fmt(M.d1, 'V'), '#22D3EE'], ['Tone distortion THD', pct(M.thd * 100), M.thd > 0.05 ? '#F87171' : '#34D399'], ['Carrier ripple on Vo', fmt(M.ripple, 'V')]);
+      extra.forEach(([a, b]) => items.push([a, b, '#FDBA74']));
+      $('[data-reads]').innerHTML = items.map(([a, b, c]) => `<div><span>${a}</span><b style="color:${c ?? '#fff'}">${b}</b></div>`).join('');
+    }
+
+    function setTab(t: string) {
+      tab = t; $$<HTMLButtonElement>('[data-tab]').forEach((x) => { const on = x.dataset.tab === t; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); });
+    }
+    const errCell = (r: any) => `${r.err < 0.0005 ? '0.000' : r.err.toFixed(3)} %${r.kind === 'abs' ? ' pts' : ''}`;
+
+    function run() {
+      setTab(tab);
+      const p = params(); P = p; showVals(p);
+      A = analyse(p);
+      const M = A.meas, badge = $('[data-badge]'), lim = rcMax(p.m, p.fm);
+      const state = p.m > 1 ? 'Overmodulated' : p.m === 0 ? 'Carrier only' : p.m === 1 ? '100 % modulation' : M.RC > lim ? 'Diagonal clipping' : M.RC * p.fc < 10 ? 'Ripple on the audio' : 'Normal AM';
+      badge.textContent = state; badge.classList.toggle('warn', !['Normal AM', '100 % modulation', 'Carrier only'].includes(state));
+      const set = (k: string, t: string) => ($(`[data-s="${k}"]`).textContent = t);
+      set('vd', p.vd ? `Vd ${dec(p.vd, 'V')}` : 'ideal'); set('C', dec(p.C, 'F')); set('R', dec(p.R, 'Ω'));
+      { const cyc = M.RC * p.fc; set('rc', `R·C = ${dec(M.RC, 's')} · ${cyc >= 10 ? Math.round(cyc) : cyc.toFixed(1)} carrier cycles`); }
+      $('[data-acc]').innerHTML = A.rows.map((r: any) => r.note
+        ? `<tr><td>${r.name}</td><td>${NOTES[r.note][0]}</td><td>${val(r.sim, r.unit)} · ${NOTES[r.note][1]}</td><td>·</td><td class="sim-warn">Outside formula range</td></tr>`
+        : `<tr><td>${r.name}</td><td>${val(r.theory, r.unit)}</td><td>${val(r.sim, r.unit)}</td><td>${errCell(r)}</td><td class="${r.pass ? 'sim-ok' : 'sim-bad'}">${r.pass ? '✓ Pass' : '✗ Fail'}</td></tr>`).join('');
+      $('[data-tnote]').textContent = 'Carrier, sidebands and power are measured on the sampled wave. The detector row compares the recovered tone with m·Ac, the ideal peak detector result, and applies only when R·C sits between about 10 carrier cycles and half the diagonal clipping limit.';
+      $('[data-hint]').textContent = tab === 'time' ? 'Yellow: the AM wave. Pink dashed: the envelope. Cyan: what the diode detector gives you. Drag C1 and C2.'
+        : tab === 'spec' ? 'Each bar is one sine wave in the signal. Yellow: carrier. Cyan: the two sidebands. Red: extra lines. Drag C1 and C2 onto bars.'
+        : 'How much power the wave carries and how much of it sits in the sidebands, for m from 0 to 1.5. Drag C1 and C2 along m.';
+      draw();
+      const qs = new URLSearchParams({ tab, ...Object.fromEntries(inputs.map((el) => [el.dataset.k!, el.value])) });
+      history.replaceState(null, '', `#am=${encodeURIComponent(qs.toString())}`);
+    }
+
+    let pending = 0;
+    const schedule = () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(run); };
+    inputs.forEach((el) => el.addEventListener('input', schedule));
+    $$<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab!; schedule(); }));
+    $('[data-reset]').addEventListener('click', () => { inputs.forEach((el) => (el.value = el.dataset.def!)); cur = [0.25, 0.75]; schedule(); });
+    $('[data-share]').addEventListener('click', async (e) => { const b = e.currentTarget as HTMLButtonElement; try { await navigator.clipboard.writeText(location.href); b.textContent = 'Link copied'; } catch { b.textContent = 'Copy failed'; } setTimeout(() => (b.textContent = 'Copy link'), 2000); });
+    $('[data-csv]').addEventListener('click', () => {
+      const s = A.sim, rows = [`time_s,am_V,envelope_V,detector_V,fc=${P.fc},fm=${P.fm},Ac=${P.Ac},m=${P.m},R=${P.R},C=${P.C},Vd=${P.vd}`], stride = Math.max(1, Math.ceil(s.N / 4000));
+      for (let k = 0; k < s.N; k += stride) rows.push([s.t[k], s.s[k], s.env[k], s.vo[k]].map((x: number) => x.toPrecision(6)).join(','));
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })); a.download = `am-m${P.m}.csv`; a.click();
+    });
+    $('[data-fs]').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.()));
+    root.addEventListener('fullscreenchange', () => setTimeout(draw, 50));
+
+    let drag = -1;
+    const posOf = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left - 58) / (r.width - 72))); };
+    canvas.addEventListener('pointerdown', (e) => { const x = posOf(e); drag = Math.abs(x - cur[0]) < Math.abs(x - cur[1]) ? 0 : 1; cur[drag] = x; canvas.setPointerCapture(e.pointerId); draw(); });
+    canvas.addEventListener('pointermove', (e) => { if (drag < 0) return; cur[drag] = posOf(e); draw(); });
+    canvas.addEventListener('pointerup', () => (drag = -1));
+
+    new ResizeObserver(() => draw()).observe(canvas);
+    fromHash(); setTab(tab);
+    const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); run(); } }, { rootMargin: '200px' });
+    io.observe(root);
+  });
+</script>
+
+<style>
+  .sim { background: var(--bench); color: #e2e8f0; border-radius: 20px; padding: 22px; margin: 24px 0 16px; font-size: 15px; line-height: 1.5; }
+  .sim:fullscreen { overflow-y: auto; border-radius: 0; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kick { margin: 0; font-family: var(--mono); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: #fda4af; }
+  .ttl { margin: 2px 0 0; font-size: 22px; font-weight: 600; color: #fff; }
+  .topr { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .badge { background: #064e3b; color: #6ee7b7; padding: 6px 10px; border-radius: 999px; font-family: var(--mono); font-size: 12px; }
+  .badge.warn { background: #78350f; color: #fcd34d; }
+  .tb { min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334155; background: var(--bench-2); color: #e2e8f0; font: 500 13px var(--sans); cursor: pointer; }
+  .tb.on { background: var(--red); border-color: var(--red); color: #fff; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .body { display: flex; flex-wrap: wrap; gap: 16px; }
+  .panel { flex: 1 1 250px; min-width: 0; background: var(--bench-2); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .grp { margin: 4px 0 0; font-family: var(--mono); font-size: 12px; color: #94a3b8; text-transform: uppercase; }
+  .ctl { display: flex; flex-direction: column; gap: 2px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+  output { font-family: var(--mono); color: #fff; white-space: nowrap; }
+  input[type='range'] { width: 100%; accent-color: var(--red); height: 24px; }
+  .sch { width: 100%; max-width: 320px; height: auto; }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .scopewrap { flex: 3 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .scope { width: 100%; height: 460px; border-radius: 12px; touch-action: none; cursor: ew-resize; display: block; }
+  .hint { margin: 0; font-size: 12px; color: #64748b; }
+  .reads { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; font-family: var(--mono); font-size: 13px; }
+  .reads :global(div) { background: var(--bench-2); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; }
+  .reads :global(span) { color: #94a3b8; font-size: 12px; }
+  .lower { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
+  .card2 { flex: 1 1 100%; min-width: 0; background: var(--bench-2); border-radius: 12px; padding: 14px 16px; }
+  .tblw { overflow-x: auto; }
+  .sim :global(table) { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 13px; margin-top: 8px; }
+  .sim :global(th) { text-align: left; color: #94a3b8; font-weight: 400; padding: 6px 8px; background: none; }
+  .sim :global(td) { padding: 6px 8px; border-top: 1px solid var(--bench-line); color: #e2e8f0; white-space: nowrap; }
+  .sim :global(.sim-ok) { color: #34d399; }
+  .sim :global(.sim-bad) { color: #f87171; }
+  .sim :global(.sim-warn) { color: #fbbf24; }
+  .note { margin: 12px 0 0; font-size: 12px; color: #64748b; }
+  .note2 { margin: 6px 0 0; font-size: 12px; color: #94a3b8; }
+  @media (max-width: 700px) { .scopewrap { order: -1; } .scope { height: 380px; } .sim { padding: 14px; margin-left: -8px; margin-right: -8px; } }
+</style>
