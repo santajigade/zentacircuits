@@ -780,6 +780,69 @@ for (const c of cases) {
   console.log(`${bad ? 'FAIL' : 'PASS'}  Breadboard diagram: ${n} checks (830 and 400 hole counts, strips and rails, split rails, LED resistor, layout checker, 6000 random pairs, hash, edge cases)`);
   fail += bad;
 }
+// Modulation lab (src/sim/am.js, /communication/amplitude-modulation/): AM wave against the textbook formulas
+// recomputed here (carrier Ac, sidebands m·Ac/2, Pt = Pc(1 + m²/2), efficiency m²/(2 + m²), bandwidth 2fm, index from
+// Vmax and Vmin), the envelope detector against m·Ac inside its formula range, overmodulation splatter, the power
+// curve, and a corner sweep over every slider's extremes with every output finite and physically bounded.
+import * as AM from '../src/sim/am.js';
+{
+  let bad = 0, n = 0, rowsChecked = 0, notes = 0;
+  const chk = (ok, msg) => { n++; if (!ok) { bad++; console.log(`FAIL  modulation lab: ${msg}`); } };
+  const cases = [
+    { name: 'typical 50 kHz carrier, 500 Hz tone, m 0.5', p: { ...AM.DEFAULTS } },
+    { name: 'small 5 kHz carrier, 100 Hz tone, 0.5 V, m 0.05', p: { fc: 5e3, fm: 100, Ac: 0.5, m: 0.05, R: 100e3, C: 22e-9, vd: 0 } },
+    { name: 'large 100 kHz carrier, 1 kHz tone, 10 V, m 1', p: { fc: 100e3, fm: 1000, Ac: 10, m: 1, R: 10e3, C: 10e-9, vd: 0.7 } },
+    { name: 'broadcast like 20 kHz carrier, 200 Hz tone, m 0.8', p: { fc: 20e3, fm: 200, Ac: 2, m: 0.8, R: 47e3, C: 10e-9, vd: 0.2 } },
+  ];
+  for (const c of cases) {
+    const r = AM.analyse(c.p), q = r.p, M = r.meas;
+    // Independent textbook values.
+    const Pc = q.Ac ** 2 / 2, Pt = Pc * (1 + q.m ** 2 / 2), eta = (q.m ** 2 / (2 + q.m ** 2)) * 100;
+    chk(Math.abs(M.Acar - q.Ac) / q.Ac < 1e-6, `${c.name}: carrier ${M.Acar} vs ${q.Ac}`);
+    chk(Math.abs(M.Ausb - (q.m * q.Ac) / 2) < 1e-6 * q.Ac && Math.abs(M.Alsb - (q.m * q.Ac) / 2) < 1e-6 * q.Ac, `${c.name}: sidebands ${M.Ausb}, ${M.Alsb}`);
+    chk(Math.abs(M.P - Pt) / Pt < 1e-6, `${c.name}: power ${M.P} vs ${Pt}`);
+    chk(Math.abs(M.eta * 100 - eta) < 1e-4, `${c.name}: efficiency ${M.eta * 100} vs ${eta}`);
+    chk(M.bw === (q.m > 0 ? 2 * q.fm : 0), `${c.name}: bandwidth ${M.bw}`);
+    chk(Math.abs(M.mMeas - q.m) < 1e-6, `${c.name}: index from Vmax and Vmin ${M.mMeas}`);
+    for (const row of r.rows) { if (row.note) { notes++; continue; } rowsChecked++; chk(row.pass, `${c.name}: ${row.name} theory ${row.theory} sim ${row.sim}`); }
+    console.log(`PASS  modulation lab ${c.name}: carrier ${M.Acar.toPrecision(6)} V, sideband ${M.Ausb.toPrecision(6)} V, Pt ${M.P.toPrecision(6)} W (theory ${Pt.toPrecision(6)}), detector ${M.d1.toPrecision(4)} V`.replace(/^PASS/, bad ? 'FAIL' : 'PASS'));
+  }
+  // Detector inside its range: the recovered tone is within 10 % of m·Ac, the textbook peak detector result.
+  const det = AM.analyse({ fc: 100e3, fm: 500, Ac: 5, m: 0.6, R: 22e3, C: 4.7e-9, vd: 0.3 });
+  chk(!AM.detectorNote(det.p) && Math.abs(det.meas.d1 - 3) / 3 < 0.1 && det.meas.thd < 0.05, `detector 100 kHz, m 0.6: ${det.meas.d1} V, THD ${det.meas.thd}`);
+  // Diagonal clipping: RC well above √(1 − m²)/(ωm m) distorts the tone; same circuit with a short RC does not.
+  const lim = AM.rcMax(0.8, 1000);
+  chk(Math.abs(lim - Math.sqrt(1 - 0.64) / (2 * Math.PI * 1000 * 0.8)) < 1e-15, 'rcMax formula');
+  const clip = AM.analyse({ fc: 100e3, fm: 1000, Ac: 5, m: 0.8, R: 100e3, C: 47e-9, vd: 0 }), ok = AM.analyse({ fc: 100e3, fm: 1000, Ac: 5, m: 0.8, R: 10e3, C: 4.7e-9, vd: 0 });
+  chk(AM.detectorNote(clip.p) === 'diag' && clip.meas.thd > 5 * ok.meas.thd && clip.meas.d1 < 0.8 * ok.meas.d1, `diagonal clipping THD ${clip.meas.thd} vs ${ok.meas.thd}`);
+  // Overmodulation: extra sidebands at fc ± 2fm appear only above m = 1.
+  const sb2 = (m) => AM.analyse({ ...AM.DEFAULTS, m }).spec.filter((b) => Math.abs(b.j) === 2).reduce((a, b) => a + b.amp, 0);
+  chk(sb2(0.9) < 1e-9 && sb2(1.5) > 0.05 * AM.DEFAULTS.Ac, `splatter at fc ± 2fm: m 0.9 ${sb2(0.9)}, m 1.5 ${sb2(1.5)}`);
+  // Power curve from the envelope: 1 + m²/2 and m²/(2 + m²) up to m = 1.
+  const pc = AM.powerCurve(151);
+  for (let i = 0; i < pc.m.length; i++) if (pc.m[i] <= 1) { chk(Math.abs(pc.pt[i] - (1 + pc.m[i] ** 2 / 2)) < 1e-6, `power curve m ${pc.m[i]}`); chk(Math.abs(pc.eta[i] - (pc.m[i] ** 2 / (2 + pc.m[i] ** 2)) * 100) < 1e-4, `efficiency curve m ${pc.m[i]}`); }
+  // Corner sweep: every slider at both ends (and m through 1).
+  let combos = 0;
+  const ends = (a) => [a[0], a[a.length - 1]];
+  for (const fc of ends(AM.FCS)) for (const fm of ends(AM.FMS)) for (const Ac of ends(AM.ACS)) for (const m of [0, 0.5, 1, AM.M_MAX]) for (const R of ends(AM.RS)) for (const C of ends(AM.CS)) for (const vd of ends(AM.VDS)) {
+    const r = AM.analyse({ fc, fm, Ac, m, R, C, vd }), M = r.meas; combos++;
+    const peak = Ac * (1 + m);
+    const finite = [M.Acar, M.Ausb, M.P, M.eta, M.mMeas, M.bw, M.d1, M.dDC, M.thd, M.ripple].every(Number.isFinite) && r.sim.vo.every(Number.isFinite);
+    let vlo = Infinity, vhi = -Infinity; for (const v of r.sim.vo) { vlo = Math.min(vlo, v); vhi = Math.max(vhi, v); }
+    chk(finite, `corner ${JSON.stringify(r.p)}: non finite output`);
+    chk(vlo >= -1e-12 && vhi <= peak + 1e-9 && M.P <= (peak * peak) / 2 + 1e-9 && M.eta >= 0 && M.eta < 1 && M.mMeas <= 1 + 1e-12, `corner ${JSON.stringify(r.p)}: out of bounds vo ${vlo}..${vhi}, P ${M.P}, eta ${M.eta}`);
+    for (const row of r.rows) { if (row.note) { notes++; continue; } rowsChecked++; chk(row.pass, `corner ${JSON.stringify(r.p)}: ${row.name} theory ${row.theory} sim ${row.sim} err ${row.err}`); }
+  }
+  // Random settings inside the lists: every theory row passes or is marked outside its range.
+  let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const pick = (a) => a[Math.floor(rnd() * a.length)];
+  for (let i = 0; i < 300; i++) {
+    const r = AM.analyse({ fc: pick(AM.FCS), fm: pick(AM.FMS), Ac: pick(AM.ACS), m: Math.round(rnd() * 30) * 0.05, R: pick(AM.RS), C: pick(AM.CS), vd: pick(AM.VDS) });
+    for (const row of r.rows) { if (row.note) { notes++; continue; } rowsChecked++; chk(row.pass, `random ${JSON.stringify(r.p)}: ${row.name} theory ${row.theory} sim ${row.sim} err ${row.err}`); }
+  }
+  console.log(`${bad ? 'FAIL' : 'PASS'}  modulation lab: 4 cases at typical, small and large values, detector and diagonal clipping, splatter, power curve, ${combos} corner combinations, 300 random settings, ${rowsChecked} theory rows, ${notes} rows outside formula range, ${n} checks`);
+  fail += bad;
+}
 if (fail) { console.error(`\nSimulator tests failed: ${fail}`); process.exit(1); }
 console.log('\nSimulator tests: all passed.');
 
