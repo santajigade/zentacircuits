@@ -1,0 +1,92 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import DownloadCard from '../components/tools/DownloadCard.astro';
+import StandardResistorTool from '../components/tools/StandardResistorTool.astro';
+import { SERIES, SOURCES, nearest, pair, ohms, exceptions } from '../sim/standard-resistor-values.js';
+// Every number below comes from the engine: the series lists, the nearest values and the two resistor match.
+const r1 = 10e3 * (12 / 3.3 - 1);
+const n12 = nearest('E12', r1)!, n96 = nearest('E96', r1)!, n192 = nearest('E192', r1)!;
+const vout = (r: number) => (12 * 10e3) / (r + 10e3);
+const p24 = pair('E24', r1)!;
+const led = nearest('E12', 10 / 0.015)!;
+const ex24 = exceptions('E24');
+const pc = (e: number) => `${e >= 0 ? '+' : '−'}${Math.abs(e).toFixed(2)} %`;
+const faq = [
+  { q: 'What are the standard resistor values?', a: `They are the IEC 60063 E series. E12 has 12 values per decade (1.0, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2), and each one repeats in every decade, so 4.7 gives 4.7 Ω, 47 Ω, 470 Ω, 4.7 kΩ and so on. E24 adds 12 more, and E48, E96 and E192 use three digits.` },
+  { q: 'Which series should I use?', a: `Use E12 or E24 for everyday 5 % and 10 % parts, LED resistors, pull ups and bias networks. Move to E96 (1 %) when a divider or a gain sets an accuracy you care about. E192 is for 0.5 % parts and tighter.` },
+  { q: 'Why is 4.7 a standard value and not 5?', a: `The values are spaced by a constant ratio, not a constant step. In E12 each value is about 21 % above the last, so 3.3, 3.9, 4.7 and 5.6 cover a decade evenly on a log scale. A 5.0 would sit too close to 4.7 and 5.6.` },
+  { q: 'Is a value in E12 also in E24 and E96?', a: `Every E12 value is in E24, and every E48 value is in E96 and E192. But E24 and E96 do not nest: 4.7 kΩ is E24, while E96 has 4.64 kΩ and 4.75 kΩ instead.` },
+];
+---
+<ToolLayout
+  slug="standard-resistor-values"
+  title="Standard Resistor Values: E12, E24, E96 Table | ZentaCircuits"
+  description="Standard resistor values for E6, E12, E24, E48, E96 and E192, a nearest value finder with the error, two resistor matches, a free PDF and Excel finder."
+  h1="Standard Resistor Values"
+  lead="Every IEC 60063 series from E6 to E192 in one place. Type the value your formula gave you and see the nearest part you can buy in each series, the error you accept, and a two resistor combination when one part is not close enough."
+  updated="2026-12-13"
+  faq={faq}
+  wide
+>
+  <Fragment slot="tool">
+    <DownloadCard file="/downloads/standard-resistor-values.pdf" title="Standard resistor values, E6 to E192" paper="A4" note="E6, E12 and E24 side by side, the E96 grid with the E48 values marked, the full E192 grid and the tolerance of each series. The Excel file adds a nearest value finder with live formulas." includes={['E6 to E24 table', 'E48 and E96 grid', 'E192 grid', 'Tolerances', 'Excel finder']} also={{ file: '/downloads/standard-resistor-values.xlsx', format: 'XLSX' }} />
+    <StandardResistorTool />
+  </Fragment>
+
+  <h2>From 26.36 kΩ on paper to a part in the drawer</h2>
+  <p>Resistor makers do not sell every value. They sell a fixed list, repeated in every decade, and your job is to land on one of those numbers. The list is set by IEC 60063, and the <a href={SOURCES.wiki.url}>Wikipedia page on the E series</a> prints every series with its tolerance.</p>
+  <p>Take the divider from our <a href="/basics/voltage-divider/">voltage divider lesson</a>: 12 V down to 3.3 V with R2 = 10 kΩ. The formula gives R1 = {ohms(Number(r1.toPrecision(4)))}, and each series gets you there differently.</p>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">E12 part</button><button type="button" role="tab">E96 part</button><button type="button" role="tab">Two E24 parts</button></div>
+    <div class="g-panel" role="tabpanel">
+      <p>E12 has {ohms(n12.below)} and {ohms(n12.above)} around the target. The nearer one is {ohms(n12.best)}, {pc(n12.err)} away.</p>
+      <p class="g-math">Vout = 12 × 10 / (27 + 10) = {vout(n12.best).toFixed(3)} V</p>
+      <p>A slightly bigger R1 keeps the output just under 3.3 V, which suits a 3.3 V input pin.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>E96 gives {ohms(n96.below)} ({pc(n96.errBelow)}) and {ohms(n96.above)} ({pc(n96.errAbove)}). The nearer is {ohms(n96.best)}.</p>
+      <p class="g-math">Vout = 12 × 10 / (26.1 + 10) = {vout(n96.best).toFixed(3)} V</p>
+      <p>That is closer, but the output now sits a little above 3.3 V. If that matters, take {ohms(n96.above)} for {vout(n96.above).toFixed(3)} V.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>If you only have E24 parts, put two in series.</p>
+      <p class="g-math">{ohms(p24.series.a)} + {ohms(p24.series.b)} = {ohms(p24.series.v)} ({pc(p24.series.err)})</p>
+      <p>That beats a single E96 part on paper. Remember each part still carries its own 5 % tolerance, so check the worst case.</p>
+    </div>
+  </div>
+  <div class="g-try"><span>Load these values into the finder.</span><a class="g-trybtn" data-try href="#s=E12&r=26363.6">26.36 kΩ in E12 ↑</a><a class="g-trybtn" data-try href="#s=E96&r=26363.6">26.36 kΩ in E96 ↑</a><a class="g-trybtn" data-try href="#s=E12&r=666.7">666.7 Ω LED ↑</a><a class="g-trybtn" data-try href="#s=E192&r=1234000">1.234 MΩ in E192 ↑</a></div>
+
+  <h2>Six series, one idea</h2>
+  <p>Each series splits a decade into n steps of equal ratio. More steps mean closer values and a tighter tolerance to match.</p>
+  <div class="g-cards">
+    <div class="g-card c-amber"><b class="h">E6, E12, E24</b><p>Two digits. {SERIES.E6.tol} %, {SERIES.E12.tol} % and {SERIES.E24.tol} % parts. The everyday drawer.</p></div>
+    <div class="g-card c-blue"><b class="h">E48, E96</b><p>Three digits. {SERIES.E48.tol} % and {SERIES.E96.tol} % parts. Dividers, filters and gain setting.</p></div>
+    <div class="g-card c-violet"><b class="h">E192</b><p>Three digits, 0.5 % and tighter. Precision references and instruments.</p></div>
+  </div>
+  <p>The values follow 10^(i/n) closely, but not exactly. In E24, {ex24.length} values keep older rounding: the formula gives 2.6 and 4.6 where the list has 2.7 and 4.7. E192 has one odd value, 9.20 where the formula gives 9.19. The finder uses the official lists, never the formula. Vishay prints the same lists in its <a href={SOURCES.vishay.url}>standard resistance values table</a>.</p>
+
+  <h2>Reading a value off the table</h2>
+  <ol class="g-steps">
+    <li>Work out the resistance from your circuit, for example with <a href="/basics/ohms-law/">Ohm's law</a>.</li>
+    <li>Move the decimal point until the number is between 1 and 10. 26 363 Ω becomes 2.6363.</li>
+    <li>Find the two values either side in your series. In E12 that is 2.2 and 2.7.</li>
+    <li>Pick the nearer one, or the safer one. For an LED or a current limit, go up so the current falls.</li>
+    <li>Move the decimal point back: 2.7 becomes 27 kΩ, printed as 27K on a parts list.</li>
+  </ol>
+
+  <h2>When to round up</h2>
+  <div class="g-ops">
+    <div class="g-op"><b>Current limit</b><code>round up</code></div>
+    <div class="g-op"><b>Pull up</b><code>nearest is fine</code></div>
+    <div class="g-op"><b>Divider ratio</b><code>check Vout both ways</code></div>
+    <div class="g-op"><b>Gain resistor</b><code>use E96</code></div>
+  </div>
+  <p>A red LED on 12 V with 2 V across it needs R = 10 V / 15 mA = 666.7 Ω. E12 offers {ohms(led.below)} and {ohms(led.above)}. Rounding up to {ohms(led.above)} costs {pc(led.errAbove)} and keeps the current under 15 mA. Our <a href="/components/light-emitting-diode/">light emitting diode lesson</a> walks through that sum. Once you have the value, the <a href="/tools/resistor-color-code-chart/">resistor colour code chart</a> tells you which bands to look for in the drawer.</p>
+  <p>Precision parts are usually marked with a code, not bands. The <a href="https://www.instrumentationblog.in/smd-resistor-code/">SMD resistor code guide with the EIA 96 chart</a> on Instrumentation Blog shows how E96 values turn into short printed codes on chip resistors, and the <a href="https://www.instrumentationblog.in/resistor-color-code-guide/">resistor colour code reading guide</a> covers the through hole side. For series and parallel sums of any value, try the <a href="https://zentacalculator.com/physics/resistors-series-parallel/">series and parallel resistor calculator</a>.</p>
+
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>You need 9.5 kΩ and only have E12 parts. Which one do you pick, and how far off is it?</p>
+    <details><summary>Show answer</summary><p>E12 has 8.2 kΩ and 10 kΩ around it. 10 kΩ is 5.26 % high and 8.2 kΩ is 13.68 % low, so 10 kΩ is the nearer part. The finder shows both.</p></details>
+  </div>
+</ToolLayout>

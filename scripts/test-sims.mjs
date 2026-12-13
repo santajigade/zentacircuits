@@ -780,6 +780,117 @@ for (const c of cases) {
   console.log(`${bad ? 'FAIL' : 'PASS'}  Breadboard diagram: ${n} checks (830 and 400 hole counts, strips and rails, split rails, LED resistor, layout checker, 6000 random pairs, hash, edge cases)`);
   fail += bad;
 }
+// Standard resistor values (/tools/standard-resistor-values/): the six IEC 60063 lists against an independent copy typed
+// from the eseries Python package (github.com/rob-smallshire/eseries, eseries.py, _E and _TOLERANCE), the formula
+// round(10^(i/n)) with exactly the documented exceptions (eight E24 values, 9.20 in E192), nesting, the nearest value
+// finder across decades, two resistor matches, colour bands, input parsing, random round trips, hash and edge cases.
+import * as SRV from '../src/sim/standard-resistor-values.js';
+{
+  let n = 0, bad = 0;
+  const ck = (ok, msg) => { n++; if (!ok) { bad++; console.log('FAIL  standard resistor values: ' + msg); } };
+  const REF = { E6: [10, 15, 22, 33, 47, 68], E12: [10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82], E24: [10, 11, 12, 13, 15, 16, 18, 20, 22, 24, 27, 30, 33, 36, 39, 43, 47, 51, 56, 62, 68, 75, 82, 91], E48: [100, 105, 110, 115, 121, 127, 133, 140, 147, 154, 162, 169, 178, 187, 196, 205, 215, 226, 237, 249, 261, 274, 287, 301, 316, 332, 348, 365, 383, 402, 422, 442, 464, 487, 511, 536, 562, 590, 619, 649, 681, 715, 750, 787, 825, 866, 909, 953], E96: [100, 102, 105, 107, 110, 113, 115, 118, 121, 124, 127, 130, 133, 137, 140, 143, 147, 150, 154, 158, 162, 165, 169, 174, 178, 182, 187, 191, 196, 200, 205, 210, 215, 221, 226, 232, 237, 243, 249, 255, 261, 267, 274, 280, 287, 294, 301, 309, 316, 324, 332, 340, 348, 357, 365, 374, 383, 392, 402, 412, 422, 432, 442, 453, 464, 475, 487, 499, 511, 523, 536, 549, 562, 576, 590, 604, 619, 634, 649, 665, 681, 698, 715, 732, 750, 768, 787, 806, 825, 845, 866, 887, 909, 931, 953, 976], E192: [100, 101, 102, 104, 105, 106, 107, 109, 110, 111, 113, 114, 115, 117, 118, 120, 121, 123, 124, 126, 127, 129, 130, 132, 133, 135, 137, 138, 140, 142, 143, 145, 147, 149, 150, 152, 154, 156, 158, 160, 162, 164, 165, 167, 169, 172, 174, 176, 178, 180, 182, 184, 187, 189, 191, 193, 196, 198, 200, 203, 205, 208, 210, 213, 215, 218, 221, 223, 226, 229, 232, 234, 237, 240, 243, 246, 249, 252, 255, 258, 261, 264, 267, 271, 274, 277, 280, 284, 287, 291, 294, 298, 301, 305, 309, 312, 316, 320, 324, 328, 332, 336, 340, 344, 348, 352, 357, 361, 365, 370, 374, 379, 383, 388, 392, 397, 402, 407, 412, 417, 422, 427, 432, 437, 442, 448, 453, 459, 464, 470, 475, 481, 487, 493, 499, 505, 511, 517, 523, 530, 536, 542, 549, 556, 562, 569, 576, 583, 590, 597, 604, 612, 619, 626, 634, 642, 649, 657, 665, 673, 681, 690, 698, 706, 715, 723, 732, 741, 750, 759, 768, 777, 787, 796, 806, 816, 825, 835, 845, 856, 866, 876, 887, 898, 909, 920, 931, 942, 953, 965, 976, 988] };
+  const TOL = { E6: 20, E12: 10, E24: 5, E48: 2, E96: 1, E192: 0.5 };
+  for (const s of SRV.NAMES) {
+    ck(JSON.stringify(SRV.SERIES[s].list) === JSON.stringify(REF[s]), `${s} list differs from the eseries copy`);
+    ck(SRV.SERIES[s].list.length === SRV.SERIES[s].n, `${s} has ${SRV.SERIES[s].list.length} values`);
+    ck(SRV.SERIES[s].tol === TOL[s], `${s} tolerance`);
+    ck(SRV.SERIES[s].list.every((v, i, a) => i === 0 || v > a[i - 1]), `${s} not increasing`);
+  }
+  const exc = (s) => SRV.exceptions(s).map((x) => x.official).join(',');
+  ck(exc('E24') === '27,30,33,36,39,43,47,82', `E24 exceptions ${exc('E24')}`);
+  ck(exc('E48') === '' && exc('E96') === '', 'E48 and E96 follow the formula');
+  ck(exc('E192') === '920', `E192 exceptions ${exc('E192')}`);
+  // Nesting: E6 in E12 in E24; E48 in E96 in E192.
+  const sub = (a, b) => SRV.SERIES[a].list.every((v) => SRV.SERIES[b].list.includes(v));
+  ck(sub('E6', 'E12') && sub('E12', 'E24') && sub('E48', 'E96') && sub('E96', 'E192'), 'nesting');
+  ck(!SRV.SERIES.E96.list.includes(470) && SRV.SERIES.E96.list.includes(464) && SRV.SERIES.E96.list.includes(475), 'E24 4.7 is not in E96');
+  // Nearest value: hand cases.
+  const near = (s, r) => SRV.nearest(s, r);
+  ck(near('E12', 9500).best === 10000 && near('E12', 9500).below === 8200, 'E12 9.5k');
+  ck(near('E12', 666.7).best === 680 && near('E12', 666.7).below === 560, 'E12 666.7');
+  ck(near('E24', 4700).exact && near('E24', 4700).err === 0, 'E24 exact 4.7k');
+  ck(near('E12', 26363.6).best === 27000 && near('E96', 26363.6).best === 26100 && near('E96', 26363.6).above === 26700, 'divider R1');
+  ck(near('E192', 26363.6).best === 26400, 'E192 26.4k');
+  ck(near('E24', 0.95).best === 0.91 && near('E24', 0.95).above === 1, 'below 1 ohm across a decade');
+  ck(near('E96', 9.9e6).above === 10e6, 'across the top of a decade');
+  ck(near('E6', 0) === null && near('E6', -5) === null && near('E6', NaN) === null && near('E99', 10) === null, 'invalid input');
+  // Random: every exact value comes back exact; the nearest is never further than either neighbour; below <= r <= above.
+  let rnd = 0;
+  for (let k = 0; k < 3000; k++) {
+    const s = SRV.NAMES[k % 6], r = 10 ** (Math.random() * 8 - 1), x = near(s, r);
+    ck(x.below <= r * (1 + 1e-9) && x.above >= r * (1 - 1e-9), `bracket ${s} ${r}`);
+    ck(Math.abs(x.err) <= Math.min(Math.abs(x.errBelow), Math.abs(x.errAbove)) + 1e-9, `nearest ${s} ${r}`);
+    const m = SRV.mant(s)[k % SRV.SERIES[s].n] * 10 ** ((k % 7) - 1), y = near(s, Number(m.toPrecision(6)));
+    ck(y.exact && Math.abs(y.best - m) < m * 1e-9, `exact ${s} ${m}`);
+    // The largest step in any series keeps the worst error under half the step ratio.
+    const steps = SRV.mant(s).map((v, i, a) => (i + 1 < a.length ? a[i + 1] : 10 * a[0]) / v);
+    ck(Math.abs(x.err) <= (Math.max(...steps) - 1) * 50 + 1e-9, `error bound ${s}`);
+    rnd++;
+  }
+  // Two resistor match never worse than the single nearest part.
+  for (const [s, r] of [['E24', 26363.6], ['E12', 26363.6], ['E6', 1234], ['E96', 777]]) {
+    const p = SRV.pair(s, r), one = Math.abs(near(s, r).err);
+    ck(Math.abs(p.series.err) <= one + 1e-9 && Math.abs(p.parallel.err) <= one + 1e-9, `pair ${s} ${r}`);
+    ck(Math.abs(p.series.a + p.series.b - p.series.v) < 1e-6 && Math.abs(1 / (1 / p.parallel.a + 1 / p.parallel.b) - p.parallel.v) < 1e-6, `pair sums ${s}`);
+  }
+  ck(SRV.pair('E24', 26363.6).series.a === 2400 && SRV.pair('E24', 26363.6).series.b === 24000, 'E24 pair 2.4k + 24k');
+  // Bands and codes.
+  ck(SRV.bands(4700, 'E24').join() === 'yellow,violet,red,gold', 'bands 4.7k E24');
+  ck(SRV.bands(26700, 'E96').join() === 'red,blue,violet,red,brown', 'bands 26.7k E96');
+  ck(SRV.bands(4.7, 'E12').join() === 'yellow,violet,gold,silver', 'bands 4.7 ohm');
+  ck(SRV.bands(0.47, 'E12').join() === 'yellow,violet,silver,silver', 'bands 0.47 ohm');
+  ck(SRV.rkm(4700) === '4K7' && SRV.rkm(470) === '470R' && SRV.rkm(4.7) === '4R7' && SRV.rkm(1e6) === '1M' && SRV.rkm(26100) === '26K1', 'RKM');
+  ck(SRV.ohms(26100) === '26.1 kΩ' && SRV.ohms(1e6) === '1 MΩ' && SRV.ohms(0.47) === '0.47 Ω', 'ohms format');
+  const P = [['4k7', 4700], ['4.7k', 4700], ['470R', 470], ['1M', 1e6], ['1M5', 1.5e6], ['2,200', 2200], ['1.5 kΩ', 1500], ['10 ohm', 10], ['4R7', 4.7], ['0.47', 0.47], ['1e3', 1000]];
+  for (const [t, v] of P) ck(Math.abs(SRV.parseOhms(t) - v) < 1e-9, `parse ${t}`);
+  for (const t of ['', 'abc', 'k', '4.7.1k', '--3', null, undefined]) ck(Number.isNaN(SRV.parseOhms(t)), `parse rejects ${t}`);
+  // Hash round trips and bad hashes.
+  for (let k = 0; k < 500; k++) { const st = { s: SRV.NAMES[k % 6], r: Number((10 ** (Math.random() * 7)).toPrecision(6)) }; const b = SRV.parseHash('#' + SRV.makeHash(st)); ck(b.s === st.s && Math.abs(b.r - st.r) < st.r * 1e-9, 'hash round trip'); }
+  ck(JSON.stringify(SRV.parseHash('#s=E7&r=abc')) === JSON.stringify({ s: 'E24', r: 4700 }) && SRV.parseHash('').r === 4700, 'bad hash');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  standard resistor values: ${n} checks (six lists against the eseries copy, formula exceptions, nesting, nearest values, ${rnd} random targets, pairs, bands, parsing, hash, edge cases)`);
+  fail += bad;
+}
+
+// RTD Pt100 table (/tools/rtd-pt100-table/): the Callendar-Van Dusen equation with the IEC 60751 coefficients (A and B
+// as in the Adafruit MAX31865 driver, RTD_A 3.9083e-3 and RTD_B -5.775e-7), checked against published IEC 60751 table
+// points to 0.01 Ω, an independent recomputation of every 1 °C row, the exact inverse, slope, Pt1000 scaling, class A
+// and B tolerances, hash round trips and edge cases.
+import * as RTD from '../src/sim/rtd-pt100-table.js';
+{
+  let n = 0, bad = 0;
+  const ck = (ok, msg) => { n++; if (!ok) { bad++; console.log('FAIL  RTD Pt100 table: ' + msg); } };
+  const PUB = [[-200, 18.52], [-100, 60.26], [-50, 80.31], [-40, 84.27], [0, 100.0], [25, 109.73], [50, 119.4], [100, 138.51], [150, 157.33], [200, 175.86], [300, 212.05], [400, 247.09], [500, 280.98], [600, 313.71], [700, 345.28], [800, 375.7], [850, 390.48]];
+  for (const [t, r] of PUB) ck(RTD.resistance(t).toFixed(2) === r.toFixed(2), `Pt100 at ${t} °C: ${RTD.resistance(t).toFixed(3)} vs ${r}`);
+  ck(RTD.A === 3.9083e-3 && RTD.B === -5.775e-7 && RTD.C === -4.183e-12, 'coefficients');
+  ck(Math.abs(RTD.alpha() - 0.00385) < 1e-5 && RTD.alpha().toFixed(5) === '0.00385', `alpha ${RTD.alpha()}`);
+  // Independent recomputation, every degree, both sensors, and continuity at 0 °C.
+  let rows = 0;
+  for (let t = -200; t <= 850; t++) {
+    const x = 1 + 3.9083e-3 * t - 5.775e-7 * t * t + (t < 0 ? -4.183e-12 * (t - 100) * t * t * t : 0);
+    ck(Math.abs(RTD.resistance(t) - 100 * x) < 1e-9 && Math.abs(RTD.resistance(t, 1000) - 1000 * x) < 1e-8, `row ${t}`);
+    ck(Math.abs(RTD.temperature(RTD.resistance(t)) - t) < 1e-7 && Math.abs(RTD.temperature(RTD.resistance(t, 1000), 1000) - t) < 1e-7, `inverse ${t}`);
+    const sl = (RTD.resistance(t + 1e-4) - RTD.resistance(t - 1e-4)) / 2e-4;
+    ck(Math.abs(RTD.slope(t) - sl) < 1e-5 && RTD.slope(t) > 0, `slope ${t}`);
+    if (t > -200) ck(RTD.resistance(t) > RTD.resistance(t - 1), `increasing ${t}`);
+    rows++;
+  }
+  ck(Math.abs(RTD.resistance(-1e-9) - RTD.resistance(1e-9)) < 1e-9, 'continuous at 0 °C');
+  ck(RTD.table().length === 1051 && RTD.decadeRows().length === 106 && RTD.decadeRows().at(-1).cells.filter((c) => c !== null).length === 1, 'table sizes');
+  // Random resistances anywhere in range invert and round trip.
+  for (let k = 0; k < 2000; k++) { const r = 18.52 + Math.random() * (390.48 - 18.52), t = RTD.temperature(r); ck(Math.abs(RTD.resistance(t) - r) < 1e-9 && t >= -200.01 && t <= 850.01, `random r ${r}`); }
+  ck(RTD.temperature(110).toFixed(2) === '25.68' && RTD.temperature(101).toFixed(2) === '2.56', 'worked examples');
+  ck(Math.abs(RTD.tolA(100) - 0.35) < 1e-12 && Math.abs(RTD.tolB(100) - 0.8) < 1e-12 && Math.abs(RTD.tolB(-200) - 1.3) < 1e-12, 'class A and B');
+  ck(Number.isNaN(RTD.resistance(NaN)) && Number.isNaN(RTD.temperature(0)) && Number.isNaN(RTD.temperature(-5)) && Number.isNaN(RTD.temperature(Infinity)), 'invalid input');
+  for (let k = 0; k < 300; k++) {
+    const s = k % 2 ? 'pt1000' : 'pt100', t = Math.round(Math.random() * 1050 - 200), st = k % 3 ? { s, mode: 't', t } : { s, mode: 'r', r: RTD.resistance(t, RTD.SENSORS[s].r0) };
+    const b = RTD.parseHash('#' + RTD.makeHash(st));
+    ck(b.s === s && Math.abs(b.t - t) < 1e-5, `hash ${JSON.stringify(st)}`);
+  }
+  const d = RTD.parseHash('#s=pt50&t=9999');
+  ck(d.s === 'pt100' && d.t === 850 && RTD.parseHash('').t === 100, 'bad hash');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  RTD Pt100 table: ${n} checks (${PUB.length} published points, ${rows} rows recomputed with inverse and slope, Pt1000, 2000 random inversions, classes, hash, edge cases)`);
+  fail += bad;
+}
 if (fail) { console.error(`\nSimulator tests failed: ${fail}`); process.exit(1); }
 console.log('\nSimulator tests: all passed.');
 
