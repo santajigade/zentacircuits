@@ -62,8 +62,6 @@ import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
 
 A half adder is a small combinational circuit that adds two single bits. You feed it A and B, and it gives you two outputs: a sum bit S and a carry bit C. An XOR gate makes the sum and an AND gate makes the carry. That is the whole circuit.
 
-It is the first arithmetic block you meet in digital electronics, and every adder inside a calculator or a processor grows out of it.
-
 ## Two bits in, two bits out
 
 Think about adding by hand. In decimal, 7 + 5 gives 12. You write the 2 and carry the 1 to the next column. Binary works the same way, with only two digits. 0 + 0 is 0, 0 + 1 is 1 and 1 + 0 is 1. Then 1 + 1 is 2, which in binary is written 10. You write 0 and carry 1.
@@ -141,7 +139,7 @@ The carry is often the output that matters most for speed. In a long adder, each
 
 ## Checklist before you wire one
 
-A half adder is simple enough that most faults come from the bench, not the logic. Run through these before you power up.
+Run through these before you power up.
 
 1. **Pick the build.** If you have XOR and AND chips, use them: one level each and two parts. If you only have NAND chips, use the five gate build and accept the extra level on the sum.
 2. **Check the truth table first.** Generate it with the free [truth table generator](/tools/truth-table-generator/) for S = A ⊕ B and C = A · B and keep it beside the board. Then step through all four rows with switches and LEDs.
@@ -149,4 +147,4 @@ A half adder is simple enough that most faults come from the bench, not the logi
 4. **Know when you have outgrown it.** As soon as you add numbers wider than one bit, the upper columns need a carry input. That calls for the [full adder](/digital/full-adder/), or a ready made chip. The [CD74HC283 datasheet](https://www.ti.com/lit/gpn/cd74hc283) describes a part that adds two 4 bit numbers and gives a carry out when the sum exceeds 15. It runs from 2 V to 6 V, and its carry input must be tied low when there is no carry in.
 5. **Think about where it goes next.** Adders are the arithmetic core of a processor. This [ALU architecture guide](https://www.instrumentationblog.in/arithmetic-logic-unit-alu-architecture/) shows how the arithmetic path is built from a chain of full adders, each one a half adder pair with an OR gate.
 
-Once all five boxes are ticked, the half adder becomes a block you can reuse. Draw it as one box with two inputs and two outputs, and the full adder is the next step.
+Once it works, draw it as one box with two inputs and two outputs. The full adder uses two of those boxes.

@@ -65,9 +65,9 @@ import LogicSim from '../../../../components/sims/LogicSim.astro';
 import Callout from '../../../../components/mdx/Callout.astro';
 import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
 
-A full adder is a combinational circuit that adds three bits: A, B and a carry in, Cin. It gives two outputs, a sum bit S and a carry out bit Cout. Chain one full adder per bit and you can add numbers of any width. That chain is the arithmetic heart of every processor.
+A full adder is a combinational circuit that adds three bits: A, B and a carry in, Cin. It gives two outputs, a sum bit S and a carry out bit Cout. Chain one full adder per bit and you can add numbers of any width.
 
-The best way to see why you need it is to add two numbers by hand and watch where a half adder gets stuck.
+To see why you need it, add two numbers by hand and watch where a half adder gets stuck.
 
 ## Adding 0111 and 0110 on paper
 
@@ -106,7 +106,7 @@ $$
 C_{out} = A \cdot B + C_{in} \cdot (A \oplus B)
 $$
 
-The first half adder adds A and B. The second adds that partial sum to Cin. Either half adder can produce a carry, but never both at once, so an OR gate merges them.
+The first half adder adds A and B and gives a partial sum, x1. The second adds x1 to Cin and gives the final sum. Either half adder can produce a carry, but never both at once, so an OR gate merges them.
 
 <figure>
   <img src="/images/figures/full-adder-circuit-truth-table.webp" alt="Full adder circuit: XOR x1 and AND a1 form the first half adder on A and B, XOR S and AND a2 form the second half adder on x1 and Cin, and an OR gate joins a1 and a2 into Cout, with the eight row truth table beside it." width="1720" height="692" loading="lazy" />
