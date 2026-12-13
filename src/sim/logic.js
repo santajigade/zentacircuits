@@ -215,11 +215,11 @@ export function adderAccuracy({ type = 'HA', tpd = 10e-9 }) {
   const row = (name, th, sim, unit, tol) => { const err = th ? (Math.abs(sim - th) / Math.abs(th)) * 100 : Math.abs(sim - th) * 100; return { name, theory: th, sim, unit, tol, err, pass: err <= tol }; };
   let okS = 0, okC = 0;
   for (let k = 0; k < 1 << n; k++) { const x = Array.from({ length: n }, (_, i) => (k >> (n - 1 - i)) & 1), v = evalAdder(net, x), r = addRef(x); okS += +(v[net.outs.S] === r.S); okC += +(v[net.outs.C] === r.C); }
-  rows.push(row('Sum rows equal A + B' + (n === 3 ? ' + Cin' : '') + ' (bit 0)', 1 << n, okS, '', 0));
-  rows.push(row('Carry rows equal the sum (bit 1)', 1 << n, okC, '', 0));
+  rows.push(row('Sum rows correct', 1 << n, okS, '', 0));
+  rows.push(row('Carry rows correct', 1 << n, okC, '', 0));
   rows.push(row('Gates used', ADDER_GATES[type], net.gates.length, '', 0));
   const r = adderTiming({ type, tpd }), d = adderDepth(net);
-  rows.push(row(`Sum delay (${d.S} levels × tpd)`, d.S * tpd, r.S.maxDelay, 's', 0.01));
-  rows.push(row(`Carry delay (${d.C} levels × tpd)`, d.C * tpd, r.C.maxDelay, 's', 0.01));
+  rows.push(row(`Sum delay (${d.S} × tpd)`, d.S * tpd, r.S.maxDelay, 's', 0.01));
+  rows.push(row(`Carry delay (${d.C} × tpd)`, d.C * tpd, r.C.maxDelay, 's', 0.01));
   return { rows };
 }

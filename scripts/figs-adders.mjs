@@ -92,7 +92,7 @@ function timingChart(type, fam, title, rowsWanted, file, note) {
 }
 // 3. Half adder from NAND, timing at 74HC delays.
 const han = timingChart('HAN', '74HC', 'Half adder from NAND, 74HC (8 ns per gate)', ['A', 'B', 'n1', 'n2', 'n3', 'S', 'C'], 'half-adder-nand-timing.svg',
-  (r) => `Worst sum delay ${Math.round(r.S.maxDelay * 1e9)} ns, worst carry delay ${Math.round(r.C.maxDelay * 1e9)} ns, glitches ${Math.round(r.glitches)}`);
+  (r) => `Worst sum delay ${Math.round(r.S.maxDelay * 1e9)} ns, worst carry delay ${Math.round(r.C.maxDelay * 1e9)} ns, glitches per walk ${Math.round(r.glitches / 2)}`);
 console.log('HAN 74HC', han.S.maxDelay, han.C.maxDelay, han.glitches);
 
 // 4. Full adder: two half adders and an OR gate, with its truth table.
@@ -104,7 +104,7 @@ console.log('HAN 74HC', han.S.maxDelay, han.C.maxDelay, han.glitches);
 }
 // 5. Full adder timing at 74HC delays, showing the carry glitch.
 const fa = timingChart('FA', '74HC', 'Full adder, 74HC (8 ns per gate), one input changing per step', ['A', 'B', 'Cin', 'x1', 'a1', 'a2', 'S', 'Cout'], 'full-adder-timing.svg',
-  (r) => `Worst sum delay ${Math.round(r.S.maxDelay * 1e9)} ns, worst carry delay ${Math.round(r.C.maxDelay * 1e9)} ns, glitches ${Math.round(r.glitches)}`);
+  (r) => `Worst sum delay ${Math.round(r.S.maxDelay * 1e9)} ns, worst carry delay ${Math.round(r.C.maxDelay * 1e9)} ns, glitches per walk ${Math.round(r.glitches / 2)}`);
 console.log('FA 74HC', fa.S.maxDelay, fa.C.maxDelay, fa.S.glitches, fa.C.glitches);
 
 // 6. Ripple carry adder: n full adder cells chained, simulated gate by gate with transport delay.

@@ -29,7 +29,7 @@ const name = mode === 'nand' ? 'NAND gate lab' : mode === 'adder' ? 'Adder lab' 
       <p class="grp">Logic family</p>
       <div class="seg">{fams.map((f) => <button type="button" class="tb" data-fam={f}>{f}</button>)}</div>
       <label class="ctl">
-        <span class="row"><span>Input skew (B, C, D arrive late)</span><output data-skew-v></output></span>
+        <span class="row"><span>Input skew (inputs after A arrive late)</span><output data-skew-v></output></span>
         <input type="range" data-skew min="0" max="2" step="0.1" value="0" />
       </label>
       <div class="btns"><button type="button" class="tb" data-reset>Reset</button><button type="button" class="tb" data-share>Copy link</button><button type="button" class="tb" data-csv>Export CSV</button></div>
@@ -135,25 +135,29 @@ const name = mode === 'nand' ? 'NAND gate lab' : mode === 'adder' ? 'Adder lab' 
       return s;
     }
 
+    // Inputs run on vertical bus lines and each gate taps them, as in the article figures.
+    const ADD_LAYOUT: Record<string, Record<string, number[]>> = { HA: { A: [-1, -12], B: [1, 12] }, HAN: { A: [-1, -12], B: [1, 12] }, FA: { A: [-1, -12], B: [-1, 12], Cin: [0.05, 0] } };
     function adderSchematic(x: number[]) {
-      const net = ADDER_NETS[st.adder], v = evalAdder(net, x), n = net.n;
-      const colX = (c: number) => 170 + c * 150, rowY = (r: number) => 125 + r * 68;
-      const pos: Record<string, number[]> = {};
-      net.ins.forEach((k, i) => (pos[k] = [62, n === 2 ? 80 + i * 90 : 50 + i * 75]));
+      const net = ADDER_NETS[st.adder], v = evalAdder(net, x), lay = ADD_LAYOUT[st.adder];
+      const colW = st.adder === 'HA' ? 170 : 135, rowH = st.adder === 'FA' ? 58 : 62;
+      const colX = (c: number) => 150 + c * colW, rowY = (r: number) => 118 + r * rowH;
+      const pos: Record<string, number[]> = {}, bus: Record<string, number> = {};
+      net.ins.forEach((k, i) => { pos[k] = [62, rowY(lay[k][0]) + lay[k][1]]; bus[k] = 84 + 14 * i; });
       net.gates.forEach(([id, type, , , c, r]: any) => (pos[id] = [colX(c) + 70 + (GATES[type].bubble ? 10 : 0), rowY(r)]));
       let s = '';
-      net.gates.forEach(([id, type, a, b, c, r]: any, gi: number) => {
+      net.ins.forEach((k, i) => (s += wire([[pos[k][0], pos[k][1]], [bus[k], pos[k][1]]], x[i])));
+      net.gates.forEach(([id, type, a, b, c, r]: any) => {
         const gx = colX(c), gy = rowY(r), sym = GATES[type].sym;
         [[a, gy - 12], [b, gy + 12]].forEach(([src, yy]: any, k) => {
-          const [sx, sy] = pos[src], isIn = net.ins.includes(src);
-          const mx = gx - 16 - (k ? 0 : 10) - (isIn ? 7 * net.ins.indexOf(src) + 4 * (gi % 2) : 0);
+          const [sx, sy] = pos[src];
+          if (net.ins.includes(src)) { s += wire([[bus[src], sy], [bus[src], yy], [inX(sym, gx), yy]], v[src]); if (yy !== sy) s += `<circle cx="${bus[src]}" cy="${yy}" r="3" fill="${v[src] ? HI : LO}"/>`; return; }
+          const mx = gx - 18 - (k ? 0 : 9);
           s += wire([[sx, sy], [mx, sy], [mx, yy], [inX(sym, gx), yy]], v[src]);
-          s += `<circle cx="${mx}" cy="${sy}" r="3" fill="${v[src] ? HI : LO}"/>`;
         });
       });
-      net.gates.forEach(([id, type, , , c, r]: any) => { const gx = colX(c), gy = rowY(r); s += symbol(GATES[type].sym, !!GATES[type].bubble, gx, gy, 44, '#1E293B') + label(gx + 30, gy + 4, type, '#94A3B8', 'middle', 10); });
-      (['S', 'C'] as const).forEach((o) => { const id = net.outs[o], [lx, ly] = pos[id], y = v[id]; s += wire([[lx, ly], [574, ly]], y) + led(596, ly, y) + label(596, ly + 38, `${id}=${y}`, y ? HI : '#94A3B8', 'middle', 12); });
-      net.ins.forEach((k, i) => (s += label(30, pos[k][1] + 5, `${k}=${x[i]}`, x[i] ? HI : '#94A3B8', 'middle', 12)));
+      net.gates.forEach(([id, type, , , c, r]: any) => { const gx = colX(c), gy = rowY(r); s += symbol(GATES[type].sym, !!GATES[type].bubble, gx, gy, 44, '#1E293B') + label(gx + 30, gy + 4, type, '#94A3B8', 'middle', 10) + label(gx + 35, gy - 28, id, '#64748B', 'middle', 10); });
+      (['S', 'C'] as const).forEach((o) => { const id = net.outs[o], [lx, ly] = pos[id], y = v[id]; s += wire([[lx, ly], [574, ly]], y) + led(596, ly, y) + label(596, ly + 36, `${id}=${y}`, y ? HI : '#94A3B8', 'middle', 12); });
+      net.ins.forEach((k, i) => (s += label(32, pos[k][1] + 5, `${k}=${x[i]}`, x[i] ? HI : '#94A3B8', 'middle', 12)));
       return s;
     }
 
@@ -203,6 +207,7 @@ const name = mode === 'nand' ? 'NAND gate lab' : mode === 'adder' ? 'Adder lab' 
     function run() {
       const n = nIn(), x = st.x.slice(0, n);
       if (st.mode === 'adder') return runAdder(n, x);
+      $('[data-hint]').textContent = 'Inputs count through every combination. Drag C1 and C2 to measure delays.';
       // Controls state
       $$<HTMLElement>('[data-show]').forEach((e) => (e.style.display = e.dataset.show === st.mode ? '' : 'none'));
       $$<HTMLButtonElement>('[data-tab]').forEach((b) => { const on = b.dataset.tab === st.mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
@@ -248,6 +253,7 @@ const name = mode === 'nand' ? 'NAND gate lab' : mode === 'adder' ? 'Adder lab' 
       controls(n);
       const net = ADDER_NETS[st.adder], v = evalAdder(net, x), sId = net.outs.S, cId = net.outs.C;
       $('[data-schem]').innerHTML = schematic();
+      $('[data-hint]').textContent = 'Inputs walk through every combination, one input changing at a time. Drag C1 and C2 to measure delays.';
       const fa = n === 3;
       $('[data-expr]').innerHTML = fa
         ? `S = <b>A ⊕ B ⊕ Cin</b> = ${v[sId]} · Cout = <b>A·B + Cin·(A ⊕ B)</b> = ${v[cId]} · ${x.join(' + ')} = ${x.reduce((a, b) => a + b, 0)}`
@@ -261,7 +267,7 @@ const name = mode === 'nand' ? 'NAND gate lab' : mode === 'adder' ? 'Adder lab' 
       $$<HTMLElement>('[data-row]').forEach((tr) => tr.addEventListener('click', () => { const k = +tr.dataset.row!; for (let i = 0; i < n; i++) st.x[i] = (k >> (n - 1 - i)) & 1; schedule(); }));
       tim = adderTiming({ type: st.adder, tpd: tpd(), skew: st.skew * tpd() });
       const glitch = Math.round(tim.glitches), badge = $('[data-badge]');
-      badge.textContent = glitch ? `${glitch} glitch${glitch > 1 ? 'es' : ''} per walk` : `Sum ${v[sId]} carry ${v[cId]}`; badge.classList.toggle('warn', !!glitch);
+      badge.textContent = glitch ? `${glitch} glitch${glitch > 1 ? 'es' : ''}` : `Sum ${v[sId]} carry ${v[cId]}`; badge.classList.toggle('warn', !!glitch);
       $('[data-acc]').innerHTML = adderAccuracy({ type: st.adder, tpd: tpd() }).rows.map((r: any) => `<tr><td>${r.name}</td><td>${r.unit ? fmt(r.theory, r.unit) : r.theory}</td><td>${r.unit ? fmt(r.sim, r.unit) : r.sim}</td><td class="${r.pass ? 'sim-ok' : 'sim-bad'}">${r.pass ? '✓ Pass' : '✗ Fail'}</td></tr>`).join('');
       levels(); drawTiming(); reads();
       const q = new URLSearchParams({ mode: st.mode, gate: st.gate, target: st.target, adder: st.adder, n: String(st.n), fam: st.fam, x: st.x.join(''), skew: String(st.skew) });
