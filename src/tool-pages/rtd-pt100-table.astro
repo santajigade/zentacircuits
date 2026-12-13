@@ -1,0 +1,92 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import DownloadCard from '../components/tools/DownloadCard.astro';
+import RtdTableTool from '../components/tools/RtdTableTool.astro';
+import { A, B, C, SOURCES, resistance, temperature, slope, tolA, tolB, alpha, fix } from '../sim/rtd-pt100-table.js';
+// Every number below is computed by the engine from the IEC 60751 Callendar-Van Dusen equation.
+const r100 = resistance(100), r0 = resistance(0), rm200 = resistance(-200), r850 = resistance(850);
+const s0 = slope(0), s100 = slope(100);
+const t2w = temperature(100 + 1); // a Pt100 at 0 °C read through 1 Ω of lead resistance
+const tm = temperature(110);
+const r1k25 = resistance(25, 1000);
+const faq = [
+  { q: 'What is the resistance of a Pt100 at 0 °C and 100 °C?', a: `Exactly ${fix(r0, 2)} Ω at 0 °C, which is what the 100 in Pt100 means. At 100 °C an IEC 60751 sensor reads ${fix(r100, 2)} Ω.` },
+  { q: 'How do I convert a Pt100 table to Pt1000?', a: `Multiply by ten. A Pt1000 uses the same platinum curve with R0 = 1000 Ω, so at 25 °C it reads ${fix(r1k25, 2)} Ω against ${fix(r1k25 / 10, 2)} Ω for a Pt100.` },
+  { q: 'What does alpha 0.00385 mean?', a: `It is the average change in resistance per degree between 0 and 100 °C, divided by R0: (${fix(r100, 2)} − 100) / (100 × 100) = ${alpha().toFixed(6)}. Sensors to IEC 60751 have this alpha. Other platinum curves with a different alpha need a different table.` },
+  { q: 'Why does my Pt100 read a few degrees high?', a: `Usually lead resistance. With two wires, the meter adds the wire resistance to the sensor. At 0 °C the slope is ${fix(s0, 4)} Ω/°C, so just 1 Ω of wire reads as ${fix(t2w, 2)} °C. Three wire and four wire connections cancel most or all of it.` },
+];
+---
+<ToolLayout
+  slug="rtd-pt100-table"
+  title="RTD Pt100 Table: −200 to 850 °C, Pt1000 Too | ZentaCircuits"
+  description="RTD Pt100 table from −200 to 850 °C in 1 °C steps, with Pt1000, ohms to temperature lookup, slope and class tolerance, plus a free PDF and Excel file."
+  h1="RTD Pt100 Table"
+  lead="The full IEC 60751 RTD chart for Pt100 and Pt1000 sensors, computed from the Callendar-Van Dusen equation. Look up a temperature, or type the ohms your meter shows and get the temperature back, with the slope and the class A and B tolerance at that point."
+  updated="2026-12-13"
+  faq={faq}
+  wide
+>
+  <Fragment slot="tool">
+    <DownloadCard file="/downloads/rtd-pt100-table.pdf" title="RTD Pt100 and Pt1000 table, −200 to 850 °C" paper="A4" note="Pt100 and Pt1000 resistance in 1 °C steps, the Callendar-Van Dusen equation with its coefficients and the class A and B tolerances. The Excel file converts both ways with live formulas." includes={['Pt100 table', 'Pt1000 table', 'Equation', 'Class A and B', 'Excel lookup']} also={{ file: '/downloads/rtd-pt100-table.xlsx', format: 'XLSX' }} />
+    <RtdTableTool />
+  </Fragment>
+
+  <h2>Where the numbers come from</h2>
+  <p>A Pt100 is a platinum resistor that reads 100 Ω at 0 °C and rises as it warms. The curve is not quite a straight line, so the standard describes it with the Callendar-Van Dusen equation. The <a href={SOURCES.wiki.url}>Heraeus Nexensos reference page</a> gives the equation and the IEC 60751 coefficients used here.</p>
+  <p class="g-math">R(t) = R0 (1 + A t + B t²)  for 0 to 850 °C</p>
+  <p class="g-math">R(t) = R0 (1 + A t + B t² + C (t − 100) t³)  below 0 °C</p>
+  <div class="g-cards">
+    <div class="g-card c-blue"><b class="h">A</b><p>{A.toExponential(4)} per °C. The main slope.</p></div>
+    <div class="g-card c-amber"><b class="h">B</b><p>{B.toExponential(3)} per °C². Bends the curve down as it gets hot.</p></div>
+    <div class="g-card c-violet"><b class="h">C</b><p>{C.toExponential(3)}. Used only below 0 °C.</p></div>
+  </div>
+  <p>Every cell in the table is that equation, rounded at the end, so it runs from {fix(rm200, 2)} Ω at −200 °C to {fix(r850, 2)} Ω at 850 °C with no gaps.</p>
+
+  <h2>Two readings, worked out</h2>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">Ohms to °C</button><button type="button" role="tab">Lead wire error</button><button type="button" role="tab">Class B check</button></div>
+    <div class="g-panel" role="tabpanel">
+      <p>Your meter shows 110.00 Ω across a Pt100. Above 100 Ω the equation is a quadratic, so solve it directly.</p>
+      <p class="g-math">t = (−A + √(A² − 4B(1 − R/R0))) / 2B</p>
+      <p class="g-math">t = {fix(tm, 2)} °C</p>
+      <p>The table agrees: 25 °C is {fix(resistance(25), 2)} Ω and 26 °C is {fix(resistance(26), 2)} Ω.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>A Pt100 sits in ice at 0 °C, wired with two leads that add 1 Ω in total. The meter sees 101 Ω.</p>
+      <p class="g-math">slope at 0 °C = {fix(s0, 4)} Ω/°C</p>
+      <p class="g-math">101 Ω reads as {fix(t2w, 2)} °C</p>
+      <p>One ohm of copper reads as more than two degrees, which is why three and four wire connections exist.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>A class B sensor at 100 °C may be off by ±(0.30 + 0.005 × 100) °C.</p>
+      <p class="g-math">±{fix(tolB(100), 2)} °C × {fix(s100, 4)} Ω/°C = ±{fix(tolB(100) * s100, 3)} Ω</p>
+      <p>Any reading from {fix(r100 - tolB(100) * s100, 2)} Ω to {fix(r100 + tolB(100) * s100, 2)} Ω is inside class B. Class A halves the window and more: ±{fix(tolA(100), 2)} °C.</p>
+    </div>
+  </div>
+  <div class="g-try"><span>Load each case into the lookup.</span><a class="g-trybtn" data-try href="#s=pt100&r=110">110 Ω to °C ↑</a><a class="g-trybtn" data-try href="#s=pt100&r=101">101 Ω, lead error ↑</a><a class="g-trybtn" data-try href="#s=pt100&t=100">100 °C ↑</a><a class="g-trybtn" data-try href="#s=pt1000&t=25">Pt1000 at 25 °C ↑</a><a class="g-trybtn" data-try href="#s=pt100&t=-196">−196 °C ↑</a></div>
+
+  <h2>Using the lookup</h2>
+  <ol class="g-steps">
+    <li>Pick Pt100 or Pt1000. Check the sensor tag or datasheet if you are not sure.</li>
+    <li>Choose the direction: temperature to ohms for a calibrator, ohms to temperature for a meter reading.</li>
+    <li>Type the value. The card shows the answer, the slope at that point and the class A and B window.</li>
+    <li>Look at the block table under the plot to see the neighbouring degrees.</li>
+    <li>Copy the link to share the point, or export the whole table as CSV.</li>
+  </ol>
+
+  <h2>On the bench and in the plant</h2>
+  <div class="g-ops">
+    <div class="g-op"><b>2 wire</b><code>adds lead resistance</code></div>
+    <div class="g-op"><b>3 wire</b><code>cancels equal leads</code></div>
+    <div class="g-op"><b>4 wire</b><code>reads the sensor only</code></div>
+    <div class="g-op"><b>Self heating</b><code>keep the current small</code></div>
+  </div>
+  <p>The <a href="https://www.instrumentationblog.in/rtd-lead-wire-resistance-error/">RTD lead wire error guide</a> on Instrumentation Blog compares 2, 3 and 4 wire hookups side by side. For which tolerance class covers which range, see <a href={SOURCES.ti.url}>WIKA's note on IEC 60751 classes</a>. To size the error from your own cable run, use the <a href="https://zentacalculator.com/engineering/rtd-lead-wire-error/">RTD lead wire error calculator</a>, and for a single point the <a href="https://zentacalculator.com/engineering/pt100-resistance/">Pt100 resistance calculator</a>.</p>
+  <p>Reading the ohms in the first place is a meter job, the same skill as in <a href="/measurement/how-to-test-a-capacitor/">how to test a capacitor</a>: null the leads first. A Pt100 is just a resistor whose value you look up, so <a href="/basics/ohms-law/">Ohm's law</a> tells you the voltage it gives at any excitation current. If the reading goes into a microcontroller, a <a href="/basics/voltage-divider/">voltage divider</a> with a fixed resistor is the simplest front end.</p>
+
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>A Pt1000 reads 1385.1 Ω. What is the temperature?</p>
+    <details><summary>Show answer</summary><p>Divide by ten: 138.51 Ω on the Pt100 table, which is 100 °C. Pt1000 values are exactly ten times the Pt100 values.</p></details>
+  </div>
+</ToolLayout>

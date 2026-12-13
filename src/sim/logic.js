@@ -144,3 +144,82 @@ export function cmosInverter({ vdd = 5, vtn = 0.7, vtp = -0.7, kn = 1e-4, kp = 1
   const r = Math.sqrt(kn / kp), vmTheory = (vdd + vtp + vtn * r) / (1 + r);
   return { vin, vout: out, vm, vmTheory, vil, vih, nml: vil, nmh: vdd - vih };
 }
+
+/**
+ * Adder networks built from two input gates of mixed types. Each gate: [id, type, inputA, inputB, column, row].
+ * outs names the node that drives each output. Inputs: A, B and (full adder) Cin.
+ */
+export const ADDER_NETS = {
+  HA: { name: 'Half adder', n: 2, ins: ['A', 'B'], outs: { S: 'S', C: 'C' },
+    gates: [['S', 'XOR', 'A', 'B', 0, -1], ['C', 'AND', 'A', 'B', 0, 1]] },
+  HAN: { name: 'Half adder from NAND', n: 2, ins: ['A', 'B'], outs: { S: 'S', C: 'C' },
+    gates: [['n1', 'NAND', 'A', 'B', 0, 0], ['n2', 'NAND', 'A', 'n1', 1, -1], ['n3', 'NAND', 'n1', 'B', 1, 1], ['S', 'NAND', 'n2', 'n3', 2, -1], ['C', 'NAND', 'n1', 'n1', 2, 1]] },
+  FA: { name: 'Full adder', n: 3, ins: ['A', 'B', 'Cin'], outs: { S: 'S', C: 'Cout' },
+    gates: [['x1', 'XOR', 'A', 'B', 0, -1], ['a1', 'AND', 'A', 'B', 0, 1.6], ['S', 'XOR', 'x1', 'Cin', 1, -0.6], ['a2', 'AND', 'x1', 'Cin', 1, 0.8], ['Cout', 'OR', 'a2', 'a1', 2, 1.2]] },
+};
+const g2 = (type, a, b) => GATES[type].f([a, b]);
+/** Arithmetic reference: sum and carry of the input bits, written without any gate. */
+export const addRef = (x) => { const t = x.reduce((a, b) => a + b, 0); return { S: t & 1, C: t >> 1 }; };
+export function evalAdder(net, x) {
+  const v = {}; net.ins.forEach((k, i) => (v[k] = x[i]));
+  for (const [id, type, a, b] of net.gates) v[id] = g2(type, v[a], v[b]);
+  return v;
+}
+export function adderDepth(net) {
+  const d = Object.fromEntries(net.ins.map((k) => [k, 0]));
+  for (const [id, , a, b] of net.gates) d[id] = 1 + Math.max(d[a], d[b]);
+  return { S: d[net.outs.S], C: d[net.outs.C] };
+}
+// Input walk: every combination once, one input changing per step, so each delay belongs to one input edge.
+// The 3 input walk includes 001 to 101 (A rises with B = 0 and Cin = 1), which exercises the longest carry path.
+export const WALK = { 2: [0, 1, 3, 2], 3: [0, 1, 5, 4, 6, 7, 3, 2] };
+
+/** Transport delay timing for an adder network; returns the traces and the worst delay seen on each output. */
+export function adderTiming({ type = 'HA', tpd = 10e-9, hold, skew = 0, cycles = 2 }) {
+  const net = ADDER_NETS[type], n = net.n, walk = WALK[n], dep = adderDepth(net);
+  hold = hold ?? (Math.max(dep.S, dep.C) * 2 + 2) * tpd;
+  const K = 20, h = tpd / K, states = walk.length * cycles, steps = Math.round((states * hold) / h);
+  const sig = {};
+  const inAt = (i, t) => { const tt = t - (i > 0 ? skew : 0); if (tt < 0) return 0; const s = walk[Math.floor(tt / hold) % walk.length]; return (s >> (n - 1 - i)) & 1; };
+  net.ins.forEach((k) => (sig[k] = new Uint8Array(steps + 1)));
+  net.gates.forEach((g) => (sig[g[0]] = new Uint8Array(steps + 1)));
+  const v0 = evalAdder(net, Array(n).fill(0));
+  for (let s = 0; s <= steps; s++) {
+    const t = s * h;
+    net.ins.forEach((k, i) => (sig[k][s] = inAt(i, t)));
+    for (const [id, type2, a, b] of net.gates) sig[id][s] = s < K ? v0[id] : g2(type2, sig[a][s - K], sig[b][s - K]);
+  }
+  const res = {};
+  for (const o of ['S', 'C']) {
+    const out = net.outs[o];
+    let maxDelay = 0, glitches = 0;
+    for (let s = 1; s <= steps; s++) {
+      if (!net.ins.some((k) => sig[k][s] !== sig[k][s - 1])) continue;
+      let e = s + 1; while (e <= steps && !net.ins.some((k) => sig[k][e] !== sig[k][e - 1])) e++;
+      const fin = evalAdder(net, net.ins.map((k) => sig[k][s]))[out];
+      let last = -1, changes = 0;
+      for (let j = s; j < e; j++) if (sig[out][j] !== sig[out][j - 1]) { changes++; last = j; }
+      if (sig[out][e - 1] !== fin) continue;
+      if (last >= 0 && sig[out][s - 1] !== fin) maxDelay = Math.max(maxDelay, (last - s) * h);
+      glitches += (changes - (sig[out][s - 1] !== fin ? 1 : 0)) / 2;
+    }
+    res[o] = { maxDelay, glitches };
+  }
+  return { t: Float64Array.from({ length: steps + 1 }, (_, s) => s * h), sig, ins: net.ins, nodes: net.gates.map((g) => g[0]), outs: net.outs, depth: dep, hold, S: res.S, C: res.C, glitches: res.S.glitches + res.C.glitches };
+}
+
+export const ADDER_GATES = { HA: 2, HAN: 5, FA: 5 };
+/** Theory vs simulation for the adder networks: truth table against plain arithmetic, gate count and path delays. */
+export function adderAccuracy({ type = 'HA', tpd = 10e-9 }) {
+  const net = ADDER_NETS[type], n = net.n, rows = [];
+  const row = (name, th, sim, unit, tol) => { const err = th ? (Math.abs(sim - th) / Math.abs(th)) * 100 : Math.abs(sim - th) * 100; return { name, theory: th, sim, unit, tol, err, pass: err <= tol }; };
+  let okS = 0, okC = 0;
+  for (let k = 0; k < 1 << n; k++) { const x = Array.from({ length: n }, (_, i) => (k >> (n - 1 - i)) & 1), v = evalAdder(net, x), r = addRef(x); okS += +(v[net.outs.S] === r.S); okC += +(v[net.outs.C] === r.C); }
+  rows.push(row('Sum rows correct', 1 << n, okS, '', 0));
+  rows.push(row('Carry rows correct', 1 << n, okC, '', 0));
+  rows.push(row('Gates used', ADDER_GATES[type], net.gates.length, '', 0));
+  const r = adderTiming({ type, tpd }), d = adderDepth(net);
+  rows.push(row(`Sum delay (${d.S} × tpd)`, d.S * tpd, r.S.maxDelay, 's', 0.01));
+  rows.push(row(`Carry delay (${d.C} × tpd)`, d.C * tpd, r.C.maxDelay, 's', 0.01));
+  return { rows };
+}

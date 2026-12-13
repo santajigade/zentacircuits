@@ -1,0 +1,150 @@
+---
+title: 'Half Adder: Truth Table, Circuit and NAND Build'
+seoTitle: 'Half Adder: Truth Table, XOR and AND Circuit, NAND Build'
+description: 'A half adder adds two bits to give a sum and a carry. See the truth table, the XOR and AND circuit, the 5 NAND build and its delay in a live lab.'
+focusKeyword: 'half adder'
+category: digital
+subcategory: combinational
+level: Beginner
+author: santaji-gadepatil
+pubDate: '2026-12-13T00:00:00+05:30'
+readMinutes: 10
+shape: explainer
+ending: checklist
+simulator: half-adder-lab
+shortAnswer: 'A half adder is a combinational circuit that adds two single bits, A and B, and gives two outputs: a sum S = A ⊕ B from an XOR gate and a carry C = A · B from an AND gate. It is called half because it has no carry input, so it cannot add a carry coming from the column before.'
+featured:
+  kicker: 'Digital Electronics'
+  line1: 'Half Adder'
+  line2: 'Truth table, circuit and NAND build'
+  art: halfadder
+image:
+  alt: 'Half adder featured image with an XOR gate giving the sum and an AND gate giving the carry'
+prerequisites:
+  - name: 'XOR gate'
+    href: '/digital/xor-gate/'
+  - name: 'NAND gate'
+    href: '/digital/nand-gate/'
+learn:
+  - What a half adder does and why it needs two outputs
+  - The truth table and the expressions S = A ⊕ B and C = A · B
+  - How to build a half adder from five NAND gates
+  - Why the NAND build has a slower sum than carry, in nanoseconds
+  - What to check before you wire one on a breadboard
+interview:
+  - q: 'What is a half adder?'
+    a: 'A combinational circuit that adds two bits. It gives a sum S = A ⊕ B and a carry C = A · B.'
+  - q: 'Which gates make a half adder?'
+    a: 'One XOR gate for the sum and one AND gate for the carry, both fed by the same two inputs.'
+  - q: 'Why is it called a half adder?'
+    a: 'It has no carry input. It can add two bits but not a third bit carried in from a lower column, which is what a full adder does.'
+  - q: 'How many NAND gates are needed for a half adder?'
+    a: 'Five. Four NAND gates make the XOR for the sum, and the fifth inverts the shared NAND of A and B to give the carry.'
+  - q: 'What is the output of a half adder for A = 1, B = 1?'
+    a: 'Sum 0 and carry 1, because 1 + 1 = 10 in binary.'
+  - q: 'In the NAND build, which output settles first?'
+    a: 'The carry. It passes through two gate levels while the sum passes through three, so the carry is ready one gate delay earlier.'
+references:
+  - text: 'All About Circuits, Half-Adder, Lessons in Electric Circuits Volume IV, Chapter 9'
+    url: 'https://www.allaboutcircuits.com/textbook/digital/chpt-9/half-adder/'
+  - text: 'University of Maryland, CMSC 250 notes: Adder Circuits'
+    url: 'https://www.math.umd.edu/~immortal/CMSC250/notes/adders.pdf'
+  - text: 'Texas Instruments, CD74HC283 High-Speed CMOS Logic 4-Bit Binary Full Adder with Fast Carry datasheet'
+    url: 'https://www.ti.com/lit/gpn/cd74hc283'
+next:
+  name: 'Full adder'
+  href: '/digital/full-adder/'
+---
+
+import LogicSim from '../../../../components/sims/LogicSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+A half adder is a small combinational circuit that adds two single bits. You feed it A and B, and it gives you two outputs: a sum bit S and a carry bit C. An XOR gate makes the sum and an AND gate makes the carry. That is the whole circuit.
+
+## Two bits in, two bits out
+
+Think about adding by hand. In decimal, 7 + 5 gives 12. You write the 2 and carry the 1 to the next column. Binary works the same way, with only two digits. 0 + 0 is 0, 0 + 1 is 1 and 1 + 0 is 1. Then 1 + 1 is 2, which in binary is written 10. You write 0 and carry 1.
+
+So one column of binary addition always needs two output bits. The right one is the sum. The left one is the carry, which belongs to the next column. Here is every case:
+
+| A | B | Carry C | Sum S | A + B in decimal |
+| --- | --- | --- | --- | --- |
+| 0 | 0 | 0 | 0 | 0 |
+| 0 | 1 | 0 | 1 | 1 |
+| 1 | 0 | 0 | 1 | 1 |
+| 1 | 1 | 1 | 0 | 2 |
+
+Read the S column on its own. It is 1 when the inputs are different and 0 when they match. That is an XOR gate. Now read the C column. It is 1 only when both inputs are 1. That is an AND gate. The [All About Circuits half adder lesson](https://www.allaboutcircuits.com/textbook/digital/chpt-9/half-adder/) builds the circuit from exactly this observation:
+
+$$
+S = A \oplus B \qquad C = A \cdot B
+$$
+
+<figure>
+  <img src="/images/figures/half-adder-circuit-truth-table.webp" alt="Half adder circuit: inputs A and B feed an XOR gate that gives the sum S and an AND gate that gives the carry C, with the four row truth table beside it." width="1280" height="592" loading="lazy" />
+  <figcaption>Figure 1. The half adder is one XOR gate and one AND gate sharing the same two inputs.</figcaption>
+</figure>
+
+Why "half"? Because a real column of addition often has three bits to add: A, B and the carry that came in from the column on the right. A half adder has no input for that carry. As this [half adder vs full adder comparison](https://www.instrumentationblog.in/half-adder-vs-full-adder/) puts it, a half adder can add two bits but not three, and that one limit is why the full adder exists. A half adder still has a job in a long adder, though. The [UMD notes on adder circuits](https://www.math.umd.edu/~immortal/CMSC250/notes/adders.pdf) build an n bit adder from one half adder in the lowest column and n − 1 full adders above it.
+
+## The five NAND version, and why its sum is slower
+
+In a lab you often have a bag of NAND chips and nothing else. NAND is a universal gate, so you can still build a half adder. You need five of them.
+
+The trick is sharing. The first gate, n1, makes (A · B)′. Three more gates turn that into XOR, the same four gate build you may know from the [NAND gate](/digital/nand-gate/) lesson. The fifth gate is just n1 inverted, which gives A · B back. One gate feeds both outputs, so you save parts.
+
+<figure>
+  <img src="/images/figures/half-adder-nand.webp" alt="Half adder built from five NAND gates: n1 takes A and B, n2 and n3 take n1 with A and B, the sum gate takes n2 and n3, and the carry gate takes n1 on both inputs." width="1280" height="612" loading="lazy" />
+  <figcaption>Figure 2. Five NAND gates. The sum passes through three gate levels, the carry through two.</figcaption>
+</figure>
+
+It helps to trace one row by hand. Take A = 1 and B = 0. Gate n1 sees 1 and 0, so it outputs 1. Gate n2 sees A = 1 and n1 = 1, so it outputs 0. Gate n3 sees n1 = 1 and B = 0, so it outputs 1. The sum gate sees 0 and 1 and outputs 1. The carry gate sees n1 = 1 on both pins and outputs 0. So 1 + 0 gives sum 1, carry 0, as the table says. Now try A = 1 and B = 1 yourself. Gate n1 drops to 0, both n2 and n3 go to 1, and the sum falls to 0 while the carry rises to 1.
+
+Count the gates between an input and each output. The sum goes A, n1, n2, S. That is three levels. The carry goes A, n1, C. That is two levels. Every gate adds its own propagation delay, the time between an input change and the output change. So the two outputs settle at different times.
+
+<WorkedExample
+  given={[['Gate delay tpd (74HC setting in the lab)', '8 ns'], ['Sum path, NAND build', '3 gate levels'], ['Carry path, NAND build', '2 gate levels'], ['XOR and AND build', '1 gate level each']]}
+  find={['Worst sum and carry delay for the NAND build', 'The same for the XOR and AND build', 'Fastest safe input rate for the NAND build']}
+  steps={[
+    { t: 'Sum delay, NAND build', math: 't_S = 3 \\times 8\\,\\text{ns} = 24\\,\\text{ns}' },
+    { t: 'Carry delay, NAND build', math: 't_C = 2 \\times 8\\,\\text{ns} = 16\\,\\text{ns}' },
+    { t: 'XOR and AND build', d: 'Each output is one gate deep.', math: 't_S = t_C = 8\\,\\text{ns}' },
+    { t: 'Slowest output sets the pace', d: 'Allow two worst delays per input change.', math: ['f_{max} \\approx \\frac{1}{2 \\times 24\\,\\text{ns}}', 'f_{max} \\approx 20.83\\,\\text{MHz}'] },
+  ]}
+  answer={[['Sum delay, NAND build', '24 ns'], ['Carry delay, NAND build', '16 ns'], ['Both outputs, XOR and AND build', '8 ns'], ['Rate limit, NAND build', 'about 20.83 MHz']]}
+  note="The lab measures the same 24 ns and 16 ns on its timing trace, and its Theory vs simulated table checks them."
+/>
+
+<figure>
+  <img src="/images/figures/half-adder-nand-timing.webp" alt="Timing diagram of the NAND half adder at 74HC delays: A and B step through 00, 01, 11 and 10, internal nodes n1, n2 and n3 follow, and S settles up to 24 ns after an input edge while C settles up to 16 ns after." width="1440" height="716" loading="lazy" />
+  <figcaption>Figure 3. Timing of the NAND half adder from the lab engine. Watch S move one gate delay after C.</figcaption>
+</figure>
+
+The 1 / 2t rate is a rule of thumb used across this lab, not a datasheet limit. It leaves one delay for the output to change and one for it to sit still long enough to be read.
+
+## Half adder lab
+
+The lab below has an Adders tab. Pick a circuit, toggle A and B, and the schematic, the truth table and the timing trace all update. The inputs step through 00, 01, 11 and 10, so only one input changes at a time and each delay belongs to one edge.
+
+<LogicSim mode="adder" adder="HA" />
+
+Try this. First click A and B both to 1 and check that the carry LED lights while the sum goes dark. Next choose Half adder from NAND and drag the cursors C1 and C2 across one input edge to measure the 24 ns sum delay. Last, switch the logic family to CD4000B and see the same three gate levels stretch to 375 ns.
+
+The Theory vs simulated table under the lab runs every check for you. It compares each truth table row with plain arithmetic, counts the gates, and compares each measured delay with the gate levels times tpd. If you change the family, the delays change but every row should still pass.
+
+<Callout type="insight">
+The carry is often the output that matters most for speed. In a long adder, each column waits for the carry from the column below. In the NAND build the carry is one level shorter than the sum, so it is already the quicker path. Keep it short when you design your own.
+</Callout>
+
+## Checklist before you wire one
+
+Run through these before you power up.
+
+1. **Pick the build.** If you have XOR and AND chips, use them: one level each and two parts. If you only have NAND chips, use the five gate build and accept the extra level on the sum.
+2. **Check the truth table first.** Generate it with the free [truth table generator](/tools/truth-table-generator/) for S = A ⊕ B and C = A · B and keep it beside the board. Then step through all four rows with switches and LEDs.
+3. **Label which output is which.** The carry is the bit with more weight. If you read S and C in the wrong order, 1 + 1 looks like 1 instead of 2.
+4. **Know when you have outgrown it.** As soon as you add numbers wider than one bit, the upper columns need a carry input. That calls for the [full adder](/digital/full-adder/), or a ready made chip. The [CD74HC283 datasheet](https://www.ti.com/lit/gpn/cd74hc283) describes a part that adds two 4 bit numbers and gives a carry out when the sum exceeds 15. It runs from 2 V to 6 V, and its carry input must be tied low when there is no carry in.
+5. **Think about where it goes next.** Adders are the arithmetic core of a processor. This [ALU architecture guide](https://www.instrumentationblog.in/arithmetic-logic-unit-alu-architecture/) shows how the arithmetic path is built from a chain of full adders, each one a half adder pair with an OR gate.
+
+Once it works, draw it as one box with two inputs and two outputs. The full adder uses two of those boxes.

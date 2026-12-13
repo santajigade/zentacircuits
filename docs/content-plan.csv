@@ -44,9 +44,9 @@ date,focus_keyword,url,category,subcategory,simulator,lab,notes,status
 2026-12-12,ltspice,/pcb-design/ltspice/,pcb-design,tools,RC / RL / RLC lab,Ready,"Fills Design tools. Simulate an RLC circuit in LTspice and compare with the lab; First article of a hidden category (owner, 10 Dec)",published
 2026-12-12,gpio,/embedded/gpio/,embedded,peripherals,DC circuit lab,Extend,"Fills Peripherals. Pin driver model, pull up and pull down, LED and switch wiring, current limits; First article of a hidden category (owner, 10 Dec)",published
 2026-12-12,pid controller,/signals-systems/pid-controller/,signals-systems,control,Control lab,New,"Fills Control systems. Build the control lab (plant, P, PI, PID step response, tuning, overshoot); First article of a hidden category (owner, 10 Dec)",published
-2026-12-13,amplitude modulation,/communication/amplitude-modulation/,communication,analog-modulation,Modulation lab,New,"Fills Analog modulation. Build the modulation lab (AM time and spectrum, modulation index, envelope detector); First article of a hidden category (owner, 10 Dec)",planned
-2026-12-13,half adder,/digital/half-adder/,digital,combinational,Logic lab,Extend,Add adder mode to the logic lab,planned
-2026-12-13,full adder,/digital/full-adder/,digital,combinational,Logic lab,Extend,,planned
+2026-12-13,amplitude modulation,/communication/amplitude-modulation/,communication,analog-modulation,Modulation lab,New,"Fills Analog modulation. Build the modulation lab (AM time and spectrum, modulation index, envelope detector); First article of a hidden category (owner, 10 Dec)",published
+2026-12-13,half adder,/digital/half-adder/,digital,combinational,Logic lab,Extend,Add adder mode to the logic lab,published
+2026-12-13,full adder,/digital/full-adder/,digital,combinational,Logic lab,Extend,,published
 2026-12-14,multiplexer,/digital/multiplexer/,digital,combinational,Logic lab,Extend,,planned
 2026-12-14,capacitor,/components/capacitor/,components,passive,RC / RL / RLC lab,Ready,"Fills Passive components. RC charging and discharging, capacitor types, codes",planned
 2026-12-14,inductor,/components/inductor/,components,magnetics,RC / RL / RLC lab,Ready,"Fills Magnetics. RL current rise, energy, saturation and core types",planned

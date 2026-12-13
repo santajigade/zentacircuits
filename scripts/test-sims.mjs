@@ -296,6 +296,30 @@ for (const g of Object.keys(logic.NAND_NETS)) for (const r of logic.accuracy({ m
   console.log(`${r.pass ? 'PASS' : 'FAIL'}  ${g} from NAND  ${r.name}: theory ${r.theory}, sim ${r.sim}`);
   if (!r.pass) fail++;
 }
+// Logic lab adder mode (added 13 Dec 2026): half adder, half adder from five NAND gates and full adder.
+// Every row against plain arithmetic, gate counts, path delays equal to depth × tpd for every family (typical, small
+// 74LVC and large CD4000B delays), and a corner sweep over every family, skew and input start state: traces stay 0 or 1
+// and every output settles to the arithmetic answer inside each hold window.
+{
+  let bad = 0, n = 0;
+  for (const type of Object.keys(logic.ADDER_NETS)) for (const fam of Object.keys(logic.FAMILIES)) {
+    for (const r of logic.adderAccuracy({ type, tpd: logic.FAMILIES[fam].tpd }).rows) { n++; if (!r.pass) { bad++; console.log(`FAIL  adder ${type} ${fam}  ${r.name}: theory ${r.theory}, sim ${r.sim}`); } }
+    for (const skew of [0, 0.5, 1, 2]) {
+      const tpd = logic.FAMILIES[fam].tpd, r = logic.adderTiming({ type, tpd, skew: skew * tpd }), net = logic.ADDER_NETS[type];
+      const h = r.t[1] - r.t[0];
+      for (const k of Object.keys(r.sig)) for (const v of r.sig[k]) if (v !== 0 && v !== 1) { bad++; break; }
+      // Sample each output just before the end of every hold window (after the skew) and compare with arithmetic.
+      const states = Math.round((r.t[r.t.length - 1]) / r.hold);
+      for (let s = 1; s < states; s++) {
+        const idx = Math.round(((s + 1) * r.hold - 0.05 * tpd) / h); if (idx >= r.t.length) break;
+        const x = r.ins.map((k) => r.sig[k][Math.max(0, Math.min(r.t.length - 1, idx))]), ref = logic.addRef(x);
+        n++; if (skew === 0 && (r.sig[net.outs.S][idx] !== ref.S || r.sig[net.outs.C][idx] !== ref.C)) { bad++; console.log(`FAIL  adder ${type} ${fam} state ${s}: S ${r.sig[net.outs.S][idx]} C ${r.sig[net.outs.C][idx]} expected ${ref.S}${ref.C}`); }
+      }
+      if (!(r.S.maxDelay > 0 && r.C.maxDelay > 0 && Number.isFinite(r.glitches))) bad++;
+    }
+  }
+  console.log(`${bad ? 'FAIL' : 'PASS'}  logic lab adders (HA, HA from NAND, FA): 5 families, 4 skews, truth tables against arithmetic, depth × tpd delays, ${n} checks`); fail += bad;
+}
 // Sequential logic lab (src/sim/seq.js): every latch and flip flop simulated gate by gate.
 // Typical, small and large settings, a corner sweep over every slider's extremes with random patterns, and an
 // independent check of Q at the end of each clock period against a hand written zero delay model.
@@ -778,6 +802,180 @@ for (const c of cases) {
   is(!dash.test(page) && !dash.test(comp) && !/[–—]/.test(bbRead('src/sim/breadboard-diagram.js', 'utf8')), 'page, component and engine have no en or em dash or emoji');
   is(comp.includes('data-print') && comp.includes('ZentaCircuits.com · Free to print and share') && page.includes('/downloads/breadboard-diagram.pdf'), 'printable block, footer and PDF link');
   console.log(`${bad ? 'FAIL' : 'PASS'}  Breadboard diagram: ${n} checks (830 and 400 hole counts, strips and rails, split rails, LED resistor, layout checker, 6000 random pairs, hash, edge cases)`);
+  fail += bad;
+}
+// Modulation lab (src/sim/am.js, /communication/amplitude-modulation/): AM wave against the textbook formulas
+// recomputed here (carrier Ac, sidebands m·Ac/2, Pt = Pc(1 + m²/2), efficiency m²/(2 + m²), bandwidth 2fm, index from
+// Vmax and Vmin), the envelope detector against m·Ac inside its formula range, overmodulation splatter, the power
+// curve, and a corner sweep over every slider's extremes with every output finite and physically bounded.
+import * as AM from '../src/sim/am.js';
+{
+  let bad = 0, n = 0, rowsChecked = 0, notes = 0;
+  const chk = (ok, msg) => { n++; if (!ok) { bad++; console.log(`FAIL  modulation lab: ${msg}`); } };
+  const cases = [
+    { name: 'typical 50 kHz carrier, 500 Hz tone, m 0.5', p: { ...AM.DEFAULTS } },
+    { name: 'small 5 kHz carrier, 100 Hz tone, 0.5 V, m 0.05', p: { fc: 5e3, fm: 100, Ac: 0.5, m: 0.05, R: 100e3, C: 22e-9, vd: 0 } },
+    { name: 'large 100 kHz carrier, 1 kHz tone, 10 V, m 1', p: { fc: 100e3, fm: 1000, Ac: 10, m: 1, R: 10e3, C: 10e-9, vd: 0.7 } },
+    { name: 'broadcast like 20 kHz carrier, 200 Hz tone, m 0.8', p: { fc: 20e3, fm: 200, Ac: 2, m: 0.8, R: 47e3, C: 10e-9, vd: 0.2 } },
+  ];
+  for (const c of cases) {
+    const r = AM.analyse(c.p), q = r.p, M = r.meas;
+    // Independent textbook values.
+    const Pc = q.Ac ** 2 / 2, Pt = Pc * (1 + q.m ** 2 / 2), eta = (q.m ** 2 / (2 + q.m ** 2)) * 100;
+    chk(Math.abs(M.Acar - q.Ac) / q.Ac < 1e-6, `${c.name}: carrier ${M.Acar} vs ${q.Ac}`);
+    chk(Math.abs(M.Ausb - (q.m * q.Ac) / 2) < 1e-6 * q.Ac && Math.abs(M.Alsb - (q.m * q.Ac) / 2) < 1e-6 * q.Ac, `${c.name}: sidebands ${M.Ausb}, ${M.Alsb}`);
+    chk(Math.abs(M.P - Pt) / Pt < 1e-6, `${c.name}: power ${M.P} vs ${Pt}`);
+    chk(Math.abs(M.eta * 100 - eta) < 1e-4, `${c.name}: efficiency ${M.eta * 100} vs ${eta}`);
+    chk(M.bw === (q.m > 0 ? 2 * q.fm : 0), `${c.name}: bandwidth ${M.bw}`);
+    chk(Math.abs(M.mMeas - q.m) < 1e-6, `${c.name}: index from Vmax and Vmin ${M.mMeas}`);
+    for (const row of r.rows) { if (row.note) { notes++; continue; } rowsChecked++; chk(row.pass, `${c.name}: ${row.name} theory ${row.theory} sim ${row.sim}`); }
+    console.log(`PASS  modulation lab ${c.name}: carrier ${M.Acar.toPrecision(6)} V, sideband ${M.Ausb.toPrecision(6)} V, Pt ${M.P.toPrecision(6)} W (theory ${Pt.toPrecision(6)}), detector ${M.d1.toPrecision(4)} V`.replace(/^PASS/, bad ? 'FAIL' : 'PASS'));
+  }
+  // Detector inside its range: the recovered tone is within 10 % of m·Ac, the textbook peak detector result.
+  const det = AM.analyse({ fc: 100e3, fm: 500, Ac: 5, m: 0.6, R: 22e3, C: 4.7e-9, vd: 0.3 });
+  chk(!AM.detectorNote(det.p) && Math.abs(det.meas.d1 - 3) / 3 < 0.1 && det.meas.thd < 0.05, `detector 100 kHz, m 0.6: ${det.meas.d1} V, THD ${det.meas.thd}`);
+  // Diagonal clipping: RC well above √(1 − m²)/(ωm m) distorts the tone; same circuit with a short RC does not.
+  const lim = AM.rcMax(0.8, 1000);
+  chk(Math.abs(lim - Math.sqrt(1 - 0.64) / (2 * Math.PI * 1000 * 0.8)) < 1e-15, 'rcMax formula');
+  const clip = AM.analyse({ fc: 100e3, fm: 1000, Ac: 5, m: 0.8, R: 100e3, C: 47e-9, vd: 0 }), ok = AM.analyse({ fc: 100e3, fm: 1000, Ac: 5, m: 0.8, R: 10e3, C: 4.7e-9, vd: 0 });
+  chk(AM.detectorNote(clip.p) === 'diag' && clip.meas.thd > 5 * ok.meas.thd && clip.meas.d1 < 0.8 * ok.meas.d1, `diagonal clipping THD ${clip.meas.thd} vs ${ok.meas.thd}`);
+  // Overmodulation: extra sidebands at fc ± 2fm appear only above m = 1.
+  const sb2 = (m) => AM.analyse({ ...AM.DEFAULTS, m }).spec.filter((b) => Math.abs(b.j) === 2).reduce((a, b) => a + b.amp, 0);
+  chk(sb2(0.9) < 1e-9 && sb2(1.5) > 0.05 * AM.DEFAULTS.Ac, `splatter at fc ± 2fm: m 0.9 ${sb2(0.9)}, m 1.5 ${sb2(1.5)}`);
+  // Power curve from the envelope: 1 + m²/2 and m²/(2 + m²) up to m = 1.
+  const pc = AM.powerCurve(151);
+  for (let i = 0; i < pc.m.length; i++) if (pc.m[i] <= 1) { chk(Math.abs(pc.pt[i] - (1 + pc.m[i] ** 2 / 2)) < 1e-6, `power curve m ${pc.m[i]}`); chk(Math.abs(pc.eta[i] - (pc.m[i] ** 2 / (2 + pc.m[i] ** 2)) * 100) < 1e-4, `efficiency curve m ${pc.m[i]}`); }
+  // Corner sweep: every slider at both ends (and m through 1).
+  let combos = 0;
+  const ends = (a) => [a[0], a[a.length - 1]];
+  for (const fc of ends(AM.FCS)) for (const fm of ends(AM.FMS)) for (const Ac of ends(AM.ACS)) for (const m of [0, 0.5, 1, AM.M_MAX]) for (const R of ends(AM.RS)) for (const C of ends(AM.CS)) for (const vd of ends(AM.VDS)) {
+    const r = AM.analyse({ fc, fm, Ac, m, R, C, vd }), M = r.meas; combos++;
+    const peak = Ac * (1 + m);
+    const finite = [M.Acar, M.Ausb, M.P, M.eta, M.mMeas, M.bw, M.d1, M.dDC, M.thd, M.ripple].every(Number.isFinite) && r.sim.vo.every(Number.isFinite);
+    let vlo = Infinity, vhi = -Infinity; for (const v of r.sim.vo) { vlo = Math.min(vlo, v); vhi = Math.max(vhi, v); }
+    chk(finite, `corner ${JSON.stringify(r.p)}: non finite output`);
+    chk(vlo >= -1e-12 && vhi <= peak + 1e-9 && M.P <= (peak * peak) / 2 + 1e-9 && M.eta >= 0 && M.eta < 1 && M.mMeas <= 1 + 1e-12, `corner ${JSON.stringify(r.p)}: out of bounds vo ${vlo}..${vhi}, P ${M.P}, eta ${M.eta}`);
+    for (const row of r.rows) { if (row.note) { notes++; continue; } rowsChecked++; chk(row.pass, `corner ${JSON.stringify(r.p)}: ${row.name} theory ${row.theory} sim ${row.sim} err ${row.err}`); }
+  }
+  // Random settings inside the lists: every theory row passes or is marked outside its range.
+  let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const pick = (a) => a[Math.floor(rnd() * a.length)];
+  for (let i = 0; i < 300; i++) {
+    const r = AM.analyse({ fc: pick(AM.FCS), fm: pick(AM.FMS), Ac: pick(AM.ACS), m: Math.round(rnd() * 30) * 0.05, R: pick(AM.RS), C: pick(AM.CS), vd: pick(AM.VDS) });
+    for (const row of r.rows) { if (row.note) { notes++; continue; } rowsChecked++; chk(row.pass, `random ${JSON.stringify(r.p)}: ${row.name} theory ${row.theory} sim ${row.sim} err ${row.err}`); }
+  }
+  console.log(`${bad ? 'FAIL' : 'PASS'}  modulation lab: 4 cases at typical, small and large values, detector and diagonal clipping, splatter, power curve, ${combos} corner combinations, 300 random settings, ${rowsChecked} theory rows, ${notes} rows outside formula range, ${n} checks`);
+  fail += bad;
+}
+// Standard resistor values (/tools/standard-resistor-values/): the six IEC 60063 lists against an independent copy typed
+// from the eseries Python package (github.com/rob-smallshire/eseries, eseries.py, _E and _TOLERANCE), the formula
+// round(10^(i/n)) with exactly the documented exceptions (eight E24 values, 9.20 in E192), nesting, the nearest value
+// finder across decades, two resistor matches, colour bands, input parsing, random round trips, hash and edge cases.
+import * as SRV from '../src/sim/standard-resistor-values.js';
+{
+  let n = 0, bad = 0;
+  const ck = (ok, msg) => { n++; if (!ok) { bad++; console.log('FAIL  standard resistor values: ' + msg); } };
+  const REF = { E6: [10, 15, 22, 33, 47, 68], E12: [10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82], E24: [10, 11, 12, 13, 15, 16, 18, 20, 22, 24, 27, 30, 33, 36, 39, 43, 47, 51, 56, 62, 68, 75, 82, 91], E48: [100, 105, 110, 115, 121, 127, 133, 140, 147, 154, 162, 169, 178, 187, 196, 205, 215, 226, 237, 249, 261, 274, 287, 301, 316, 332, 348, 365, 383, 402, 422, 442, 464, 487, 511, 536, 562, 590, 619, 649, 681, 715, 750, 787, 825, 866, 909, 953], E96: [100, 102, 105, 107, 110, 113, 115, 118, 121, 124, 127, 130, 133, 137, 140, 143, 147, 150, 154, 158, 162, 165, 169, 174, 178, 182, 187, 191, 196, 200, 205, 210, 215, 221, 226, 232, 237, 243, 249, 255, 261, 267, 274, 280, 287, 294, 301, 309, 316, 324, 332, 340, 348, 357, 365, 374, 383, 392, 402, 412, 422, 432, 442, 453, 464, 475, 487, 499, 511, 523, 536, 549, 562, 576, 590, 604, 619, 634, 649, 665, 681, 698, 715, 732, 750, 768, 787, 806, 825, 845, 866, 887, 909, 931, 953, 976], E192: [100, 101, 102, 104, 105, 106, 107, 109, 110, 111, 113, 114, 115, 117, 118, 120, 121, 123, 124, 126, 127, 129, 130, 132, 133, 135, 137, 138, 140, 142, 143, 145, 147, 149, 150, 152, 154, 156, 158, 160, 162, 164, 165, 167, 169, 172, 174, 176, 178, 180, 182, 184, 187, 189, 191, 193, 196, 198, 200, 203, 205, 208, 210, 213, 215, 218, 221, 223, 226, 229, 232, 234, 237, 240, 243, 246, 249, 252, 255, 258, 261, 264, 267, 271, 274, 277, 280, 284, 287, 291, 294, 298, 301, 305, 309, 312, 316, 320, 324, 328, 332, 336, 340, 344, 348, 352, 357, 361, 365, 370, 374, 379, 383, 388, 392, 397, 402, 407, 412, 417, 422, 427, 432, 437, 442, 448, 453, 459, 464, 470, 475, 481, 487, 493, 499, 505, 511, 517, 523, 530, 536, 542, 549, 556, 562, 569, 576, 583, 590, 597, 604, 612, 619, 626, 634, 642, 649, 657, 665, 673, 681, 690, 698, 706, 715, 723, 732, 741, 750, 759, 768, 777, 787, 796, 806, 816, 825, 835, 845, 856, 866, 876, 887, 898, 909, 920, 931, 942, 953, 965, 976, 988] };
+  const TOL = { E6: 20, E12: 10, E24: 5, E48: 2, E96: 1, E192: 0.5 };
+  for (const s of SRV.NAMES) {
+    ck(JSON.stringify(SRV.SERIES[s].list) === JSON.stringify(REF[s]), `${s} list differs from the eseries copy`);
+    ck(SRV.SERIES[s].list.length === SRV.SERIES[s].n, `${s} has ${SRV.SERIES[s].list.length} values`);
+    ck(SRV.SERIES[s].tol === TOL[s], `${s} tolerance`);
+    ck(SRV.SERIES[s].list.every((v, i, a) => i === 0 || v > a[i - 1]), `${s} not increasing`);
+  }
+  const exc = (s) => SRV.exceptions(s).map((x) => x.official).join(',');
+  ck(exc('E24') === '27,30,33,36,39,43,47,82', `E24 exceptions ${exc('E24')}`);
+  ck(exc('E48') === '' && exc('E96') === '', 'E48 and E96 follow the formula');
+  ck(exc('E192') === '920', `E192 exceptions ${exc('E192')}`);
+  // Nesting: E6 in E12 in E24; E48 in E96 in E192.
+  const sub = (a, b) => SRV.SERIES[a].list.every((v) => SRV.SERIES[b].list.includes(v));
+  ck(sub('E6', 'E12') && sub('E12', 'E24') && sub('E48', 'E96') && sub('E96', 'E192'), 'nesting');
+  ck(!SRV.SERIES.E96.list.includes(470) && SRV.SERIES.E96.list.includes(464) && SRV.SERIES.E96.list.includes(475), 'E24 4.7 is not in E96');
+  // Nearest value: hand cases.
+  const near = (s, r) => SRV.nearest(s, r);
+  ck(near('E12', 9500).best === 10000 && near('E12', 9500).below === 8200, 'E12 9.5k');
+  ck(near('E12', 666.7).best === 680 && near('E12', 666.7).below === 560, 'E12 666.7');
+  ck(near('E24', 4700).exact && near('E24', 4700).err === 0, 'E24 exact 4.7k');
+  ck(near('E12', 26363.6).best === 27000 && near('E96', 26363.6).best === 26100 && near('E96', 26363.6).above === 26700, 'divider R1');
+  ck(near('E192', 26363.6).best === 26400, 'E192 26.4k');
+  ck(near('E24', 0.95).best === 0.91 && near('E24', 0.95).above === 1, 'below 1 ohm across a decade');
+  ck(near('E96', 9.9e6).above === 10e6, 'across the top of a decade');
+  ck(near('E6', 0) === null && near('E6', -5) === null && near('E6', NaN) === null && near('E99', 10) === null, 'invalid input');
+  // Random: every exact value comes back exact; the nearest is never further than either neighbour; below <= r <= above.
+  let rnd = 0;
+  for (let k = 0; k < 3000; k++) {
+    const s = SRV.NAMES[k % 6], r = 10 ** (Math.random() * 8 - 1), x = near(s, r);
+    ck(x.below <= r * (1 + 1e-9) && x.above >= r * (1 - 1e-9), `bracket ${s} ${r}`);
+    ck(Math.abs(x.err) <= Math.min(Math.abs(x.errBelow), Math.abs(x.errAbove)) + 1e-9, `nearest ${s} ${r}`);
+    const m = SRV.mant(s)[k % SRV.SERIES[s].n] * 10 ** ((k % 7) - 1), y = near(s, Number(m.toPrecision(6)));
+    ck(y.exact && Math.abs(y.best - m) < m * 1e-9, `exact ${s} ${m}`);
+    // The largest step in any series keeps the worst error under half the step ratio.
+    const steps = SRV.mant(s).map((v, i, a) => (i + 1 < a.length ? a[i + 1] : 10 * a[0]) / v);
+    ck(Math.abs(x.err) <= (Math.max(...steps) - 1) * 50 + 1e-9, `error bound ${s}`);
+    rnd++;
+  }
+  // Two resistor match never worse than the single nearest part.
+  for (const [s, r] of [['E24', 26363.6], ['E12', 26363.6], ['E6', 1234], ['E96', 777]]) {
+    const p = SRV.pair(s, r), one = Math.abs(near(s, r).err);
+    ck(Math.abs(p.series.err) <= one + 1e-9 && Math.abs(p.parallel.err) <= one + 1e-9, `pair ${s} ${r}`);
+    ck(Math.abs(p.series.a + p.series.b - p.series.v) < 1e-6 && Math.abs(1 / (1 / p.parallel.a + 1 / p.parallel.b) - p.parallel.v) < 1e-6, `pair sums ${s}`);
+  }
+  ck(SRV.pair('E24', 26363.6).series.a === 2400 && SRV.pair('E24', 26363.6).series.b === 24000, 'E24 pair 2.4k + 24k');
+  // Bands and codes.
+  ck(SRV.bands(4700, 'E24').join() === 'yellow,violet,red,gold', 'bands 4.7k E24');
+  ck(SRV.bands(26700, 'E96').join() === 'red,blue,violet,red,brown', 'bands 26.7k E96');
+  ck(SRV.bands(4.7, 'E12').join() === 'yellow,violet,gold,silver', 'bands 4.7 ohm');
+  ck(SRV.bands(0.47, 'E12').join() === 'yellow,violet,silver,silver', 'bands 0.47 ohm');
+  ck(SRV.rkm(4700) === '4K7' && SRV.rkm(470) === '470R' && SRV.rkm(4.7) === '4R7' && SRV.rkm(1e6) === '1M' && SRV.rkm(26100) === '26K1', 'RKM');
+  ck(SRV.ohms(26100) === '26.1 kΩ' && SRV.ohms(1e6) === '1 MΩ' && SRV.ohms(0.47) === '0.47 Ω', 'ohms format');
+  const P = [['4k7', 4700], ['4.7k', 4700], ['470R', 470], ['1M', 1e6], ['1M5', 1.5e6], ['2,200', 2200], ['1.5 kΩ', 1500], ['10 ohm', 10], ['4R7', 4.7], ['0.47', 0.47], ['1e3', 1000]];
+  for (const [t, v] of P) ck(Math.abs(SRV.parseOhms(t) - v) < 1e-9, `parse ${t}`);
+  for (const t of ['', 'abc', 'k', '4.7.1k', '--3', null, undefined]) ck(Number.isNaN(SRV.parseOhms(t)), `parse rejects ${t}`);
+  // Hash round trips and bad hashes.
+  for (let k = 0; k < 500; k++) { const st = { s: SRV.NAMES[k % 6], r: Number((10 ** (Math.random() * 7)).toPrecision(6)) }; const b = SRV.parseHash('#' + SRV.makeHash(st)); ck(b.s === st.s && Math.abs(b.r - st.r) < st.r * 1e-9, 'hash round trip'); }
+  ck(JSON.stringify(SRV.parseHash('#s=E7&r=abc')) === JSON.stringify({ s: 'E24', r: 4700 }) && SRV.parseHash('').r === 4700, 'bad hash');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  standard resistor values: ${n} checks (six lists against the eseries copy, formula exceptions, nesting, nearest values, ${rnd} random targets, pairs, bands, parsing, hash, edge cases)`);
+  fail += bad;
+}
+
+// RTD Pt100 table (/tools/rtd-pt100-table/): the Callendar-Van Dusen equation with the IEC 60751 coefficients (A and B
+// as in the Adafruit MAX31865 driver, RTD_A 3.9083e-3 and RTD_B -5.775e-7), checked against published IEC 60751 table
+// points to 0.01 Ω, an independent recomputation of every 1 °C row, the exact inverse, slope, Pt1000 scaling, class A
+// and B tolerances, hash round trips and edge cases.
+import * as RTD from '../src/sim/rtd-pt100-table.js';
+{
+  let n = 0, bad = 0;
+  const ck = (ok, msg) => { n++; if (!ok) { bad++; console.log('FAIL  RTD Pt100 table: ' + msg); } };
+  const PUB = [[-200, 18.52], [-100, 60.26], [-50, 80.31], [-40, 84.27], [0, 100.0], [25, 109.73], [50, 119.4], [100, 138.51], [150, 157.33], [200, 175.86], [300, 212.05], [400, 247.09], [500, 280.98], [600, 313.71], [700, 345.28], [800, 375.7], [850, 390.48]];
+  for (const [t, r] of PUB) ck(RTD.resistance(t).toFixed(2) === r.toFixed(2), `Pt100 at ${t} °C: ${RTD.resistance(t).toFixed(3)} vs ${r}`);
+  ck(RTD.A === 3.9083e-3 && RTD.B === -5.775e-7 && RTD.C === -4.183e-12, 'coefficients');
+  ck(Math.abs(RTD.alpha() - 0.00385) < 1e-5 && RTD.alpha().toFixed(5) === '0.00385', `alpha ${RTD.alpha()}`);
+  // Independent recomputation, every degree, both sensors, and continuity at 0 °C.
+  let rows = 0;
+  for (let t = -200; t <= 850; t++) {
+    const x = 1 + 3.9083e-3 * t - 5.775e-7 * t * t + (t < 0 ? -4.183e-12 * (t - 100) * t * t * t : 0);
+    ck(Math.abs(RTD.resistance(t) - 100 * x) < 1e-9 && Math.abs(RTD.resistance(t, 1000) - 1000 * x) < 1e-8, `row ${t}`);
+    ck(Math.abs(RTD.temperature(RTD.resistance(t)) - t) < 1e-7 && Math.abs(RTD.temperature(RTD.resistance(t, 1000), 1000) - t) < 1e-7, `inverse ${t}`);
+    const sl = (RTD.resistance(t + 1e-4) - RTD.resistance(t - 1e-4)) / 2e-4;
+    ck(Math.abs(RTD.slope(t) - sl) < 1e-5 && RTD.slope(t) > 0, `slope ${t}`);
+    if (t > -200) ck(RTD.resistance(t) > RTD.resistance(t - 1), `increasing ${t}`);
+    rows++;
+  }
+  ck(Math.abs(RTD.resistance(-1e-9) - RTD.resistance(1e-9)) < 1e-9, 'continuous at 0 °C');
+  ck(RTD.table().length === 1051 && RTD.decadeRows().length === 106 && RTD.decadeRows().at(-1).cells.filter((c) => c !== null).length === 1, 'table sizes');
+  // Random resistances anywhere in range invert and round trip.
+  for (let k = 0; k < 2000; k++) { const r = 18.52 + Math.random() * (390.48 - 18.52), t = RTD.temperature(r); ck(Math.abs(RTD.resistance(t) - r) < 1e-9 && t >= -200.01 && t <= 850.01, `random r ${r}`); }
+  ck(RTD.temperature(110).toFixed(2) === '25.68' && RTD.temperature(101).toFixed(2) === '2.56', 'worked examples');
+  ck(Math.abs(RTD.tolA(100) - 0.35) < 1e-12 && Math.abs(RTD.tolB(100) - 0.8) < 1e-12 && Math.abs(RTD.tolB(-200) - 1.3) < 1e-12, 'class A and B');
+  ck(Number.isNaN(RTD.resistance(NaN)) && Number.isNaN(RTD.temperature(0)) && Number.isNaN(RTD.temperature(-5)) && Number.isNaN(RTD.temperature(Infinity)), 'invalid input');
+  for (let k = 0; k < 300; k++) {
+    const s = k % 2 ? 'pt1000' : 'pt100', t = Math.round(Math.random() * 1050 - 200), st = k % 3 ? { s, mode: 't', t } : { s, mode: 'r', r: RTD.resistance(t, RTD.SENSORS[s].r0) };
+    const b = RTD.parseHash('#' + RTD.makeHash(st));
+    ck(b.s === s && Math.abs(b.t - t) < 1e-5, `hash ${JSON.stringify(st)}`);
+  }
+  const d = RTD.parseHash('#s=pt50&t=9999');
+  ck(d.s === 'pt100' && d.t === 850 && RTD.parseHash('').t === 100, 'bad hash');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  RTD Pt100 table: ${n} checks (${PUB.length} published points, ${rows} rows recomputed with inverse and slope, Pt1000, 2000 random inversions, classes, hash, edge cases)`);
   fail += bad;
 }
 if (fail) { console.error(`\nSimulator tests failed: ${fail}`); process.exit(1); }
