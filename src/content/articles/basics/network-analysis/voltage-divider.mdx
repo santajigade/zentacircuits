@@ -178,7 +178,7 @@ The lab opens with a 10 kΩ load connected. Untick "Connect load RL" and watch V
 **Solution:**
 
 1. R1 = R2 × (Vin / Vout − 1) = 10 kΩ × (12 / 3.3 − 1) = 26.36 kΩ.
-2. Round up to the E12 value 27 kΩ, so the output stays below 3.3 V.
+2. Round up to the E12 value 27 kΩ, so the output stays below 3.3 V. The [standard resistor values](/tools/standard-resistor-values/) finder shows the nearest part in every series.
 3. Vout = 12 × 10 / (27 + 10) = 3.243 V.
 4. Current: I = 12 / 37 kΩ = 324.3 µA.
 5. Output resistance: 27 kΩ ‖ 10 kΩ = 7.297 kΩ. A 100 kΩ load would pull Vout down to 3.023 V; a 10 MΩ meter reads 3.241 V.
@@ -198,7 +198,7 @@ The lab opens with a 10 kΩ load connected. Untick "Connect load RL" and watch V
 - **Regulator feedback.** Adjustable regulators set their output with a divider to a reference pin.
 - **Logic level translation.** 1.8 kΩ over 3.3 kΩ turns a 5 V signal into 3.24 V for a 3.3 V input. A Raspberry Pi input is a typical case, because its GPIO pins are not 5 V tolerant, as the [Raspberry Pi pinout](/tools/raspberry-pi-pinout/) chart warns.
 - **Biasing.** A divider sets the base voltage of a transistor amplifier.
-- **Bridge circuits.** A Wheatstone bridge is two dividers side by side, compared at their outputs.
+- **Bridge circuits.** A Wheatstone bridge is two dividers side by side, compared at their outputs. Platinum sensors are often read this way, and the [RTD Pt100 table](/tools/rtd-pt100-table/) gives the resistance to expect at each temperature.
 
 A divider is also the first step of [Thevenin's theorem](https://zentaengineering.com/electrical-engineering/thevenins-theorem/), which replaces any network with one source and one resistor. Never use a divider to power a load that draws changing current, such as a motor or a microcontroller; use a regulator.
 

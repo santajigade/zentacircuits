@@ -79,6 +79,12 @@ export const TOOLS: Tool[] = [
   { slug: 'breadboard-diagram', name: 'Breadboard Diagram', short: 'Breadboard diagram', sub: 'How rows and rails connect', group: 'downloads', live: '2026-12-12T00:00:00+05:30', fmt: 'PDF',
     blurb: 'Full and half size breadboards you can click: tap a hole to light its strip, check an LED layout, and print the grids at actual size.',
     icon: 'M3 5h18v14H3zM3 12h18M6 8h1M9 8h1M12 8h1M15 8h1M18 8h1M6 16h1M9 16h1M12 16h1M15 16h1M18 16h1' },
+  { slug: 'standard-resistor-values', name: 'Standard Resistor Values', short: 'Standard resistor values', sub: 'E6 to E192 with a finder', group: 'downloads', live: '2026-12-13T00:00:00+05:30', fmt: 'PDF+XLSX',
+    blurb: 'Every IEC 60063 series from E6 to E192, a nearest value finder with the error, two resistor matches, a PDF and an Excel finder.',
+    icon: 'M2 12h4M18 12h4M6 8h12v8H6zM9 8v8M12 8v8M15 8v8' },
+  { slug: 'rtd-pt100-table', name: 'RTD Pt100 Table', short: 'RTD Pt100 table', sub: '−200 to 850 °C, Pt1000 too', group: 'downloads', live: '2026-12-13T00:00:00+05:30', fmt: 'PDF+XLSX',
+    blurb: 'Pt100 and Pt1000 resistance in 1 °C steps to IEC 60751, ohms to temperature lookup, slope, class tolerance, PDF and Excel.',
+    icon: 'M10 4a2 2 0 0 1 4 0v10a4 4 0 1 1-4 0zM12 9v8M16 6h3M16 10h3' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live

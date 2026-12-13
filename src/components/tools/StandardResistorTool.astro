@@ -1,0 +1,204 @@
+---
+// Standard resistor values finder: a dark tool (series buttons, a value box, the nearest value with the error, the
+// values below and above, every series compared, a two resistor match, colour bands, a decade strip, share link and
+// CSV export) over the light printable sheet (all six E series, tolerances, how to use across decades).
+// All data comes from src/sim/standard-resistor-values.js.
+import '../../styles/tool.css';
+import { SERIES, NAMES, SOURCES, mant, tolText, exceptions } from '../../sim/standard-resistor-values.js';
+const m = Object.fromEntries(NAMES.map((s) => [s, mant(s)]));
+const f2 = (x: number) => x.toFixed(1), f3 = (x: number) => x.toFixed(2);
+// Side by side table of E6, E12 and E24 on the E24 grid.
+const low = m.E24.map((v: number, i: number) => ({ e24: f2(v), e12: i % 2 === 0 ? f2(v) : '', e6: i % 4 === 0 ? f2(v) : '' }));
+// E96 in rows of 12, E48 members marked; E192 in rows of 12.
+const chunk = (a: number[], k: number) => Array.from({ length: Math.ceil(a.length / k) }, (_, i) => a.slice(i * k, i * k + k));
+const e96 = chunk(m.E96, 12), e192 = chunk(m.E192, 12);
+const ex24 = exceptions('E24');
+---
+<section class="tool" data-sr-tool data-pagefind-ignore aria-label="Standard resistor value finder">
+  <div class="t-top"><div><p class="t-kick">Free download</p><p class="t-ttl">Standard resistor value finder</p></div><span class="pill">IEC 60063 E6 to E192</span></div>
+
+  <p class="grp">Series</p>
+  <div class="seg" data-sr-series>{NAMES.map((s) => <button type="button" class="tb" data-s={s}>{s} · {SERIES[s].tol} %</button>)}</div>
+  <p class="grp">Value you worked out</p>
+  <div class="inrow"><input class="inp" data-sr-in type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="Resistance value, for example 26.36k or 4k7" /></div>
+  <div class="ex">Try: <button type="button" data-ex="26.36k">26.36k</button><button type="button" data-ex="666.7">666.7</button><button type="button" data-ex="4k7">4k7</button><button type="button" data-ex="9.5k">9.5k</button><button type="button" data-ex="1.234M">1.234M</button></div>
+  <div class="err" data-sr-err></div>
+
+  <div class="cards sr-cards">
+    <div class="card2"><p class="grp">Nearest standard value</p><p class="res sr-big" data-sr-best></p><p class="meta" data-sr-best-m></p><svg class="sr-res" data-sr-bands viewBox="0 0 260 60" role="img" aria-label="Colour bands of the nearest value"></svg></div>
+    <div class="card2"><p class="grp">Below and above</p><div data-sr-ba></div></div>
+    <div class="card2"><p class="grp">Two resistors from this series</p><div data-sr-pair></div></div>
+  </div>
+
+  <div class="card2 sr-strip"><p class="grp">Where it sits in the decade</p><svg data-sr-strip viewBox="0 0 1000 86" role="img" aria-label="The series values on a log scale with your value marked"></svg></div>
+
+  <div class="card2 sr-all"><p class="grp">The same value in every series</p>
+    <div class="tblw"><table class="cmp"><thead><tr><th>Series</th><th>Nearest</th><th>Error</th><th>Below</th><th>Above</th><th>Tolerance</th></tr></thead><tbody data-sr-all></tbody></table></div>
+  </div>
+
+  <div class="btns">
+    <button type="button" class="tb" data-sr-share>Copy link to this value</button>
+    <button type="button" class="tb" data-sr-csv>Export series as CSV</button>
+    <a class="tb" href="/downloads/standard-resistor-values.pdf" download>Download PDF</a>
+    <a class="tb" href="/downloads/standard-resistor-values.xlsx" download>Download XLSX</a>
+  </div>
+  <p class="note">Series lists from IEC 60063 as given by <a href={SOURCES.wiki.url}>Wikipedia</a> and the <a href={SOURCES.vishay.url}>Vishay standard values table</a>. Nearest means the smallest percentage error; a tie goes to the lower value.</p>
+</section>
+
+<div class="esc" data-print>
+  <div class="esc-head">
+    <p class="esc-brand">ZentaCircuits · Standard resistor values</p>
+    <p class="esc-sub">The IEC 60063 E series E6, E12, E24, E48, E96 and E192. Multiply any value by 1, 10, 100, 1 k, 10 k, 100 k or 1 M to get the parts you can buy.</p>
+  </div>
+
+  <section class="esc-sec">
+    <h2 class="esc-h"><span>1</span>E6, E12 and E24 (two digits)</h2>
+    <div class="sr-two">
+      <table class="esc-t sr-low">
+        <thead><tr><th>E6 · 20 %</th><th>E12 · 10 %</th><th>E24 · 5 %</th></tr></thead>
+        <tbody>{low.map((r) => <tr><td>{r.e6 || '·'}</td><td>{r.e12 || '·'}</td><td>{r.e24}</td></tr>)}</tbody>
+      </table>
+      <div>
+        <table class="esc-t">
+          <caption>Tolerance and digits per series</caption>
+          <thead><tr><th>Series</th><th>Values per decade</th><th>Tolerance</th><th>Digits</th></tr></thead>
+          <tbody>{NAMES.map((s) => <tr><th>{s}</th><td>{SERIES[s].n}</td><td>{tolText(s)}</td><td>{SERIES[s].digits}</td></tr>)}</tbody>
+        </table>
+        <p class="esc-fn">Each series is roughly geometric: value i is close to 10^(i/n). In E24 and below, {ex24.length} values keep older rounding ({ex24.map((x) => (x.official / 10).toFixed(1)).join(', ')}), and E192 uses 9.20 where the formula gives 9.19. Each series contains every second value of the next one up, so an E12 part is always an E24 part too.</p>
+        <table class="esc-t">
+          <caption>Reading the decades</caption>
+          <thead><tr><th>Base 4.7</th><th>Part</th><th>RKM code</th></tr></thead>
+          <tbody>
+            <tr><td>× 1</td><td>4.7 Ω</td><td>4R7</td></tr>
+            <tr><td>× 100</td><td>470 Ω</td><td>470R</td></tr>
+            <tr><td>× 1 k</td><td>4.7 kΩ</td><td>4K7</td></tr>
+            <tr><td>× 100 k</td><td>470 kΩ</td><td>470K</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="esc-sec sr-page">
+    <h2 class="esc-h"><span>2</span>E96 (1 %), with the E48 values in bold</h2>
+    <table class="esc-t sr-grid"><tbody>{e96.map((row, i) => <tr>{row.map((v: number, j: number) => ((i * 12 + j) % 2 === 0 ? <td><b>{f3(v)}</b></td> : <td>{f3(v)}</td>))}</tr>)}</tbody></table>
+    <p class="esc-fn">E48 (2 %) is every second E96 value, the bold ones: 1.00, 1.05, 1.10 and so on.</p>
+    <h2 class="esc-h"><span>3</span>E192 (0.5 %, 0.25 %, 0.1 %)</h2>
+    <table class="esc-t sr-grid"><tbody>{e192.map((row) => <tr>{row.map((v: number) => <td>{f3(v)}</td>)}</tr>)}</tbody></table>
+    <p class="esc-fn">To find the part for a worked out value, move the decimal point until the number sits between 1 and 10, pick the closest value in the series, then move the point back. Pick the next value up when a current must stay below a limit.</p>
+  </section>
+  <p class="esc-src">Sources: <a href={SOURCES.wiki.url}>Wikipedia, E series of preferred numbers</a>, <a href={SOURCES.vishay.url}>Vishay standard resistance values</a>, <a href={SOURCES.mit.url}>MIT 6.101 standard values</a>.</p>
+  <p class="esc-foot">ZentaCircuits.com · Free to print and share</p>
+</div>
+
+<script>
+  import { SERIES, NAMES, mant, nearest, allSeries, pair, bands, ohms, rkm, parseOhms, parseHash, makeHash, tolText, valuesBetween } from '../../sim/standard-resistor-values.js';
+  const COL: Record<string, string> = { black: '#111827', brown: '#7c4a1e', red: '#dc2626', orange: '#ea580c', yellow: '#facc15', green: '#16a34a', blue: '#2563eb', violet: '#7c3aed', grey: '#9ca3af', white: '#f8fafc', gold: '#c9a227', silver: '#c0c7cf', none: 'transparent' };
+  const pct = (e: number) => (Math.abs(e) < 0.005 ? '0.00 %' : `${e > 0 ? '+' : '−'}${Math.abs(e).toFixed(2)} %`);
+  document.querySelectorAll<HTMLElement>('[data-sr-tool]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const sBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-s]')];
+    const inp = $<HTMLInputElement>('[data-sr-in]'), err = $<HTMLElement>('[data-sr-err]');
+    let state = parseHash(location.hash);
+    inp.value = ohms(state.r).replace(/\s?Ω$/, '').replace(' ', '');
+
+    function draw() {
+      const { s, r } = state, n = nearest(s, r)!;
+      sBtns.forEach((b) => { const on = b.dataset.s === s; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      $('[data-sr-best]').textContent = ohms(n.best);
+      $('[data-sr-best-m]').textContent = n.exact ? `Exact ${s} value. Code ${rkm(n.best)}, tolerance ${tolText(s)}.` : `${pct(n.err)} from ${ohms(Number(r.toPrecision(6)))}. Code ${rkm(n.best)}, tolerance ${tolText(s)}.`;
+      const b = bands(n.best, s) || [];
+      const xs = b.length === 5 ? [62, 92, 122, 152, 200] : [70, 104, 138, 200];
+      $('[data-sr-bands]').innerHTML = `<path d="M0 30H40M220 30H260" stroke="#94a3b8" stroke-width="4"/><rect x="40" y="10" width="180" height="40" rx="16" fill="#e7d3a8"/>` + b.map((c, i) => c === 'none' ? '' : `<rect x="${xs[i]}" y="10" width="14" height="40" fill="${COL[c]}" stroke="${c === 'white' ? '#94a3b8' : 'none'}"><title>${c}</title></rect>`).join('');
+      $('[data-sr-bands]').setAttribute('aria-label', `Colour bands: ${b.filter((c) => c !== 'none').join(', ')}`);
+      $('[data-sr-ba]').innerHTML = `<p class="sr-ln"><span>At or below</span><b>${ohms(n.below)}</b><i>${pct(n.errBelow)}</i></p><p class="sr-ln"><span>At or above</span><b>${ohms(n.above)}</b><i>${pct(n.errAbove)}</i></p><p class="sr-ln"><span>Neighbours</span><b>${ohms(n.prev)} · ${ohms(n.next)}</b><i></i></p>`;
+      const p = pair(s, r)!;
+      $('[data-sr-pair]').innerHTML = `<p class="sr-ln"><span>In series</span><b>${ohms(p.series.a)} + ${ohms(p.series.b)}</b><i>${pct(p.series.err)}</i></p><p class="sr-ln"><span>In parallel</span><b>${ohms(p.parallel.a)} ‖ ${ohms(p.parallel.b)}</b><i>${pct(p.parallel.err)}</i></p><p class="meta">Two parts from ${s}, searched from ${ohms(Number(p.lo.toPrecision(3)))} to ${ohms(Number(p.hi.toPrecision(3)))}, before tolerance.</p>`;
+      $('[data-sr-all]').innerHTML = allSeries(r).map((x: any) => `<tr class="${x.s === s ? 'hit' : ''}"><td>${x.s}</td><td>${ohms(x.best)}</td><td>${pct(x.err)}</td><td>${ohms(x.below)}</td><td>${ohms(x.above)}</td><td>${tolText(x.s)}</td></tr>`).join('');
+      // Decade strip: series values on a log axis from 10^d to 10^(d+1).
+      const svgEl = $<SVGSVGElement>('[data-sr-strip]'), SW = Math.max(300, Math.round(svgEl.clientWidth || 1000));
+      svgEl.setAttribute('viewBox', `0 0 ${SW} 86`);
+      const d = Math.floor(Math.log10(r)), lo = 10 ** d, X = (v: number) => 14 + (Math.log10(v / lo)) * (SW - 28);
+      const vals = mant(s).map((x: number) => x * lo);
+      let g = `<line x1="14" y1="46" x2="${SW - 14}" y2="46" stroke="#334155" stroke-width="2"/>`;
+      vals.forEach((v: number) => { const on = Math.abs(v - n.best) < v * 1e-9; g += `<line x1="${X(v)}" y1="${on ? 30 : 38}" x2="${X(v)}" y2="${on ? 62 : 54}" stroke="${on ? '#34d399' : '#64748b'}" stroke-width="${on ? 4 : 2}"/>`; });
+      g += `<text x="14" y="80" fill="#94a3b8" font-size="13" font-family="monospace">${ohms(lo)}</text><text x="${SW - 14}" y="80" fill="#94a3b8" font-size="13" text-anchor="end" font-family="monospace">${ohms(lo * 10)}</text>`;
+      g += `<path d="M${X(r)} 4 l-7 12h14z" fill="#fb7185"/><line x1="${X(r)}" y1="16" x2="${X(r)}" y2="58" stroke="#fb7185" stroke-width="2" stroke-dasharray="4 3"/>`;
+      $('[data-sr-strip]').innerHTML = g;
+    }
+    function save() { history.replaceState(null, '', '#' + makeHash(state)); }
+    function fromInput() {
+      const r = parseOhms(inp.value);
+      if (!(r > 0) || r >= 1e12) { err.textContent = inp.value.trim() ? 'Type a resistance such as 4700, 4.7k, 4k7 or 1.5M.' : ''; return; }
+      err.textContent = ''; state = { ...state, r }; draw(); save();
+    }
+    sBtns.forEach((b) => b.addEventListener('click', () => { state = { ...state, s: b.dataset.s! }; draw(); save(); }));
+    inp.addEventListener('input', fromInput);
+    root.querySelectorAll<HTMLButtonElement>('[data-ex]').forEach((b) => b.addEventListener('click', () => { inp.value = b.dataset.ex!; fromInput(); }));
+    $<HTMLButtonElement>('[data-sr-share]').addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLElement, old = btn.textContent;
+      try { await navigator.clipboard.writeText(location.origin + location.pathname + '#' + makeHash(state)); btn.textContent = 'Copied'; } catch { btn.textContent = 'Copy failed'; }
+      setTimeout(() => (btn.textContent = old), 1400);
+    });
+    $('[data-sr-csv]').addEventListener('click', () => {
+      const rows = ['ohms,rkm,series,tolerance_percent', ...valuesBetween(state.s, 1, 10e6).map((v: number) => `${v},${rkm(v)},${state.s},${SERIES[state.s].tol}`)];
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })); a.download = `${state.s}-resistor-values.csv`; a.click();
+    });
+    window.addEventListener('hashchange', () => { state = parseHash(location.hash); inp.value = ohms(state.r).replace(/\s?Ω$/, '').replace(' ', ''); err.textContent = ''; draw(); });
+    new ResizeObserver(() => draw()).observe($('[data-sr-strip]'));
+    draw();
+  });
+</script>
+
+<style>
+  .sr-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tool :global(.sr-big) { font-size: 30px; color: #6ee7b7; }
+  .sr-res { width: 100%; max-width: 260px; height: auto; display: block; margin-top: 10px; }
+  .tool :global(.sr-ln) { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; margin: 0 0 8px; font-size: 14px; }
+  .tool :global(.sr-ln span) { grid-column: 1 / -1; color: #94a3b8; font-size: 12px; font-family: var(--mono); text-transform: uppercase; }
+  .tool :global(.sr-ln b) { font: 600 17px var(--mono); color: #fff; }
+  .tool :global(.sr-ln i) { font-style: normal; font-family: var(--mono); color: #fcd34d; align-self: end; }
+  .sr-strip, .sr-all { margin-top: 12px; }
+  .sr-strip svg { width: 100%; height: 86px; display: block; }
+  @media (max-width: 860px) { .sr-cards { grid-template-columns: 1fr; } }
+
+  .esc { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin: 0 0 30px; color: var(--ink); }
+  .esc-head { border-bottom: 2px solid var(--red); padding-bottom: 10px; margin-bottom: 8px; }
+  .esc-brand { margin: 0; font: 700 18px var(--sans); color: var(--red-dark); }
+  .esc-sub { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+  .esc-sec { margin-top: 18px; min-width: 0; }
+  .esc-h { display: flex; align-items: center; gap: 10px; font-size: 21px; margin: 14px 0 8px; }
+  .esc-h span { width: 28px; height: 28px; border-radius: 50%; background: var(--red-tint); color: var(--red-dark); font-size: 15px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .esc-fn { margin: 8px 0 6px; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .esc-t { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 10px; }
+  .esc-t caption { text-align: left; font: 700 14px var(--mono); color: var(--red-dark); padding-bottom: 4px; }
+  .esc-t th, .esc-t td { padding: 4px 7px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; line-height: 1.35; }
+  .esc-t thead th { font: 600 11px var(--mono); color: var(--muted); text-transform: uppercase; background: var(--paper); }
+  .esc-t tbody th { font: 700 13px var(--mono); }
+  .sr-two { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 18px; }
+  .sr-low td { font: 500 14px var(--mono); text-align: center; }
+  .sr-low thead th { text-align: center; }
+  .sr-grid td { font: 500 13px var(--mono); text-align: center; padding: 4px 2px; }
+  .sr-grid b { color: var(--red-dark); }
+  .esc-src { margin: 16px 0 0; font-size: 12.5px; color: var(--muted); }
+  .esc-foot { margin: 22px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-align: center; }
+  @media screen and (max-width: 760px) {
+    .esc { padding: 12px; margin-left: -8px; margin-right: -8px; overflow-x: auto; }
+    .esc-h { font-size: 18px; }
+    .sr-two { grid-template-columns: 1fr; }
+    .sr-grid td { font-size: 11px; padding: 3px 1px; }
+  }
+  @media print {
+    .esc { border: 0; padding: 0; border-radius: 0; }
+    .esc-brand { font-size: 15px; } .esc-sub { font-size: 10.5px; }
+    .sr-page { break-before: page; }
+    .esc-h { font-size: 14px; margin: 6px 0 4px; break-after: avoid; } .esc-h span { width: 20px; height: 20px; font-size: 11px; }
+    .esc-fn { font-size: 9.5px; margin: 4px 0; }
+    .esc-t { font-size: 10px; margin-top: 6px; } .esc-t th, .esc-t td { padding: 2px 5px; } .esc-t thead th { font-size: 8px; } .esc-t tbody th { font-size: 10px; } .esc-t caption { font-size: 10px; }
+    .sr-low td { font-size: 10.5px; padding: 1.5px 4px; }
+    .sr-grid td { font-size: 10px; padding: 2.5px 2px; }
+    .esc-t tr { break-inside: avoid; }
+    .esc-src { font-size: 9px; }
+    .esc-foot { margin-top: 6px; padding-top: 3px; font-size: 9px; }
+  }
+</style>

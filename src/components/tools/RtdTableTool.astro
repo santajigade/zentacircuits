@@ -1,0 +1,218 @@
+---
+// RTD Pt100 and Pt1000 table: a dark tool (sensor, temperature or resistance lookup, the slope, class A and B
+// tolerance, a resistance curve with a marker, the 10 °C block around the value, share link and CSV export) over the
+// light printable sheet (full Pt100 and Pt1000 tables from −200 to 850 °C in 1 °C steps, the equation and classes).
+// All values come from src/sim/rtd-pt100-table.js.
+import '../../styles/tool.css';
+import { A, B, C, SOURCES, decadeRows, fix } from '../../sim/rtd-pt100-table.js';
+const p100 = decadeRows(100), p1000 = decadeRows(1000);
+const cols = Array.from({ length: 10 }, (_, k) => k);
+---
+<section class="tool" data-rtd-tool data-pagefind-ignore aria-label="RTD Pt100 and Pt1000 table lookup">
+  <div class="t-top"><div><p class="t-kick">Free download</p><p class="t-ttl">Pt100 and Pt1000 table lookup</p></div><span class="pill">IEC 60751, α = 0.00385</span></div>
+
+  <div class="rt-ctl">
+    <div><p class="grp">Sensor</p><div class="seg"><button type="button" class="tb" data-sn="pt100">Pt100</button><button type="button" class="tb" data-sn="pt1000">Pt1000</button></div></div>
+    <div><p class="grp">Look up</p><div class="seg"><button type="button" class="tb" data-md="t">Temperature to ohms</button><button type="button" class="tb" data-md="r">Ohms to temperature</button></div></div>
+  </div>
+  <p class="grp" data-rt-lab>Temperature in °C</p>
+  <div class="inrow"><input class="inp" data-rt-in type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="Value to look up" /></div>
+  <div class="err" data-rt-err></div>
+
+  <div class="cards rt-cards">
+    <div class="card2"><p class="grp" data-rt-h1></p><p class="res rt-big" data-rt-main></p><p class="meta" data-rt-sub></p></div>
+    <div class="card2"><p class="grp">Slope at this point</p><p class="res" data-rt-slope></p><p class="meta" data-rt-slope-m></p></div>
+    <div class="card2"><p class="grp">IEC 60751 tolerance here</p><div data-rt-tol></div></div>
+  </div>
+
+  <div class="card2 rt-plot"><p class="grp">Resistance (Ω) from −200 to 850 °C</p><svg data-rt-plot viewBox="0 0 1000 300" role="img" aria-label="RTD resistance curve with the looked up point marked"></svg></div>
+
+  <div class="card2 rt-blk"><p class="grp" data-rt-bh></p>
+    <div class="tblw"><table><thead><tr><th>°C</th>{cols.map((k) => <th>+{k}</th>)}</tr></thead><tbody data-rt-blk></tbody></table></div>
+  </div>
+
+  <div class="btns">
+    <button type="button" class="tb" data-rt-share>Copy link to this point</button>
+    <button type="button" class="tb" data-rt-csv>Export full table as CSV</button>
+    <a class="tb" href="/downloads/rtd-pt100-table.pdf" download>Download PDF</a>
+    <a class="tb" href="/downloads/rtd-pt100-table.xlsx" download>Download XLSX</a>
+  </div>
+  <p class="note">Callendar-Van Dusen equation with the IEC 60751 coefficients as given by <a href={SOURCES.wiki.url}>Heraeus Nexensos</a> and the <a href={SOURCES.polito.url}>IEC 751 table</a>. Ohms to temperature solves the same equation exactly, so a round trip returns the same number.</p>
+</section>
+
+<div class="esc" data-print>
+  <div class="esc-head">
+    <p class="esc-brand">ZentaCircuits · RTD Pt100 and Pt1000 table</p>
+    <p class="esc-sub">Platinum resistance thermometers to IEC 60751 (α = 0.00385), −200 to 850 °C in 1 °C steps. Read the row for the tens, then the column for the units: the cell at row 120 and column +7 is 127 °C.</p>
+  </div>
+
+  <section class="esc-sec">
+    <h2 class="esc-h"><span>1</span>The equation and the tolerance classes</h2>
+    <div class="rt-two">
+      <table class="esc-t">
+        <caption>Callendar-Van Dusen</caption>
+        <tbody>
+          <tr><th>0 to 850 °C</th><td>R(t) = R0 (1 + A t + B t²)</td></tr>
+          <tr><th>−200 to 0 °C</th><td>R(t) = R0 (1 + A t + B t² + C (t − 100) t³)</td></tr>
+          <tr><th>A</th><td>{A.toExponential(4)} /°C</td></tr>
+          <tr><th>B</th><td>{B.toExponential(3)} /°C²</td></tr>
+          <tr><th>C</th><td>{C.toExponential(3)} /°C⁴</td></tr>
+          <tr><th>R0</th><td>100 Ω (Pt100), 1000 Ω (Pt1000)</td></tr>
+        </tbody>
+      </table>
+      <table class="esc-t">
+        <caption>Tolerance classes</caption>
+        <thead><tr><th>Class</th><th>Tolerance</th><th>At 100 °C</th></tr></thead>
+        <tbody>
+          <tr><th>A</th><td>±(0.15 + 0.002 |t|) °C</td><td>±0.35 °C</td></tr>
+          <tr><th>B</th><td>±(0.30 + 0.005 |t|) °C</td><td>±0.80 °C</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="esc-fn">Pt1000 values are exactly ten times the Pt100 values at every temperature, so the same table works for both if you move the decimal point.</p>
+  </section>
+
+  <section class="esc-sec">
+    <h2 class="esc-h"><span>2</span>Pt100 resistance in ohms</h2>
+    <table class="esc-t rt-tab"><thead><tr><th>°C</th>{cols.map((k) => <th>+{k}</th>)}</tr></thead>
+      <tbody>{p100.map((r) => <tr><th>{String(r.base).replace('-', '−')}</th>{r.cells.map((v) => <td>{v === null ? '·' : fix(v, 2)}</td>)}</tr>)}</tbody></table>
+  </section>
+
+  <section class="esc-sec rt-page">
+    <h2 class="esc-h"><span>3</span>Pt1000 resistance in ohms</h2>
+    <table class="esc-t rt-tab"><thead><tr><th>°C</th>{cols.map((k) => <th>+{k}</th>)}</tr></thead>
+      <tbody>{p1000.map((r) => <tr><th>{String(r.base).replace('-', '−')}</th>{r.cells.map((v) => <td>{v === null ? '·' : fix(v, 1)}</td>)}</tr>)}</tbody></table>
+  </section>
+  <p class="esc-src">Sources: <a href={SOURCES.wiki.url}>Heraeus Nexensos, sensor tolerances</a>, <a href={SOURCES.ti.url}>WIKA, IEC 60751 classes</a>, <a href={SOURCES.polito.url}>IEC 751 platinum resistance table</a>. Values computed from the equation and checked against published table points.</p>
+  <p class="esc-foot">ZentaCircuits.com · Free to print and share</p>
+</div>
+
+<script>
+  import { SENSORS, TMIN, TMAX, resistance, temperature, slope, tolA, tolB, parseHash, makeHash, fix as fx, table } from '../../sim/rtd-pt100-table.js';
+  const fix = (v: number, d = 2) => fx(v, d).replace(/^-/, '−');
+  document.querySelectorAll<HTMLElement>('[data-rtd-tool]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const snB = [...root.querySelectorAll<HTMLButtonElement>('[data-sn]')], mdB = [...root.querySelectorAll<HTMLButtonElement>('[data-md]')];
+    const inp = $<HTMLInputElement>('[data-rt-in]'), err = $<HTMLElement>('[data-rt-err]');
+    let st = parseHash(location.hash);
+    const r0 = () => SENSORS[st.s].r0;
+    const setInput = () => { inp.value = st.mode === 'r' ? String(Number(st.r.toFixed(st.s === 'pt1000' ? 2 : 3))) : String(Number(st.t.toFixed(2))); };
+    setInput();
+
+    function draw() {
+      snB.forEach((b) => { const on = b.dataset.sn === st.s; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      mdB.forEach((b) => { const on = b.dataset.md === st.mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      const R0 = r0(), name = SENSORS[st.s].name, t = st.t, r = st.r;
+      $('[data-rt-lab]').textContent = st.mode === 'r' ? `${name} resistance in ohms` : 'Temperature in °C';
+      $('[data-rt-h1]').textContent = st.mode === 'r' ? 'Temperature' : `${name} resistance`;
+      $('[data-rt-main]').textContent = st.mode === 'r' ? `${fix(t, 2)} °C` : `${fix(r, R0 === 100 ? 2 : 1)} Ω`;
+      $('[data-rt-sub]').textContent = st.mode === 'r' ? `${fix(r, 3)} Ω on a ${name} reads ${fix(t, 3)} °C.` : `R/R0 = ${fix(r / R0, 5)} at ${fix(t, 2)} °C.`;
+      const s = slope(t, R0);
+      $('[data-rt-slope]').textContent = `${fix(s, R0 === 100 ? 4 : 3)} Ω/°C`;
+      $('[data-rt-slope-m]').textContent = `A 1 Ω reading error here is ${fix(1 / s, 3)} °C.`;
+      $('[data-rt-tol]').innerHTML = `<p class="rt-ln"><span>Class A</span><b>±${fix(tolA(t), 3)} °C</b><i>±${fix(tolA(t) * s, R0 === 100 ? 3 : 2)} Ω</i></p><p class="rt-ln"><span>Class B</span><b>±${fix(tolB(t), 3)} °C</b><i>±${fix(tolB(t) * s, R0 === 100 ? 3 : 2)} Ω</i></p>`;
+      // Curve
+      const pl = $<SVGSVGElement>('[data-rt-plot]'), PW = Math.max(300, Math.round(pl.clientWidth || 1000)), PH = PW < 600 ? 230 : 300, fs = 13;
+      pl.setAttribute('viewBox', `0 0 ${PW} ${PH}`);
+      const L0 = R0 === 100 ? 40 : 48, X = (tt: number) => L0 + ((tt - TMIN) / (TMAX - TMIN)) * (PW - L0 - 18), rmax = 4 * R0, Y = (rr: number) => PH - 30 - (rr / rmax) * (PH - 50);
+      let g = '';
+      for (let k = 0; k <= 4; k++) { const v = (rmax * k) / 4; g += `<line x1="${L0}" x2="${PW - 18}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1e293b"/><text x="${L0 - 6}" y="${Y(v) + 4}" fill="#94a3b8" font-size="${fs}" text-anchor="end" font-family="monospace">${v}</text>`; }
+      for (let tt = -200; tt <= 800; tt += 200) g += `<line y1="20" y2="${PH - 30}" x1="${X(tt)}" x2="${X(tt)}" stroke="#1e293b"/><text x="${X(tt)}" y="${PH - 10}" fill="#94a3b8" font-size="${fs}" text-anchor="middle" font-family="monospace">${String(tt).replace('-', '−')}${PW < 600 ? '' : ' °C'}</text>`;
+      let d = ''; for (let tt = TMIN; tt <= TMAX; tt += 5) d += `${d ? 'L' : 'M'}${X(tt).toFixed(1)} ${Y(resistance(tt, R0)).toFixed(1)}`;
+      g += `<path d="${d}" fill="none" stroke="#22d3ee" stroke-width="3"/>`;
+      const tc = Math.min(TMAX, Math.max(TMIN, t));
+      g += `<line x1="${X(tc)}" x2="${X(tc)}" y1="${Y(r)}" y2="${PH - 30}" stroke="#fb7185" stroke-dasharray="5 4"/><line x1="${L0}" x2="${X(tc)}" y1="${Y(r)}" y2="${Y(r)}" stroke="#fb7185" stroke-dasharray="5 4"/><circle cx="${X(tc)}" cy="${Y(r)}" r="7" fill="#fb7185"/>`;
+      $('[data-rt-plot]').innerHTML = g;
+      // 10 °C block around the point
+      const base = Math.floor(tc / 10) * 10, from = Math.max(TMIN, base - 20), to = Math.min(TMAX, base + 20);
+      $('[data-rt-bh]').textContent = `${name} table, ${fix(from, 0)} to ${fix(Math.min(TMAX, to + 9), 0)} °C`;
+      let rows = '';
+      for (let b = from; b <= to; b += 10) rows += `<tr><td class="idx">${String(b).replace('-', '−')}</td>${Array.from({ length: 10 }, (_, k) => { const tt = b + k; if (tt > TMAX) return '<td>·</td>'; const hit = tt === Math.round(tc); return `<td class="${hit ? 'one' : ''}">${fix(resistance(tt, R0), R0 === 100 ? 2 : 1)}</td>`; }).join('')}</tr>`;
+      $('[data-rt-blk]').innerHTML = rows;
+    }
+    function save() { history.replaceState(null, '', '#' + makeHash(st)); }
+    function fromInput() {
+      const v = Number(inp.value.trim().replace(',', '.').replace('−', '-'));
+      if (!inp.value.trim() || !Number.isFinite(v)) { err.textContent = inp.value.trim() ? 'Type a number, for example 100 or 138.51.' : ''; return; }
+      const R0 = r0();
+      if (st.mode === 't') {
+        if (v < TMIN || v > TMAX) { err.textContent = `IEC 60751 covers ${TMIN} to ${TMAX} °C.`; return; }
+        st = { ...st, t: v, r: resistance(v, R0) };
+      } else {
+        const lo = resistance(TMIN, R0), hi = resistance(TMAX, R0);
+        if (v < lo || v > hi) { err.textContent = `A ${SENSORS[st.s].name} reads ${fix(lo, 2)} to ${fix(hi, 2)} Ω over ${TMIN} to ${TMAX} °C.`; return; }
+        st = { ...st, r: v, t: temperature(v, R0) };
+      }
+      err.textContent = ''; draw(); save();
+    }
+    snB.forEach((b) => b.addEventListener('click', () => { const s = b.dataset.sn!; const R0 = SENSORS[s].r0; st = st.mode === 'r' ? { ...st, s, r: resistance(st.t, R0) } : { ...st, s, r: resistance(st.t, R0) }; setInput(); err.textContent = ''; draw(); save(); }));
+    mdB.forEach((b) => b.addEventListener('click', () => { st = { ...st, mode: b.dataset.md as 't' | 'r' }; setInput(); err.textContent = ''; draw(); save(); }));
+    inp.addEventListener('input', fromInput);
+    $<HTMLButtonElement>('[data-rt-share]').addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLElement, old = btn.textContent;
+      try { await navigator.clipboard.writeText(location.origin + location.pathname + '#' + makeHash(st)); btn.textContent = 'Copied'; } catch { btn.textContent = 'Copy failed'; }
+      setTimeout(() => (btn.textContent = old), 1400);
+    });
+    $('[data-rt-csv]').addEventListener('click', () => {
+      const rows = ['temp_c,pt100_ohm,pt1000_ohm,slope_pt100_ohm_per_c', ...table(100).map((x: any) => `${x.t},${x.r.toFixed(4)},${(x.r * 10).toFixed(3)},${x.s.toFixed(5)}`)];
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })); a.download = 'pt100-pt1000-table.csv'; a.click();
+    });
+    window.addEventListener('hashchange', () => { st = parseHash(location.hash); setInput(); err.textContent = ''; draw(); });
+    new ResizeObserver(() => draw()).observe($('[data-rt-plot]'));
+    draw();
+  });
+</script>
+
+<style>
+  .rt-ctl { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+  .rt-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tool :global(.rt-big) { font-size: 30px; color: #6ee7b7; }
+  .tool :global(.rt-ln) { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; margin: 0 0 8px; }
+  .tool :global(.rt-ln span) { grid-column: 1 / -1; color: #94a3b8; font: 12px var(--mono); text-transform: uppercase; }
+  .tool :global(.rt-ln b) { font: 600 17px var(--mono); color: #fff; }
+  .tool :global(.rt-ln i) { font-style: normal; font-family: var(--mono); color: #fcd34d; align-self: end; }
+  .rt-plot, .rt-blk { margin-top: 12px; }
+  .rt-plot svg { width: 100%; height: auto; display: block; }
+  .rt-blk td, .rt-blk th { padding: 5px 7px; font-size: 13px; }
+  @media (max-width: 860px) { .rt-cards { grid-template-columns: 1fr; } }
+
+  .esc { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin: 0 0 30px; color: var(--ink); }
+  .esc-head { border-bottom: 2px solid var(--red); padding-bottom: 10px; margin-bottom: 8px; }
+  .esc-brand { margin: 0; font: 700 18px var(--sans); color: var(--red-dark); }
+  .esc-sub { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+  .esc-sec { margin-top: 18px; min-width: 0; }
+  .esc-h { display: flex; align-items: center; gap: 10px; font-size: 21px; margin: 0 0 8px; }
+  .esc-h span { width: 28px; height: 28px; border-radius: 50%; background: var(--red-tint); color: var(--red-dark); font-size: 15px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .esc-fn { margin: 8px 0 6px; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .esc-t { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 10px; }
+  .esc-t caption { text-align: left; font: 700 14px var(--mono); color: var(--red-dark); padding-bottom: 4px; }
+  .esc-t th, .esc-t td { padding: 4px 7px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; line-height: 1.35; }
+  .esc-t thead th { font: 600 11px var(--mono); color: var(--muted); text-transform: uppercase; background: var(--paper); }
+  .esc-t tbody th { font: 700 13px var(--mono); }
+  .rt-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .rt-tab td, .rt-tab th { font: 500 12.5px var(--mono); text-align: right; padding: 3px 5px; }
+  .rt-tab tbody th { color: var(--red-dark); }
+  .rt-tab tbody tr:nth-child(even) td, .rt-tab tbody tr:nth-child(even) th { background: #f8fafc; }
+  .esc-src { margin: 16px 0 0; font-size: 12.5px; color: var(--muted); }
+  .esc-foot { margin: 22px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-align: center; }
+  @media screen and (max-width: 760px) {
+    .esc { padding: 12px; margin-left: -8px; margin-right: -8px; overflow-x: auto; }
+    .esc-h { font-size: 18px; }
+    .rt-two { grid-template-columns: 1fr; }
+    .rt-tab td, .rt-tab th { font-size: 10px; padding: 2px 2px; }
+  }
+  @media print {
+    .esc { border: 0; padding: 0; border-radius: 0; }
+    .esc-brand { font-size: 15px; } .esc-sub { font-size: 10.5px; }
+    .rt-page { break-before: page; }
+    .esc-sec { margin-top: 8px; }
+    .esc-h { font-size: 14px; margin: 0 0 4px; break-after: avoid; } .esc-h span { width: 20px; height: 20px; font-size: 11px; }
+    .esc-fn { font-size: 9.5px; margin: 4px 0; }
+    .esc-t { font-size: 10px; margin-top: 6px; } .esc-t th, .esc-t td { padding: 2px 5px; } .esc-t thead th { font-size: 8px; } .esc-t tbody th { font-size: 10px; } .esc-t caption { font-size: 10px; }
+    .rt-tab td, .rt-tab th { font-size: 8.4px; padding: 0.6px 4px; line-height: 1.2; }
+    .rt-tab thead { display: table-header-group; }
+    .esc-t tr { break-inside: avoid; }
+    .esc-src { font-size: 9px; }
+    .esc-foot { margin-top: 6px; padding-top: 3px; font-size: 9px; }
+  }
+</style>
