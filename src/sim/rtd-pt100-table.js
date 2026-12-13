@@ -7,8 +7,8 @@
 // the printable tables. Checked in scripts/test-sims.mjs against published table points. Plain JS, no DOM.
 
 export const SOURCES = {
-  wiki: { name: 'Wikipedia, Resistance thermometer', url: 'https://en.wikipedia.org/wiki/Resistance_thermometer' },
-  ti: { name: 'Texas Instruments, A basic guide to RTD measurements (SBAA275)', url: 'https://www.ti.com/lit/an/sbaa275/sbaa275.pdf' },
+  wiki: { name: 'Heraeus Nexensos, platinum sensor tolerances and Callendar-Van Dusen constants', url: 'https://www.heraeus.com/en/hne/technical_sensor_academy/reference_tables/tolerances.html' },
+  ti: { name: 'WIKA, Pt100 tolerance classes in IEC 60751', url: 'https://blog.wika.com/en/knowhow/pt100-in-class-b-oder-f-03-what-does-iec-60751-say/' },
   polito: { name: 'IEC 751 platinum resistance table (Politecnico di Torino copy)', url: 'https://led.det.polito.it/datasheet/Sensori/IEC751.pdf' },
 };
 

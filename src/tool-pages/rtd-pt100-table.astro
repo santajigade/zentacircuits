@@ -32,7 +32,7 @@ const faq = [
   </Fragment>
 
   <h2>Where the numbers come from</h2>
-  <p>A Pt100 is a platinum resistor that reads 100 Ω at 0 °C and rises as it warms. The curve is not quite a straight line, so the standard describes it with the Callendar-Van Dusen equation. The <a href={SOURCES.wiki.url}>Wikipedia article on resistance thermometers</a> gives the equation and the IEC 60751 coefficients used here.</p>
+  <p>A Pt100 is a platinum resistor that reads 100 Ω at 0 °C and rises as it warms. The curve is not quite a straight line, so the standard describes it with the Callendar-Van Dusen equation. The <a href={SOURCES.wiki.url}>Heraeus Nexensos reference page</a> gives the equation and the IEC 60751 coefficients used here.</p>
   <p class="g-math">R(t) = R0 (1 + A t + B t²)  for 0 to 850 °C</p>
   <p class="g-math">R(t) = R0 (1 + A t + B t² + C (t − 100) t³)  below 0 °C</p>
   <div class="g-cards">
@@ -81,7 +81,7 @@ const faq = [
     <div class="g-op"><b>4 wire</b><code>reads the sensor only</code></div>
     <div class="g-op"><b>Self heating</b><code>keep the current small</code></div>
   </div>
-  <p>The <a href={SOURCES.ti.url}>TI guide to RTD measurements</a> compares these wiring methods and the excitation current behind them. For a field calibration routine, the <a href="https://www.instrumentationblog.in/pt100-rtd-calibration-guide/">PT100 RTD calibration guide with a resistance chart</a> on Instrumentation Blog walks through checking a sensor against a bath. To size the error from your own cable run, use the <a href="https://zentacalculator.com/engineering/rtd-lead-wire-error/">RTD lead wire error calculator</a>, and for a single point the <a href="https://zentacalculator.com/engineering/pt100-resistance/">Pt100 resistance calculator</a>.</p>
+  <p>The <a href="https://www.instrumentationblog.in/rtd-lead-wire-resistance-error/">RTD lead wire error guide</a> on Instrumentation Blog compares 2, 3 and 4 wire hookups side by side. For which tolerance class covers which range, see <a href={SOURCES.ti.url}>WIKA's note on IEC 60751 classes</a>. To size the error from your own cable run, use the <a href="https://zentacalculator.com/engineering/rtd-lead-wire-error/">RTD lead wire error calculator</a>, and for a single point the <a href="https://zentacalculator.com/engineering/pt100-resistance/">Pt100 resistance calculator</a>.</p>
   <p>Reading the ohms in the first place is a meter job, the same skill as in <a href="/measurement/how-to-test-a-capacitor/">how to test a capacitor</a>: null the leads first. A Pt100 is just a resistor whose value you look up, so <a href="/basics/ohms-law/">Ohm's law</a> tells you the voltage it gives at any excitation current. If the reading goes into a microcontroller, a <a href="/basics/voltage-divider/">voltage divider</a> with a fixed resistor is the simplest front end.</p>
 
   <div class="g-quiz">

@@ -164,7 +164,7 @@ ws['B24'] = '=IF(OR(B17<0.18515,B17>3.90486),"out of range",B23)'  # R(-200)/R0 
 ws['B24'].fill = OUT; ws['B24'].font = BB; ws['B24'].border = BOX; ws['B24'].number_format = '0.000'
 for r_ in range(17, 24):
     ws.cell(r_, 1).font = B; ws.cell(r_, 2).font = B; ws.cell(r_, 2).number_format = '0.000000'
-ws['A26'] = 'Sources: IEC 60751 coefficients as given at https://en.wikipedia.org/wiki/Resistance_thermometer'; ws['A26'].font = G
+ws['A26'] = 'Sources: IEC 60751 coefficients as given at https://www.heraeus.com/en/hne/technical_sensor_academy/reference_tables/tolerances.html'; ws['A26'].font = G
 ws.column_dimensions['A'].width = 28; ws.column_dimensions['B'].width = 18; ws.column_dimensions['C'].width = 44
 setup(ws, 'A1:C26')
 

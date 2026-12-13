@@ -37,7 +37,7 @@ const cols = Array.from({ length: 10 }, (_, k) => k);
     <a class="tb" href="/downloads/rtd-pt100-table.pdf" download>Download PDF</a>
     <a class="tb" href="/downloads/rtd-pt100-table.xlsx" download>Download XLSX</a>
   </div>
-  <p class="note">Callendar-Van Dusen equation with the IEC 60751 coefficients as given on <a href={SOURCES.wiki.url}>Wikipedia</a> and in the <a href={SOURCES.ti.url}>TI RTD measurement guide</a>. Ohms to temperature solves the same equation exactly, so a round trip returns the same number.</p>
+  <p class="note">Callendar-Van Dusen equation with the IEC 60751 coefficients as given by <a href={SOURCES.wiki.url}>Heraeus Nexensos</a> and the <a href={SOURCES.polito.url}>IEC 751 table</a>. Ohms to temperature solves the same equation exactly, so a round trip returns the same number.</p>
 </section>
 
 <div class="esc" data-print>
@@ -83,7 +83,7 @@ const cols = Array.from({ length: 10 }, (_, k) => k);
     <table class="esc-t rt-tab"><thead><tr><th>°C</th>{cols.map((k) => <th>+{k}</th>)}</tr></thead>
       <tbody>{p1000.map((r) => <tr><th>{String(r.base).replace('-', '−')}</th>{r.cells.map((v) => <td>{v === null ? '·' : fix(v, 1)}</td>)}</tr>)}</tbody></table>
   </section>
-  <p class="esc-src">Sources: <a href={SOURCES.wiki.url}>Wikipedia, Resistance thermometer</a>, <a href={SOURCES.ti.url}>Texas Instruments SBAA275</a>, <a href={SOURCES.polito.url}>IEC 751 platinum resistance table</a>. Values computed from the equation and checked against published table points.</p>
+  <p class="esc-src">Sources: <a href={SOURCES.wiki.url}>Heraeus Nexensos, sensor tolerances</a>, <a href={SOURCES.ti.url}>WIKA, IEC 60751 classes</a>, <a href={SOURCES.polito.url}>IEC 751 platinum resistance table</a>. Values computed from the equation and checked against published table points.</p>
   <p class="esc-foot">ZentaCircuits.com · Free to print and share</p>
 </div>
 
