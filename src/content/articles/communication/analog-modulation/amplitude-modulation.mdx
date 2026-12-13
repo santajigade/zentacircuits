@@ -45,12 +45,10 @@ interview:
   - q: 'What is diagonal clipping in an envelope detector?'
     a: 'When the detector RC is too long, the capacitor voltage cannot fall as fast as the envelope, so the output cuts straight across the troughs. It is avoided when RC is no more than √(1 − m²)/(2π fm m).'
 references:
-  - text: 'Wikipedia, Amplitude modulation'
-    url: 'https://en.wikipedia.org/wiki/Amplitude_modulation'
+  - text: 'Louis E. Frenzel, Principles of Electronic Communication Systems, Chapter 3: Amplitude Modulation Fundamentals (McGraw-Hill)'
+    url: 'https://highered.mheducation.com/sites/dl/free/0073107042/462278/Chapter03.pdf'
   - text: 'Wikipedia, Envelope detector'
     url: 'https://en.wikipedia.org/wiki/Envelope_detector'
-  - text: 'Wikipedia, Medium wave (AM broadcast band and channel spacing)'
-    url: 'https://en.wikipedia.org/wiki/Medium_wave'
   - text: 'Stanford EE133, Lecture 4: The peak detector'
     url: 'https://web.stanford.edu/class/ee133/handouts/lecturenotes2002/old/lecture4_peakdetector.pdf'
 ---
@@ -59,7 +57,7 @@ import ModulationSim from '../../../../components/sims/ModulationSim.astro';
 import Callout from '../../../../components/mdx/Callout.astro';
 import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
 
-Amplitude modulation, or AM, is a way of sending a message by changing the strength of a high frequency carrier wave in step with the message. The carrier frequency stays fixed. Only its height moves. The [Wikipedia article on amplitude modulation](https://en.wikipedia.org/wiki/Amplitude_modulation) describes it as the technique used in electronic communication, most often to send messages with a radio wave.
+Amplitude modulation, or AM, is a way of sending a message by changing the strength of a high frequency carrier wave in step with the message. The carrier frequency stays fixed. Only its height moves. Frenzel's textbook chapter on AM fundamentals puts it in one line: the information signal varies the amplitude of the carrier sine wave.
 
 The easiest way in is to follow one signal from the microphone end to the headphone end. A 500 Hz tone rides on a 50 kHz carrier, goes through the air as three sine waves, and comes back out of a diode and a capacitor. Every number below comes from that one chain, run in the lab engine.
 
@@ -102,7 +100,7 @@ Try three things. First, drag m to 1.0 and then to 1.4 and watch the badge switc
 
 Multiply out the AM equation and the product splits into three plain sine waves. One sits at the carrier frequency fc with amplitude Ac. The other two sit at fc − fm and fc + fm, each with amplitude m·Ac/2. These two are the lower and upper sidebands.
 
-So the spectrum of a single tone is three lines. The signal spreads from fc − fm to fc + fm, a bandwidth of exactly 2fm. If your audio goes up to 5 kHz, each station needs 10 kHz of radio spectrum. That is why the [medium wave broadcast band](https://en.wikipedia.org/wiki/Medium_wave) spaces its channels 9 kHz apart in most of the world and 10 kHz apart in the Americas.
+So the spectrum of a single tone is three lines. The signal spreads from fc − fm to fc + fm, a bandwidth of exactly 2fm. If your audio goes up to 5 kHz, each station needs 10 kHz of radio spectrum. That matches the US broadcast band, where Frenzel notes that stations sit every 10 kHz from 540 to 1600 kHz.
 
 | m | Carrier | Each sideband | Total power, Pt / Pc | Share in sidebands | Bandwidth |
 | --- | --- | --- | --- | --- | --- |
@@ -177,7 +175,7 @@ The ten cycle rule for ripple is a design choice, not a law. Treat it as a start
 
 ## Where AM goes from here
 
-AM is old, but it has not gone away. The Wikipedia article notes that it is still used in portable two way radios, VHF aircraft radio and citizens band radio, as well as in medium wave broadcasting.
+AM is old, but it has not gone away. Frenzel lists it in AM radio broadcasting, CB radio, TV broadcasting and aircraft tower communication.
 
 What has changed is how AM is built. The full carrier version above wastes two thirds of its power at best. Variants that drop the carrier, or one sideband as well, save that power and spectrum. They pay for it with a receiver that must rebuild the carrier itself.
 
