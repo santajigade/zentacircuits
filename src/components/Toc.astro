@@ -12,7 +12,7 @@ const { items } = Astro.props;
 )}
 <script>
   const toc = document.querySelector<HTMLElement>('.toc');
-  const art = document.querySelector<HTMLElement>('article');
+  const art = document.querySelector<HTMLElement>('article, [data-main]');
   if (toc && art) {
     const links = [...toc.querySelectorAll<HTMLAnchorElement>('a[data-toc]')];
     const heads = links.map((a) => document.getElementById(a.dataset.toc!)).filter(Boolean) as HTMLElement[];

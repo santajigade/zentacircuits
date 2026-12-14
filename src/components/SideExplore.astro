@@ -1,0 +1,26 @@
+---
+// Sidebar for plain pages (about, policies, author, search): newest topics and newest free tools.
+import { liveArticles, articleUrl } from '../lib/content';
+import { liveTools } from '../data/tools';
+const arts = (await liveArticles()).slice(0, 5);
+const tools = liveTools().slice(0, 5);
+---
+<section class="card rel">
+  <span class="lbl">Newest topics</span>
+  <ul>{arts.map((x, i) => <li><a href={articleUrl(x)}><b>{String(i + 1).padStart(2, '0')}</b><span>{x.data.title}</span></a></li>)}</ul>
+</section>
+<section class="card rel">
+  <span class="lbl">Free tools</span>
+  <ul>{tools.map((t, i) => <li><a href={`/tools/${t.slug}/`}><b>{String(i + 1).padStart(2, '0')}</b><span>{t.name}</span></a></li>)}</ul>
+  <a class="more" href="/tools/">All free tools →</a>
+</section>
+<style>
+  .rel { padding: 18px 20px; }
+  .lbl { font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  ul { list-style: none; margin: 10px 0 8px; padding: 0; }
+  li a { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); text-decoration: none; color: var(--text); font-size: 14px; line-height: 1.4; }
+  li:first-child a { border-top: 0; }
+  li a:hover span { color: var(--red-dark); }
+  b { font-size: 12px; padding-top: 2px; color: var(--red-dark); }
+  .more { font-size: 14px; font-weight: 600; text-decoration: none; color: var(--red-dark); }
+</style>

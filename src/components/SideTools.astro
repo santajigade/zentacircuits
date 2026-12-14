@@ -1,0 +1,27 @@
+---
+// Tool page sidebar: other live tools, same group first (numbered list, like SideRelated on articles).
+import { liveTools, GROUPS, TOOLS } from '../data/tools';
+interface Props { slug: string }
+const { slug } = Astro.props;
+const tool = TOOLS.find((t) => t.slug === slug)!;
+const g = GROUPS.find((x) => x.id === tool.group)!;
+const rest = liveTools().filter((t) => t.slug !== slug);
+const items = [...rest.filter((t) => t.group === tool.group), ...rest.filter((t) => t.group !== tool.group)].slice(0, 5);
+---
+{items.length > 0 && (
+  <section class="card rel">
+    <span class="lbl">More free {g.name.toLowerCase()}</span>
+    <ul>{items.map((t, i) => <li><a href={`/tools/${t.slug}/`}><b>{String(i + 1).padStart(2, '0')}</b><span>{t.name}</span></a></li>)}</ul>
+    <a class="more" href="/tools/">All free tools →</a>
+  </section>
+)}
+<style>
+  .rel { padding: 18px 20px; }
+  .lbl { font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  ul { list-style: none; margin: 10px 0 8px; padding: 0; }
+  li a { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); text-decoration: none; color: var(--text); font-size: 14px; line-height: 1.4; }
+  li:first-child a { border-top: 0; }
+  li a:hover span { color: var(--red-dark); }
+  b { font-size: 12px; padding-top: 2px; color: var(--red-dark); }
+  .more { font-size: 14px; font-weight: 600; text-decoration: none; color: var(--red-dark); }
+</style>

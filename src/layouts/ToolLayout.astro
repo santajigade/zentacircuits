@@ -4,6 +4,8 @@ import Base from './Base.astro';
 import '../styles/guide.css';
 import AuthorBox from '../components/AuthorBox.astro';
 import ShareBar from '../components/ShareBar.astro';
+import Toc from '../components/Toc.astro';
+import SideTools from '../components/SideTools.astro';
 import { SITE, AUTHORS } from '../data/site';
 import { TOOLS, liveTools } from '../data/tools';
 interface Props { slug: string; title: string; description: string; h1: string; lead: string; updated: string; faq: { q: string; a: string }[]; wide?: boolean }
@@ -14,6 +16,21 @@ const au = AUTHORS['santaji-gadepatil'];
 const tool = TOOLS.find((t) => t.slug === slug)!;
 const rest = liveTools().filter((t) => t.slug !== slug);
 const others = [...rest.filter((t) => t.group === tool.group), ...rest.filter((t) => t.group !== tool.group)].slice(0, 2);
+// The guide's H2s get ids here so the sidebar "On this page" list can link to them, as on article pages.
+const slugify = (t: string) => t.toLowerCase().replace(/&[a-z#0-9]+;/g, ' ').replace(/[^a-z0-9\s-]/g, '').trim().replace(/\s+/g, '-');
+const heads: { slug: string; text: string }[] = [];
+const withIds = (html: string) => html.replace(/<h2([^>]*)>([\s\S]*?)<\/h2>/g, (m, attrs, inner) => {
+  const text = inner.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').trim();
+  const idm = attrs.match(/\sid="([^"]+)"/);
+  let id = idm ? idm[1] : slugify(text);
+  if (!idm) { let k = 2; const base = id; while (heads.some((h) => h.slug === id)) id = `${base}-${k++}`; }
+  heads.push({ slug: id, text });
+  return idm ? m : `<h2 id="${id}"${attrs}>${inner}</h2>`;
+});
+const introHtml = Astro.slots.has('intro') ? withIds(String(await Astro.slots.render('intro'))) : '';
+const tocTop = [{ slug: 'use-the-tool', text: 'Use the tool' }];
+const bodyHtml = Astro.slots.has('default') ? withIds(String(await Astro.slots.render('default'))) : '';
+const tocItems = [...tocTop, ...heads, { slug: 'faq', text: 'Frequently asked questions' }];
 const date = new Date(`${updated}T06:00:00+05:30`);
 const fmt = date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 const schema = [
@@ -30,21 +47,38 @@ const schema = [
 <Base title={title} description={description} schema={schema}>
   <div class={`wrap tl${wide ? ' wide' : ''}`}>
     <nav aria-label="Breadcrumb" class="crumbs"><a href="/">Home</a><span>›</span><a href="/tools/">Free Tools</a><span>›</span><span>{tool.name}</span></nav>
-    <div data-pagefind-body>
-      <p class="eyebrow" style="color:var(--red-dark)">Free tool · No signup · Runs in your browser</p>
-      <h1>{h1}</h1>
-      <p class="lead">{lead}</p>
-      <p class="by">By <a href={`/author/${au.slug}/`}>{au.name}</a> · Updated {fmt}</p>
-      <ShareBar url={abs(url)} title={h1} image={abs('/og-default.png')} />
-      <div class="prose intro"><slot name="intro" /></div>
-      <slot name="tool" />
-      <div class="prose" data-tool-body>
-        <slot />
-        <h2>Frequently asked questions</h2>
-        <div class="g-acc">{faq.map((f, i) => (<details open={i === 0}><summary>{f.q}</summary><p>{f.a}</p></details>))}</div>
+    <div class={wide ? 'head' : 'layout'}>
+      <div class="main" data-main={wide ? undefined : 'true'} data-pagefind-body>
+        <p class="eyebrow" style="color:var(--red-dark)">Free tool · No signup · Runs in your browser</p>
+        <h1>{h1}</h1>
+        <p class="lead">{lead}</p>
+        <p class="by">By <a href={`/author/${au.slug}/`}>{au.name}</a> · Updated {fmt}</p>
+        <ShareBar url={abs(url)} title={h1} image={abs('/og-default.png')} />
+        <div class="prose intro" set:html={introHtml} />
+        {!wide && <div id="use-the-tool" class="toolslot"><slot name="tool" /></div>}
+        {!wide && <div class="prose" data-tool-body><Fragment set:html={bodyHtml} /><h2 id="faq">Frequently asked questions</h2><div class="g-acc">{faq.map((f, i) => (<details open={i === 0}><summary>{f.q}</summary><p>{f.a}</p></details>))}</div><span data-tool-body-end hidden></span></div>}
+        {!wide && <div class="abw"><AuthorBox au={au} /></div>}
       </div>
+      {!wide && (
+        <aside class="side" aria-label="Sidebar" data-pagefind-ignore>
+          <Toc items={tocItems} />
+          <SideTools slug={slug} />
+        </aside>
+      )}
     </div>
-    <div class="abw"><AuthorBox au={au} /></div>
+    {wide && <div id="use-the-tool" class="toolslot full" data-pagefind-body><slot name="tool" /></div>}
+    {wide && (
+      <div class="layout">
+        <div class="main" data-main="true" data-pagefind-body>
+          <div class="prose" data-tool-body><Fragment set:html={bodyHtml} /><h2 id="faq">Frequently asked questions</h2><div class="g-acc">{faq.map((f, i) => (<details open={i === 0}><summary>{f.q}</summary><p>{f.a}</p></details>))}</div><span data-tool-body-end hidden></span></div>
+          <div class="abw"><AuthorBox au={au} /></div>
+        </div>
+        <aside class="side" aria-label="Sidebar" data-pagefind-ignore>
+          <Toc items={tocItems} />
+          <SideTools slug={slug} />
+        </aside>
+      </div>
+    )}
     <aside class="more" data-pagefind-ignore>
       <p class="eyebrow">More free tools</p>
       <div class="grid">
@@ -74,8 +108,15 @@ const schema = [
   }));
 </script>
 <style>
-  .tl { max-width: 980px; padding-top: 22px; padding-bottom: 40px; }
-  .tl.wide { max-width: 1280px; }
+  .tl { padding-top: 22px; padding-bottom: 40px; }
+  .layout { display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start; }
+  .main { flex: 999 1 640px; min-width: 0; }
+  .head .main { max-width: 980px; }
+  .side { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 20px; position: sticky; top: 84px; max-height: calc(100vh - 100px); overflow-y: auto; }
+  .toolslot { scroll-margin-top: 90px; }
+  .toolslot.full { margin: 8px 0 28px; }
+  .prose :global(h2) { scroll-margin-top: 90px; }
+  @media (max-width: 980px) { .side { position: static; max-height: none; } }
   .intro:empty { display: none; }
   .intro { margin: 18px 0 14px; }
   .intro :global(h2) { margin-top: 0; }
