@@ -223,6 +223,10 @@ const ART = {
 <path d="M1020 290H1060L1040 330Z" fill="#FB7185" stroke="#FFFFFF" stroke-width="3"/><path d="M1020 334H1060" stroke="#FFFFFF" stroke-width="4"/><g stroke="#FB7185" stroke-width="4"><path d="M1068 300l26 -22M1068 318l26 -22"/></g>
 <circle cx="870" cy="250" r="7" fill="#22D3EE"/><circle cx="870" cy="390" r="7" fill="#FBBF24"/><text x="805" y="330" font-family="DejaVu Sans Mono, monospace" font-size="28" font-weight="700" fill="#FFFFFF" text-anchor="middle">MCU</text>
 <path d="M740 530H800V495H880V530H960V495H1040V530H1100" fill="none" stroke="#22D3EE" stroke-width="4"/>`,
+  inductor: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><path d="M740 230H800M1050 230H1100"/><path d="M800 230q25-50 50 0q25-50 50 0q25-50 50 0q25-50 50 0q25-50 50 0" stroke-linecap="round"/><path d="M800 160H1050M800 172H1050"/></g>
+<g stroke="#1E293B" stroke-width="2"><path d="M720 360H1110M720 440H1110M720 520H1110M817 330V540M915 330V540M1012 330V540"/></g>
+<path d="M730 360L920 372C960 376 980 400 1000 440S1050 520 1100 530" fill="none" stroke="#22D3EE" stroke-width="5"/>
+<path d="M730 520C790 420 830 395 900 388S1040 384 1100 384" fill="none" stroke="#FBBF24" stroke-width="4"/>`,
   generic: `<g stroke="#1E293B" stroke-width="2"><path d="M720 200H1110M720 300H1110M720 400H1110M720 500H1110M817 150V540M915 150V540M1012 150V540"/></g>
 <path d="M720 340C760 200 800 200 840 340S920 480 960 340S1040 200 1080 340L1110 380" fill="none" stroke="#22D3EE" stroke-width="5"/>
 <path d="M720 470H790V420H880V470H960V420H1040V470H1110" fill="none" stroke="#FBBF24" stroke-width="4"/>`,
