@@ -48,6 +48,12 @@ Hidden categories first (owner's request, 10 Dec 2026): categories with no artic
 ## Slug and file
 
 - The slug is the exact focus keyword from `docs/content-plan.csv`, lowercase, words joined by hyphens, apostrophes removed (de morgan's law → `de-morgans-law`). Max 40 characters and 4 words. No filler words or years.
+- SEO friendly slugs (owner's request, 14 Dec 2026; applies to every article and tool from 15 Dec 2026). Before writing any page, check its slug against the focus keyword and fix it if needed:
+  - Built from the focus keyword itself, in the same words and order, lowercase, joined by hyphens, apostrophes removed. A word the searcher types (chart, table, pinout, calculator) is never swapped for a different one: the keyword "thermocouple chart" gives `thermocouple-chart`, not `thermocouple-table`.
+  - Short and readable: 2 to 4 words where possible, at most 5 words and 40 characters. No stop words (the, a, of, and, for), no years, dates, numbers that will age, IDs or filler such as "guide", "basics", "tutorial", "online", "free".
+  - Only letters, digits and single hyphens. No underscores, capitals, double hyphens or a trailing hyphen.
+  - The one allowed exception is a slug that would equal a category or subcategory slug (the build forbids that): then add one meaningful word, never filler.
+  - If the plan's `url` breaks these rules, correct the plan row before building and say so in the summary. Never change the slug of a page that is already published (that needs a 301 in public/.htaccess and the owner's say).
 - Logic gate articles use the pattern `<gate>-gate-digital-electronics` (for example `/digital/and-gate-digital-electronics/`), as chosen by the owner. Other topics use the plain keyword unless the plan says otherwise. The plan's `url` column is always the final word.
 - If a published URL ever changes, add a `Redirect 301` line to `public/.htaccess`.
 - URL is `/<category>/<slug>/`. The file goes in `src/content/articles/<category>/<subcategory>/<slug>.mdx`.

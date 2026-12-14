@@ -6,6 +6,7 @@ with the next free date, and say so in the summary. Never ship a thin or templat
 
 ## Hard rules
 - No en or em dashes anywhere. No emojis. Humanized, plain English, short blocks.
+- SEO friendly slugs (owner, 14 Dec 2026, from 15 Dec 2026): the tool slug is the focus keyword itself, lowercase and hyphenated, 2 to 4 words where possible (at most 5 words and 40 characters), with no stop words, years or filler, and never a different word than the searcher types ("thermocouple chart" gives `thermocouple-chart`). Rules and exceptions are in the "Slug and file" section of docs/WRITING-GUIDE.md. Fix a planned row whose slug breaks them before building it; never rename a published tool.
 - Never rebuild a calculator that zentacalculator.com already has (docs/zentacalculator-urls.txt). Link to it instead.
 - One tool, one page, one focus keyword. Never make near duplicate pages for keyword variants (no separate hex to binary page when the number system converter covers it).
 - Each tool must do something a basic converter does not: step by step working, a visual (plot, bit grid, diagram), and at least one of: share link, CSV or SVG export, worked example loader.

@@ -51,8 +51,8 @@ date,slug,url,focus_keyword,group,in_volume,us_volume,kd,notes,status
 2026-12-29,bcd-converter,/tools/bcd-converter/,bcd converter,solvers,260,90,27,BCD addition with correction,planned
 2026-12-29,fourier-series-calculator,/tools/fourier-series-calculator/,fourier series calculator,solvers,140,390,22,N harmonics synthesis,planned
 2026-12-30,hamming-code-calculator,/tools/hamming-code-calculator/,hamming code calculator,solvers,110,40,30,"Inject error, correct",planned
-2026-12-30,seven-segment-decoder,/tools/seven-segment-decoder/,seven segment display decoder,simulators,90,170,18,K map per segment,planned
-2026-12-31,flip-flop-simulator,/tools/flip-flop-simulator/,flip flop truth table,simulators,1000,110,36,"Timing diagram, excitation tables",planned
+2026-12-30,seven-segment-display-decoder,/tools/seven-segment-display-decoder/,seven segment display decoder,simulators,90,170,18,K map per segment,planned
+2026-12-31,flip-flop-truth-table,/tools/flip-flop-truth-table/,flip flop truth table,simulators,1000,110,36,"Timing diagram, excitation tables",planned
 2026-12-31,logic-circuit-simulator,/tools/logic-circuit-simulator/,logic circuit simulator,simulators,1600,1000,52,"Wires, probes, truth table export",planned
 2027-01-01,logic-diagram-generator,/tools/logic-diagram-generator/,logic diagram generator,solvers,30,140,26,"Uses boolean.js, NAND only option",planned
 2027-01-01,inductor-color-code-calculator,/tools/inductor-color-code-calculator/,inductor color code calculator,solvers,90,20,0,Reverse lookup,planned
