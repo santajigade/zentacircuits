@@ -85,6 +85,9 @@ export const TOOLS: Tool[] = [
   { slug: 'rtd-pt100-table', name: 'RTD Pt100 Table', short: 'RTD Pt100 table', sub: '−200 to 850 °C, Pt1000 too', group: 'downloads', live: '2026-12-13T00:00:00+05:30', fmt: 'PDF+XLSX',
     blurb: 'Pt100 and Pt1000 resistance in 1 °C steps to IEC 60751, ohms to temperature lookup, slope, class tolerance, PDF and Excel.',
     icon: 'M10 4a2 2 0 0 1 4 0v10a4 4 0 1 1-4 0zM12 9v8M16 6h3M16 10h3' },
+  { slug: 'thermocouple-table', name: 'Thermocouple Chart', short: 'Thermocouple chart', sub: 'Types K, J, T, E, N, R, S, B', group: 'downloads', live: '2026-12-14T00:00:00+05:30', fmt: 'PDF+XLSX',
+    blurb: 'NIST ITS-90 millivolt tables for eight types in 1 °C steps, an mV to °C converter with cold junction compensation, PDF and Excel.',
+    icon: 'M7 3v10l5 7 5-7V3M12 20v1M4 7h3M17 7h3' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live

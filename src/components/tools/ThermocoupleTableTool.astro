@@ -1,0 +1,300 @@
+---
+// Thermocouple table: a dark tool (type K, J, T, E, N, R, S, B; meter mV to °C or °C to meter mV with cold junction
+// compensation and the working, the NIST inverse as a cross check, an EMF curve for all eight types with the point
+// marked, the 10 °C block around it, share link and CSV export) over the light printable sheet (all eight NIST ITS-90
+// tables in 1 °C steps, a summary of ranges, the static chart and the CJC method). On screen the sheet shows one type
+// at a time; print and PDF show every type. All values come from src/sim/thermocouple-table.js.
+import '../../styles/tool.css';
+import { ORDER, TYPES, SOURCES, decadeRows, emf, emfRange, invMin, fromMeter, fix } from '../../sim/thermocouple-table.js';
+const ex = fromMeter('K', 10, 25); // the worked example on the sheet and in the guide
+const cols = Array.from({ length: 10 }, (_, k) => k);
+const neg = (s: string) => s.replace(/^-/, '−');
+const f3 = (v: number) => neg(fix(v, 3));
+const sheets = ORDER.map((k) => ({ k, T: TYPES[k], rows: decadeRows(k) }));
+// Static chart for the sheet and PDF: EMF of every type from its minimum to its maximum.
+const CW = 760, CH = 330, L = 46, R = 14, TP = 14, BT = 34;
+const XMIN = -300, XMAX = 1900, YMIN = -10, YMAX = 80;
+const X = (t: number) => L + ((t - XMIN) / (XMAX - XMIN)) * (CW - L - R);
+const Y = (e: number) => CH - BT - ((e - YMIN) / (YMAX - YMIN)) * (CH - TP - BT);
+const curve = (k: string) => { const T = TYPES[k]; let d = ''; for (let t = T.tmin; t <= T.tmax; t += 5) d += `${d ? 'L' : 'M'}${X(t).toFixed(1)} ${Y(emf(k, t)).toFixed(1)}`; return d + `L${X(T.tmax).toFixed(1)} ${Y(emf(k, T.tmax)).toFixed(1)}`; };
+const PRINT = { K: '#a16207', J: '#b91c1c', T: '#1d4ed8', E: '#7e22ce', N: '#047857', R: '#c2410c', S: '#be185d', B: '#4d7c0f' } as Record<string, string>;
+const xt = [-200, 0, 200, 400, 600, 800, 1000, 1200, 1400, 1600, 1800], yt = [-10, 0, 10, 20, 30, 40, 50, 60, 70, 80];
+const lab = (k: string) => { const T = TYPES[k]; return { x: X(T.tmax) + 4, y: Y(emf(k, T.tmax)) + 4 }; };
+const labs = ORDER.map((k) => ({ k, ...lab(k) }));
+// Nudge end labels that would overlap (R and S end close together, as do K and N).
+labs.sort((a, b) => a.y - b.y).forEach((l, i, a) => { for (const p of a.slice(0, i)) if (Math.abs(l.x - p.x) < 30 && l.y - p.y < 13) l.y = p.y + 13; });
+---
+<section class="tool" data-tc-tool data-pagefind-ignore aria-label="Thermocouple table and converter">
+  <div class="t-top"><div><p class="t-kick">Free download</p><p class="t-ttl">Thermocouple mV and °C converter</p></div><span class="pill">NIST ITS-90, 0 °C reference</span></div>
+
+  <p class="grp">Thermocouple type</p>
+  <div class="seg tc-types">{ORDER.map((k) => <button type="button" class="tb" data-tc={k}>{k}</button>)}</div>
+  <p class="grp">Convert</p>
+  <div class="seg"><button type="button" class="tb" data-md="v">Meter mV to °C</button><button type="button" class="tb" data-md="t">°C to meter mV</button></div>
+
+  <div class="tc-in">
+    <label><span class="grp" data-tc-lab>Meter reading in mV</span><input class="inp" data-tc-in type="text" inputmode="decimal" autocomplete="off" spellcheck="false" /></label>
+    <label><span class="grp">Cold junction (terminals) in °C</span><input class="inp" data-tc-cj type="text" inputmode="decimal" autocomplete="off" spellcheck="false" /></label>
+  </div>
+  <div class="err" data-tc-err></div>
+
+  <div class="cards tc-cards">
+    <div class="card2"><p class="grp" data-tc-h1>Hot junction</p><p class="res tc-big" data-tc-main>0</p><p class="meta" data-tc-sub>Result</p></div>
+    <div class="card2"><p class="grp">Working</p><ol class="tc-work" data-tc-work><li>Working</li></ol></div>
+    <div class="card2"><p class="grp">Checks at this point</p><div data-tc-chk><p class="meta">Checks</p></div></div>
+  </div>
+
+  <div class="card2 tc-plot"><p class="grp">EMF in mV against temperature, all eight types (0 °C reference)</p>
+    <svg data-tc-plot viewBox="0 0 1000 340" role="img" aria-label="Thermocouple EMF curves for types K, J, T, E, N, R, S and B with the current point marked"></svg>
+    <div class="tc-leg">{ORDER.map((k) => <button type="button" data-tc={k}><i style={`background:${TYPES[k].color}`}></i>{k}</button>)}</div>
+  </div>
+
+  <div class="card2 tc-blk"><p class="grp" data-tc-bh>Table</p>
+    <div class="tblw"><table><thead><tr><th>°C</th>{cols.map((k) => <th>+{k}</th>)}</tr></thead><tbody data-tc-blk><tr><td>°C</td></tr></tbody></table></div>
+  </div>
+
+  <div class="btns">
+    <button type="button" class="tb" data-tc-share>Copy link to this reading</button>
+    <button type="button" class="tb" data-tc-csv>Export this type as CSV</button>
+    <a class="tb" href="/downloads/thermocouple-table.pdf" download>Download PDF</a>
+    <a class="tb" href="/downloads/thermocouple-table.xlsx" download>Download XLSX</a>
+  </div>
+  <p class="note">Reference functions and inverse coefficients from the <a href={SOURCES.coeff.url}>NIST ITS-90 Thermocouple Database</a>. The converter solves the reference function exactly; the NIST inverse polynomial is shown beside it as a check.</p>
+</section>
+
+<div class="esc" data-print data-tc-sheet>
+  <div class="esc-head">
+    <p class="esc-brand">ZentaCircuits · Thermocouple table, types K, J, T, E, N, R, S and B</p>
+    <p class="esc-sub">EMF in millivolts with the reference (cold) junction at 0 °C, in 1 °C steps, from the NIST ITS-90 reference functions. Read the row for the tens, then the column for the units: the cell at row 120 and column +7 is 127 °C. Below zero the row −20 holds −20 to −11 °C.</p>
+  </div>
+
+  <section class="esc-sec">
+    <h2 class="esc-h"><span>1</span>Ranges, and how to correct for the cold junction</h2>
+    <div class="tc-two">
+      <table class="esc-t tc-sum">
+        <caption>The eight letter types</caption>
+        <thead><tr><th>Type</th><th>Wires</th><th>Table range</th><th>EMF span</th></tr></thead>
+        <tbody>{ORDER.map((k) => { const T = TYPES[k]; return <tr><th>{k}</th><td>{T.wires}</td><td>{neg(String(T.tmin))} to {T.tmax} °C</td><td>{f3(emf(k, T.tmin))} to {f3(emf(k, T.tmax))} mV</td></tr>; })}</tbody>
+      </table>
+      <div>
+        <table class="esc-t">
+          <caption>Cold junction compensation</caption>
+          <tbody>
+            <tr><th>1</th><td>Measure the terminal temperature Tcj.</td></tr>
+            <tr><th>2</th><td>Look up E(Tcj) in the table for your type.</td></tr>
+            <tr><th>3</th><td>Add it to the meter: E(T) = Emeter + E(Tcj).</td></tr>
+            <tr><th>4</th><td>Find E(T) in the table and read T.</td></tr>
+            <tr><th>Ex.</th><td>Type K, 10.000 mV, terminals 25 °C: 10.000 + {f3(ex.ecj)} = {f3(ex.total)} mV, which is {fix(ex.t, 1)} °C.</td></tr>
+          </tbody>
+        </table>
+        <p class="esc-fn">Never add temperatures: add millivolts, then convert. Type B is listed from 0 °C but is only inverted from {invMin('B')} °C ({f3(emfRange('B')[0])} mV), because its output is tiny and not single valued near room temperature.</p>
+      </div>
+    </div>
+    <svg class="tc-chart" viewBox={`0 0 ${CW} ${CH}`} role="img" aria-label="EMF against temperature for the eight thermocouple types">
+      {yt.map((v) => <g><line x1={L} x2={CW - R} y1={Y(v)} y2={Y(v)} stroke={v === 0 ? '#94a3b8' : '#e2e8f0'} /><text x={L - 6} y={Y(v) + 4} text-anchor="end" font-size="11" fill="#64748b">{neg(String(v))}</text></g>)}
+      {xt.map((t) => <g><line y1={TP} y2={CH - BT} x1={X(t)} x2={X(t)} stroke={t === 0 ? '#94a3b8' : '#e2e8f0'} /><text x={X(t)} y={CH - BT + 16} text-anchor="middle" font-size="11" fill="#64748b">{neg(String(t))}</text></g>)}
+      <text x={CW - R} y={CH - 4} text-anchor="end" font-size="11" fill="#334155">Temperature (°C)</text>
+      <text x={L + 4} y={TP + 12} font-size="11" fill="#334155">EMF (mV)</text>
+      {ORDER.map((k) => <path d={curve(k)} fill="none" stroke={PRINT[k]} stroke-width="2" />)}
+      {labs.map((l) => <text x={l.x} y={l.y} font-size="12" font-weight="700" fill={PRINT[l.k]}>{l.k}</text>)}
+    </svg>
+  </section>
+
+  <div class="tc-pick" role="tablist" aria-label="Choose the table to show">
+    <span>Show table:</span>{ORDER.map((k, i) => <button type="button" data-tc-sh={k} class={i === 0 ? 'on' : ''}>{TYPES[k].name}</button>)}
+  </div>
+
+  {sheets.map(({ k, T, rows }, i) => (
+    <section class={`esc-sec tc-type${i === 0 ? ' on' : ''}`} data-tc-type={k}>
+      <h2 class="esc-h"><span>{i + 2}</span>{T.name} thermocouple table, EMF in mV ({neg(String(T.tmin))} to {T.tmax} °C)</h2>
+      <p class="esc-fn">{T.wires}. Reference junction at 0 °C. {k === 'B' ? 'Below about 42 °C type B gives almost nothing and even goes slightly negative, so a cold junction near room temperature barely matters.' : `At 25 °C the table gives ${f3(emf(k, 25))} mV, the amount to add back for terminals at 25 °C.`}</p>
+      <table class="esc-t tc-tab"><thead><tr><th>°C</th>{cols.map((c) => <th>+{c}</th>)}</tr></thead>
+        <tbody>{rows.map((r) => <tr><th>{neg(String(r.base))}</th>{r.cells.map((v) => <td>{v === null ? '·' : f3(v)}</td>)}</tr>)}</tbody></table>
+    </section>
+  ))}
+  <p class="esc-src">Sources: <a href={SOURCES.coeff.url}>NIST ITS-90 reference and inverse coefficients</a>, <a href={SOURCES.tables.url}>NIST ITS-90 thermocouple tables</a>. Every value is computed from the NIST reference functions and checked against the NIST tables.</p>
+  <p class="esc-foot">ZentaCircuits.com · Free to print and share</p>
+</div>
+
+<script>
+  import { ORDER, TYPES, emf, temperature, seebeck, nistInverse, fromMeter, toMeter, emfRange, invMin, parseHash, makeHash, fix as fx, table } from '../../sim/thermocouple-table.js';
+  const fix = (v: number, d = 3) => fx(v, d).replace(/^-/, '−');
+  const sgn = (v: number, d = 3) => (v < 0 ? '− ' + fix(-v, d) : '+ ' + fix(v, d));
+  document.querySelectorAll<HTMLElement>('[data-tc-tool]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const sheet = document.querySelector<HTMLElement>('[data-tc-sheet]');
+    const tcB = [...root.querySelectorAll<HTMLButtonElement>('[data-tc]')], mdB = [...root.querySelectorAll<HTMLButtonElement>('[data-md]')];
+    const inp = $<HTMLInputElement>('[data-tc-in]'), cjI = $<HTMLInputElement>('[data-tc-cj]'), err = $<HTMLElement>('[data-tc-err]');
+    let st = parseHash(location.hash);
+    const setInputs = () => { inp.value = st.m === 't' ? String(Number(st.t.toFixed(2))) : String(Number(st.mv.toFixed(4))); cjI.value = String(Number(st.cj.toFixed(2))); };
+    const showSheet = (k: string) => sheet?.querySelectorAll<HTMLElement>('[data-tc-type]').forEach((s) => s.classList.toggle('on', s.dataset.tcType === k)) ?? 0;
+    const markPick = (k: string) => sheet?.querySelectorAll<HTMLButtonElement>('[data-tc-sh]').forEach((b) => { const on = b.dataset.tcSh === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+    setInputs();
+
+    function draw() {
+      const k = st.tc, T = TYPES[k];
+      tcB.forEach((b) => { const on = b.dataset.tc === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      mdB.forEach((b) => { const on = b.dataset.md === st.m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      $('[data-tc-lab]').textContent = st.m === 't' ? 'Hot junction temperature in °C' : 'Meter reading in mV';
+      let th: number, work: string[], main: string, sub: string;
+      if (st.m === 'v') {
+        const r = fromMeter(k, st.mv, st.cj);
+        th = r.t;
+        $('[data-tc-h1]').textContent = 'Hot junction temperature';
+        main = `${fix(r.t, 1)} °C`;
+        sub = `Without the correction the same ${fix(st.mv, 3)} mV would read ${Number.isFinite(r.raw) ? fix(r.raw, 1) + ' °C' : 'off the table'}.`;
+        work = [`E(${fix(st.cj, 1)} °C) from the ${T.name} table = ${fix(r.ecj, 3)} mV`, `E(T) = ${fix(st.mv, 3)} ${sgn(r.ecj)} = ${fix(r.total, 3)} mV`, `Find ${fix(r.total, 3)} mV in the table: T = ${fix(r.t, 2)} °C`];
+      } else {
+        const r = toMeter(k, st.t, st.cj);
+        th = st.t;
+        $('[data-tc-h1]').textContent = 'Meter should read';
+        main = `${fix(r.mv, 3)} mV`;
+        sub = `${T.name} at ${fix(st.t, 1)} °C with the terminals at ${fix(st.cj, 1)} °C.`;
+        work = [`E(${fix(st.t, 1)} °C) = ${fix(r.e, 3)} mV`, `E(${fix(st.cj, 1)} °C) = ${fix(r.ecj, 3)} mV`, `Meter = ${fix(r.e, 3)} ${sgn(-r.ecj)} = ${fix(r.mv, 3)} mV`];
+      }
+      $('[data-tc-main]').textContent = main;
+      $('[data-tc-sub]').textContent = sub;
+      $('[data-tc-work]').innerHTML = work.map((w) => `<li>${w}</li>`).join('');
+      const e = emf(k, th), ni = nistInverse(k, e), sb = seebeck(k, th);
+      $('[data-tc-chk]').innerHTML = `<p class="tc-ln"><span>Seebeck coefficient here</span><b>${fix(sb, 2)} µV/°C</b></p>` +
+        `<p class="tc-ln"><span>NIST inverse polynomial</span><b>${ni ? fix(ni.t, 2) + ' °C' : 'outside its range'}</b></p>` +
+        `<p class="meta">${ni ? `NIST states ${String(ni.seg.err[0]).replace('-', '−')} to ${ni.seg.err[1]} °C of error for ${fix(ni.seg.tlo, 0)} to ${fix(ni.seg.thi, 1)} °C.` : `The NIST inverse for type ${k} covers ${fix(T.inv[0].tlo, 0)} to ${fix(T.inv.at(-1).thi, 1)} °C.`} A 0.01 mV meter error is ${fix(10 / sb, 2)} °C here.</p>`;
+      // Chart, all types, current one bold.
+      const pl = $<SVGSVGElement>('[data-tc-plot]'), PW = Math.max(300, Math.round(pl.clientWidth || 1000)), PH = PW < 600 ? 250 : 340, fs = 13;
+      pl.setAttribute('viewBox', `0 0 ${PW} ${PH}`);
+      const L0 = 40, X = (t: number) => L0 + ((t + 300) / 2200) * (PW - L0 - 16), Y = (v: number) => PH - 30 - ((v + 10) / 90) * (PH - 46);
+      let g = '';
+      for (let v = -10; v <= 80; v += PW < 600 ? 20 : 10) g += `<line x1="${L0}" x2="${PW - 16}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v === 0 ? '#334155' : '#1e293b'}"/><text x="${L0 - 6}" y="${Y(v) + 4}" fill="#94a3b8" font-size="${fs}" text-anchor="end" font-family="monospace">${String(v).replace('-', '−')}</text>`;
+      for (let t = -200; t <= 1800; t += PW < 600 ? 400 : 200) g += `<line y1="16" y2="${PH - 30}" x1="${X(t)}" x2="${X(t)}" stroke="#1e293b"/><text x="${X(t)}" y="${PH - 10}" fill="#94a3b8" font-size="${fs}" text-anchor="middle" font-family="monospace">${String(t).replace('-', '−')}${PW < 600 ? '' : ' °C'}</text>`;
+      for (const q of ORDER) {
+        const Q = TYPES[q]; let d = '';
+        for (let t = Q.tmin; t <= Q.tmax; t += 10) d += `${d ? 'L' : 'M'}${X(t).toFixed(1)} ${Y(emf(q, t)).toFixed(1)}`;
+        d += `L${X(Q.tmax).toFixed(1)} ${Y(emf(q, Q.tmax)).toFixed(1)}`;
+        g += `<path d="${d}" fill="none" stroke="${Q.color}" stroke-width="${q === k ? 4 : 1.5}" opacity="${q === k ? 1 : 0.45}"/>`;
+      }
+      if (Number.isFinite(th) && Number.isFinite(e)) g += `<line x1="${X(th)}" x2="${X(th)}" y1="${Y(e)}" y2="${PH - 30}" stroke="#fb7185" stroke-dasharray="5 4"/><line x1="${L0}" x2="${X(th)}" y1="${Y(e)}" y2="${Y(e)}" stroke="#fb7185" stroke-dasharray="5 4"/><circle cx="${X(th)}" cy="${Y(e)}" r="7" fill="#fb7185"/>`;
+      pl.innerHTML = g;
+      // 10 °C rows around the point
+      const tc = Number.isFinite(th) ? th : 0, base = T.tmin + Math.floor((tc - T.tmin) / 10) * 10, from = Math.max(T.tmin, base - 20), to = Math.min(Math.floor(T.tmax), base + 20);
+      $('[data-tc-bh]').textContent = `${T.name} EMF in mV, ${fix(from, 0)} to ${fix(Math.min(Math.floor(T.tmax), to + 9), 0)} °C`;
+      let rows = '';
+      for (let b = from; b <= to; b += 10) rows += `<tr><td class="idx">${String(b).replace('-', '−')}</td>${Array.from({ length: 10 }, (_, j) => { const t = b + j; if (t > T.tmax) return '<td>·</td>'; return `<td class="${t === Math.round(tc) ? 'one' : ''}">${fix(emf(k, t), 3)}</td>`; }).join('')}</tr>`;
+      $('[data-tc-blk]').innerHTML = rows;
+      showSheet(k); markPick(k);
+    }
+    function save() { history.replaceState(null, '', '#' + makeHash(st)); }
+    const num = (s: string) => Number(s.trim().replace(',', '.').replace('−', '-'));
+    function fromInputs() {
+      const v = num(inp.value), cj = num(cjI.value), k = st.tc, T = TYPES[k];
+      if (!inp.value.trim() || !cjI.value.trim()) { err.textContent = 'Fill in both boxes.'; return; }
+      if (!Number.isFinite(v) || !Number.isFinite(cj)) { err.textContent = 'Type a number, for example 10 or 4.096.'; return; }
+      if (cj < Math.max(T.tmin, -50) || cj > Math.min(T.tmax, 100)) { err.textContent = `Keep the cold junction between ${Math.max(T.tmin, -50)} and ${Math.min(T.tmax, 100)} °C.`; return; }
+      if (st.m === 't') {
+        if (v < T.tmin || v > T.tmax) { err.textContent = `${T.name} is tabulated from ${String(T.tmin).replace('-', '−')} to ${T.tmax} °C.`; return; }
+        st = { ...st, t: v, cj };
+      } else {
+        const [lo, hi] = emfRange(k), ecj = emf(k, cj);
+        if (v + ecj < lo || v + ecj > hi) { err.textContent = `With the terminals at ${fix(cj, 1)} °C a ${T.name} meter reads ${fix(lo - ecj, 3)} to ${fix(hi - ecj, 3)} mV over ${String(invMin(k)).replace('-', '−')} to ${T.tmax} °C.`; return; }
+        st = { ...st, mv: v, cj };
+      }
+      err.textContent = ''; draw(); save();
+    }
+    function setType(k: string) {
+      const T = TYPES[k];
+      if (st.m === 'v') { const th = fromMeter(st.tc, st.mv, st.cj).t; const t2 = Math.min(T.tmax, Math.max(invMin(k), Number.isFinite(th) ? th : 100)); st = { ...st, tc: k, mv: Number(toMeter(k, t2, st.cj).mv.toFixed(4)) }; }
+      else st = { ...st, tc: k, t: Math.min(T.tmax, Math.max(T.tmin, st.t)) };
+      setInputs(); err.textContent = ''; draw(); save();
+    }
+    tcB.forEach((b) => b.addEventListener('click', () => setType(b.dataset.tc!)));
+    sheet?.querySelectorAll<HTMLButtonElement>('[data-tc-sh]').forEach((b) => b.addEventListener('click', () => { showSheet(b.dataset.tcSh!); markPick(b.dataset.tcSh!); }));
+    mdB.forEach((b) => b.addEventListener('click', () => {
+      const m = b.dataset.md as 'v' | 't';
+      if (m === st.m) return;
+      if (m === 't') { const th = fromMeter(st.tc, st.mv, st.cj).t; st = { ...st, m, t: Number((Number.isFinite(th) ? th : 100).toFixed(1)) }; }
+      else st = { ...st, m, mv: Number(toMeter(st.tc, st.t, st.cj).mv.toFixed(4)) };
+      if (st.m === 'v' && !Number.isFinite(st.mv)) st = { ...st, mv: Number(toMeter(st.tc, Math.max(invMin(st.tc), 100), st.cj).mv.toFixed(4)) };
+      setInputs(); err.textContent = ''; draw(); save();
+    }));
+    inp.addEventListener('input', fromInputs); cjI.addEventListener('input', fromInputs);
+    $<HTMLButtonElement>('[data-tc-share]').addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLElement, old = btn.textContent;
+      try { await navigator.clipboard.writeText(location.origin + location.pathname + '#' + makeHash(st)); btn.textContent = 'Copied'; } catch { btn.textContent = 'Copy failed'; }
+      setTimeout(() => (btn.textContent = old), 1400);
+    });
+    $('[data-tc-csv]').addEventListener('click', () => {
+      const rows = ['temp_c,emf_mv,seebeck_uv_per_c', ...table(st.tc).map((x: any) => `${x.t},${x.e.toFixed(4)},${x.s.toFixed(3)}`)];
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })); a.download = `thermocouple-type-${st.tc.toLowerCase()}.csv`; a.click();
+    });
+    window.addEventListener('hashchange', () => { st = parseHash(location.hash); setInputs(); err.textContent = ''; draw(); });
+    new ResizeObserver(() => draw()).observe($('[data-tc-plot]'));
+    draw();
+  });
+</script>
+
+<style>
+  .tc-in { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin-top: 4px; }
+  .tc-in label { display: flex; flex-direction: column; min-width: 0; }
+  .tc-in .inp { flex: none; width: 100%; box-sizing: border-box; }
+  .tc-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tool :global(.tc-big) { font-size: 30px; color: #6ee7b7; }
+  .tool :global(.tc-work) { margin: 4px 0 0; padding-left: 20px; font: 14px var(--mono); color: #e2e8f0; }
+  .tool :global(.tc-work li) { margin: 0 0 6px; }
+  .tool :global(.tc-ln) { display: flex; justify-content: space-between; gap: 10px; margin: 0 0 6px; flex-wrap: wrap; }
+  .tool :global(.tc-ln span) { color: #94a3b8; font-size: 13px; }
+  .tool :global(.tc-ln b) { font: 600 16px var(--mono); color: #fff; }
+  .tc-plot, .tc-blk { margin-top: 12px; }
+  .tc-plot svg { width: 100%; height: auto; display: block; }
+  .tc-leg { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
+  .tc-leg button { background: none; border: 0; color: #cbd5e1; font: 600 13px var(--mono); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 4px 2px; }
+  .tc-leg i { width: 18px; height: 4px; border-radius: 2px; display: inline-block; }
+  .tc-blk td, .tc-blk th { padding: 5px 7px; font-size: 13px; }
+  @media (max-width: 860px) { .tc-cards { grid-template-columns: 1fr; } }
+  @media (max-width: 520px) { .tc-in { grid-template-columns: 1fr; } }
+
+  .esc { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin: 0 0 30px; color: var(--ink); }
+  .esc-head { border-bottom: 2px solid var(--red); padding-bottom: 10px; margin-bottom: 8px; }
+  .esc-brand { margin: 0; font: 700 18px var(--sans); color: var(--red-dark); }
+  .esc-sub { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+  .esc-sec { margin-top: 18px; min-width: 0; }
+  .esc-h { display: flex; align-items: center; gap: 10px; font-size: 21px; margin: 0 0 8px; }
+  .esc-h span { width: 28px; height: 28px; border-radius: 50%; background: var(--red-tint); color: var(--red-dark); font-size: 15px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .esc-fn { margin: 8px 0 6px; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .esc-t { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 10px; }
+  .esc-t caption { text-align: left; font: 700 14px var(--mono); color: var(--red-dark); padding-bottom: 4px; }
+  .esc-t th, .esc-t td { padding: 4px 7px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; line-height: 1.35; }
+  .esc-t thead th { font: 600 11px var(--mono); color: var(--muted); text-transform: uppercase; background: var(--paper); }
+  .esc-t tbody th { font: 700 13px var(--mono); }
+  .tc-two { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; }
+  .tc-chart { width: 100%; height: auto; display: block; margin-top: 12px; font-family: var(--mono); }
+  .tc-pick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 22px 0 0; font-size: 14px; color: var(--muted); }
+  .tc-pick button { border: 1px solid var(--line); background: var(--paper); color: var(--ink); border-radius: 999px; padding: 5px 12px; font: 600 13px var(--sans); cursor: pointer; }
+  .tc-pick button.on { background: var(--red); border-color: var(--red); color: #fff; }
+  .tc-tab td, .tc-tab th { font: 500 12.5px var(--mono); text-align: right; padding: 3px 5px; }
+  .tc-tab tbody th { color: var(--red-dark); }
+  .tc-tab tbody tr:nth-child(even) td, .tc-tab tbody tr:nth-child(even) th { background: #f8fafc; }
+  .esc-src { margin: 16px 0 0; font-size: 12.5px; color: var(--muted); }
+  .esc-foot { margin: 22px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-align: center; }
+  @media screen { .tc-type:not(.on) { display: none; } }
+  @media screen and (max-width: 760px) {
+    .esc { padding: 12px; margin-left: -8px; margin-right: -8px; overflow-x: auto; }
+    .esc-h { font-size: 18px; }
+    .tc-two { grid-template-columns: 1fr; }
+    .tc-tab td, .tc-tab th { font-size: 10px; padding: 2px 2px; }
+  }
+  @media print {
+    .esc { border: 0; padding: 0; border-radius: 0; }
+    .esc-brand { font-size: 15px; } .esc-sub { font-size: 10.5px; }
+    .tc-pick { display: none; }
+    .tc-type { break-before: page; }
+    .esc-sec { margin-top: 8px; }
+    .esc-h { font-size: 14px; margin: 0 0 4px; break-after: avoid; } .esc-h span { width: 20px; height: 20px; font-size: 11px; }
+    .esc-fn { font-size: 9.5px; margin: 4px 0; }
+    .esc-t { font-size: 10px; margin-top: 6px; } .esc-t th, .esc-t td { padding: 2px 5px; } .esc-t thead th { font-size: 8px; } .esc-t tbody th { font-size: 10px; } .esc-t caption { font-size: 10px; }
+    .tc-chart { max-width: 640px; margin: 10px auto 0; }
+    .tc-tab td, .tc-tab th { font-size: 8.4px; padding: 0.6px 4px; line-height: 1.2; }
+    .tc-tab thead { display: table-header-group; }
+    .esc-t tr { break-inside: avoid; }
+    .esc-src { font-size: 9px; }
+    .esc-foot { margin-top: 6px; padding-top: 3px; font-size: 9px; }
+  }
+</style>
