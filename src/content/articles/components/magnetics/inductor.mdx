@@ -1,0 +1,180 @@
+---
+title: 'Inductor: Saturation Current, Stored Energy and Core Types'
+seoTitle: 'Inductor: Isat vs Irms, DCR, L/R Current Rise, Energy, Core Types'
+description: 'Inductor explained from real datasheet data: Isat against Irms, DCR and SRF, the L/R current rise, stored energy ½LI², and air, ferrite and powdered iron cores.'
+focusKeyword: 'inductor'
+category: components
+subcategory: magnetics
+level: Beginner
+author: santaji-gadepatil
+pubDate: '2026-12-14T00:00:00+05:30'
+readMinutes: 11
+shape: data-led
+ending: faq
+simulator: a-10-v-step-in-the-rl-lab
+shortAnswer: 'An inductor is a coil of wire, often on a magnetic core, that stores energy in its magnetic field and resists any sudden change in the current through it. Its stored energy is ½LI². A real power inductor also has a saturation current (Isat), where its inductance starts to fall, and a heating current (Irms), and you have to check both.'
+featured:
+  kicker: 'Components'
+  line1: 'Inductor'
+  line2: 'Saturation, energy and core types'
+  art: inductor
+image:
+  alt: 'Inductor featured image with a coil symbol over a core and an inductance curve that falls as the current rises'
+prerequisites:
+  - name: 'RL circuit'
+    href: '/basics/rl-circuit/'
+learn:
+  - How to read the inductance, DCR, SRF, Isat and Irms columns of a power inductor datasheet
+  - Why Isat and Irms are different limits, and which one usually bites first
+  - How current builds up in an inductor with the time constant L / R
+  - How much energy an inductor stores at a given current, from ½LI²
+  - How air, ferrite and powdered iron cores differ in saturation and frequency range
+interview:
+  - q: 'What is an inductor?'
+    a: 'A passive two terminal part that stores energy in a magnetic field when current flows through it. It opposes changes in current, because a changing current induces a voltage of L di/dt across it.'
+  - q: 'What is the difference between Isat and Irms on an inductor datasheet?'
+    a: 'Isat is a magnetic limit: the DC current at which the inductance has dropped by a stated percentage, such as 10 or 30 %. Irms is a thermal limit: the current that heats the part by a stated amount, such as 20 or 40 °C above ambient.'
+  - q: 'What is the energy stored in an inductor?'
+    a: 'E = ½LI². A 2.2 µH inductor carrying 2.3 A stores about 5.8 µJ.'
+  - q: 'What happens to an inductor above its self-resonant frequency?'
+    a: 'The capacitance between its turns dominates the impedance, so the part behaves more like a capacitor than an inductor. Use it well below its SRF.'
+  - q: 'Why does an air core inductor not saturate?'
+    a: 'Air has no magnetic material that can run out of flux capacity, so the inductance stays the same at any current. The price is a much lower inductance for the same size than a ferromagnetic core gives.'
+  - q: 'What is DCR and why does it matter?'
+    a: 'DCR is the DC resistance of the winding. It sits in series with the inductance and turns some of the current into heat, I²R. In a converter it also sets part of the L / R time constant.'
+faq:
+  - q: 'How is the inductance on a datasheet measured?'
+    a: 'With a small AC signal and no DC current. Coilcraft tests the XFL4020 at 1 MHz and 0.1 Vrms with 0 A DC. Bourns tests the small SRR1260 values at 100 kHz and 0.1 V, and the larger ones at 1 kHz. That is why the printed value is the value at zero current, before any drop.'
+  - q: 'What does the K-factor in a Bourns inductor datasheet mean?'
+    a: 'It lets you estimate the peak to peak flux density in the core: Bp-p in gauss = K × L in µH × ΔI, where ΔI is the peak to peak ripple current in amps. You then read the core loss for that flux density from the core loss plot in the same datasheet.'
+  - q: 'How hot can a Coilcraft XFL4020 get?'
+    a: 'Its datasheet allows an ambient of −40 to +125 °C with the 40 °C rise Irms current, and a maximum part temperature of +165 °C, which is ambient plus self heating.'
+  - q: 'Which TDK ferrite grade is meant for output chokes?'
+    a: 'TDK lists N92 (initial permeability 1500, higher saturation) and N91 (initial permeability 1100, highest saturation) as output choke materials. N87, with an initial permeability of 2200, is its standard power grade for frequencies below 500 kHz.'
+references:
+  - text: 'Coilcraft, XFL4020 Series Shielded Power Inductors, Document 745'
+    url: 'https://www.coilcraft.com/pdfs/xfl4020.pdf'
+  - text: 'Bourns, SRR1260 Series Shielded SMD Power Inductors datasheet'
+    url: 'https://www.mouser.com/datasheet/2/54/srr1260-1391580.pdf'
+  - text: 'TDK Electronics, SIFERRIT material N87 datasheet'
+    url: 'https://www.tdk-electronics.tdk.com/download/528882/d6940b239127a8bab71b22168746021b/pdf-n87.pdf'
+  - text: 'TDK Electronics, Ferrite materials product overview'
+    url: 'https://www.tdk-electronics.tdk.com/en/529404/products/product-catalog/ferrites-and-accessories/ferrite-materials'
+  - text: 'OpenStax, University Physics Volume 2, Section 14.3 Energy in a Magnetic Field'
+    url: 'https://openstax.org/books/university-physics-volume-2/pages/14-3-energy-in-a-magnetic-field'
+  - text: 'Wikipedia, Inductor'
+    url: 'https://en.wikipedia.org/wiki/Inductor'
+  - text: 'Wikipedia, Magnetic core'
+    url: 'https://en.wikipedia.org/wiki/Magnetic_core'
+prev:
+  name: 'Capacitor'
+  href: '/components/capacitor/'
+next:
+  name: 'Relay'
+  href: '/components/relay/'
+---
+
+import RLCSim from '../../../../components/sims/RLCSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+At 4.5 A, a 1 µH Coilcraft XFL4020 has already lost 10 % of its inductance. Its own datasheet still lets it carry 8 A for a 20 °C temperature rise. The current that heats the part and the current that changes its value are two different numbers, and you need both.
+
+An inductor is a coil of wire, often wound on a magnetic core, that stores energy in a magnetic field while current flows through it. [Wikipedia's inductor page](https://en.wikipedia.org/wiki/Inductor) calls it a passive two terminal component, also known as a coil, choke or reactor. Inductance is measured in henries (H). The coil resists any change in its current, because a changing current induces a voltage of L di/dt across it.
+
+## Ten parts from one datasheet, read column by column
+
+The [Coilcraft XFL4020 datasheet](https://www.coilcraft.com/pdfs/xfl4020.pdf) lists ten shielded power inductors with the same 4 mm footprint and a composite core. Every value in the table below comes from that sheet.
+
+| Part | L (µH) | DCR typ (mΩ) | SRF typ (MHz) | Isat, 10 % drop (A) | Isat, 30 % drop (A) | Irms, 20 °C rise (A) |
+| --- | --- | --- | --- | --- | --- | --- |
+| XFL4020-121 | 0.12 | 1.45 | 210 | 9.1 | 13.7 | 17.5 |
+| XFL4020-241 | 0.24 | 2.45 | 125 | 6.1 | 10.2 | 15.0 |
+| XFL4020-331 | 0.33 | 3.20 | 98 | 5.9 | 7.8 | 12.5 |
+| XFL4020-471 | 0.47 | 4.40 | 83 | 4.6 | 7.5 | 12.0 |
+| XFL4020-561 | 0.56 | 5.53 | 78 | 4.6 | 6.3 | 9.5 |
+| XFL4020-102 | 1.0 | 10.80 | 64 | 4.5 | 5.4 | 8.0 |
+| XFL4020-152 | 1.5 | 14.40 | 59 | 4.1 | 4.6 | 6.7 |
+| XFL4020-222 | 2.2 | 21.35 | 38 | 3.1 | 3.7 | 6.0 |
+| XFL4020-332 | 3.3 | 34.80 | 33 | 2.7 | 2.9 | 3.9 |
+| XFL4020-472 | 4.7 | 52.20 | 26 | 2.0 | 2.7 | 3.6 |
+
+DCR is the DC resistance of the copper winding. It acts like a small resistor in series with the inductance and turns current into heat. Notice how it climbs with L. The 4.7 µH part has 52.2 mΩ, almost five times the 10.8 mΩ of the 1 µH part.
+
+SRF is the self-resonant frequency. The turns of a coil have a little capacitance between them. Above the SRF that capacitance takes over, and Wikipedia notes the part then behaves mostly like a capacitor. The SRF falls from 210 MHz to 26 MHz down the table, so keep the working frequency well below it.
+
+Isat is a magnetic limit. Coilcraft defines it as the DC current at 25 °C that makes the inductance drop by the stated percentage from its value at zero current. Irms is a heating limit: the current that warms the part by 20 °C or 40 °C above a 25 °C ambient. The datasheet adds that Irms is for reference only. The real temperature depends on the copper pads, trace size, airflow and nearby parts.
+
+In every one of the ten rows, the 20 °C rise current is higher than the 10 % drop current. For the 2.2 µH part it is 6.0 A against 3.1 A. So in this family the core gives up before the copper gets hot.
+
+<figure>
+  <img src="/images/figures/inductor-l-vs-dc-current.webp" alt="Inductance against DC current for three Coilcraft XFL4020 inductors. The 1 µH part drops 10 % at 4.5 A and 30 % at 5.4 A, the 2.2 µH part at 3.1 A and 3.7 A, and the 4.7 µH part at 2.0 A and 2.7 A." width="1440" height="780" loading="lazy" />
+  <figcaption>Figure 1. Inductance against DC current, plotted from the 0, 10, 20 and 30 % drop points in the XFL4020 datasheet. The bigger the inductance, the lower the current where it starts to fall.</figcaption>
+</figure>
+
+The composite core drops gradually, as Figure 1 shows. The 1 µH part slides from 10 % down to 30 % across 4.5 to 5.4 A. It does not fall off a cliff.
+
+A ferrite drum core part is specified differently. The [Bourns SRR1260 datasheet](https://www.mouser.com/datasheet/2/54/srr1260-1391580.pdf) gives a single Isat, at which the inductance has dropped about 25 %. For the 10 µH SRR1260-100M, Isat and Irms are both 5.5 A, and Irms there means a 40 °C rise. One number per limit gives you less to go on than three drop points.
+
+## A 10 V step in the RL lab
+
+Put a 10 V step across the XFL4020-472 (4.7 µH) in series with 4.7 Ω. The current cannot jump. It climbs toward 10 / 4.7 = 2.128 A with a time constant τ = L / R = 1.000 µs. The [RL circuit](/basics/rl-circuit/) article derives the exponential; here you only need the numbers.
+
+<RLCSim circ="rl" R={4.7} L={4.7e-6} src="step" out="i" />
+
+Try this. Choose Series RL and Step, set L to 4.7 µH and R to 4.7 Ω, and check that the Theory vs simulated table shows τ = 1 µs. Then drop R to 2.2 Ω. The final current becomes 4.55 A and τ stretches to 2.14 µs. Finally set L to 1 µH and watch the curve settle about five times faster than before.
+
+<figure>
+  <img src="/images/figures/inductor-current-rise.webp" alt="Current rise after a 10 V step into 4.7 ohms for 1, 2.2 and 4.7 µH. Time constants 0.213, 0.468 and 1.000 µs. All settle at 2.128 A. The 4.7 µH curve crosses the 2.0 A line, where the XFL4020-472 loses 10 % of its inductance, at about 2.8 µs." width="1440" height="780" loading="lazy" />
+  <figcaption>Figure 2. Current rise from the lab engine. The final current is the same for all three; only the time constant changes.</figcaption>
+</figure>
+
+The lab engine gives the same final current, 2.128 A, for all three inductors. Only the speed changes. After one time constant the 4.7 µH current is 1.345 A, which is 63.2 % of the final value.
+
+<Callout type="warning">
+The lab treats L as a constant. A real XFL4020-472 does not stay at 4.7 µH. The dashed line in Figure 2 is its 10 % drop current, 2.0 A, and the lab current crosses it at about 2.8 µs. The real part would sit somewhere between 4.2 and 3.8 µH by then, so its current would rise a little faster than the curve shows. Use the lab for the shape and the datasheet for the limits.
+</Callout>
+
+While the current climbs, energy builds up in the magnetic field. [OpenStax University Physics](https://openstax.org/books/university-physics-volume-2/pages/14-3-energy-in-a-magnetic-field) gives the stored energy as U = ½LI², and says it holds for any inductor.
+
+<figure>
+  <img src="/images/figures/inductor-stored-energy.webp" alt="Stored energy against time for the same 10 V step. At 2.128 A the 1 µH inductor holds 2.26 µJ, the 2.2 µH inductor 4.98 µJ and the 4.7 µH inductor 10.64 µJ." width="1440" height="780" loading="lazy" />
+  <figcaption>Figure 3. Energy follows the square of the current. At the same 2.128 A, the 4.7 µH part holds 10.64 µJ, 4.7 times what the 1 µH part holds.</figcaption>
+</figure>
+
+The energy is tiny, but it has to go somewhere when the current is switched off. Because the induced voltage is L di/dt, a fast switch-off means a large voltage across the coil. If you want to try other values, the [inductor energy calculator](https://zentacalculator.com/electronics/inductor-energy/) works out ½LI² and also the voltage for a given switch-off time.
+
+## Air, ferrite or powdered iron, and a 2 A converter check
+
+The core decides where Figure 1 bends. Each material runs out of flux capacity at a different flux density, called the saturation flux density.
+
+<figure>
+  <img src="/images/figures/inductor-core-saturation.webp" alt="Bar chart of saturation flux density. Air core has no saturation. TDK N87 ferrite saturates at 0.49 T at 25 °C and 0.39 T at 100 °C. Powdered iron saturates at 1 to 1.5 T. Iron reaches up to 2.16 T." width="1440" height="660" loading="lazy" />
+  <figcaption>Figure 4. Saturation flux density by core material, from the TDK N87 datasheet and Wikipedia's magnetic core page.</figcaption>
+</figure>
+
+**Air core.** No magnetic material means nothing to saturate, so the inductance stays the same at any current. [Wikipedia's magnetic core page](https://en.wikipedia.org/wiki/Magnetic_core) adds the catch: an air core gives much less inductance than a similar coil on a ferromagnetic core. Air cores avoid core loss, so they suit high frequency resonant circuits. They are also used where fields above about 2 T are needed, because they cannot saturate.
+
+**Ferrite.** Ferrite is a ceramic, which makes it close to an insulator, so eddy currents cannot flow in it. TDK's [N87 power ferrite](https://www.tdk-electronics.tdk.com/download/528882/d6940b239127a8bab71b22168746021b/pdf-n87.pdf) has an initial permeability of 2200 and a resistivity of 10 Ωm. Its weak point is saturation. It saturates at 490 mT at 25 °C, and only 390 mT at 100 °C. A ferrite inductor that is fine on a cold bench can saturate once the box warms up.
+
+**Powdered iron.** This is iron grains held together by a binder. The gaps between the grains act as a distributed air gap, so the core saturates at about 1 to 1.5 T. Wikipedia calls it the cheapest core material. It also notes relatively high hysteresis and eddy current loss, which limits it to roughly below 100 kHz. Carbonyl iron, one type of powder, has lower loss than other iron powders but also lower permeability.
+
+Say a [buck converter](/power-electronics/buck-converter/) needs 2.2 µH at a 2 A load, with 0.6 A of peak to peak ripple. The [inductor saturation current guide on Instrumentation Blog](https://www.instrumentationblog.in/inductor-saturation-current/) multiplies the peak current by 1.3. That leaves 30 % margin for load steps, tolerance and temperature.
+
+<WorkedExample
+  given={[['Part', 'XFL4020-222, 2.2 µH'], ['Load current (DC)', '2 A'], ['Ripple, peak to peak', '0.6 A'], ['DCR (typical)', '21.35 mΩ'], ['Isat, 10 % drop', '3.1 A']]}
+  find={['Peak inductor current', 'Isat needed with a 1.3 margin', 'Stored energy at the peak', 'DCR loss at the 2 A load']}
+  steps={[
+    { t: 'Peak current', d: 'Add half the ripple to the load current.', math: 'I_{pk} = 2 + 0.6 / 2 = 2.3\\,\\text{A}' },
+    { t: 'Apply the margin', math: 'I_{sat,min} = 1.3 \\times 2.3 = 2.99\\,\\text{A}' },
+    { t: 'Compare with the datasheet', d: 'The 10 % drop current must be at least 2.99 A.', math: '3.1\\,\\text{A} \\geq 2.99\\,\\text{A}' },
+    { t: 'Energy at the peak', math: ['E = \\tfrac{1}{2} L I_{pk}^2', 'E = 0.5 \\times 2.2 \\times 2.3^2\\,\\mu\\text{J}', 'E = 5.819\\,\\mu\\text{J}'] },
+    { t: 'Winding loss', d: 'DC part only, from the typical DCR.', math: ['P = I^2 \\times DCR', 'P = 2^2 \\times 0.02135\\,\\Omega', 'P = 85.4\\,\\text{mW}'] },
+  ]}
+  answer={[['Peak current', '2.3 A'], ['Isat needed', '2.99 A'], ['Stored energy', '5.82 µJ'], ['DCR loss', '85.4 mW'], ['Verdict', 'XFL4020-222 passes']]}
+  note="It passes on saturation by only 0.11 A, while the 2 A load is a third of its 6.0 A heating limit."
+/>
+
+As the table hinted, with this family the saturation current runs out well before the heating current does, so read the Isat column first.
+
+On the bench, a quick ohmmeter check catches a broken winding. The free [electronic components list](/tools/electronic-components-list/) gives the inductor test: a low reading in ohms is normal, and an open circuit means the winding is broken. Inductance itself needs an LCR meter.
