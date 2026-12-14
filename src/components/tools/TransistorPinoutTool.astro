@@ -7,7 +7,7 @@
 import '../../styles/tool.css';
 import { PARTS, TYPES, PACKAGES, PKG_IDS, ROLES, REFS, typeOf, order, labelOf, svg, walkthrough, probePin, EXPECT } from '../../sim/transistor-pinout.js';
 const generic = { npn: PARTS.find((p) => p.id === '2n3904')!, pnp: PARTS.find((p) => p.id === '2n3906')!, darl: PARTS.find((p) => p.id === 'tip120')!, nmos: PARTS.find((p) => p.id === '2n7000')! };
-const tabText = (p: (typeof PARTS)[number]) => (p.pkg === 'TO-3' ? 'Case = C' : p.pkg === 'TO-18' ? 'Case = C' : p.pkg === 'TO-220' ? (p.tab ? `Tab = ${p.tab}` : 'Not named') : 'None');
+const tabText = (p: (typeof PARTS)[number]) => (p.pkg === 'TO-220' ? (p.tab ? `Tab = ${p.tab}` : 'Not named') : 'None');
 ---
 <section class="tool" data-tp-tool data-pagefind-ignore aria-label="Transistor pinout finder">
   <div class="t-top"><div><p class="t-kick">Free download</p><p class="t-ttl">Transistor pinout finder</p></div><span class="pill">{PARTS.length} parts from datasheets</span></div>
@@ -60,38 +60,37 @@ const tabText = (p: (typeof PARTS)[number]) => (p.pkg === 'TO-3' ? 'Case = C' : 
   <section class="tpc-sec">
     <h2 class="tpc-h"><span>1</span>Pin order at a glance</h2>
     <table class="tpc-t">
-      <thead><tr><th scope="col">Part</th><th scope="col">Type</th><th scope="col">Package</th><th scope="col">Pin 1</th><th scope="col">Pin 2</th><th scope="col">Pin 3</th><th scope="col">Tab or case</th><th scope="col">Ratings</th></tr></thead>
+      <thead><tr><th scope="col">Part</th><th scope="col">Type</th><th scope="col">Package</th><th scope="col">Pin 1</th><th scope="col">Pin 2</th><th scope="col">Pin 3</th><th scope="col">Tab</th><th scope="col">Ratings</th></tr></thead>
       <tbody>
         {PARTS.map((p) => (
           <tr data-row={p.id}>
             <th scope="row"><button type="button" class="tpc-pt" data-part={p.id}>{p.name}</button></th>
             <td data-l="Type">{typeOf(p.type)!.name}</td>
             <td data-l="Package">{p.pkg}</td>
-            {p.pins.map((r, i) => <td data-l={labelOf(p, i) === 'case' ? 'Case' : `Pin ${labelOf(p, i)}`} class="tpc-r"><i style={`background:${ROLES[r].color}`}>{r}</i>{ROLES[r].name}</td>)}
-            <td data-l="Tab or case">{tabText(p)}</td>
+            {p.pins.map((r, i) => <td data-l={`Pin ${labelOf(p, i)}`} class="tpc-r"><i style={`background:${ROLES[r].color}`}>{r}</i>{ROLES[r].name}</td>)}
+            <td data-l="Tab">{tabText(p)}</td>
             <td data-l="Ratings">{p.specs.slice(0, 2).map(([k, v]) => `${k} ${v}`).join(', ')}</td>
           </tr>
         ))}
       </tbody>
     </table>
     <p class="tpc-empty" data-tp-none hidden>No part matches. Try a number such as 547 or 7000, or a word such as mosfet.</p>
-    <p class="tpc-fn">On the 2N3055 the two pins are numbered 1 and 2 and the metal case is the collector. A TO-220 tab is listed only where the datasheet names it.</p>
+    <p class="tpc-fn">A TO-220 tab is listed only where the datasheet names the pin it is joined to.</p>
   </section>
 
   <section class="tpc-sec">
     <h2 class="tpc-h"><span>2</span>How the drawings are seen</h2>
     <div class="tpc-key">{['E', 'B', 'C'].map((r, i) => <span class="tpc-k"><i style={`background:${ROLES[r].color}`}></i>{ROLES[r].name} or {ROLES[['S', 'G', 'D'][i]].name.toLowerCase()}</span>)}</div>
-    <div class="tpc-boxes">
+    <div class="tpc-boxes tpc-views">
       {Object.entries(PACKAGES).map(([k, v]) => <div class="tpc-box"><b>{k}</b><p>{v.view}.</p></div>)}
     </div>
-    <p class="tpc-fn">Metal cans: the lead positions shown are the usual layout. Confirm them with the meter: on the 2N2222A the collector lead reads near 0 to the case, and on the 2N3055 only the base reads a diode drop to the case.</p>
   </section>
 
   <section class="tpc-sec">
     <h2 class="tpc-h"><span>3</span>Look alike traps</h2>
     <div class="tpc-boxes tpc-traps">
       <div class="tpc-box"><b>BC547 and 2N3904</b><p>BC547 is C B E, the 2N3904 is E B C. Collector and emitter swap places.</p></div>
-      <div class="tpc-box"><b>Three 2222s</b><p>Metal 2N2222A and plastic PN2222A are E B C. The plastic P2N2222A is C B E.</p></div>
+      <div class="tpc-box"><b>Two plastic 2222s</b><p>PN2222A is E B C. P2N2222A is C B E. Collector and emitter swap places.</p></div>
       <div class="tpc-box"><b>2N7000 and BS170</b><p>2N7000 is S G D, BS170 is D G S. Drain and source swap places.</p></div>
       <div class="tpc-box"><b>BD139 and TIP31C</b><p>BD139 is E C B, TIP31C is B C E. Base and emitter swap ends.</p></div>
       <div class="tpc-box"><b>SMD markings</b><p>A SOT-23 shows a code, not the number: 1AM is the MMBT3904, 703 the 2N7002E.</p></div>
@@ -150,7 +149,7 @@ const tabText = (p: (typeof PARTS)[number]) => (p.pkg === 'TO-3' ? 'Case = C' : 
     let state = parseHash(location.hash);
     let hl = '';
     const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const where = (p: Part, w: string) => { const x = probePin(p, w); return x === 'case' || x === 'tab' ? `the ${x}` : `pin ${x} (${w})`; };
+    const where = (p: Part, w: string) => { const x = probePin(p, w); return x === 'tab' ? 'the tab' : `pin ${x} (${w})`; };
 
     function detail() {
       sel.querySelectorAll('.tp-d').forEach((e) => e.remove());
@@ -330,6 +329,7 @@ const tabText = (p: (typeof PARTS)[number]) => (p.pkg === 'TO-3' ? 'Case = C' : 
   .tpc-box { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; font-size: 14px; break-inside: avoid; }
   .tpc-box b { display: block; margin-bottom: 2px; }
   .tpc-box p { margin: 0; color: #334155; line-height: 1.45; }
+  .tpc-views { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .tpc-traps .tpc-box { background: #fff7ed; border-color: #fed7aa; }
   .tpc-meters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
   .tpc-m { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; background: var(--paper); break-inside: avoid; min-width: 0; }
@@ -369,7 +369,7 @@ const tabText = (p: (typeof PARTS)[number]) => (p.pkg === 'TO-3' ? 'Case = C' : 
     .tpc-t tr[hidden] { display: none; }
     .tpc-t th, .tpc-t td { border: 0; padding: 2px 0; min-width: 0; }
     .tpc-t tbody th { grid-column: 1 / -1; }
-    .tpc-t td[data-l='Tab or case'] { grid-column: span 2; } .tpc-t td[data-l='Ratings'] { grid-column: span 4; }
+    .tpc-t td[data-l='Tab'] { grid-column: span 2; } .tpc-t td[data-l='Ratings'] { grid-column: span 4; }
     .tpc-r { white-space: normal; }
     .tpc-t td[data-l]::before { content: attr(data-l); display: block; font: 600 10.5px var(--mono); color: var(--muted); text-transform: uppercase; }
   }

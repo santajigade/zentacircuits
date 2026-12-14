@@ -1,8 +1,8 @@
-// Transistor pinout (/tools/transistor-pinout/): pin orders of 20 transistors students use (small signal BJTs, power
+// Transistor pinout (/tools/transistor-pinout/): pin orders of 18 transistors students use (small signal BJTs, power
 // BJTs and Darlingtons, small and power MOSFETs), each copied from the manufacturer datasheet named in `src`, with the
 // key ratings from the same datasheet. Also: the diode test walkthrough for each part (expected meter reading for every
 // probe pair), a solver that names the pins of an unknown part from six meter readings, a pin swap check between two
-// parts, search, URL hash state and the package drawings (TO-92, TO-18, TO-126, TO-220, TO-3, SOT-23) drawn as SVG.
+// parts, search, URL hash state and the package drawings (TO-92, TO-126, TO-220, SOT-23) drawn as SVG.
 // Plain JS, no DOM, shared with the page, the printable chart and scripts/test-sims.mjs.
 
 // ---------- Pin roles ----------
@@ -30,13 +30,11 @@ export const isFet = (p) => p.type === 'nmos';
 
 // ---------- Packages ----------
 // view: how the drawing is seen. Through hole plastic parts: printed or flat face towards you, legs down, pin 1 on
-// the left. SOT-23: from the top, marking up. Metal cans: from below, leads towards you.
+// the left. SOT-23: from the top, marking up.
 export const PACKAGES = {
   'TO-92': { kind: 'to92', view: 'Flat face towards you, legs down' },
-  'TO-18': { kind: 'to18', view: 'Bottom view, leads towards you' },
   'TO-126': { kind: 'to126', view: 'Printed face towards you, legs down' },
   'TO-220': { kind: 'to220', view: 'Printed face towards you, legs down' },
-  'TO-3': { kind: 'to3', view: 'Bottom view, pins towards you' },
   'SOT-23': { kind: 'sot23', view: 'Top view, marking up' },
 };
 export const PKG_IDS = Object.keys(PACKAGES);
@@ -51,13 +49,11 @@ export const SRC = {
   n3906: ON('2n3906-d', '2N3906'),
   pn2222a: ON('pn2222a-d', 'PN2222A'),
   p2n2222a: ON('p2n2222a-d', 'P2N2222A'),
-  mchp2222: { by: 'Microchip', part: '2N2221A, 2N2222A (TO-18)', url: 'https://docs.rs-online.com/1ce3/A700000013465269.pdf' },
   mmbt3904: ON('mmbt3904lt1-d', 'MMBT3904L'),
   tip120: ON('tip120-d', 'TIP120, TIP121, TIP122'),
   tip31: ON('tip31c-d', 'TIP31A, TIP31C'),
   bd139: ON2('bd139-d', 'BD135, BD137, BD139'),
   bd136: ON2('bd136-d', 'BD136, BD138, BD140'),
-  n3055: ON2('2n3055-d', '2N3055, MJ2955'),
   n7000: ON2('2n7000-d', '2N7000'),
   bs170: ON2('bs170-d', 'BS170'),
   n7002e: ON('2n7002e-d', '2N7002E'),
@@ -70,14 +66,12 @@ export const REFS = {
   to92: { by: 'Wikipedia', part: 'TO-92', url: 'https://en.wikipedia.org/wiki/TO-92' },
   aac: { by: 'All About Circuits', part: 'Meter check of a transistor (BJT)', url: 'https://www.allaboutcircuits.com/textbook/semiconductors/chpt-4/meter-check-transistor-bjt/' },
   aacFet: { by: 'All About Circuits', part: 'Insulated gate FET worksheet', url: 'https://www.allaboutcircuits.com/worksheets/insulated-gate-field-effect-transistors/7/' },
-  w2222: { by: 'Wikipedia', part: '2N2222', url: 'https://en.wikipedia.org/wiki/2N2222' },
   to220: { by: 'Wikipedia', part: 'TO-220', url: 'https://en.wikipedia.org/wiki/TO-220' },
-  to3: { by: 'Wikipedia', part: 'TO-3', url: 'https://en.wikipedia.org/wiki/TO-3' },
 };
 
 // ---------- The parts ----------
-// pins: roles in datasheet pin order (pin 1 first). labels: printed pin numbers (the TO-3 case is the third terminal).
-// tab: the role the TO-220 tab or metal can is joined to, only where the datasheet says so (else null).
+// pins: roles in datasheet pin order (pin 1 first).
+// tab: the role the TO-220 tab is joined to, only where the datasheet says so (else null).
 const R = (s) => s.split('');
 export const PARTS = [
   { id: 'bc547', name: 'BC547', type: 'npn', pkg: 'TO-92', pins: R('CBE'), src: SRC.bc546, aka: 'bc546 bc547a bc547b bc547c bc548 bc548b bc548c c547 general purpose small signal',
@@ -92,15 +86,12 @@ export const PARTS = [
   { id: '2n3906', name: '2N3906', type: 'pnp', pkg: 'TO-92', pins: R('EBC'), src: SRC.n3906, aka: '3906 pnp complement of 2n3904',
     specs: [['VCEO', '−40 V'], ['IC', '−200 mA'], ['Pairs with', '2N3904']],
     note: 'Same EBC order as the 2N3904.' },
-  { id: 'pn2222a', name: 'PN2222A', type: 'npn', pkg: 'TO-92', pins: R('EBC'), src: SRC.pn2222a, aka: 'pn2222 2222 2n2222 plastic',
+  { id: 'pn2222a', name: 'PN2222A', type: 'npn', pkg: 'TO-92', pins: R('EBC'), src: SRC.pn2222a, aka: 'pn2222 2222 plastic',
     specs: [['VCEO', '40 V'], ['IC', '1.0 A absolute max'], ['Order', 'EBC']],
-    note: 'Plastic 2222 with the same EBC order as the metal 2N2222A. Do not mix it up with the P2N2222A.' },
-  { id: 'p2n2222a', name: 'P2N2222A', type: 'npn', pkg: 'TO-92', pins: R('CBE'), src: SRC.p2n2222a, aka: 'p2n2222 2222 2n2222 plastic',
+    note: 'Plastic 2222, emitter first (EBC). Do not mix it up with the P2N2222A, which is CBE.' },
+  { id: 'p2n2222a', name: 'P2N2222A', type: 'npn', pkg: 'TO-92', pins: R('CBE'), src: SRC.p2n2222a, aka: 'p2n2222 2222 plastic',
     specs: [['VCEO', '40 V'], ['IC', '600 mA'], ['Order', 'CBE']],
-    note: 'Another plastic 2222, but collector first. Its emitter and collector sit the other way round from the metal 2N2222.' },
-  { id: '2n2222a', name: '2N2222A', type: 'npn', pkg: 'TO-18', pins: R('EBC'), tab: 'C', src: SRC.mchp2222, aka: '2n2222 2221a jan2n2222a metal can',
-    specs: [['VCEO', '50 V'], ['IC', '800 mA'], ['Case', 'collector']],
-    note: 'Metal can. Lead 1 emitter, lead 2 base, lead 3 collector, and the collector is joined to the case inside.' },
+    note: 'Another plastic 2222, but collector first (CBE): emitter and collector sit the other way round from the PN2222A.' },
   { id: 'mmbt3904', name: 'MMBT3904', type: 'npn', pkg: 'SOT-23', pins: R('BEC'), src: SRC.mmbt3904, mark: '1AM', aka: 'smd 3904 1am smmbt3904 sot23',
     specs: [['VCEO', '40 V'], ['IC', '200 mA'], ['Marking', '1AM']],
     note: 'The SMD 2N3904. The body says 1AM, not the part number, and the pins are base, emitter, collector.' },
@@ -119,9 +110,6 @@ export const PARTS = [
   { id: 'bd140', name: 'BD140', type: 'pnp', pkg: 'TO-126', pins: R('ECB'), src: SRC.bd136, aka: 'bd136 bd138 pnp complement of bd139',
     specs: [['VCEO', '−80 V'], ['IC', '−1.5 A'], ['Pairs with', 'BD139']],
     note: 'Same ECB order as the BD139.' },
-  { id: '2n3055', name: '2N3055', type: 'npn', pkg: 'TO-3', pins: R('BEC'), labels: ['1', '2', 'case'], tab: 'C', src: SRC.n3055, aka: 'mj2955 3055 power audio supply',
-    specs: [['VCEO', '60 V'], ['IC', '15 A'], ['PD', '115 W at TC 25 °C']],
-    note: 'Only two pins. Pin 1 is the base, pin 2 the emitter, and the metal case is the collector.' },
   { id: '2n7000', name: '2N7000', type: 'nmos', pkg: 'TO-92', pins: R('SGD'), src: SRC.n7000, aka: '7000 small mosfet logic level switch',
     specs: [['VDSS', '60 V'], ['ID', '200 mA'], ['VGS(th)', '0.8 to 3.0 V']],
     note: 'Source, gate, drain. The BS170 has the same package with drain and source swapped.' },
@@ -145,7 +133,7 @@ export const PARTS = [
 export const partById = (id) => PARTS.find((p) => p.id === String(id || '').toLowerCase()) || null;
 // Pin order as letters, pin 1 first: "CBE", "EBC", "GDS".
 export const order = (p) => p.pins.join('');
-export const labelOf = (p, i) => (p.labels ? p.labels[i] : String(i + 1));
+export const labelOf = (p, i) => String(i + 1);
 export const pinOf = (p, role) => { const i = p.pins.indexOf(role); return i < 0 ? '' : labelOf(p, i); };
 export const rolesOf = (p) => (isFet(p) ? FET_ROLES : BJT_ROLES);
 
@@ -212,16 +200,15 @@ export function walkthrough(p) {
     s.push(step('G', 'S', 'act', 'Touch the gate to the source with a probe tip to empty the gate charge.'));
     s.push(step('D', 'S', 'OL', 'Open again: the channel is off.'));
   }
-  // Metal cans and tabs: the datasheet names the pin they are joined to, so a continuity check finds it.
-  if (p.pkg === 'TO-18' && p.tab) s.push(step('case', p.tab, 'low', 'The case is joined to the collector inside, so this reads near zero both ways.'));
+  // Tabs: where the datasheet names the pin the tab is joined to, a continuity check finds it.
   if (p.pkg === 'TO-220' && p.tab) s.push(step('tab', p.tab, 'low', `The tab is pin 4, joined to the ${ROLES[p.tab].name.toLowerCase()}, so it reads near zero both ways.`));
   return s;
 }
 export const EXPECT = {
   drop: 'Diode drop', 'drop-hi': 'Diode drop, a little higher', OL: 'OL (open)', low: 'Near 0', two: 'Higher, or OL', res: 'A reading', act: 'Short G to S',
 };
-// Pin label of a probe position: a role ("B") gives its pin number, "case" and "tab" stay as they are.
-export const probePin = (p, where) => (where === 'case' || where === 'tab' ? where : pinOf(p, where));
+// Pin label of a probe position: a role ("B") gives its pin number, "tab" stays as it is.
+export const probePin = (p, where) => (where === 'tab' ? where : pinOf(p, where));
 
 // ---------- Identify an unknown part from meter readings ----------
 // r: { '12': volts or null, '13': ..., '21': ..., '23': ..., '31': ..., '32': ... } where '21' means red on pin 2 and
@@ -267,7 +254,7 @@ export function identify(r = {}) {
 // The six readings a healthy part gives, keyed like identify() takes them, using the drop values given (volts).
 export function readingsFor(p, hi = 0.655, lo = 0.621) {
   const r = Object.fromEntries(PAIRS.map((k) => [k, null]));
-  if (p.pins.length !== 3 || p.labels) return r;
+  if (p.pins.length !== 3) return r;
   const at = (role) => p.pins.indexOf(role) + 1;
   if (p.type === 'npn') { r[`${at('B')}${at('E')}`] = hi; r[`${at('B')}${at('C')}`] = lo; }
   else if (p.type === 'pnp') { r[`${at('E')}${at('B')}`] = hi; r[`${at('C')}${at('B')}`] = lo; }
@@ -385,47 +372,13 @@ function sot23(p, o) {
   s += T(248, 40, ROLES[r3].name, { size: 12, a: 'start', fill: on ? '#0f172a' : '#334155', w: on ? 700 : 400 });
   return { s, pts: [[140, 180], [200, 180], [170, 66]] };
 }
-function to18(p, o) {
-  // Bottom view of the can: three leads in a triangle, the tab beside lead 1. Typical layout: confirm with the meter.
-  let s = `<circle cx="170" cy="112" r="76" fill="#e2e8f0" stroke="#0f172a" stroke-width="2"/><circle cx="170" cy="112" r="62" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>`;
-  s += `<path d="M106 162L92 176L102 186L118 172Z" fill="#e2e8f0" stroke="#0f172a" stroke-width="2"/>`;
-  s += T(78, 200, 'tab', { size: 12, fill: '#475569' });
-  const P = [[136, 140], [170, 80], [204, 140]], pts = [];
-  p.pins.forEach((r, i) => {
-    const [x, y] = P[i], on = o.hl === r, c = o.hl && !on ? '#cbd5e1' : ROLES[r].color;
-    s += `<circle cx="${x}" cy="${y}" r="9" fill="${c}" stroke="#0f172a" stroke-width="1.5"/>`;
-    s += T(x, y + (i === 1 ? -16 : 28), `${labelOf(p, i)} ${r}`, { w: 700, size: 14 });
-    pts.push([x, y]);
-  });
-  s += T(170, 214, 'Case = collector', { size: 12, fill: '#475569' });
-  s += `<g>${p.pins.map((r, i) => `<circle cx="${110 + i * 60}" cy="246" r="12" fill="${ROLES[r].color}" stroke="${o.hl === r ? '#0f172a' : '#fff'}" stroke-width="${o.hl === r ? 3 : 1.5}"/>${T(110 + i * 60, 251, r, { w: 700, size: 14, fill: '#fff' })}${T(110 + i * 60, 280, ROLES[r].name, { size: 12, w: o.hl === r ? 700 : 400 })}`).join('')}</g>`;
-  pts.push([170, 40]);
-  return { s, pts };
-}
-function to3(p, o) {
-  // Bottom view: the diamond flange with two mounting holes and two pins; the case is the collector.
-  let s = `<path d="M30 112Q30 82 70 74L170 54L270 74Q310 82 310 112Q310 142 270 150L170 170L70 150Q30 142 30 112Z" fill="#e2e8f0" stroke="#0f172a" stroke-width="2"/>`;
-  s += `<circle cx="62" cy="112" r="10" fill="#fff" stroke="#0f172a" stroke-width="2"/><circle cx="278" cy="112" r="10" fill="#fff" stroke="#0f172a" stroke-width="2"/>`;
-  s += `<circle cx="170" cy="112" r="50" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>`;
-  const P = [[146, 128], [194, 128]], pts = [];
-  [0, 1].forEach((i) => {
-    const r = p.pins[i], on = o.hl === r, [x, y] = P[i];
-    s += `<circle cx="${x}" cy="${y}" r="8" fill="${o.hl && !on ? '#cbd5e1' : ROLES[r].color}" stroke="#0f172a" stroke-width="1.5"/>`;
-    s += T(x, y - 16, `${labelOf(p, i)} ${r}`, { w: 700, size: 14 });
-    pts.push([x, y]);
-  });
-  s += T(170, 88, 'case = collector', { size: 12, fill: o.hl === 'C' ? '#be123c' : '#475569', w: o.hl === 'C' ? 700 : 400 });
-  s += `<g>${p.pins.map((r, i) => `<circle cx="${70 + i * 100}" cy="218" r="12" fill="${ROLES[r].color}" stroke="${o.hl === r ? '#0f172a' : '#fff'}" stroke-width="${o.hl === r ? 3 : 1.5}"/>${T(70 + i * 100, 223, r, { w: 700, size: 14, fill: '#fff' })}${T(70 + i * 100, 252, `${ROLES[r].name} (${labelOf(p, i)})`, { size: 12, w: o.hl === r ? 700 : 400 })}`).join('')}</g>`;
-  pts.push([250, 92]);
-  return { s, pts };
-}
-const DRAW = { to92, to220, to126, sot23, to18, to3 };
-// The package drawing as an SVG string. o.hl: a role to highlight. o.red, o.black: where the probes sit (a role,
-// 'case' or 'tab').
+const DRAW = { to92, to220, to126, sot23 };
+// The package drawing as an SVG string. o.hl: a role to highlight. o.red, o.black: where the probes sit (a role or
+// 'tab').
 export function svg(p, o = {}) {
   const kind = PACKAGES[p.pkg].kind, { s, pts } = DRAW[kind](p, o);
   let probes = '';
-  const at = (w) => (w === 'case' || w === 'tab' ? pts[3] : pts[p.pins.indexOf(w)]);
+  const at = (w) => (w === 'tab' ? pts[3] : pts[p.pins.indexOf(w)]);
   if (o.red && at(o.red)) { const [x, y] = at(o.red); probes += probe(x - 13, y, true); }
   if (o.black && at(o.black)) { const [x, y] = at(o.black); probes += probe(x + 13, y, false); }
   const label = `${p.name} ${typeOf(p.type).name} pinout, ${p.pkg}, ${PACKAGES[p.pkg].view.toLowerCase()}: ${p.pins.map((r, i) => `${labelOf(p, i)} ${ROLES[r].name.toLowerCase()}`).join(', ')}`;

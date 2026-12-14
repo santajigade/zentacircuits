@@ -86,7 +86,7 @@ export const TOOLS: Tool[] = [
     blurb: 'Pt100 and Pt1000 resistance in 1 °C steps to IEC 60751, ohms to temperature lookup, slope, class tolerance, PDF and Excel.',
     icon: 'M10 4a2 2 0 0 1 4 0v10a4 4 0 1 1-4 0zM12 9v8M16 6h3M16 10h3' },
   { slug: 'transistor-pinout', name: 'Transistor Pinout Chart', short: 'Transistor pinout', sub: 'BC547, 2N2222, TIP120, MOSFETs', group: 'downloads', live: '2026-12-14T00:00:00+05:30', fmt: 'PDF',
-    blurb: '20 transistor pin orders from maker datasheets, package drawings, a step by step meter check, an unknown part solver and a PDF.',
+    blurb: '18 transistor pin orders from maker datasheets, package drawings, a step by step meter check, an unknown part solver and a PDF.',
     icon: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h6M9 7v10M9 10l6-4V3M9 14l6 4v3M12.5 17.5l2.5.5-.8-2.4' },
 ];
 

@@ -2589,7 +2589,7 @@ import { readFileSync as icpRead } from 'node:fs';
   if (bad) { console.error('IC pin diagram tests failed.'); process.exit(1); }
 }
 // Transistor pinout (/tools/transistor-pinout/): every pin order checked against the datasheet pin assignments (typed in
-// here again from the onsemi, Microchip, Infineon and International Rectifier sheets), three pins with E, B, C or G, D, S
+// here again from the onsemi, Infineon and International Rectifier sheets), three pins with E, B, C or G, D, S
 // exactly once, a datasheet URL on every part, the meter walkthrough for each type, the unknown part solver on every
 // part's own readings and on bad input, swap checks, search, hash round trips and the page's worked examples.
 import * as TP from '../src/sim/transistor-pinout.js';
@@ -2599,12 +2599,12 @@ import { readFileSync as tpRead } from 'node:fs';
   const is = (c, msg) => { n++; if (!c) { bad++; console.error(`  FAIL transistor pinout: ${msg}`); } };
   // Pin 1, 2, 3 (TO-3: pin 1, pin 2, case) from each datasheet.
   const DS = {
-    bc547: 'CBE', bc557: 'CBE', '2n3904': 'EBC', '2n3906': 'EBC', pn2222a: 'EBC', p2n2222a: 'CBE', '2n2222a': 'EBC', mmbt3904: 'BEC',
-    tip120: 'BCE', tip122: 'BCE', tip31c: 'BCE', bd139: 'ECB', bd140: 'ECB', '2n3055': 'BEC',
+    bc547: 'CBE', bc557: 'CBE', '2n3904': 'EBC', '2n3906': 'EBC', pn2222a: 'EBC', p2n2222a: 'CBE', mmbt3904: 'BEC',
+    tip120: 'BCE', tip122: 'BCE', tip31c: 'BCE', bd139: 'ECB', bd140: 'ECB',
     '2n7000': 'SGD', bs170: 'DGS', '2n7002e': 'GSD', irfz44n: 'GDS', irlz44n: 'GDS', irf540n: 'GDS',
   };
-  const TYPE = { bc547: 'npn', bc557: 'pnp', '2n3904': 'npn', '2n3906': 'pnp', pn2222a: 'npn', p2n2222a: 'npn', '2n2222a': 'npn', mmbt3904: 'npn', tip120: 'darl', tip122: 'darl', tip31c: 'npn', bd139: 'npn', bd140: 'pnp', '2n3055': 'npn', '2n7000': 'nmos', bs170: 'nmos', '2n7002e': 'nmos', irfz44n: 'nmos', irlz44n: 'nmos', irf540n: 'nmos' };
-  const HOSTS = /^https:\/\/(www\.onsemi\.com|www\.infineon\.com|www\.mouser\.com|docs\.rs-online\.com|coefs\.charlotte\.edu)\//;
+  const TYPE = { bc547: 'npn', bc557: 'pnp', '2n3904': 'npn', '2n3906': 'pnp', pn2222a: 'npn', p2n2222a: 'npn', mmbt3904: 'npn', tip120: 'darl', tip122: 'darl', tip31c: 'npn', bd139: 'npn', bd140: 'pnp', '2n7000': 'nmos', bs170: 'nmos', '2n7002e': 'nmos', irfz44n: 'nmos', irlz44n: 'nmos', irf540n: 'nmos' };
+  const HOSTS = /^https:\/\/(www\.onsemi\.com|www\.infineon\.com|www\.mouser\.com|coefs\.charlotte\.edu)\//;
   is(TP.PARTS.length === Object.keys(DS).length && TP.PARTS.every((p) => DS[p.id]), `every part has a datasheet order (${TP.PARTS.length} parts)`);
   is(new Set(TP.PARTS.map((p) => p.id)).size === TP.PARTS.length && new Set(TP.PARTS.map((p) => p.name)).size === TP.PARTS.length, 'ids and names unique');
   for (const p of TP.PARTS) {
@@ -2628,7 +2628,7 @@ import { readFileSync as tpRead } from 'node:fs';
     const xs = [...s.matchAll(/<text x="([\d.]+)" y="([\d.]+)"/g)].map((m) => [+m[1], +m[2]]);
     is(xs.length >= 6 && xs.every(([x, y]) => x > 10 && x < TP.W - 10 && y > 8 && y < TP.H - 4), `${p.id} labels inside the drawing`);
     // The solver names this part's pins from its own healthy readings.
-    if (p.type !== 'darl' && !p.labels) {
+    if (p.type !== 'darl') {
       const r = TP.identify(TP.readingsFor(p));
       is(r.ok && r.type === p.type && r.order === TP.order(p) && r.matches.includes(p.id), `${p.id} solver round trip (got ${r.order})`);
       // Same readings, legs numbered from the other side.
@@ -2640,8 +2640,8 @@ import { readFileSync as tpRead } from 'node:fs';
   const pin = (id, r) => TP.pinOf(TP.partById(id), r);
   is(pin('bc547', 'C') === '1' && pin('2n3904', 'E') === '1' && pin('bc547', 'B') === '2' && pin('2n3904', 'B') === '2', 'BC547 collector first, 2N3904 emitter first, base in the middle on both');
   is(pin('2n7000', 'S') === '1' && pin('bs170', 'D') === '1' && pin('2n7000', 'G') === '2' && pin('bs170', 'G') === '2', '2N7000 S G D, BS170 D G S');
-  is(TP.order(TP.partById('2n2222a')) === 'EBC' && TP.order(TP.partById('pn2222a')) === 'EBC' && TP.order(TP.partById('p2n2222a')) === 'CBE' && TP.partById('2n2222a').tab === 'C', 'three 2222s');
-  is(pin('2n3055', 'B') === '1' && pin('2n3055', 'E') === '2' && pin('2n3055', 'C') === 'case', '2N3055 base 1, emitter 2, case collector');
+  is(TP.order(TP.partById('pn2222a')) === 'EBC' && TP.order(TP.partById('p2n2222a')) === 'CBE' && TP.partById('2n2222a') === null && TP.partById('2n3055') === null, 'two plastic 2222s; no metal can parts');
+  is(!TP.PARTS.some((p) => /rs-online/.test(p.src.url)) && TP.PKG_IDS.join() === 'TO-92,TO-126,TO-220,SOT-23', 'only TO-92, TO-126, TO-220 and SOT-23 packages, no distributor mirror');
   is(TP.partById('tip120').tab === 'C' && TP.partById('irf540n').tab === 'D' && TP.partById('tip31c').tab === null && TP.partById('irfz44n').tab === null, 'tabs only where the datasheet names them');
   is(TP.partById('mmbt3904').mark === '1AM' && TP.partById('2n7002e').mark === '703', 'SOT-23 marking codes');
   is(TP.partById('zz') === null && TP.partById('BC547').id === 'bc547' && TP.pinOf(TP.partById('bc547'), 'G') === '' && TP.probePin(TP.partById('tip120'), 'tab') === 'tab', 'lookups outside the part');
@@ -2650,10 +2650,10 @@ import { readFileSync as tpRead } from 'node:fs';
   is(w('bc547').filter((s) => s.expect.startsWith('drop')).map((s) => s.red + s.black).join() === 'BE,BC' && w('bc547').filter((s) => s.expect === 'OL').length === 4, 'NPN: two pairs conduct with red on the base');
   is(w('bc557').filter((s) => s.expect.startsWith('drop')).map((s) => s.red + s.black).join() === 'EB,CB', 'PNP: two pairs conduct with black on the base');
   is(w('2n7000').find((s) => s.expect === 'drop').red === 'S' && w('2n7000').some((s) => s.expect === 'act') && w('2n7000').at(-1).expect === 'OL', 'MOSFET: body diode source to drain, gate charge, discharge');
-  is(w('2n2222a').at(-1).red === 'case' && w('tip120').at(-1).red === 'tab' && w('irf540n').at(-1).black === 'D' && !w('tip31c').some((s) => s.red === 'tab'), 'case and tab continuity steps');
+  is(w('tip120').at(-1).red === 'tab' && w('irf540n').at(-1).black === 'D' && !w('tip31c').some((s) => s.red === 'tab'), 'tab continuity steps');
   // Solver: the worked example and bad input.
   const ex = TP.identify({ '21': 0.655, '23': 0.621 });
-  is(ex.ok && ex.type === 'npn' && ex.order === 'EBC' && ex.matches.join() === '2n3904,pn2222a,2n2222a' && !ex.tie, 'worked example: pin 2 base, pin 1 emitter, EBC like the 2N3904');
+  is(ex.ok && ex.type === 'npn' && ex.order === 'EBC' && ex.matches.join() === '2n3904,pn2222a' && !ex.tie, 'worked example: pin 2 base, pin 1 emitter, EBC like the 2N3904');
   is(TP.identify({ '12': 0.6, '32': 0.58 }).type === 'pnp' && TP.identify({ '12': 0.6, '32': 0.58 }).order === 'EBC', 'PNP with the base on pin 2, higher reading on pin 1');
   is(TP.identify({ '13': 0.5 }).type === 'nmos' && TP.identify({ '13': 0.5 }).order === 'SGD' && TP.identify({ '13': 0.5 }).matches.join() === '2n7000', 'single diode is a MOSFET: 2N7000 order');
   is(TP.identify({ '21': 0.6, '23': 0.6 }).tie === true, 'equal readings flagged');
@@ -2661,7 +2661,7 @@ import { readFileSync as tpRead } from 'node:fs';
   is(!TP.identify({ '12': 'abc', '13': -1, '21': NaN }).ok && TP.identify({ '12': '', '21': '0.6', '23': '0.55' }).ok, 'text, negative and NaN read as OL');
   let rnd = 0;
   for (let k = 0; k < 600; k++) {
-    const p = TP.PARTS.filter((x) => x.type !== 'darl' && !x.labels)[k % 16], hi = 0.5 + Math.random() * 0.3, lo = hi - 0.005 - Math.random() * 0.1;
+    const pool = TP.PARTS.filter((x) => x.type !== 'darl'), p = pool[k % pool.length], hi = 0.5 + Math.random() * 0.3, lo = hi - 0.005 - Math.random() * 0.1;
     const r = TP.identify(TP.readingsFor(p, hi, lo));
     is(r.ok && r.order === TP.order(p), `random readings ${p.id}`); rnd++;
   }
@@ -2675,7 +2675,7 @@ import { readFileSync as tpRead } from 'node:fs';
   is(TP.swap('zz', 'bc547') === null && !TP.swap('mmbt3904', 'mmbt3904').turn, 'swap edge cases');
   // Search and hash.
   const S = (q, t, k) => TP.search(q, t, k);
-  is(S('BC547B').part === 'bc547' && S('2N3904BU').part === '2n3904' && S('IRF540NPBF').part === 'irf540n' && S('1AM').part === 'mmbt3904' && S('703').part === '2n7002e' && S('2n2222a').part === '2n2222a', 'part numbers with suffixes and SMD codes');
+  is(S('BC547B').part === 'bc547' && S('2N3904BU').part === '2n3904' && S('IRF540NPBF').part === 'irf540n' && S('1AM').part === 'mmbt3904' && S('703').part === '2n7002e' && S('PN2222ABU').part === 'pn2222a' && S('P2N2222AG').part === 'p2n2222a', 'part numbers with suffixes and SMD codes');
   is(S('mosfet').ids.length === 6 && S('', 'pnp').ids.join() === 'bc557,2n3906,bd140' && S('', 'all', 'TO-220').ids.length === 6 && S('zzz').ids.length === 0 && S('   ').ids.length === TP.PARTS.length, 'words, filters, misses, blank');
   is(TP.TYPES.reduce((t, x) => t + S('', x.id).ids.length, 0) === TP.PARTS.length && TP.PKG_IDS.reduce((t, k) => t + S('', 'all', k).ids.length, 0) === TP.PARTS.length, 'types and packages cover every part once');
   for (let k = 0; k < 300; k++) {

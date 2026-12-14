@@ -15,7 +15,7 @@ const sw1 = swap('bc547', '2n3904')!, sw2 = swap('bs170', '2n7000')!;
 const fig = (id: string) => svg(pt(id));
 const faq = [
   { q: 'What is the BC547 pinout?', a: `Collector, base, emitter (${o('bc547')}). Hold it with the flat face towards you and the legs down: the collector is the left leg. The onsemi datasheet gives the same order for the BC546 and BC548.` },
-  { q: 'Is the 2N2222 EBC or CBE?', a: `It depends on the package. The metal can 2N2222A and the plastic PN2222A are emitter, base, collector. The plastic P2N2222A from onsemi is collector, base, emitter. Read the full number on the body before you solder it.` },
+  { q: 'Is the 2N2222 EBC or CBE?', a: `It depends on the exact part. The plastic PN2222A is emitter, base, collector (${o('pn2222a')}). The plastic P2N2222A from onsemi is collector, base, emitter (${o('p2n2222a')}). Read the full number on the body before you solder it.` },
   { q: 'How do I find the base, emitter and collector with a multimeter?', a: 'Use diode test mode. Exactly two probe pairs should give a reading, and they share one pin: that is the base. If the red probe sits on the base in both, it is NPN; if the black does, it is PNP. The pin with the slightly higher reading is the emitter.' },
   { q: 'Can I use a BS170 in place of a 2N7000?', a: `Both are 60 V N-channel MOSFETs in a TO-92 package, and the BS170 datasheet rates 0.5 A against 200 mA for the 2N7000. But the pins are mirrored: ${o('2n7000')} against ${o('bs170')}. Turn the part round, or the drain and source swap places.` },
 ];
@@ -23,7 +23,7 @@ const faq = [
 <ToolLayout
   slug="transistor-pinout"
   title="Transistor Pinout Chart: BC547, 2N2222 | ZentaCircuits"
-  description="Transistor pinout chart for 20 parts, BC547 and 2N3904 to TIP120 and IRF540N, from maker datasheets, with a multimeter check and a free PDF."
+  description="Transistor pinout chart for 18 parts, BC547 and 2N3904 to TIP120 and IRF540N, from maker datasheets, with a multimeter check and a free PDF."
   h1="Transistor Pinout Chart"
   lead={`Pin orders for ${n} transistors you meet in lab kits and projects, each copied from the maker's datasheet. Pick a part to see its legs drawn, step through a multimeter check with the probes shown on the legs, or type six meter readings to name the pins of an unknown part.`}
   updated="2026-12-14"
@@ -41,7 +41,7 @@ const faq = [
     <div class="g-card c-red"><b class="h">2N3904: {o('2n3904')}</b><p>Emitter on the left. Same package, same base pin, collector and emitter swapped.</p></div>
     <div class="g-card c-amber"><b class="h">BD139: {o('bd139')}</b><p>Base on the right. The middle leg is the collector.</p></div>
   </div>
-  <p>Even the 2222 changes between packages. Wikipedia's <a href={REFS.w2222.url}>2N2222 page</a> notes that the plastic P2N2222 has its emitter and collector the other way round from the metal can. All three 2222s are in the chart: the metal 2N2222A and the plastic PN2222A are {o('pn2222a')}, while the P2N2222A is {o('p2n2222a')}.</p>
+  <p>Even the 2222 changes between datasheets. The <a href={pt('pn2222a').src.url}>onsemi PN2222A</a> is {o('pn2222a')}, while the <a href={pt('p2n2222a').src.url}>onsemi P2N2222A</a> is {o('p2n2222a')}. Both are plastic TO-92 parts with 2222 in the name, and the collector and emitter swap places.</p>
 
   <h2>Three bench puzzles, solved by the finder</h2>
   <div class="g-tabs" data-gtabs>
@@ -83,10 +83,10 @@ const faq = [
     <div class="g-op"><b>Good bipolar</b><code>2 of 6 pairs conduct</code></div>
     <div class="g-op"><b>Shorted</b><code>reads near 0 both ways</code></div>
     <div class="g-op"><b>MOSFET</b><code>1 diode, gate open</code></div>
-    <div class="g-op"><b>Metal can</b><code>case = collector</code></div>
+    <div class="g-op"><b>TO-220 tab</b><code>near 0 to its pin</code></div>
   </div>
   <p>A MOSFET needs one more step. The meter's own voltage can charge the gate and switch the channel on, as the <a href={REFS.aacFet.url}>All About Circuits FET worksheet</a> shows, so drain to source may read low until you touch the gate to the source. The finder's MOSFET walkthrough includes that step. The <a href={pt('irf540n').src.url}>IRF540N datasheet</a> calls the body diode an integral reverse p-n junction, which is why source to drain gives a diode reading.</p>
-  <p>Metal parts hide a pin in the case. The <a href={pt('2n2222a').src.url}>Microchip 2N2222A datasheet</a> joins the collector to the case, and on the <a href={pt('2n3055').src.url}>onsemi 2N3055</a> the case is the collector, with pin {pinOf(pt('2n3055'), 'B')} the base and pin {pinOf(pt('2n3055'), 'E')} the emitter.</p>
+  <p>A TO-220 tab is a fourth contact. The <a href={pt('tip120').src.url}>onsemi TIP120 datasheet</a> lists pin 4 as the collector, and on the IRF540N pin 4 is the drain, so the tab reads near 0 to that leg. Where a datasheet does not name the tab, the finder does not guess.</p>
   <p>It is the same diode test you use in our <a href="/components/diode/">diode</a> lesson. When the transistor sits between a microcontroller and a load, the <a href="/embedded/gpio/">GPIO</a> guide shows how much current a pin can give the base. For chips rather than discrete parts, open the <a href="/tools/ic-pin-diagram/">IC pin diagrams</a>.</p>
 
   <div class="g-quiz">
