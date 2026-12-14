@@ -88,6 +88,9 @@ export const TOOLS: Tool[] = [
   { slug: 'thermocouple-table', name: 'Thermocouple Chart', short: 'Thermocouple chart', sub: 'Types K, J, T, E, N, R, S, B', group: 'downloads', live: '2026-12-14T00:00:00+05:30', fmt: 'PDF+XLSX',
     blurb: 'NIST ITS-90 millivolt tables for eight types in 1 °C steps, an mV to °C converter with cold junction compensation, PDF and Excel.',
     icon: 'M7 3v10l5 7 5-7V3M12 20v1M4 7h3M17 7h3' },
+  { slug: 'transistor-pinout', name: 'Transistor Pinout Chart', short: 'Transistor pinout', sub: 'BC547, 2N2222, TIP120, MOSFETs', group: 'downloads', live: '2026-12-14T00:00:00+05:30', fmt: 'PDF',
+    blurb: '18 transistor pin orders from maker datasheets, package drawings, a step by step meter check, an unknown part solver and a PDF.',
+    icon: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h6M9 7v10M9 10l6-4V3M9 14l6 4v3M12.5 17.5l2.5.5-.8-2.4' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live
@@ -127,7 +130,7 @@ export const PLANNED: { slug: string; name: string; sub: string; group: Group; f
   { slug: 'breadboard-diagram', name: 'Breadboard diagram', sub: 'How rows and rails connect', group: 'downloads', fmt: 'PDF' },
   { slug: 'standard-resistor-values', name: 'Standard resistor values', sub: 'E6 to E192 series', group: 'downloads', fmt: 'PDF+XLSX' },
   { slug: 'rtd-pt100-table', name: 'RTD Pt100 table', sub: '−200 to 850 °C in 1 °C steps', group: 'downloads', fmt: 'PDF+XLSX' },
-  { slug: 'transistor-pinout', name: 'Transistor pinout chart', sub: 'BC547, 2N2222, TIP31 and more', group: 'downloads', fmt: 'PDF' },
+  { slug: 'transistor-pinout', name: 'Transistor pinout chart', sub: 'BC547, 2N2222, TIP120, MOSFETs', group: 'downloads', fmt: 'PDF' },
   { slug: 'thermocouple-table', name: 'Thermocouple table', sub: 'Types K, J, T, E, N, R, S, B', group: 'downloads', fmt: 'PDF+XLSX' },
   { slug: 'bill-of-materials-template', name: 'BOM template', sub: 'Excel with live costing', group: 'downloads', fmt: 'XLSX' },
   { slug: 'awg-wire-gauge-chart', name: 'AWG wire gauge chart', sub: 'Diameter, area, current, mm²', group: 'downloads', fmt: 'PDF' },

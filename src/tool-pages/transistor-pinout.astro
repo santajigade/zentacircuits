@@ -1,0 +1,102 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import DownloadCard from '../components/tools/DownloadCard.astro';
+import TransistorPinoutTool from '../components/tools/TransistorPinoutTool.astro';
+import { PARTS, REFS, partById, order, identify, swap, pinOf, svg } from '../sim/transistor-pinout.js';
+// Every pin order, reading and verdict below comes from the engine, which holds the datasheet pin maps.
+const n = PARTS.length;
+const pt = (id: string) => partById(id)!;
+const o = (id: string) => order(pt(id)).split('').join(' ');
+// Worked example 1: the readings from the All About Circuits meter check example (0.655 V and 0.621 V), on our legs.
+const id1 = identify({ '21': 0.655, '23': 0.621 });
+const names1 = id1.ok ? id1.matches.map((m: string) => pt(m).name) : [];
+// Worked example 2 and 3: a part dropped into a board laid out for another one.
+const sw1 = swap('bc547', '2n3904')!, sw2 = swap('bs170', '2n7000')!;
+const fig = (id: string) => svg(pt(id));
+const faq = [
+  { q: 'What is the BC547 pinout?', a: `Collector, base, emitter (${o('bc547')}). Hold it with the flat face towards you and the legs down: the collector is the left leg. The onsemi datasheet gives the same order for the BC546 and BC548.` },
+  { q: 'Is the 2N2222 EBC or CBE?', a: `It depends on the exact part. The plastic PN2222A is emitter, base, collector (${o('pn2222a')}). The plastic P2N2222A from onsemi is collector, base, emitter (${o('p2n2222a')}). Read the full number on the body before you solder it.` },
+  { q: 'How do I find the base, emitter and collector with a multimeter?', a: 'Use diode test mode. Exactly two probe pairs should give a reading, and they share one pin: that is the base. If the red probe sits on the base in both, it is NPN; if the black does, it is PNP. The pin with the slightly higher reading is the emitter.' },
+  { q: 'Can I use a BS170 in place of a 2N7000?', a: `Both are 60 V N-channel MOSFETs in a TO-92 package, and the BS170 datasheet rates 0.5 A against 200 mA for the 2N7000. But the pins are mirrored: ${o('2n7000')} against ${o('bs170')}. Turn the part round, or the drain and source swap places.` },
+];
+---
+<ToolLayout
+  slug="transistor-pinout"
+  title="Transistor Pinout Chart: BC547, 2N2222 | ZentaCircuits"
+  description="Transistor pinout chart for 18 parts, BC547 and 2N3904 to TIP120 and IRF540N, from maker datasheets, with a multimeter check and a free PDF."
+  h1="Transistor Pinout Chart"
+  lead={`Pin orders for ${n} transistors you meet in lab kits and projects, each copied from the maker's datasheet. Pick a part to see its legs drawn, step through a multimeter check with the probes shown on the legs, or type six meter readings to name the pins of an unknown part.`}
+  updated="2026-12-14"
+  faq={faq}
+>
+  <Fragment slot="tool">
+    <DownloadCard file="/downloads/transistor-pinout.pdf" title="Transistor pinout chart" paper="A4" note={`${n} pin orders with package drawings, look alike traps, the expected diode test readings for each type and the datasheet behind every part.`} includes={['Pin order table', 'Package drawings', 'Look alike traps', 'Multimeter check']} />
+    <TransistorPinoutTool />
+  </Fragment>
+
+  <h2>The same three letters in a different order</h2>
+  <p>A transistor has three legs, but no rule says which leg is which. The <a href={REFS.to92.url}>TO-92 article on Wikipedia</a> puts it plainly: there is no standard pinout. Looking at the flat face, 2N types are commonly emitter, base, collector, and many BC types are collector, base, emitter.</p>
+  <div class="g-cards">
+    <div class="g-card c-blue"><b class="h">BC547: {o('bc547')}</b><p>Collector on the left when the flat face points at you.</p></div>
+    <div class="g-card c-red"><b class="h">2N3904: {o('2n3904')}</b><p>Emitter on the left. Same package, same base pin, collector and emitter swapped.</p></div>
+    <div class="g-card c-amber"><b class="h">BD139: {o('bd139')}</b><p>Base on the right. The middle leg is the collector.</p></div>
+  </div>
+  <p>Even the 2222 changes between datasheets. The <a href={pt('pn2222a').src.url}>onsemi PN2222A</a> is {o('pn2222a')}, while the <a href={pt('p2n2222a').src.url}>onsemi P2N2222A</a> is {o('p2n2222a')}. Both are plastic TO-92 parts with 2222 in the name, and the collector and emitter swap places.</p>
+
+  <h2>Three bench puzzles, solved by the finder</h2>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">Label rubbed off</button><button type="button" role="tab">Wrong part in the kit</button><button type="button" role="tab">MOSFET swap</button></div>
+    <div class="g-panel" role="tabpanel">
+      <p>You find a TO-92 transistor with no readable number. Number its legs 1, 2, 3 from the left and test all six probe pairs in diode mode. Only two give a reading:</p>
+      <p class="g-math">Red 2, black 1: 0.655 V</p>
+      <p class="g-math">Red 2, black 3: 0.621 V</p>
+      <p>Both readings share pin 2, so pin 2 is the base. The red probe sits on it both times, so it is NPN. The emitter junction reads a little higher than the collector junction, as the <a href={REFS.aac.url}>All About Circuits meter check</a> explains (the two numbers above come from its example), so pin 1 is the emitter.</p>
+      <p class="g-math">Answer: {id1.ok ? id1.order.split('').join(' ') : ''}, NPN</p>
+      <p>That is the order of the {names1.join(', ')}.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <div class="g-fig" set:html={fig('2n3904')} />
+      <p>The <a href="/projects/automatic-street-light/">automatic street light</a> board is laid out for a BC547 relay driver, but your kit has a 2N3904. Put it in the same way round and:</p>
+      <p class="g-math">{sw1.verdict.split('. ')[0]}.</p>
+      <p>Only the base lands where it should. {sw1.turn ? 'Because the 2N3904 order is the BC547 order read backwards, turning it round so its flat face points the other way puts every leg back in place.' : ''}</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <div class="g-fig" set:html={fig('2n7000')} />
+      <p>A level shifter calls for a BS170 ({o('bs170')}) and you only have a 2N7000 ({o('2n7000')}). Dropped straight in:</p>
+      <p class="g-math">{sw2.verdict.split('. ')[0]}.</p>
+      <p>The gate stays in the middle, so the fix is again to turn the part round. If you leave it, the body diode faces the wrong way and conducts when it should block.</p>
+    </div>
+  </div>
+  <div class="g-try"><span>Load each puzzle into the finder above.</span><a class="g-trybtn" data-try href="#m=21:0.655,23:0.621">Unknown NPN ↑</a><a class="g-trybtn" data-try href="#p=2n3904&cmp=bc547">2N3904 in a BC547 board ↑</a><a class="g-trybtn" data-try href="#p=2n7000&cmp=bs170">2N7000 for a BS170 ↑</a><a class="g-trybtn" data-try href="#p=irf540n&s=4">MOSFET switch test ↑</a><a class="g-trybtn" data-try href="#k=SOT-23">SMD codes ↑</a></div>
+
+  <h2>Using the finder</h2>
+  <ol class="g-steps">
+    <li>Type what is printed on the body, such as BC547B or IRF540NPBF. Letters after the number are dropped, and SMD codes such as 1AM work too.</li>
+    <li>Read the drawing. Each leg carries its pin number and a coloured letter. Tap a row in the pin table to light that leg up.</li>
+    <li>Press Next step to walk through the meter check. The red and black probes move on the drawing, and each step says what the meter should show.</li>
+    <li>Choose a part under "Fit it in a board made for" to see which holes get the wrong leg.</li>
+    <li>Copy the link to share the exact view, or download the PDF for your lab file.</li>
+  </ol>
+
+  <h2>What the meter tells you that the chart cannot</h2>
+  <div class="g-ops">
+    <div class="g-op"><b>Good bipolar</b><code>2 of 6 pairs conduct</code></div>
+    <div class="g-op"><b>Shorted</b><code>reads near 0 both ways</code></div>
+    <div class="g-op"><b>MOSFET</b><code>1 diode, gate open</code></div>
+    <div class="g-op"><b>TO-220 tab</b><code>near 0 to its pin</code></div>
+  </div>
+  <p>A MOSFET needs one more step. The meter's own voltage can charge the gate and switch the channel on, as the <a href={REFS.aacFet.url}>All About Circuits FET worksheet</a> shows, so drain to source may read low until you touch the gate to the source. The finder's MOSFET walkthrough includes that step. The <a href={pt('irf540n').src.url}>IRF540N datasheet</a> calls the body diode an integral reverse p-n junction, which is why source to drain gives a diode reading.</p>
+  <p>A TO-220 tab is a fourth contact. The <a href={pt('tip120').src.url}>onsemi TIP120 datasheet</a> lists pin 4 as the collector, and on the IRF540N pin 4 is the drain, so the tab reads near 0 to that leg. Where a datasheet does not name the tab, the finder does not guess.</p>
+  <p>It is the same diode test you use in our <a href="/components/diode/">diode</a> lesson. When the transistor sits between a microcontroller and a load, the <a href="/embedded/gpio/">GPIO</a> guide shows how much current a pin can give the base. For chips rather than discrete parts, open the <a href="/tools/ic-pin-diagram/">IC pin diagrams</a>.</p>
+
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>An Arduino must switch a 12 V fan through a TO-220 MOSFET. You have an IRFZ44N and an IRLZ44N. Which one, and which leg goes to the Arduino pin?</p>
+    <details><summary>Show answer</summary><p>The IRLZ44N, whose threshold is {pt('irlz44n').specs[2][1]} against {pt('irfz44n').specs[2][1]} for the IRFZ44N. Both are {o('irlz44n')}, so the Arduino pin (through a resistor) goes to pin {pinOf(pt('irlz44n'), 'G')}, the gate.</p></details>
+  </div>
+</ToolLayout>
+
+<style>
+  .g-fig { max-width: 300px; margin: 0 0 8px; }
+  .g-fig :global(svg) { width: 100%; height: auto; display: block; }
+</style>

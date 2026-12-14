@@ -1,0 +1,398 @@
+---
+// Transistor pinout: a dark finder (search, type and package filters, the chosen part's drawing with pins highlighted,
+// a step by step diode test walkthrough with the probes drawn on the legs, a swap check against another part and an
+// "identify my part" solver from six meter readings, share link) over the light printable chart (pin orders at a
+// glance, how to read the drawings, look alike traps, the meter method and one card per part). All data and drawings
+// come from src/sim/transistor-pinout.js.
+import '../../styles/tool.css';
+import { PARTS, TYPES, PACKAGES, PKG_IDS, ROLES, REFS, typeOf, order, labelOf, svg, walkthrough, probePin, EXPECT } from '../../sim/transistor-pinout.js';
+const generic = { npn: PARTS.find((p) => p.id === '2n3904')!, pnp: PARTS.find((p) => p.id === '2n3906')!, darl: PARTS.find((p) => p.id === 'tip120')!, nmos: PARTS.find((p) => p.id === '2n7000')! };
+const tabText = (p: (typeof PARTS)[number]) => (p.pkg === 'TO-220' ? (p.tab ? `Tab = ${p.tab}` : 'Not named') : 'None');
+---
+<section class="tool" data-tp-tool data-pagefind-ignore aria-label="Transistor pinout finder">
+  <div class="t-top"><div><p class="t-kick">Free download</p><p class="t-ttl">Transistor pinout finder</p></div><span class="pill">{PARTS.length} parts from datasheets</span></div>
+  <label class="grp" for="tp-q">Search a part number</label>
+  <div class="inrow"><input id="tp-q" class="inp sm" data-tp-q type="search" placeholder="Try BC547B, 2N3904, TIP120, IRF540N or 1AM" autocomplete="off" spellcheck="false" /></div>
+  <p class="grp">Type</p>
+  <div class="seg" data-tp-types>
+    <button type="button" class="tb on" data-type="all">All</button>
+    {TYPES.map((t) => <button type="button" class="tb" data-type={t.id}>{t.name}</button>)}
+  </div>
+  <p class="grp">Package</p>
+  <div class="seg" data-tp-pkgs>
+    <button type="button" class="tb on" data-pkg="all">All</button>
+    {PKG_IDS.map((k) => <button type="button" class="tb" data-pkg={k}>{k}</button>)}
+  </div>
+  <div class="tp-chips" data-tp-chips>{PARTS.map((p) => <button type="button" class="tp-chip" data-part={p.id}>{p.name}</button>)}</div>
+  <p class="meta" data-tp-count aria-live="polite">Showing all {PARTS.length} parts</p>
+
+  <div class="tp-sel" data-tp-sel aria-live="polite">
+    <p class="tp-hint" data-tp-hint>Pick a part above, or tap any row in the chart below, to see its legs drawn, a meter check and a swap check.</p>
+  </div>
+
+  <details class="tp-id" data-tp-id>
+    <summary>Identify an unknown part from six meter readings</summary>
+    <p class="tp-small">Set the meter to diode test. Number the legs 1, 2, 3 from the left. Type each reading in volts, or leave the box empty for OL.</p>
+    <div class="tp-grid">
+      {['12', '13', '21', '23', '31', '32'].map((k) => (
+        <label class="tp-in"><span>Red {k[0]}, black {k[1]}</span><input type="text" inputmode="decimal" data-m={k} placeholder="OL" autocomplete="off" /></label>
+      ))}
+    </div>
+    <p class="res sm" data-tp-idres>Type the readings to see which leg is which.</p>
+    <div class="tp-match" data-tp-idmatch></div>
+    <div class="btns"><button type="button" class="tb" data-tp-idclear>Clear readings</button></div>
+  </details>
+
+  <div class="btns">
+    <button type="button" class="tb" data-tp-share>Copy link to this view</button>
+    <a class="tb" href="/downloads/transistor-pinout.pdf" download>Download PDF</a>
+    <button type="button" class="tb" data-tp-clear>Show everything</button>
+  </div>
+  <p class="note">Each pin order was copied from the manufacturer datasheet linked with the part. Makers sometimes sell the same number with another order, so check the sheet for the exact part on your bench too.</p>
+</section>
+
+<div class="tpc" data-print>
+  <div class="tpc-head">
+    <p class="tpc-brand">ZentaCircuits · Transistor pinout chart</p>
+    <p class="tpc-sub">Pin orders of {PARTS.length} transistors from their makers' datasheets, with package drawings and a diode test check for each type. Plastic parts: face the flat or printed side, legs down, pin 1 on the left.</p>
+  </div>
+
+  <section class="tpc-sec">
+    <h2 class="tpc-h"><span>1</span>Pin order at a glance</h2>
+    <table class="tpc-t">
+      <thead><tr><th scope="col">Part</th><th scope="col">Type</th><th scope="col">Package</th><th scope="col">Pin 1</th><th scope="col">Pin 2</th><th scope="col">Pin 3</th><th scope="col">Tab</th><th scope="col">Ratings</th></tr></thead>
+      <tbody>
+        {PARTS.map((p) => (
+          <tr data-row={p.id}>
+            <th scope="row"><button type="button" class="tpc-pt" data-part={p.id}>{p.name}</button></th>
+            <td data-l="Type">{typeOf(p.type)!.name}</td>
+            <td data-l="Package">{p.pkg}</td>
+            {p.pins.map((r, i) => <td data-l={`Pin ${labelOf(p, i)}`} class="tpc-r"><i style={`background:${ROLES[r].color}`}>{r}</i>{ROLES[r].name}</td>)}
+            <td data-l="Tab">{tabText(p)}</td>
+            <td data-l="Ratings">{p.specs.slice(0, 2).map(([k, v]) => `${k} ${v}`).join(', ')}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    <p class="tpc-empty" data-tp-none hidden>No part matches. Try a number such as 547 or 7000, or a word such as mosfet.</p>
+    <p class="tpc-fn">A TO-220 tab is listed only where the datasheet names the pin it is joined to.</p>
+  </section>
+
+  <section class="tpc-sec">
+    <h2 class="tpc-h"><span>2</span>How the drawings are seen</h2>
+    <div class="tpc-key">{['E', 'B', 'C'].map((r, i) => <span class="tpc-k"><i style={`background:${ROLES[r].color}`}></i>{ROLES[r].name} or {ROLES[['S', 'G', 'D'][i]].name.toLowerCase()}</span>)}</div>
+    <div class="tpc-boxes tpc-views">
+      {Object.entries(PACKAGES).map(([k, v]) => <div class="tpc-box"><b>{k}</b><p>{v.view}.</p></div>)}
+    </div>
+  </section>
+
+  <section class="tpc-sec">
+    <h2 class="tpc-h"><span>3</span>Look alike traps</h2>
+    <div class="tpc-boxes tpc-traps">
+      <div class="tpc-box"><b>BC547 and 2N3904</b><p>BC547 is C B E, the 2N3904 is E B C. Collector and emitter swap places.</p></div>
+      <div class="tpc-box"><b>Two plastic 2222s</b><p>PN2222A is E B C. P2N2222A is C B E. Collector and emitter swap places.</p></div>
+      <div class="tpc-box"><b>2N7000 and BS170</b><p>2N7000 is S G D, BS170 is D G S. Drain and source swap places.</p></div>
+      <div class="tpc-box"><b>BD139 and TIP31C</b><p>BD139 is E C B, TIP31C is B C E. Base and emitter swap ends.</p></div>
+      <div class="tpc-box"><b>SMD markings</b><p>A SOT-23 shows a code, not the number: 1AM is the MMBT3904, 703 the 2N7002E.</p></div>
+      <div class="tpc-box"><b>IRFZ44N and IRLZ44N</b><p>Same G D S pins. Only the IRLZ44N has a 1.0 to 2.0 V threshold.</p></div>
+    </div>
+  </section>
+
+  <section class="tpc-sec">
+    <h2 class="tpc-h"><span>4</span>Check it with a multimeter</h2>
+    <p class="tpc-fn tpc-lead">Diode test mode. The red probe is +, the black probe is COM. A bipolar transistor reads like two diodes that meet at the base, so exactly two of the six probe pairs conduct, and the emitter junction reads a little higher than the collector junction (<a href={REFS.aac.url}>All About Circuits</a>). A MOSFET shows one diode, its body diode, and the meter's own voltage can switch it on (<a href={REFS.aacFet.url}>All About Circuits worksheet</a>).</p>
+    <div class="tpc-meters">
+      {(['npn', 'pnp', 'darl', 'nmos'] as const).map((t) => (
+        <div class="tpc-m">
+          <b>{typeOf(t)!.name}</b>
+          <table class="tpc-mt"><thead><tr><th scope="col">Red</th><th scope="col">Black</th><th scope="col">Expect</th></tr></thead>
+            <tbody>{walkthrough(generic[t]).filter((s) => s.red !== 'tab').map((s) => <tr class={s.expect === 'OL' ? '' : 'on'}><td>{s.red}</td><td>{s.black}</td><td>{EXPECT[s.expect as keyof typeof EXPECT]}</td></tr>)}</tbody>
+          </table>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="tpc-sec tpc-parts">
+    <h2 class="tpc-h"><span>5</span>Every part, drawn</h2>
+    <div class="tpc-grid">
+      {PARTS.map((p) => (
+        <figure class="tpc-card" data-part={p.id}>
+          <button type="button" class="tpc-cb" data-part={p.id} aria-label={`Show the ${p.name} in the finder`}>
+            <figcaption><b>{p.name}</b> <span>{typeOf(p.type)!.name}</span> <i>{p.pkg} · {order(p)}</i></figcaption>
+          </button>
+          <span class="tpc-svg" set:html={svg(p)} />
+          <ul class="tpc-specs">{p.specs.map(([k, v]) => <li><b>{k}</b> {v}</li>)}</ul>
+          <p class="tpc-note">{p.note}</p>
+          <p class="tpc-src">Pinout: <a href={p.src.url}>{p.src.by} {p.src.part} datasheet</a></p>
+        </figure>
+      ))}
+    </div>
+  </section>
+
+  <p class="tpc-foot">ZentaCircuits.com · Free to print and share</p>
+</div>
+
+<script>
+  import { PARTS, ROLES, PACKAGES, PAIRS, EXPECT, search, parseHash, makeHash, partById, svg, walkthrough, probePin, swap, identify, typeOf, order, labelOf } from '../../sim/transistor-pinout.js';
+  type Part = (typeof PARTS)[number];
+  document.querySelectorAll<HTMLElement>('[data-tp-tool]').forEach((root) => {
+    const chart = root.nextElementSibling as HTMLElement;
+    const q = root.querySelector<HTMLInputElement>('[data-tp-q]')!, cnt = root.querySelector<HTMLElement>('[data-tp-count]')!;
+    const sel = root.querySelector<HTMLElement>('[data-tp-sel]')!, hint = sel.querySelector<HTMLElement>('[data-tp-hint]')!;
+    const types = [...root.querySelectorAll<HTMLButtonElement>('[data-type]')], pkgs = [...root.querySelectorAll<HTMLButtonElement>('[data-pkg]')];
+    const chips = [...root.querySelectorAll<HTMLButtonElement>('.tp-chip')];
+    const rows = [...chart.querySelectorAll<HTMLElement>('tr[data-row]')], cards = [...chart.querySelectorAll<HTMLElement>('figure[data-part]')];
+    const none = chart.querySelector<HTMLElement>('[data-tp-none]')!;
+    const idBox = root.querySelector<HTMLDetailsElement>('[data-tp-id]')!, idIn = [...root.querySelectorAll<HTMLInputElement>('[data-m]')];
+    const idRes = root.querySelector<HTMLElement>('[data-tp-idres]')!, idMatch = root.querySelector<HTMLElement>('[data-tp-idmatch]')!;
+    let state = parseHash(location.hash);
+    let hl = '';
+    const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const where = (p: Part, w: string) => { const x = probePin(p, w); return x === 'tab' ? 'the tab' : `pin ${x} (${w})`; };
+
+    function detail() {
+      sel.querySelectorAll('.tp-d').forEach((e) => e.remove());
+      const p = partById(state.p) as Part | null;
+      hint.hidden = !!p;
+      if (!p) return;
+      const steps = walkthrough(p), st = steps[state.s] || steps[0];
+      const fig = svg(p, { hl, red: st.red, black: st.black });
+      const others = PARTS.filter((o) => o.id !== p.id && PACKAGES[o.pkg].kind === PACKAGES[p.pkg].kind);
+      const sw = state.cmp ? swap(state.cmp, p.id) : null;
+      const d = document.createElement('div'); d.className = 'tp-d';
+      d.innerHTML = `<div class="tp-dh"><p class="tp-dn">${esc(p.name)}</p><p class="tp-dt">${esc(typeOf(p.type)!.name)} · ${esc(order(p))}<span>${esc(p.pkg)} · ${esc(PACKAGES[p.pkg].view)}</span></p></div>
+        <div class="tp-dg">
+          <div class="tp-fig">${fig}</div>
+          <div class="tp-side">
+            <table class="tp-pt"><thead><tr><th scope="col">Pin</th><th scope="col">Is the</th></tr></thead><tbody>${p.pins.map((r, i) => `<tr data-hl="${r}" class="${hl === r ? 'hit' : ''}" tabindex="0"><td>${esc(labelOf(p, i))}</td><td><i style="background:${ROLES[r as keyof typeof ROLES].color}">${r}</i>${ROLES[r as keyof typeof ROLES].name}</td></tr>`).join('')}</tbody></table>
+            <p class="tp-small">Tap a row to light that leg up.</p>
+            <ul class="tp-facts">${p.specs.map(([k, v]) => `<li><b>${esc(k)}</b> ${esc(v)}</li>`).join('')}</ul>
+            <p class="tp-note">${esc(p.note)}</p>
+            <p class="tp-links">Pin order from the <a href="${p.src.url}">${esc(p.src.by)} ${esc(p.src.part)} datasheet</a>.</p>
+          </div>
+        </div>
+        <div class="tp-walk">
+          <p class="tp-wh">Meter check, step ${state.s + 1} of ${steps.length}</p>
+          <p class="res sm tp-step">${st.expect === 'act' ? esc(st.why) : `Red on ${esc(where(p, st.red))}, black on ${esc(where(p, st.black))}: <b>${esc(EXPECT[st.expect as keyof typeof EXPECT])}</b>. ${esc(st.why)}`}</p>
+          <div class="btns"><button type="button" class="tb" data-st="-1" ${state.s === 0 ? 'disabled' : ''}>Previous step</button><button type="button" class="tb go" data-st="1" ${state.s === steps.length - 1 ? 'disabled' : ''}>Next step</button></div>
+          <ol class="tp-steps">${steps.map((s, i) => `<li class="${i === state.s ? 'on' : ''}"><button type="button" data-goto="${i}">${s.expect === 'act' ? 'Short gate to source' : `Red ${esc(probePin(p, s.red))}, black ${esc(probePin(p, s.black))}`}<span>${esc(EXPECT[s.expect as keyof typeof EXPECT])}</span></button></li>`).join('')}</ol>
+        </div>
+        <div class="tp-swap">
+          <label class="grp" for="tp-cmp">Fit it in a board made for</label>
+          <select id="tp-cmp" class="inp sm" data-tp-cmp>${others.length ? `<option value="">Choose a ${esc(p.pkg)} style part</option>${others.map((o) => `<option value="${o.id}"${o.id === state.cmp ? ' selected' : ''}>${esc(o.name)} (${esc(order(o))})</option>`).join('')}` : '<option value="">No other part in this package</option>'}</select>
+          ${sw ? `<table class="tp-pt tp-sw"><thead><tr><th scope="col">Hole</th><th scope="col">Board wants</th><th scope="col">${esc(p.name)} puts</th></tr></thead><tbody>${sw.holes.map((h) => `<tr class="${h.wants === h.gets ? '' : 'bad'}"><td>${esc(h.hole)}</td><td>${ROLES[h.wants as keyof typeof ROLES].name}</td><td>${ROLES[h.gets as keyof typeof ROLES].name}</td></tr>`).join('')}</tbody></table><p class="res sm ${sw.ok ? 'ok' : 'bad'}">${esc(sw.verdict)}</p>` : ''}
+        </div>`;
+      sel.appendChild(d);
+      d.querySelectorAll<HTMLElement>('tr[data-hl]').forEach((tr) => {
+        const go = () => { hl = hl === tr.dataset.hl ? '' : tr.dataset.hl!; detail(); };
+        tr.addEventListener('click', go);
+        tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      });
+      d.querySelectorAll<HTMLButtonElement>('[data-st]').forEach((b) => b.addEventListener('click', () => { state = { ...state, s: Math.max(0, Math.min(steps.length - 1, state.s + +b.dataset.st!)) }; save(); detail(); }));
+      d.querySelectorAll<HTMLButtonElement>('[data-goto]').forEach((b) => b.addEventListener('click', () => { state = { ...state, s: +b.dataset.goto! }; save(); detail(); }));
+      d.querySelector<HTMLSelectElement>('[data-tp-cmp]')!.addEventListener('change', (e) => { state = { ...state, cmp: (e.target as HTMLSelectElement).value }; save(); detail(); });
+    }
+    function ident() {
+      const m = state.m as Record<string, number>;
+      idIn.forEach((i) => { if (document.activeElement !== i) i.value = m[i.dataset.m!] ? String(m[i.dataset.m!]) : ''; });
+      if (!Object.keys(m).length) { idRes.textContent = 'Type the readings to see which leg is which.'; idRes.className = 'res sm'; idMatch.innerHTML = ''; return; }
+      idBox.open = true;
+      const r = identify(m);
+      idRes.textContent = r.msg; idRes.className = `res sm ${r.ok ? 'ok' : 'bad'}`;
+      idMatch.innerHTML = r.ok ? (r.matches.length ? `<span>Pin order ${esc(r.order)}, the same as:</span>${r.matches.map((id: string) => `<button type="button" class="tp-chip" data-part="${id}">${esc(partById(id)!.name)} (${esc(partById(id)!.pkg)})</button>`).join('')}` : `<span>Pin order ${esc(r.order)}. No part in this chart has that order.</span>`) : '';
+      idMatch.querySelectorAll<HTMLButtonElement>('[data-part]').forEach((b) => b.addEventListener('click', () => pick(b.dataset.part!)));
+    }
+    function apply() {
+      q.value = state.q;
+      types.forEach((b) => b.classList.toggle('on', b.dataset.type === state.type));
+      pkgs.forEach((b) => b.classList.toggle('on', b.dataset.pkg === state.pkg));
+      const res = search(state.q, state.type, state.pkg), shown = new Set(res.ids);
+      rows.forEach((tr) => { tr.hidden = !shown.has(tr.dataset.row!); tr.classList.toggle('hl', tr.dataset.row === state.p); });
+      cards.forEach((f) => { f.hidden = !shown.has(f.dataset.part!); f.classList.toggle('hl', f.dataset.part === state.p); });
+      chips.forEach((b) => { b.hidden = !shown.has(b.dataset.part!); const on = b.dataset.part === state.p; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      none.hidden = shown.size > 0;
+      cnt.textContent = shown.size === PARTS.length ? `Showing all ${PARTS.length} parts` : shown.size ? `Showing ${shown.size} part${shown.size === 1 ? '' : 's'}` : 'No matches';
+      detail(); ident();
+    }
+    function save() {
+      const h = makeHash(state);
+      history.replaceState(null, '', h ? '#' + h : location.pathname + location.search);
+    }
+    function pick(id: string) {
+      hl = '';
+      state = { ...state, p: id, s: 0, cmp: '' }; apply(); save();
+      root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    q.addEventListener('input', () => {
+      const t = q.value.slice(0, 40);
+      // A part number outside the current filters switches them back to all.
+      const keep = search(t, state.type, state.pkg).ids.length || !search(t).ids.length;
+      const type = keep ? state.type : 'all', pkg = keep ? state.pkg : 'all', res = search(t, type, pkg);
+      const p = res.part || (res.ids.includes(state.p) ? state.p : '');
+      state = { ...state, q: t, type, pkg, p, s: p === state.p ? state.s : 0, cmp: p === state.p ? state.cmp : '' };
+      apply(); save();
+    });
+    types.forEach((b) => b.addEventListener('click', () => { state = { ...state, type: b.dataset.type!, p: '', s: 0, cmp: '' }; apply(); save(); }));
+    pkgs.forEach((b) => b.addEventListener('click', () => { state = { ...state, pkg: b.dataset.pkg!, p: '', s: 0, cmp: '' }; apply(); save(); }));
+    chips.forEach((b) => b.addEventListener('click', () => { hl = ''; state = { ...state, p: b.dataset.part!, s: 0, cmp: '' }; apply(); save(); }));
+    idIn.forEach((i) => i.addEventListener('input', () => {
+      const m: Record<string, number> = {};
+      idIn.forEach((x) => { const v = parseFloat(x.value.replace(',', '.')); if (Number.isFinite(v) && v > 0) m[x.dataset.m!] = v; });
+      state = { ...state, m }; save(); ident();
+    }));
+    root.querySelector('[data-tp-idclear]')!.addEventListener('click', () => { idIn.forEach((i) => (i.value = '')); state = { ...state, m: {} }; save(); ident(); });
+    root.querySelector('[data-tp-clear]')!.addEventListener('click', () => { hl = ''; state = parseHash(''); idIn.forEach((i) => (i.value = '')); apply(); save(); });
+    root.querySelector<HTMLButtonElement>('[data-tp-share]')!.addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLElement, old = btn.textContent, h = makeHash(state);
+      try { await navigator.clipboard.writeText(location.origin + location.pathname + (h ? '#' + h : '')); btn.textContent = 'Copied'; } catch { btn.textContent = 'Copy failed'; }
+      setTimeout(() => (btn.textContent = old), 1400);
+    });
+    chart.querySelectorAll<HTMLButtonElement>('button[data-part]').forEach((b) => b.addEventListener('click', () => pick(b.dataset.part!)));
+    window.addEventListener('hashchange', () => { hl = ''; state = parseHash(location.hash); idIn.forEach((i) => (i.value = '')); apply(); });
+    apply();
+  });
+</script>
+
+<style>
+  /* Finder inside the dark tool. */
+  .tp-chips, :global(.tp-match) { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; align-items: center; }
+  :global(.tp-match span) { font-size: 14px; color: #cbd5e1; margin-right: 4px; }
+  .tool :global(.tp-chip) { border: 1px solid #334155; background: #0e1828; color: #e2e8f0; border-radius: 8px; padding: 5px 10px; font: 600 13px var(--mono); cursor: pointer; }
+  .tool :global(.tp-chip:hover) { border-color: #fb7185; }
+  .tool :global(.tp-chip.on) { background: var(--red); border-color: var(--red); color: #fff; }
+  .tp-chip[hidden] { display: none; }
+  .tp-sel { margin-top: 12px; background: var(--bench-2); border-radius: 12px; padding: 12px 14px; }
+  .tp-hint { margin: 0; color: #cbd5e1; font-size: 14px; }
+  .tool .note a, :global(.tp-links a) { color: #fda4af; }
+  :global(.tp-dh) { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+  :global(.tp-dn) { margin: 0; font: 700 28px var(--mono); color: #fff; }
+  :global(.tp-dt) { margin: 0; font-size: 16px; color: #e2e8f0; font-weight: 600; }
+  :global(.tp-dt span) { display: block; font: 500 12px var(--mono); color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; }
+  :global(.tp-dg) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  :global(.tp-fig) { background: #fff; border-radius: 10px; padding: 4px; min-width: 0; }
+  :global(.tp-fig svg) { width: 100%; height: auto; display: block; max-height: 360px; }
+  :global(.tp-side) { min-width: 0; }
+  :global(.tp-pt) { width: 100%; border-collapse: collapse; font-size: 14px; color: #e2e8f0; }
+  .tool :global(.tp-pt th) { position: static; background: none; text-align: left; font: 600 11px var(--mono); color: #94a3b8; text-transform: uppercase; padding: 4px 6px; border-bottom: 1px solid #334155; }
+  .tool :global(.tp-pt td) { padding: 5px 6px; border-top: 0; border-bottom: 1px solid #1e293b; text-align: left; white-space: normal; font-family: var(--sans); }
+  .tool :global(.tp-pt td:first-child) { font: 700 13px var(--mono); color: #fff; width: 48px; }
+  .tool :global(.tp-pt tr[data-hl]) { cursor: pointer; }
+  .tool :global(.tp-pt tr[data-hl]:hover td) { background: #1e293b; }
+  .tool :global(.tp-pt tr.bad td) { background: #3f0d1c; color: #fecaca; }
+  :global(.tp-pt i), :global(.tpc-r i) { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; margin-right: 8px; color: #fff; font: 700 11px var(--mono); font-style: normal; vertical-align: middle; }
+  :global(.tp-small) { margin: 6px 0 0; font-size: 13px; color: #94a3b8; }
+  :global(.tp-facts) { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; font-size: 14px; color: #e2e8f0; }
+  :global(.tp-facts b) { display: block; font: 600 11px var(--mono); color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; }
+  :global(.tp-note) { margin: 10px 0 0; font-size: 14px; color: #fde68a; }
+  :global(.tp-links) { margin: 8px 0 0; font-size: 14px; color: #cbd5e1; }
+  :global(.tp-walk), :global(.tp-swap) { margin-top: 14px; border-top: 1px solid #334155; padding-top: 12px; }
+  :global(.tp-wh) { margin: 0; font: 600 12px var(--mono); color: #fda4af; text-transform: uppercase; letter-spacing: 0.6px; }
+  :global(.tp-step b) { color: #fff; }
+  :global(.tp-steps) { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; }
+  :global(.tp-steps button) { width: 100%; text-align: left; border: 1px solid #334155; background: #0e1828; color: #e2e8f0; border-radius: 8px; padding: 6px 9px; font: 600 13px var(--mono); cursor: pointer; }
+  :global(.tp-steps button span) { display: block; font: 500 12px var(--sans); color: #94a3b8; }
+  :global(.tp-steps li.on button) { border-color: var(--red); background: #3f0d1c; }
+  .tool :global(.tb[disabled]) { opacity: 0.45; cursor: default; }
+  :global(.tp-swap select) { width: 100%; max-width: 420px; margin-bottom: 8px; }
+  .tp-id { background: var(--bench-2); border-radius: 12px; padding: 12px 14px; }
+  .tp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+  .tp-in { display: flex; flex-direction: column; gap: 4px; font: 600 12px var(--mono); color: #94a3b8; }
+  .tp-in input { min-height: 40px; border-radius: 8px; border: 1px solid #334155; background: #0e1828; color: #fff; font: 500 16px var(--mono); padding: 0 10px; width: 100%; box-sizing: border-box; }
+  .tp-in input:focus { outline: 2px solid var(--red); outline-offset: 1px; }
+  @media (max-width: 760px) { :global(.tp-dg) { grid-template-columns: 1fr; } :global(.tp-facts) { grid-template-columns: 1fr 1fr; } .tp-grid { grid-template-columns: 1fr 1fr; } }
+
+  /* Printable chart. */
+  .tpc { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin: 0 0 30px; color: var(--ink); }
+  .tpc-head { border-bottom: 2px solid var(--red); padding-bottom: 10px; margin-bottom: 8px; }
+  .tpc-brand { margin: 0; font: 700 18px var(--sans); color: var(--red-dark); }
+  .tpc-sub { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+  .tpc-sec { margin-top: 18px; min-width: 0; }
+  .tpc-h { display: flex; align-items: center; gap: 10px; font-size: 21px; margin: 0 0 8px; }
+  .tpc-h span { width: 28px; height: 28px; border-radius: 50%; background: var(--red-tint); color: var(--red-dark); font-size: 15px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .tpc-t { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .tpc-t th, .tpc-t td { padding: 5px 7px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+  .tpc-t thead th { font: 600 11.5px var(--mono); color: var(--muted); text-transform: uppercase; background: var(--paper); }
+  .tpc-t tr[hidden] { display: none; }
+  .tpc-t tr.hl td, .tpc-t tr.hl th { background: #fff1f2; }
+  .tpc-r { white-space: nowrap; }
+  .tpc-pt { display: inline-block; padding: 2px 9px; border-radius: 7px; border: 1px solid #fecdd3; background: #fff1f2; font: 700 14px var(--mono); color: var(--red-dark); cursor: pointer; }
+  .tpc-pt:hover { border-color: var(--red); }
+  .tpc-fn { margin: 6px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .tpc-lead { font-size: 14px; color: #334155; margin-bottom: 10px; }
+  .tpc-empty { color: var(--muted); }
+  .tpc-empty[hidden] { display: none; }
+  .tpc-key { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 10px; font-size: 14px; }
+  .tpc-k { display: inline-flex; align-items: center; gap: 6px; }
+  .tpc-k i { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+  .tpc-boxes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .tpc-box { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; font-size: 14px; break-inside: avoid; }
+  .tpc-box b { display: block; margin-bottom: 2px; }
+  .tpc-box p { margin: 0; color: #334155; line-height: 1.45; }
+  .tpc-views { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tpc-traps .tpc-box { background: #fff7ed; border-color: #fed7aa; }
+  .tpc-meters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .tpc-m { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; background: var(--paper); break-inside: avoid; min-width: 0; }
+  .tpc-m b { display: block; margin-bottom: 4px; }
+  .tpc-mt { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .tpc-mt th { text-align: left; font: 600 10.5px var(--mono); color: var(--muted); text-transform: uppercase; padding: 2px 4px; border-bottom: 1px solid var(--line); }
+  .tpc-mt td { padding: 2px 4px; border-bottom: 1px solid #f1f5f9; }
+  .tpc-mt td:first-child, .tpc-mt td:nth-child(2) { font: 700 13px var(--mono); width: 34px; }
+  .tpc-mt tr.on td { color: #047857; font-weight: 600; }
+  .tpc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .tpc-card { margin: 0; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px 10px; background: var(--paper); min-width: 0; break-inside: avoid; }
+  .tpc-card[hidden] { display: none; }
+  .tpc-card.hl { border-color: var(--red); box-shadow: 0 0 0 3px #fecdd3; }
+  .tpc-cb { display: block; width: 100%; border: 0; padding: 0; background: none; cursor: pointer; text-align: left; font: inherit; color: inherit; }
+  .tpc-cb figcaption { font-size: 14px; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+  .tpc-cb figcaption b { font: 700 17px var(--mono); color: var(--red-dark); }
+  .tpc-cb figcaption i { font-style: normal; font: 500 11px var(--mono); color: var(--muted); margin-left: auto; }
+  .tpc-svg { display: block; background: #fff; border-radius: 8px; border: 1px solid var(--line); margin-top: 6px; }
+  .tpc-svg :global(svg) { width: 100%; height: auto; display: block; }
+  .tpc-specs { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; font-size: 12.5px; }
+  .tpc-specs li { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 2px 7px; color: #334155; }
+  .tpc-specs b { color: var(--ink); margin-right: 3px; }
+  .tpc-note { margin: 5px 0 0; font-size: 13px; color: #92400e; line-height: 1.4; }
+  .tpc-src { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+  .tpc-foot { margin: 22px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-align: center; }
+  @media (max-width: 900px) { .tpc-meters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tpc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 680px) {
+    .tpc { padding: 12px; margin-left: -8px; margin-right: -8px; }
+    .tpc-h { font-size: 18px; }
+    .tpc-boxes, .tpc-grid, .tpc-meters { grid-template-columns: 1fr; }
+    /* The summary table turns into one card per part. */
+    .tpc-t thead { display: none; }
+    .tpc-t, .tpc-t tbody { display: block; }
+    .tpc-t tr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+    .tpc-t td { grid-column: span 2; }
+    .tpc-t td[data-l='Type'], .tpc-t td[data-l='Package'] { grid-column: span 3; }
+    .tpc-t tr[hidden] { display: none; }
+    .tpc-t th, .tpc-t td { border: 0; padding: 2px 0; min-width: 0; }
+    .tpc-t tbody th { grid-column: 1 / -1; }
+    .tpc-t td[data-l='Tab'] { grid-column: span 2; } .tpc-t td[data-l='Ratings'] { grid-column: span 4; }
+    .tpc-r { white-space: normal; }
+    .tpc-t td[data-l]::before { content: attr(data-l); display: block; font: 600 10.5px var(--mono); color: var(--muted); text-transform: uppercase; }
+  }
+  @media print {
+    .tpc { border: 0; padding: 0; border-radius: 0; }
+    .tpc-empty { display: none !important; }
+    .tpc-card[hidden] { display: block !important; } .tpc-t tr[hidden] { display: table-row !important; }
+    .tpc-card.hl { box-shadow: none; border-color: var(--line); } .tpc-t tr.hl td, .tpc-t tr.hl th { background: none; }
+    .tpc-brand { font-size: 15px; } .tpc-sub { font-size: 10.5px; }
+    .tpc-sec { margin-top: 10px; }
+    .tpc-h { font-size: 14px; margin-bottom: 5px; break-after: avoid; } .tpc-h span { width: 20px; height: 20px; font-size: 11px; }
+    .tpc-t { font-size: 9.5px; } .tpc-t th, .tpc-t td { padding: 2px 5px; } .tpc-t thead th { font-size: 8px; } .tpc-pt { font-size: 10px; padding: 0 6px; }
+    .tpc-r i { width: 14px; height: 14px; font-size: 8px; margin-right: 4px; }
+    .tpc-fn { font-size: 9px; } .tpc-lead { font-size: 10px; }
+    .tpc-key { font-size: 10px; margin-bottom: 6px; } .tpc-box { font-size: 10px; padding: 5px 8px; } .tpc-box p { line-height: 1.35; }
+    .tpc-meters { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .tpc-m { padding: 5px 6px; } .tpc-m b { font-size: 10.5px; }
+    .tpc-mt { font-size: 9px; } .tpc-mt th { font-size: 7.5px; } .tpc-mt td:first-child, .tpc-mt td:nth-child(2) { font-size: 9px; width: 24px; }
+    .tpc-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .tpc-svg :global(svg) { max-height: 210px; }
+    .tpc-card { padding: 5px 6px 6px; }
+    .tpc-cb figcaption { font-size: 10px; } .tpc-cb figcaption b { font-size: 13px; } .tpc-cb figcaption i { font-size: 9px; }
+    .tpc-specs { font-size: 9px; gap: 3px; } .tpc-specs li { padding: 1px 5px; }
+    .tpc-note { font-size: 9.5px; } .tpc-src { font-size: 9px; }
+    .tpc-foot { margin-top: 6px; padding-top: 3px; font-size: 9px; }
+  }
+</style>
