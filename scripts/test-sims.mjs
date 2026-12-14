@@ -2588,6 +2588,115 @@ import { readFileSync as icpRead } from 'node:fs';
   console.log(`${bad ? 'FAIL' : 'PASS'}  IC pin diagram: ${ICP.ICS.length} ICs checked pin by pin against datasheets, packages, supply pins, spot checks, 555 and LM317 examples, drawings, search and hash, ${n} checks`);
   if (bad) { console.error('IC pin diagram tests failed.'); process.exit(1); }
 }
+// Transistor pinout (/tools/transistor-pinout/): every pin order checked against the datasheet pin assignments (typed in
+// here again from the onsemi, Microchip, Infineon and International Rectifier sheets), three pins with E, B, C or G, D, S
+// exactly once, a datasheet URL on every part, the meter walkthrough for each type, the unknown part solver on every
+// part's own readings and on bad input, swap checks, search, hash round trips and the page's worked examples.
+import * as TP from '../src/sim/transistor-pinout.js';
+import { readFileSync as tpRead } from 'node:fs';
+{
+  let bad = 0, n = 0;
+  const is = (c, msg) => { n++; if (!c) { bad++; console.error(`  FAIL transistor pinout: ${msg}`); } };
+  // Pin 1, 2, 3 (TO-3: pin 1, pin 2, case) from each datasheet.
+  const DS = {
+    bc547: 'CBE', bc557: 'CBE', '2n3904': 'EBC', '2n3906': 'EBC', pn2222a: 'EBC', p2n2222a: 'CBE', '2n2222a': 'EBC', mmbt3904: 'BEC',
+    tip120: 'BCE', tip122: 'BCE', tip31c: 'BCE', bd139: 'ECB', bd140: 'ECB', '2n3055': 'BEC',
+    '2n7000': 'SGD', bs170: 'DGS', '2n7002e': 'GSD', irfz44n: 'GDS', irlz44n: 'GDS', irf540n: 'GDS',
+  };
+  const TYPE = { bc547: 'npn', bc557: 'pnp', '2n3904': 'npn', '2n3906': 'pnp', pn2222a: 'npn', p2n2222a: 'npn', '2n2222a': 'npn', mmbt3904: 'npn', tip120: 'darl', tip122: 'darl', tip31c: 'npn', bd139: 'npn', bd140: 'pnp', '2n3055': 'npn', '2n7000': 'nmos', bs170: 'nmos', '2n7002e': 'nmos', irfz44n: 'nmos', irlz44n: 'nmos', irf540n: 'nmos' };
+  const HOSTS = /^https:\/\/(www\.onsemi\.com|www\.infineon\.com|www\.mouser\.com|docs\.rs-online\.com|coefs\.charlotte\.edu)\//;
+  is(TP.PARTS.length === Object.keys(DS).length && TP.PARTS.every((p) => DS[p.id]), `every part has a datasheet order (${TP.PARTS.length} parts)`);
+  is(new Set(TP.PARTS.map((p) => p.id)).size === TP.PARTS.length && new Set(TP.PARTS.map((p) => p.name)).size === TP.PARTS.length, 'ids and names unique');
+  for (const p of TP.PARTS) {
+    is(p.pins.length === 3, `${p.id} has 3 pins`);
+    const want = TP.isFet(p) ? ['D', 'G', 'S'] : ['B', 'C', 'E'];
+    is([...p.pins].sort().join('') === want.join(''), `${p.id} has ${want.join(', ')} exactly once (got ${p.pins.join('')})`);
+    is(TP.order(p) === DS[p.id], `${p.id} order matches the datasheet (got ${TP.order(p)})`);
+    is(p.type === TYPE[p.id] && TP.typeOf(p.type), `${p.id} type`);
+    is(p.src && HOSTS.test(p.src.url) && /\.pdf$/i.test(p.src.url) && p.src.by && p.src.part, `${p.id} cites a datasheet PDF`);
+    is(TP.PACKAGES[p.pkg] && p.specs.length >= 3 && p.specs.every(([a, b]) => a && b && !/undefined|NaN/.test(a + b)) && p.note && p.note.length > 20, `${p.id} package, ratings and note`);
+    is(!/[–—]/.test(JSON.stringify(p)), `${p.id} has no en or em dash`);
+    for (const r of p.pins) is(TP.pinOf(p, r) !== '', `${p.id} lookup of ${r}`);
+    // Walkthrough: every probe position exists on this part, at least 6 steps, and the expected texts are known.
+    const w = TP.walkthrough(p);
+    is(w.length >= 6 && w.every((s) => TP.EXPECT[s.expect] && s.why && TP.probePin(p, s.red) !== '' && TP.probePin(p, s.black) !== '' && s.red !== s.black), `${p.id} walkthrough is complete`);
+    // Drawing.
+    const s = TP.svg(p), s2 = TP.svg(p, { hl: p.pins[1], red: w[0].red, black: w[0].black });
+    is(s.startsWith('<svg ') && s.endsWith('</svg>') && !/NaN|undefined|null|Infinity|\[object/.test(s + s2) && (s.match(/<title>/g) || []).length === 1, `${p.id} svg is clean`);
+    is(p.pins.every((r) => s.includes(`>${r}</text>`) && s.includes(`>${TP.ROLES[r].name}`)), `${p.id} every role drawn`);
+    is((s2.match(/r="11" fill="(#dc2626|#0f172a)" stroke="#fff"/g) || []).length === 2, `${p.id} both probes drawn`);
+    const xs = [...s.matchAll(/<text x="([\d.]+)" y="([\d.]+)"/g)].map((m) => [+m[1], +m[2]]);
+    is(xs.length >= 6 && xs.every(([x, y]) => x > 10 && x < TP.W - 10 && y > 8 && y < TP.H - 4), `${p.id} labels inside the drawing`);
+    // The solver names this part's pins from its own healthy readings.
+    if (p.type !== 'darl' && !p.labels) {
+      const r = TP.identify(TP.readingsFor(p));
+      is(r.ok && r.type === p.type && r.order === TP.order(p) && r.matches.includes(p.id), `${p.id} solver round trip (got ${r.order})`);
+      // Same readings, legs numbered from the other side.
+      const rev = {}; for (const [k, v] of Object.entries(TP.readingsFor(p))) rev[k.split('').map((d) => 4 - d).join('')] = v;
+      is(TP.identify(rev).order === [...TP.order(p)].reverse().join(''), `${p.id} solver with the part turned round`);
+    }
+  }
+  // Datasheet spot checks students look for.
+  const pin = (id, r) => TP.pinOf(TP.partById(id), r);
+  is(pin('bc547', 'C') === '1' && pin('2n3904', 'E') === '1' && pin('bc547', 'B') === '2' && pin('2n3904', 'B') === '2', 'BC547 collector first, 2N3904 emitter first, base in the middle on both');
+  is(pin('2n7000', 'S') === '1' && pin('bs170', 'D') === '1' && pin('2n7000', 'G') === '2' && pin('bs170', 'G') === '2', '2N7000 S G D, BS170 D G S');
+  is(TP.order(TP.partById('2n2222a')) === 'EBC' && TP.order(TP.partById('pn2222a')) === 'EBC' && TP.order(TP.partById('p2n2222a')) === 'CBE' && TP.partById('2n2222a').tab === 'C', 'three 2222s');
+  is(pin('2n3055', 'B') === '1' && pin('2n3055', 'E') === '2' && pin('2n3055', 'C') === 'case', '2N3055 base 1, emitter 2, case collector');
+  is(TP.partById('tip120').tab === 'C' && TP.partById('irf540n').tab === 'D' && TP.partById('tip31c').tab === null && TP.partById('irfz44n').tab === null, 'tabs only where the datasheet names them');
+  is(TP.partById('mmbt3904').mark === '1AM' && TP.partById('2n7002e').mark === '703', 'SOT-23 marking codes');
+  is(TP.partById('zz') === null && TP.partById('BC547').id === 'bc547' && TP.pinOf(TP.partById('bc547'), 'G') === '' && TP.probePin(TP.partById('tip120'), 'tab') === 'tab', 'lookups outside the part');
+  // Walkthrough content by type.
+  const w = (id) => TP.walkthrough(TP.partById(id));
+  is(w('bc547').filter((s) => s.expect.startsWith('drop')).map((s) => s.red + s.black).join() === 'BE,BC' && w('bc547').filter((s) => s.expect === 'OL').length === 4, 'NPN: two pairs conduct with red on the base');
+  is(w('bc557').filter((s) => s.expect.startsWith('drop')).map((s) => s.red + s.black).join() === 'EB,CB', 'PNP: two pairs conduct with black on the base');
+  is(w('2n7000').find((s) => s.expect === 'drop').red === 'S' && w('2n7000').some((s) => s.expect === 'act') && w('2n7000').at(-1).expect === 'OL', 'MOSFET: body diode source to drain, gate charge, discharge');
+  is(w('2n2222a').at(-1).red === 'case' && w('tip120').at(-1).red === 'tab' && w('irf540n').at(-1).black === 'D' && !w('tip31c').some((s) => s.red === 'tab'), 'case and tab continuity steps');
+  // Solver: the worked example and bad input.
+  const ex = TP.identify({ '21': 0.655, '23': 0.621 });
+  is(ex.ok && ex.type === 'npn' && ex.order === 'EBC' && ex.matches.join() === '2n3904,pn2222a,2n2222a' && !ex.tie, 'worked example: pin 2 base, pin 1 emitter, EBC like the 2N3904');
+  is(TP.identify({ '12': 0.6, '32': 0.58 }).type === 'pnp' && TP.identify({ '12': 0.6, '32': 0.58 }).order === 'EBC', 'PNP with the base on pin 2, higher reading on pin 1');
+  is(TP.identify({ '13': 0.5 }).type === 'nmos' && TP.identify({ '13': 0.5 }).order === 'SGD' && TP.identify({ '13': 0.5 }).matches.join() === '2n7000', 'single diode is a MOSFET: 2N7000 order');
+  is(TP.identify({ '21': 0.6, '23': 0.6 }).tie === true, 'equal readings flagged');
+  is(!TP.identify({}).ok && !TP.identify({ '12': 0.6, '21': 0.6, '13': 0.6 }).ok && !TP.identify({ '12': 0.6, '31': 0.6 }).ok && !TP.identify({ '12': 12 }).ok, 'none, three, unrelated pairs and silly values refused');
+  is(!TP.identify({ '12': 'abc', '13': -1, '21': NaN }).ok && TP.identify({ '12': '', '21': '0.6', '23': '0.55' }).ok, 'text, negative and NaN read as OL');
+  let rnd = 0;
+  for (let k = 0; k < 600; k++) {
+    const p = TP.PARTS.filter((x) => x.type !== 'darl' && !x.labels)[k % 16], hi = 0.5 + Math.random() * 0.3, lo = hi - 0.005 - Math.random() * 0.1;
+    const r = TP.identify(TP.readingsFor(p, hi, lo));
+    is(r.ok && r.order === TP.order(p), `random readings ${p.id}`); rnd++;
+  }
+  // Swap checks.
+  const s1 = TP.swap('bc547', '2n3904');
+  is(!s1.ok && s1.swapped === 2 && s1.turn && s1.holes.map((h) => h.wants + h.gets).join() === 'CE,BB,EC', 'BC547 board, 2N3904 part: C and E swap, turning it round fixes it');
+  is(TP.swap('bs170', '2n7000').turn && TP.swap('bs170', '2n7000').swapped === 2, 'BS170 board, 2N7000 part');
+  is(TP.swap('2n3904', 'pn2222a').ok && /drops straight in/.test(TP.swap('2n3904', 'pn2222a').verdict), 'same order drops in');
+  is(!TP.swap('bc547', 'bc557').ok && /opposite supply polarity/.test(TP.swap('bc547', 'bc557').verdict), 'NPN and PNP do not swap');
+  is(!TP.swap('bc547', 'bs170').ok && /MOSFET/.test(TP.swap('bc547', 'bs170').verdict) && !TP.swap('bc547', 'tip31c').ok && /packages/.test(TP.swap('bc547', 'tip31c').verdict), 'family and package mismatches');
+  is(TP.swap('zz', 'bc547') === null && !TP.swap('mmbt3904', 'mmbt3904').turn, 'swap edge cases');
+  // Search and hash.
+  const S = (q, t, k) => TP.search(q, t, k);
+  is(S('BC547B').part === 'bc547' && S('2N3904BU').part === '2n3904' && S('IRF540NPBF').part === 'irf540n' && S('1AM').part === 'mmbt3904' && S('703').part === '2n7002e' && S('2n2222a').part === '2n2222a', 'part numbers with suffixes and SMD codes');
+  is(S('mosfet').ids.length === 6 && S('', 'pnp').ids.join() === 'bc557,2n3906,bd140' && S('', 'all', 'TO-220').ids.length === 6 && S('zzz').ids.length === 0 && S('   ').ids.length === TP.PARTS.length, 'words, filters, misses, blank');
+  is(TP.TYPES.reduce((t, x) => t + S('', x.id).ids.length, 0) === TP.PARTS.length && TP.PKG_IDS.reduce((t, k) => t + S('', 'all', k).ids.length, 0) === TP.PARTS.length, 'types and packages cover every part once');
+  for (let k = 0; k < 300; k++) {
+    const p = TP.PARTS[k % TP.PARTS.length], o = TP.PARTS[(k * 7 + 3) % TP.PARTS.length];
+    const st = { q: k % 3 ? '' : p.name, type: k % 2 ? p.type : 'all', pkg: k % 5 ? 'all' : p.pkg, p: p.id, cmp: o.id === p.id ? '' : o.id, s: k % TP.walkthrough(p).length, m: k % 4 ? {} : { 21: 0.655, 23: 0.621 } };
+    const b = TP.parseHash('#' + TP.makeHash(st));
+    is(JSON.stringify(b) === JSON.stringify(st), `hash round trip ${JSON.stringify(st)} got ${JSON.stringify(b)}`);
+  }
+  const d = TP.parseHash('#p=zz&t=x&k=TO-99&s=99&cmp=bc547&m=12:abc,99:0.6,21:9');
+  is(d.p === '' && d.type === 'all' && d.pkg === 'all' && d.s === 0 && d.cmp === '' && Object.keys(d.m).length === 0 && TP.makeHash({}) === '', 'bad hash');
+  is(TP.parseHash('#k=to92').pkg === 'TO-92' && TP.parseHash('#k=sot23').pkg === 'SOT-23' && TP.parseHash('#p=BC547&cmp=bc547').cmp === '' && TP.parseHash('#q=' + 'x'.repeat(80)).q.length === 40, 'hash forms');
+  // The page.
+  const page = tpRead('src/tool-pages/transistor-pinout.astro', 'utf8');
+  const tries = [...page.matchAll(/data-try href="#([^"]+)"/g)];
+  is(tries.length >= 3, 'three or more Try it links');
+  for (const m of tries) { const st = TP.parseHash(m[1]), u = new URLSearchParams(m[1]); is((!u.get('p') || st.p) && (!u.get('cmp') || st.cmp) && (!u.get('m') || Object.keys(st.m).length) && (!u.get('k') || st.pkg !== 'all') && (!u.get('s') || st.s), `Try it link #${m[1]} opens something`); }
+  is(!/[–—]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(page) && !/[–—]/.test(tpRead('src/sim/transistor-pinout.js', 'utf8')) && !/[–—]/.test(tpRead('src/components/tools/TransistorPinoutTool.astro', 'utf8')), 'page, component and engine have no en or em dash or emoji');
+  is(page.includes("'21': 0.655, '23': 0.621") && page.includes('#m=21:0.655,23:0.621'), 'page worked example uses the engine with the stated readings');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  transistor pinout: ${TP.PARTS.length} parts checked against datasheet pin orders, E/B/C or G/D/S once each, datasheet URLs, walkthroughs, drawings, solver (${rnd} random readings), swaps, search and hash, ${n} checks`);
+  if (bad) { console.error('Transistor pinout tests failed.'); process.exit(1); }
+}
 // 8051 pin diagram (/tools/8051-pin-diagram/): all 40 pins against the AT89S52 datasheet 40-lead PDIP drawing and pin
 // description (doc 1919D, typed in here independently of the engine), ports, alternate functions, active low bars,
 // the clock helpers at typical, small and large crystals, Timer 2 reloads, bad inputs, drawings, search, hash and page.
