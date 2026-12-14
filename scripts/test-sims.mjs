@@ -978,6 +978,89 @@ import * as RTD from '../src/sim/rtd-pt100-table.js';
   console.log(`${bad ? 'FAIL' : 'PASS'}  RTD Pt100 table: ${n} checks (${PUB.length} published points, ${rows} rows recomputed with inverse and slope, Pt1000, 2000 random inversions, classes, hash, edge cases)`);
   fail += bad;
 }
+// Thermocouple table (/tools/thermocouple-table/): NIST ITS-90 reference functions for types K, J, T, E, N, R, S and B,
+// checked against published NIST table points (fetched 14 Dec 2026 from https://its90.nist.gov/downloadFiles/type_<x>.tab.txt,
+// each printed to 0.001 mV), the NIST inverse polynomials inside their stated error bands (allcoeff.tab.txt), the exact
+// inverse, round trips, continuity at the range joins, cold junction compensation, range edges, hash and invalid input.
+import * as TC from '../src/sim/thermocouple-table.js';
+{
+  let n = 0, bad = 0;
+  const ck = (ok, msg) => { n++; if (!ok) { bad++; console.log('FAIL  thermocouple table: ' + msg); } };
+  const NIST = {
+    K: [[-200, -5.891], [-100, -3.554], [0, 0], [25, 1.0], [100, 4.096], [300, 12.209], [500, 20.644], [800, 33.275], [1000, 41.276], [1200, 48.838], [1372, 54.886]],
+    J: [[-210, -8.095], [-100, -4.633], [0, 0], [25, 1.277], [100, 5.269], [400, 21.848], [760, 42.919], [1000, 57.953], [1200, 69.553]],
+    T: [[-270, -6.258], [-200, -5.603], [-100, -3.379], [0, 0], [25, 0.992], [100, 4.279], [200, 9.288], [300, 14.862], [400, 20.872]],
+    E: [[-270, -9.835], [-200, -8.825], [-100, -5.237], [0, 0], [25, 1.495], [100, 6.319], [500, 37.005], [800, 61.017], [1000, 76.373]],
+    N: [[-270, -4.345], [-200, -3.99], [-100, -2.407], [0, 0], [25, 0.659], [100, 2.774], [600, 20.613], [1000, 36.256], [1300, 47.513]],
+    R: [[-50, -0.226], [0, 0], [25, 0.141], [100, 0.647], [500, 4.471], [1000, 10.506], [1100, 11.85], [1500, 17.451], [1700, 20.222], [1768, 21.101]],
+    S: [[-50, -0.236], [0, 0], [25, 0.143], [100, 0.646], [500, 4.233], [1000, 9.587], [1100, 10.757], [1500, 15.582], [1700, 17.947], [1768, 18.693]],
+    B: [[0, 0], [25, -0.002], [50, 0.002], [100, 0.033], [250, 0.291], [500, 1.242], [700, 2.431], [1000, 4.834], [1500, 10.099], [1820, 13.82]],
+  };
+  let pts = 0;
+  for (const k of TC.ORDER) for (const [t, e] of NIST[k]) { pts++; ck(TC.fix(TC.emf(k, t), 3) === e.toFixed(3), `${k} at ${t} °C: ${TC.emf(k, t)} vs NIST ${e}`); }
+  // NIST inverse polynomials: within the stated error band. The bands are printed to 0.01 °C (0.001 °C or finer for the
+  // R and S high ranges), so allow half of that last digit: the type J range below 0 °C peaks at +0.033 °C against a
+  // printed +0.03, and type N above 600 °C at +0.021 against +0.02. Their mV range ends match the reference function.
+  let inv = 0, worst = 0;
+  for (const k of TC.ORDER) for (const s of TC.TYPES[k].inv) {
+    const slack = s.err.every((x) => Math.abs(x * 100 - Math.round(x * 100)) < 1e-9) ? 0.005 : 0.0005;
+    ck(Math.abs(TC.emf(k, s.tlo) - s.elo) < 0.0011 && Math.abs(TC.emf(k, s.thi) - s.ehi) < 0.0011, `${k} inverse range ends ${s.tlo} to ${s.thi}`);
+    for (let j = 0; j <= 400; j++) {
+      const t = s.tlo + ((s.thi - s.tlo) * j) / 400, e = TC.emf(k, t), r = TC.nistInverse(k, e); inv++;
+      const p = s.d.reduceRight((a, c) => a * e + c, 0); // this segment's polynomial, even where segments overlap
+      worst = Math.max(worst, (p - t - s.err[1]) / slack, (s.err[0] - (p - t)) / slack);
+      ck(p - t >= s.err[0] - slack && p - t <= s.err[1] + slack, `${k} NIST inverse at ${t.toFixed(2)} °C off by ${(p - t).toFixed(4)}`);
+      if (e >= s.elo && e <= s.ehi) ck(r && Math.abs(r.t - t) < 0.06, `${k} nistInverse at ${t.toFixed(2)} °C`);
+    }
+  }
+  // Every 1 °C row: exact inverse round trip, increasing EMF over the invertible range, Seebeck coefficient positive there.
+  let rows = 0;
+  for (const k of TC.ORDER) {
+    const tab = TC.table(k), T = TC.TYPES[k];
+    ck(tab[0].t === T.tmin && tab.at(-1).t === Math.floor(T.tmax) && tab.length === Math.floor(T.tmax) - T.tmin + 1, `${k} table size`);
+    ck(TC.decadeRows(k).flatMap((r) => r.cells).filter((c) => c !== null).length === tab.length, `${k} decade rows`);
+    for (const { t, e, s } of tab) {
+      rows++;
+      ck(Number.isFinite(e) && Number.isFinite(s), `${k} finite at ${t}`);
+      if (t >= TC.invMin(k)) { ck(Math.abs(TC.temperature(k, e) - t) < 1e-6, `${k} round trip ${t}`); ck(s > 0, `${k} Seebeck positive ${t}`); }
+      if (t > TC.invMin(k)) ck(e > TC.emf(k, t - 1), `${k} increasing at ${t}`);
+    }
+    for (const s of T.ref.slice(1)) ck(Math.abs(TC.emf(k, s.lo - 1e-9) - TC.emf(k, s.lo + 1e-9)) < 1e-6, `${k} continuous at ${s.lo}`);
+  }
+  // Random EMFs anywhere in range invert and round trip.
+  for (let j = 0; j < 4000; j++) { const k = TC.ORDER[j % 8], [lo, hi] = TC.emfRange(k), e = lo + Math.random() * (hi - lo), t = TC.temperature(k, e); ck(Math.abs(TC.emf(k, t) - e) < 1e-9, `${k} random ${e}`); }
+  // Cold junction compensation: meter mV plus E(Tcj) gives the hot junction; °C to meter mV is the reverse.
+  for (let j = 0; j < 2000; j++) {
+    const k = TC.ORDER[j % 8], T = TC.TYPES[k], th = Math.max(TC.invMin(k), T.tmin) + Math.random() * (T.tmax - TC.invMin(k)), cj = Math.random() * 50;
+    const m = TC.toMeter(k, th, cj), b = TC.fromMeter(k, m.mv, cj);
+    ck(m.ok && b.ok && Math.abs(b.t - th) < 1e-7 && Math.abs(b.total - TC.emf(k, th)) < 1e-12, `${k} CJC round trip ${th} with ${cj}`);
+  }
+  const w = TC.fromMeter('K', 10, 25);
+  ck(TC.fix(w.ecj, 3) === '1.000' && TC.fix(w.total, 3) === '11.000' && w.t.toFixed(1) === '270.7' && w.raw.toFixed(1) === '246.2', `worked example K ${w.t} ${w.raw}`);
+  ck(TC.fix(TC.toMeter('J', 400, 30).mv, 3) === '20.311', `worked example J ${TC.toMeter('J', 400, 30).mv}`);
+  // Range edges and invalid input.
+  for (const k of TC.ORDER) {
+    const T = TC.TYPES[k];
+    ck(Number.isFinite(TC.emf(k, T.tmin)) && Number.isFinite(TC.emf(k, T.tmax)) && Number.isNaN(TC.emf(k, T.tmin - 0.01)) && Number.isNaN(TC.emf(k, T.tmax + 0.01)), `${k} temperature edges`);
+    const [lo, hi] = TC.emfRange(k);
+    ck(Math.abs(TC.temperature(k, lo) - TC.invMin(k)) < 1e-8 && Math.abs(TC.temperature(k, hi) - T.tmax) < 1e-8 && Number.isNaN(TC.temperature(k, lo - 0.001)) && Number.isNaN(TC.temperature(k, hi + 0.001)), `${k} mV edges`);
+    ck(TC.nistInverse(k, hi + 0.01) === null && !TC.fromMeter(k, hi, 25).ok === (TC.emf(k, 25) > 0), `${k} out of range flags`);
+  }
+  ck(TC.invMin('B') === 250 && Number.isNaN(TC.temperature('B', 0.1)), 'type B below 250 °C is not inverted');
+  ck([NaN, Infinity, -Infinity, undefined, 'x'].every((v) => Number.isNaN(TC.emf('K', v)) && Number.isNaN(TC.temperature('K', v))) && Number.isNaN(TC.emf('Q', 100)) && Number.isNaN(TC.temperature('Q', 1)) && TC.nistInverse('Q', 1) === null, 'invalid input');
+  ck(TC.fix(-0.0004, 3) === '0.000' && TC.fix(NaN) === '', 'formatting');
+  // Hash round trips and bad hashes.
+  for (let j = 0; j < 400; j++) {
+    const k = TC.ORDER[j % 8], T = TC.TYPES[k], cj = Math.round(Math.random() * 40), t = Math.round(TC.invMin(k) + Math.random() * (T.tmax - TC.invMin(k) - 1));
+    const st = j % 2 ? { tc: k, m: 't', t, cj } : { tc: k, m: 'v', mv: Number(TC.toMeter(k, t, cj).mv.toFixed(4)), cj };
+    const b = TC.parseHash('#' + TC.makeHash(st));
+    ck(b.tc === k && b.m === st.m && b.cj === cj && (st.m === 't' ? b.t === t : Math.abs(b.mv - st.mv) < 1e-9), `hash ${JSON.stringify(st)}`);
+  }
+  const d = TC.parseHash('#tc=Z&m=t&t=99999&cj=abc');
+  ck(d.tc === 'K' && d.t === 1372 && d.cj === 25 && TC.parseHash('').tc === 'K' && TC.parseHash('').m === 'v' && TC.fix(TC.parseHash('').mv, 3) === '3.096', `bad hash ${JSON.stringify(d)}`);
+  console.log(`${bad ? 'FAIL' : 'PASS'}  thermocouple table: ${n} checks (${pts} NIST table points, ${inv} NIST inverse points in their error bands, ${rows} rows with round trip, continuity, 4000 random inversions, 2000 CJC round trips, edges, invalid input, hash)`);
+  fail += bad;
+}
 if (fail) { console.error(`\nSimulator tests failed: ${fail}`); process.exit(1); }
 console.log('\nSimulator tests: all passed.');
 

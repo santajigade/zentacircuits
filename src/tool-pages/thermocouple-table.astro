@@ -1,0 +1,99 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import DownloadCard from '../components/tools/DownloadCard.astro';
+import ThermocoupleTableTool from '../components/tools/ThermocoupleTableTool.astro';
+import { ORDER, TYPES, SOURCES, emf, seebeck, fromMeter, toMeter, temperature, fix } from '../sim/thermocouple-table.js';
+// Every number below is computed by the engine from the NIST ITS-90 reference functions.
+const neg = (s: string) => s.replace(/^-/, '−');
+const f3 = (v: number) => neg(fix(v, 3));
+const k1 = fromMeter('K', 10, 25);                 // worked example 1: type K meter reading with warm terminals
+const j1 = toMeter('J', 400, 30);                  // worked example 2: what a type J meter should show
+const b1 = toMeter('B', 1500, 25), b1raw = temperature('B', b1.mv); // worked example 3: type B barely cares
+const sk = seebeck('K', 25), sb = seebeck('B', 25);
+const kInv = k1.nist!.t;
+const faq = [
+  { q: 'What does a thermocouple chart show?', a: `The voltage, in millivolts, that a thermocouple makes when its hot end is at each temperature and its cold end sits at exactly 0 °C. A type K at 100 °C gives ${f3(emf('K', 100))} mV, for example. If your terminals are not at 0 °C you have to correct for that first.` },
+  { q: 'Why does my thermocouple read low?', a: `Usually the cold junction. A plain millivolt meter only sees the difference between the hot end and the terminals. With type K terminals at 25 °C the reading is short by ${f3(emf('K', 25))} mV, which here is roughly ${fix(k1.t - k1.raw, 0)} °C. Add E(Tcj) back before you look up the temperature.` },
+  { q: 'Can I just add the room temperature to the result?', a: `Only as a rough guess. The curve is not a straight line, so adding degrees is not exact. Add millivolts instead: in the type K example the correct answer is ${fix(k1.t, 1)} °C, while adding 25 °C to ${fix(k1.raw, 1)} °C gives ${fix(k1.raw + 25, 1)} °C.` },
+  { q: 'Which thermocouple type gives the most output?', a: `Type E, at ${fix(seebeck('E', 25), 1)} µV/°C near room temperature. Type J gives ${fix(seebeck('J', 25), 1)}, K gives ${fix(sk, 1)} and N ${fix(seebeck('N', 25), 1)}. The platinum types R and S give about ${fix(seebeck('S', 25), 0)} µV/°C, and type B almost nothing until it gets hot.` },
+];
+---
+<ToolLayout
+  slug="thermocouple-table"
+  title="Thermocouple Chart: mV Tables for 8 Types | ZentaCircuits"
+  description="Thermocouple chart for types K, J, T, E, N, R, S and B in 1 °C steps from NIST ITS-90, with an mV to °C converter, cold junction fix, PDF and Excel."
+  h1="Thermocouple Chart"
+  lead="Millivolt tables for all eight letter types in 1 °C steps, computed from the NIST ITS-90 reference functions. Type the millivolts your meter shows and the terminal temperature, and the converter adds the cold junction correction and gives you the hot end temperature, with every step written out."
+  updated="2026-12-14"
+  faq={faq}
+  wide
+>
+  <Fragment slot="tool">
+    <DownloadCard file="/downloads/thermocouple-table.pdf" title="Thermocouple table, types K, J, T, E, N, R, S and B" paper="A4" note="EMF in mV for every degree of all eight types, the cold junction method and a chart of the curves. The Excel file converts mV to °C with cold junction compensation using live formulas." includes={['8 type tables', 'Cold junction method', 'EMF chart', 'Excel converter']} also={{ file: '/downloads/thermocouple-table.xlsx', format: 'XLSX' }} />
+    <ThermocoupleTableTool />
+  </Fragment>
+
+  <h2>Why a raw meter reading is not the temperature</h2>
+  <p>A thermocouple is two different wires joined at the hot end. It makes a small voltage that depends on the temperature difference between that hot end and the place where the wires land on your meter or transmitter. That second place is the cold junction, or reference junction.</p>
+  <p>The tables assume the cold junction is at exactly 0 °C. Your terminals are almost never that cold, so the meter shows less than the table value. The fix is called cold junction compensation:</p>
+  <p class="g-math">E(T) = Emeter + E(Tcj)</p>
+  <p>Measure the terminal temperature Tcj, look up its millivolts, add them to the reading, and only then look up T. Add millivolts, not degrees. The curve bends, so adding degrees is only close.</p>
+
+  <h2>Three readings from real setups</h2>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">Type K, mV to °C</button><button type="button" role="tab">Type J, what to expect</button><button type="button" role="tab">Type B, hot furnace</button></div>
+    <div class="g-panel" role="tabpanel">
+      <p>A type K probe sits in an oven. Your meter shows 10.000 mV and the terminal block is at 25 °C.</p>
+      <p class="g-math">E(25 °C) = {f3(k1.ecj)} mV</p>
+      <p class="g-math">E(T) = 10.000 + {f3(k1.ecj)} = {f3(k1.total)} mV</p>
+      <p class="g-math">T = {fix(k1.t, 1)} °C</p>
+      <p>Skip the correction and 10.000 mV reads as {fix(k1.raw, 1)} °C, which is {fix(k1.t - k1.raw, 1)} °C low. The NIST inverse polynomial gives {fix(kInv, 2)} °C, inside its stated error.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>You want to check a type J transmitter. The furnace is at 400 °C and the terminals are at 30 °C. What should the meter show?</p>
+      <p class="g-math">E(400 °C) = {f3(j1.e)} mV</p>
+      <p class="g-math">E(30 °C) = {f3(j1.ecj)} mV</p>
+      <p class="g-math">Emeter = {f3(j1.e)} − {f3(j1.ecj)} = {f3(j1.mv)} mV</p>
+      <p>This is the number to dial into a millivolt source when the terminals are warm.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>A type B sensor reads a furnace at 1500 °C with the terminals at 25 °C.</p>
+      <p class="g-math">E(25 °C) = {f3(b1.ecj)} mV</p>
+      <p class="g-math">Emeter = {f3(b1.e)} − ({f3(b1.ecj)}) = {f3(b1.mv)} mV</p>
+      <p>Look up {f3(b1.mv)} mV with no correction at all and you get {fix(b1raw, 2)} °C. Near room temperature type B makes only {fix(sb, 2)} µV/°C, so its cold junction hardly matters.</p>
+    </div>
+  </div>
+  <div class="g-try"><span>Load each case into the converter.</span><a class="g-trybtn" data-try href="#tc=K&m=v&mv=10&cj=25">Type K, 10 mV ↑</a><a class="g-trybtn" data-try href="#tc=J&m=t&t=400&cj=30">Type J at 400 °C ↑</a><a class="g-trybtn" data-try href="#tc=B&m=t&t=1500&cj=25">Type B at 1500 °C ↑</a><a class="g-trybtn" data-try href="#tc=T&m=v&mv=-5&cj=20">Type T, −5 mV ↑</a><a class="g-trybtn" data-try href="#tc=S&m=v&mv=10&cj=25">Type S, 10 mV ↑</a></div>
+
+  <h2>Using the converter</h2>
+  <ol class="g-steps">
+    <li>Pick the letter type. Check the sensor tag or the transmitter setup if you are not sure.</li>
+    <li>Choose meter mV to °C for a reading, or °C to meter mV to know what a good sensor should give.</li>
+    <li>Type the value and the terminal temperature, measured with a thermometer at the terminal block.</li>
+    <li>Read the working card. It shows E(Tcj), the sum and the final lookup, the same steps you would do with the printed table.</li>
+    <li>Check the chart and the 10 °C block below it, then copy the link or export the full table as CSV.</li>
+  </ol>
+
+  <h2>How the eight types compare</h2>
+  <div class="g-cards">
+    <div class="g-card c-amber"><b class="h">K, J, T, E, N</b><p>Base metal types. Near 25 °C they give {fix(seebeck('N', 25), 1)} (N) to {fix(seebeck('E', 25), 1)} µV/°C (E). K covers {neg(String(TYPES.K.tmin))} to {TYPES.K.tmax} °C in the table.</p></div>
+    <div class="g-card c-violet"><b class="h">R and S</b><p>Platinum and rhodium. Only about {fix(seebeck('R', 25), 1)} µV/°C near room temperature, but tabulated up to {TYPES.R.tmax} °C.</p></div>
+    <div class="g-card c-green"><b class="h">B</b><p>Tabulated from 0 to {TYPES.B.tmax} °C. Its output stays tiny until a few hundred degrees, so the converter starts at 250 °C.</p></div>
+  </div>
+  <p>The <a href="https://www.instrumentationblog.in/thermocouple-types-comparision/">thermocouple types comparison guide</a> on Instrumentation Blog covers which type suits which job, wire colours and the usual service limits, which sit below the full table ranges here.</p>
+  <div class="g-ops">
+    <div class="g-op"><b>0.01 mV error</b><code>about {fix(10 / sk, 2)} °C on type K</code></div>
+    <div class="g-op"><b>Same error</b><code>about {fix(10 / seebeck('S', 25), 1)} °C on type S</code></div>
+    <div class="g-op"><b>Signal size</b><code>tens of mV at most</code></div>
+  </div>
+  <p>Those small signals are why thermocouple inputs need care. A <a href="/analog/non-inverting-amplifier/">non inverting amplifier</a> lifts the millivolts to an ADC range, a <a href="/analog/differential-amplifier/">differential amplifier</a> rejects noise that hits both wires, and a <a href="/analog/low-pass-filter/">low pass filter</a> of a few hertz cleans up a slow signal. If you also work with platinum sensors, the <a href="/tools/rtd-pt100-table/">RTD Pt100 table</a> does the same job for resistance.</p>
+
+  <h2>Where the numbers come from</h2>
+  <p>Each table cell is a NIST ITS-90 reference function, a polynomial in temperature, from the <a href={SOURCES.coeff.url}>NIST ITS-90 Thermocouple Database coefficient file</a>. Type K above 0 °C adds a small exponential term, described on the <a href={SOURCES.ref.url}>NIST reference function page</a>. The same file gives inverse polynomials with a stated error, for type K from −0.05 to 0.06 °C. The converter solves the reference function exactly instead, and the tests check every type against points from the NIST tables.</p>
+
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>A type T probe reads −5.000 mV with the terminals at 20 °C. What is the temperature?</p>
+    <details><summary>Show answer</summary><p>Add E(20 °C) = {f3(fromMeter('T', -5, 20).ecj)} mV to get {f3(fromMeter('T', -5, 20).total)} mV, which is {fix(fromMeter('T', -5, 20).t, 1)} °C.</p></details>
+  </div>
+</ToolLayout>
