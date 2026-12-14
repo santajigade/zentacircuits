@@ -223,3 +223,86 @@ export function adderAccuracy({ type = 'HA', tpd = 10e-9 }) {
   rows.push(row(`Carry delay (${d.C} × tpd)`, d.C * tpd, r.C.maxDelay, 's', 0.01));
   return { rows };
 }
+
+/**
+ * Multiplexer networks with gates of any input count. Each gate: [id, type, [inputs], column, row].
+ * sel lists the select inputs (most significant first), data the data inputs I0, I1, ...; Y = data[select code].
+ */
+export const MUX_NETS = {
+  M2: { name: '2 to 1 mux', ins: ['S', 'I0', 'I1'], sel: ['S'], data: ['I0', 'I1'],
+    gates: [['nS', 'NOT', ['S'], 0, -1.2], ['a0', 'AND', ['I0', 'nS'], 1, -0.6], ['a1', 'AND', ['I1', 'S'], 1, 0.8], ['Y', 'OR', ['a0', 'a1'], 2, 0.1]] },
+  M2H: { name: '2 to 1 mux, hazard free', ins: ['S', 'I0', 'I1'], sel: ['S'], data: ['I0', 'I1'],
+    gates: [['nS', 'NOT', ['S'], 0, -1.3], ['a0', 'AND', ['I0', 'nS'], 1, -0.9], ['a1', 'AND', ['I1', 'S'], 1, 0.3], ['a2', 'AND', ['I0', 'I1'], 1, 1.4], ['Y', 'OR', ['a0', 'a1', 'a2'], 2, 0.2]] },
+  M4: { name: '4 to 1 mux', ins: ['S1', 'S0', 'I0', 'I1', 'I2', 'I3'], sel: ['S1', 'S0'], data: ['I0', 'I1', 'I2', 'I3'],
+    gates: [['nS1', 'NOT', ['S1'], 0, -1.5], ['nS0', 'NOT', ['S0'], 0, -0.5], ['a0', 'AND', ['I0', 'nS1', 'nS0'], 1, -1.5], ['a1', 'AND', ['I1', 'nS1', 'S0'], 1, -0.5], ['a2', 'AND', ['I2', 'S1', 'nS0'], 1, 0.5], ['a3', 'AND', ['I3', 'S1', 'S0'], 1, 1.5], ['Y', 'OR', ['a0', 'a1', 'a2', 'a3'], 2, 0]] },
+};
+export const MUX_GATES = { M2: 4, M2H: 5, M4: 7 };
+/** Hazard glitches per select cycle with every data input at 1 and no skew (static 1 hazards of the plain SOP). */
+export const MUX_HAZARDS = { M2: 1, M2H: 0, M4: 2 };
+/** Reference behaviour, written without gates: the output copies the data input the select code points at. */
+export const muxRef = (net, x) => { const v = {}; net.ins.forEach((k, i) => (v[k] = x[i])); const code = net.sel.reduce((a, k) => a * 2 + v[k], 0); return v[net.data[code]]; };
+export function evalMux(net, x) {
+  const v = {}; net.ins.forEach((k, i) => (v[k] = x[i]));
+  for (const [id, type, src] of net.gates) v[id] = GATES[type].f(src.map((s) => v[s]));
+  return v;
+}
+export function muxDepth(net) {
+  const d = Object.fromEntries(net.ins.map((k) => [k, 0]));
+  for (const [id, , src] of net.gates) d[id] = 1 + Math.max(...src.map((s) => d[s]));
+  return d.Y;
+}
+
+/**
+ * Transport delay timing for a mux. The data inputs stay at `data` (bits, I0 first); the select lines count
+ * 0, 1, 2, ... and wrap back to 0 at the end, so every select change appears once per cycle.
+ * skew delays the second select line (S0 of the 4 to 1 mux) by that many seconds.
+ */
+export function muxTiming({ type = 'M2', data, tpd = 10e-9, hold, skew = 0, cycles = 2 }) {
+  const net = MUX_NETS[type], ns = net.sel.length, nd = net.data.length, codes = 1 << ns;
+  data = (data ?? Array(nd).fill(1)).slice(0, nd);
+  const dep = muxDepth(net);
+  hold = hold ?? (dep * 2 + 2) * tpd;
+  const K = 20, h = tpd / K, states = codes * cycles + 1, steps = Math.round((states * hold) / h);
+  const sig = {};
+  const selAt = (i, t) => { const tt = t - (i > 0 ? skew : 0); if (tt < 0) return 0; const c = Math.min(Math.floor(tt / hold), states - 1) % codes; return (c >> (ns - 1 - i)) & 1; };
+  net.ins.forEach((k) => (sig[k] = new Uint8Array(steps + 1)));
+  net.gates.forEach((g) => (sig[g[0]] = new Uint8Array(steps + 1)));
+  const x0 = [...Array(ns).fill(0), ...data], v0 = evalMux(net, x0);
+  for (let s = 0; s <= steps; s++) {
+    const t = s * h;
+    net.sel.forEach((k, i) => (sig[k][s] = selAt(i, t)));
+    net.data.forEach((k, i) => (sig[k][s] = data[i]));
+    for (const [id, type2, src] of net.gates) sig[id][s] = s < K ? v0[id] : GATES[type2].f(src.map((q) => sig[q][s - K]));
+  }
+  let maxDelay = 0, glitches = 0, minPulse = Infinity;
+  for (let s = 1; s <= steps; s++) {
+    if (!net.sel.some((k) => sig[k][s] !== sig[k][s - 1])) continue;
+    let e = s + 1; while (e <= steps && !net.sel.some((k) => sig[k][e] !== sig[k][e - 1])) e++;
+    const fin = muxRef(net, net.ins.map((k) => sig[k][Math.min(e - 1, steps)]));
+    const edges = [];
+    for (let j = s; j < e; j++) if (sig.Y[j] !== sig.Y[j - 1]) edges.push(j);
+    if (sig.Y[e - 1] !== fin) continue;
+    if (edges.length && sig.Y[s - 1] !== fin) maxDelay = Math.max(maxDelay, (edges[edges.length - 1] - s) * h);
+    const extra = edges.length - (sig.Y[s - 1] !== fin ? 1 : 0);
+    glitches += extra / 2;
+    if (extra >= 2) for (let k = 1; k < edges.length; k++) minPulse = Math.min(minPulse, (edges[k] - edges[k - 1]) * h);
+  }
+  return { t: Float64Array.from({ length: steps + 1 }, (_, s) => s * h), sig, ins: net.ins, nodes: net.gates.map((g) => g[0]), depth: dep, hold, cycles, maxDelay, glitches, minPulse: isFinite(minPulse) ? minPulse : 0 };
+}
+
+/** Theory vs simulation for the mux networks. */
+export function muxAccuracy({ type = 'M2', tpd = 10e-9 }) {
+  const net = MUX_NETS[type], n = net.ins.length, rows = [];
+  const row = (name, th, sim, unit, tol) => { const err = th ? (Math.abs(sim - th) / Math.abs(th)) * 100 : Math.abs(sim - th) * 100; return { name, theory: th, sim, unit, tol, err, pass: err <= tol }; };
+  let ok = 0;
+  for (let k = 0; k < 1 << n; k++) { const x = Array.from({ length: n }, (_, i) => (k >> (n - 1 - i)) & 1); ok += +(evalMux(net, x).Y === muxRef(net, x)); }
+  rows.push(row('Output rows correct', 1 << n, ok, '', 0));
+  rows.push(row('Gates used', MUX_GATES[type], net.gates.length, '', 0));
+  // Only I0 high: every select change that moves to or from code 0 passes through an inverter, an AND and the OR.
+  const one = net.data.map((_, i) => +(i === 0)), d = muxDepth(net);
+  rows.push(row(`Select to Y delay (${d} × tpd)`, d * tpd, muxTiming({ type, data: one, tpd }).maxDelay, 's', 0.01));
+  const all = muxTiming({ type, data: net.data.map(() => 1), tpd });
+  rows.push(row('Hazard glitches per cycle, all data 1', MUX_HAZARDS[type], all.glitches / all.cycles, '', 0));
+  if (MUX_HAZARDS[type]) rows.push(row('Hazard pulse width (1 × tpd)', tpd, all.minPulse, 's', 0.01));
+  return { rows };
+}

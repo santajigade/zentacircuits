@@ -320,6 +320,32 @@ for (const g of Object.keys(logic.NAND_NETS)) for (const r of logic.accuracy({ m
   }
   console.log(`${bad ? 'FAIL' : 'PASS'}  logic lab adders (HA, HA from NAND, FA): 5 families, 4 skews, truth tables against arithmetic, depth × tpd delays, ${n} checks`); fail += bad;
 }
+// Logic lab mux mode (added 14 Dec 2026): 2 to 1, 2 to 1 with the consensus term, 4 to 1. Every input row against the
+// gate free reference Y = I[select], gate counts, select to Y delay = 3 × tpd, hazard glitch counts (1, 0 and 2 per
+// cycle with all data at 1) and widths (1 × tpd) for every family; corner sweep over every family, every data pattern
+// and every skew step of the slider (0 to 2 tpd): traces stay 0 or 1, Y settles to I[select] before each window ends,
+// and with no skew the hazard free mux never glitches.
+{
+  let bad = 0, n = 0;
+  for (const type of Object.keys(logic.MUX_NETS)) for (const fam of Object.keys(logic.FAMILIES)) {
+    const tpd = logic.FAMILIES[fam].tpd, net = logic.MUX_NETS[type], nd = net.data.length;
+    for (const r of logic.muxAccuracy({ type, tpd }).rows) { n++; if (!r.pass) { bad++; console.log(`FAIL  mux ${type} ${fam}  ${r.name}: theory ${r.theory}, sim ${r.sim}`); } }
+    for (let dk = 0; dk < 1 << nd; dk++) for (let sk = 0; sk <= 20; sk += 5) {
+      const data = Array.from({ length: nd }, (_, i) => (dk >> i) & 1), skew = (sk / 10) * tpd;
+      const r = logic.muxTiming({ type, data, tpd, skew }), h = r.t[1] - r.t[0];
+      for (const k of Object.keys(r.sig)) for (const v of r.sig[k]) if (v !== 0 && v !== 1) { bad++; break; }
+      const states = Math.round(r.t[r.t.length - 1] / r.hold);
+      for (let s = 0; s < states; s++) {
+        const idx = Math.round(((s + 1) * r.hold - 0.05 * tpd) / h); if (idx >= r.t.length) break;
+        const x = r.ins.map((k) => r.sig[k][idx]);
+        n++; if (r.sig.Y[idx] !== logic.muxRef(net, x)) { bad++; console.log(`FAIL  mux ${type} ${fam} data ${data.join('')} skew ${sk / 10} state ${s}`); }
+      }
+      n++; if (type === 'M2H' && sk === 0 && r.glitches) { bad++; console.log(`FAIL  mux M2H glitched with data ${data.join('')}`); }
+      n++; if (!(Number.isFinite(r.maxDelay) && r.maxDelay <= r.depth * tpd + 1e-15 && Number.isFinite(r.glitches))) { bad++; console.log(`FAIL  mux ${type} delay ${r.maxDelay}`); }
+    }
+  }
+  console.log(`${bad ? 'FAIL' : 'PASS'}  logic lab multiplexers (2 to 1, hazard free 2 to 1, 4 to 1): 5 families, every data pattern, 5 skews, ${n} checks`); fail += bad;
+}
 // Sequential logic lab (src/sim/seq.js): every latch and flip flop simulated gate by gate.
 // Typical, small and large settings, a corner sweep over every slider's extremes with random patterns, and an
 // independent check of Q at the end of each clock period against a hand written zero delay model.

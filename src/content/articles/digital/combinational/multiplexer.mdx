@@ -1,0 +1,177 @@
+---
+title: 'Multiplexer: 4 to 1 Circuit, Select Hazards and 74HC Chips'
+seoTitle: 'Multiplexer: 2 to 1 and 4 to 1 Circuits, Glitches and 74HC151'
+description: 'A multiplexer picks one of several inputs with its select lines. See the 4 to 1 gate circuit, why a 2 to 1 mux glitches, and 74HC151 and 74HC157 delays.'
+focusKeyword: 'multiplexer'
+category: digital
+subcategory: combinational
+level: Beginner
+author: santaji-gadepatil
+pubDate: '2026-12-14T00:00:00+05:30'
+readMinutes: 11
+shape: deep-analysis
+ending: decision-table
+simulator: multiplexer-lab-hazards-skew-and-select-delay
+shortAnswer: 'A multiplexer (mux) is a combinational circuit that connects one of several data inputs to a single output, and the binary code on its select lines decides which one. With n select lines it can choose from 2^n inputs, so a 4 to 1 mux has two select lines and computes Y = S1′S0′·I0 + S1′S0·I1 + S1S0′·I2 + S1S0·I3.'
+featured:
+  kicker: 'Digital Electronics'
+  line1: 'Multiplexer'
+  line2: 'Select lines, hazards and 74HC chips'
+  art: multiplexer
+image:
+  alt: 'Multiplexer featured image with four data lines entering a trapezoid mux block, two select lines below it and one output line'
+prerequisites:
+  - name: 'AND gate'
+    href: '/digital/and-gate-digital-electronics/'
+  - name: 'OR gate'
+    href: '/digital/or-gate-digital-electronics/'
+learn:
+  - How the select lines act as an address that picks one data input
+  - The 4 to 1 multiplexer equation and its gate level circuit
+  - Why a plain 2 to 1 mux can glitch for one gate delay, and the term that stops it
+  - What select skew does to a 4 to 1 mux
+  - How to read select and data delays off the 74HC151 and 74HC157 datasheets
+interview:
+  - q: 'What is a multiplexer?'
+    a: 'A combinational circuit with several data inputs, one output and some select lines. The binary number on the select lines decides which data input is passed to the output. It is also called a data selector.'
+  - q: 'How many select lines does a 16 to 1 multiplexer need?'
+    a: 'Four, because 2^4 = 16. In general, n select lines can address 2^n inputs.'
+  - q: 'Write the output equation of a 2 to 1 multiplexer.'
+    a: 'Y = S′·I0 + S·I1. When S is 0 the output copies I0, and when S is 1 it copies I1.'
+  - q: 'Why can a 2 to 1 mux glitch when both data inputs are 1?'
+    a: 'When S falls, the AND gate fed by S turns off one gate delay before the AND gate fed by the inverted S turns on, because that path has the extra inverter. For that one gate delay both AND outputs are 0, so Y dips. This is a static 1 hazard.'
+  - q: 'How do you remove that hazard?'
+    a: 'Add the consensus term I0·I1 as a third AND gate into the OR. It stays at 1 whenever both data inputs are 1, so it holds Y high while the other two terms hand over.'
+  - q: 'How can a multiplexer implement a logic function?'
+    a: 'Connect the function variables to the select lines and tie each data input to 0 or 1 according to the truth table row it selects. An 8 to 1 mux such as the 74HC151 can then make any function of three variables.'
+references:
+  - text: 'Texas Instruments, CD54/74HC151, CD54/74HCT151 High-Speed CMOS Logic 8-Input Multiplexer datasheet (SCHS150D)'
+    url: 'https://www.ti.com/lit/ds/symlink/cd74hc151.pdf'
+  - text: 'Texas Instruments, SNx4HC157 Quadruple 2-Line to 1-Line Data Selectors/Multiplexers datasheet (SCLS113F)'
+    url: 'https://www.ti.com/lit/gpn/sn74hc157'
+  - text: 'R. Mason, Glitches and Hazards in Digital Circuits, ELEC 3500 notes, Carleton University'
+    url: 'https://www.doe.carleton.ca/~rmason/elec3500/hazards.pdf'
+  - text: 'Wikipedia, Multiplexer'
+    url: 'https://en.wikipedia.org/wiki/Multiplexer'
+  - text: 'Wikipedia, Hazard (logic)'
+    url: 'https://en.wikipedia.org/wiki/Hazard_(logic)'
+prev:
+  name: 'Full adder'
+  href: '/digital/full-adder/'
+---
+
+import LogicSim from '../../../../components/sims/LogicSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+A multiplexer, or mux, is a combinational circuit that connects one of several data inputs to a single output. A binary number on its select lines decides which input gets through. [Wikipedia calls it a data selector](https://en.wikipedia.org/wiki/Multiplexer), which is a good way to picture it: a rotary switch that you turn with logic levels instead of your hand.
+
+## The select code is an address
+
+Think of the select lines as an address. With n select lines you can count from 0 to 2^n − 1, so you can point at 2^n inputs. Two select lines give four inputs. Three give eight. The Wikipedia article puts it in plain numbers: 9 to 16 inputs need at least 4 select pins, and 17 to 32 inputs need at least 5.
+
+The smallest case is the 2 to 1 mux. Its output is
+
+$$
+Y = \overline{S}\cdot I_0 + S\cdot I_1
+$$
+
+When S is 0, the first AND term is open and the second is shut, so Y copies I0. When S is 1, the roles swap. You build it from one NOT gate, two AND gates and one OR gate.
+
+The 4 to 1 mux follows the same idea with one AND gate per input. Each AND gate gets its data input plus the one combination of select lines (true or inverted) that means "this input". Figure 1 shows the full circuit: two inverters make S1′ and S0′, four 3 input AND gates decode the address, and a 4 input OR gate collects whichever term is open.
+
+<figure>
+  <img src="/images/figures/multiplexer-4-to-1-gates.webp" alt="4 to 1 multiplexer gate circuit. Data inputs I0 to I3 and select lines S1 and S0 run on vertical buses, two inverters make S1 bar and S0 bar, four three input AND gates a0 to a3 each take one data input and one select combination, and a four input OR gate gives Y. A function table shows select 00 to 11 passing I0 to I3." width="1500" height="800" loading="lazy" />
+  <figcaption>Figure 1. A 4 to 1 multiplexer at gate level. Only the AND gate whose address matches S1 S0 can pass its data input to the OR gate.</figcaption>
+</figure>
+
+Because the select lines pick a row, a mux can also act as a lookup table. Wikipedia states it directly: "Any Boolean function of n variables and one result can be implemented with a multiplexer with n selector inputs." Put the variables on the select lines and tie each data input to the 0 or 1 that its row should give. For example, a 2 to 1 mux with A on S, B on I0 and B′ on I1 gives A′B + AB′, which is the [XOR gate](/digital/xor-gate/).
+
+Bigger muxes are built from smaller ones. Wikipedia gives the recipe for an 8 to 1 mux: two 4 to 1 muxes with their select pins wired in parallel, feeding one 2 to 1 mux whose select line is the third address bit. You pay for it in delay. A change on S0 passes three gate levels inside a 4 to 1 mux, then the AND and OR of the 2 to 1 data path, so five levels in all. With 8 ns gates that is 40 ns before Y is valid.
+
+## Where a 2 to 1 mux glitches, gate by gate
+
+Take a case that looks safe. Set I0 = 1 and I1 = 1. Whatever S does, the output should stay at 1. Now let S fall from 1 to 0 and follow the signals with 8 ns per gate, the 74HC delay used in the lab.
+
+- At 0 ns, S falls.
+- At 8 ns, the AND gate fed directly by S (a1) turns off.
+- Also at 8 ns, the inverter output S′ rises. But a0 has not seen it yet.
+- At 16 ns, a0 turns on. Between 8 ns and 16 ns both AND outputs are 0.
+- So at 16 ns the OR output falls, and at 24 ns it comes back up.
+
+That is an 8 ns low pulse on a line that should never move. It happens because the two paths are unbalanced: one has an extra inverter. The Carleton hazard notes describe exactly this: a hazard "may produce a glitch" when the propagation delays are unbalanced. The glitch only appears when S falls. When S rises, a1 turns on at 8 ns while a0 holds until 16 ns, so the terms overlap and Y stays high.
+
+<figure>
+  <img src="/images/figures/multiplexer-hazard-timing.webp" alt="Timing diagram of a 2 to 1 mux with I0 and I1 both 1 and 8 ns gates. S toggles; nS follows 8 ns later; a1 follows S and a0 follows nS. Y shows a short low pulse just after each falling edge of S. The note reads 2 glitches in 2 select cycles, each 8 ns wide." width="1440" height="552" loading="lazy" />
+  <figcaption>Figure 2. Simulated 2 to 1 mux with both data inputs at 1. Each falling edge of S leaves an 8 ns hole in Y, one gate delay wide.</figcaption>
+</figure>
+
+This is a static 1 hazard: the output is 1, should stay 1, and briefly drops to 0. The [Wikipedia hazard article](https://en.wikipedia.org/wiki/Hazard_(logic)) notes that a two level sum of products circuit can have static 1 hazards, and that the usual cure is redundant logic, called a consensus term. For the mux that term is I0·I1. It stays at 1 whenever both data inputs are 1, so it holds the OR gate up while a0 and a1 hand over. You can spot it on a K map as the loop that bridges the two groups; the [K map calculator](/tools/k-map-calculator/) shows the groups for any function you type.
+
+<figure>
+  <img src="/images/figures/multiplexer-hazard-free-timing.webp" alt="Timing diagram of the same 2 to 1 mux with a third AND gate a2 equal to I0 times I1. S, nS, a0 and a1 move exactly as before, a2 stays high, and Y stays flat at 1. The note reads 0 glitches." width="1440" height="616" loading="lazy" />
+  <figcaption>Figure 3. The same inputs with the cover term a2 = I0·I1 added. Y stays at 1 through every select change.</figcaption>
+</figure>
+
+<Callout type="warning">
+The cover term only fixes the case where the data inputs stay put while the select line moves. It costs one more gate, and the Carleton notes warn against the consensus simplification during hazard work, because removing the "redundant" term brings the glitch back. If the output feeds a clock or an interrupt pin, sample it with a flip flop after it settles instead.
+</Callout>
+
+## Multiplexer lab: hazards, skew and select delay
+
+The lab below simulates every gate with a fixed delay. The data inputs stay where you set them, and the select lines count 0, 1, 2, 3 and wrap, so every select change shows up once per cycle.
+
+<LogicSim mode="mux" mux="M2" bits="011" />
+
+Start on "2 to 1" with I0 = 1 and I1 = 1 and watch the yellow Y trace dip after each falling S edge. Switch to "2 to 1, hazard free" and the glitch count drops to zero. Then pick "4 to 1", set I1 and I3 to 1 with I0 and I2 at 0, and drag the select skew slider to its right end. With S0 arriving two gate delays late, the select code briefly passes through the wrong address and glitches appear that were not there at zero skew.
+
+## 74HC151 and 74HC157 on the bench
+
+Real mux chips hide the gates but not the delays. TI's [CD74HC151](https://www.ti.com/lit/ds/symlink/cd74hc151.pdf) is an 8 input mux with three select inputs, an active low enable and two outputs: Y, and its complement W. The [SN74HC157](https://www.ti.com/lit/gpn/sn74hc157) holds four 2 to 1 muxes that share one select input and one active low strobe. A high level on that strobe forces all four outputs low.
+
+The table lists the delays both datasheets give at VCC = 4.5 V with a 50 pF load.
+
+| Path | 74HC151 max at 25 °C | 74HC151 max, −40 to 85 °C | 74HC157 max at 25 °C | 74HC157 max, −40 to 85 °C |
+|---|---|---|---|---|
+| Data to Y | 34 ns | 43 ns | 25 ns | 38 ns |
+| Select to Y | 37 ns | 46 ns | 25 ns | 38 ns |
+| Enable or strobe to Y | 28 ns | 35 ns | 23 ns | 34 ns |
+
+<figure>
+  <img src="/images/figures/multiplexer-74hc-delays.webp" alt="Bar chart of propagation delays at 4.5 V. 74HC151: data to Y 14, 34 and 43 ns; select to Y 15, 37 and 46 ns; enable to Y 11, 28 and 35 ns. 74HC157: data to Y 13, 25 and 38 ns; select to Y 18, 25 and 38 ns; strobe to Y 16, 23 and 34 ns, for typical, maximum at 25 °C and maximum over minus 40 to 85 °C." width="1440" height="828" loading="lazy" />
+  <figcaption>Figure 4. Typical and maximum delays from the TI datasheets. The 151 typical values are quoted at 5 V and 15 pF, so design with the maximum columns.</figcaption>
+</figure>
+
+The 151 enable is useful on the bench too. While G is high, the datasheet says Y sits low and W sits high whatever the data, so the output holds a known level while you change the select code. Note that the outputs are driven, not floating, when the chip is disabled, so two 151 outputs must never be tied to one line.
+
+Notice that the typical numbers are two to three times smaller than the maximums. A circuit that works on your desk at room temperature can still fail in a hot panel. Use the maximum over your temperature range for timing.
+
+A common bench job is reading eight push buttons through one 74HC151 into a single microcontroller pin. Each time you change the select code, you must wait for Y to settle before you read it.
+
+<WorkedExample
+  given={[['Mux', '74HC151 at 4.5 V'], ['Select to Y, max (−40 to 85 °C)', '46 ns'], ['Select to Y, typical', '15 ns'], ['Inputs to scan', '8']]}
+  find={['Wait after each select change', 'Time for one full scan', 'Fastest full scan rate']}
+  steps={[
+    { t: 'Wait for the select path', d: 'Use the maximum over temperature, not the typical value.', math: 't_{wait} = 46\\,\\text{ns}' },
+    { t: 'Time for one scan', math: ['t_{scan} = 8 \\times 46\\,\\text{ns}', 't_{scan} = 368\\,\\text{ns}'] },
+    { t: 'Fastest scan rate', math: ['f = 1 / 368\\,\\text{ns}', 'f = 2.717\\,\\text{MHz}'] },
+    { t: 'Compare with the typical figure', d: 'This is what a room temperature test would suggest.', math: ['8 \\times 15\\,\\text{ns} = 120\\,\\text{ns}', 'f = 8.333\\,\\text{MHz}'] },
+  ]}
+  answer={[['Wait per select change', '46 ns'], ['One full scan', '368 ns'], ['Fastest scan rate', '2.717 MHz']]}
+  note="The mux is rarely the limit here; the code that sets three pins and reads one usually takes longer than 46 ns."
+/>
+
+The same rule applies to the [full adder](/digital/full-adder/) outputs you might route through a mux: wait for the slowest path, then sample.
+
+## Which multiplexer for which job
+
+The numbers come from the two TI datasheets and the simulations above.
+
+| Job | Pick | Reason |
+|---|---|---|
+| Read 8 switches or flags on one pin | 74HC151 | 8 to 1 with Y and W outputs; select to Y 46 ns max over −40 to 85 °C at 4.5 V |
+| Switch a 4 bit bus between two sources | 74HC157 | Four 2 to 1 muxes on one select line; select to Y 25 ns max at 25 °C, 4.5 V |
+| Any logic function of 3 variables from one chip | 74HC151 | Variables on the 3 select lines, each data input tied to 0 or 1 |
+| Output must not glitch while only the select moves | Gates with the I0·I1 cover term | The plain AND OR mux drops for one gate delay when S falls |
+| Output drives a clock or interrupt pin | Any mux plus a flip flop | Register Y after the slowest path settles so no glitch reaches the edge input |
+| Board runs from 2 V | 74HC157, with slow timing | Data to Y is 63 ns typical and 125 ns max at 25 °C at 2 V |

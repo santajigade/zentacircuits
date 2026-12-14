@@ -47,9 +47,9 @@ date,focus_keyword,url,category,subcategory,simulator,lab,notes,status
 2026-12-13,amplitude modulation,/communication/amplitude-modulation/,communication,analog-modulation,Modulation lab,New,"Fills Analog modulation. Build the modulation lab (AM time and spectrum, modulation index, envelope detector); First article of a hidden category (owner, 10 Dec)",published
 2026-12-13,half adder,/digital/half-adder/,digital,combinational,Logic lab,Extend,Add adder mode to the logic lab,published
 2026-12-13,full adder,/digital/full-adder/,digital,combinational,Logic lab,Extend,,published
-2026-12-14,multiplexer,/digital/multiplexer/,digital,combinational,Logic lab,Extend,,planned
-2026-12-14,capacitor,/components/capacitor/,components,passive,RC / RL / RLC lab,Ready,"Fills Passive components. RC charging and discharging, capacitor types, codes",planned
-2026-12-14,inductor,/components/inductor/,components,magnetics,RC / RL / RLC lab,Ready,"Fills Magnetics. RL current rise, energy, saturation and core types",planned
+2026-12-14,multiplexer,/digital/multiplexer/,digital,combinational,Logic lab,Extend,,published
+2026-12-14,capacitor,/components/capacitor/,components,passive,RC / RL / RLC lab,Ready,"Fills Passive components. RC charging and discharging, capacitor types, codes",published
+2026-12-14,inductor,/components/inductor/,components,magnetics,RC / RL / RLC lab,Ready,"Fills Magnetics. RL current rise, energy, saturation and core types",published
 2026-12-15,relay,/components/relay/,components,electromechanical,RC / RL / RLC lab,Extend,Fills Electromechanical. Add relay coil mode with flyback diode clamp and pull-in time,planned
 2026-12-15,mosfet,/components/mosfet/,components,transistors,Transistor lab,New,"Fills Transistors. Build the transistor lab (MOSFET and BJT output curves, load line, switch mode)",planned
 2026-12-15,transistor amplifier,/analog/transistor-amplifier/,analog,bjt-amplifiers,Transistor lab,Extend,"Fills BJT amplifiers. Common emitter amplifier mode: bias, gain, clipping",planned
