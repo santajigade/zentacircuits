@@ -352,7 +352,7 @@ const name = mode === 'nand' ? 'NAND gate lab' : mode === 'adder' ? 'Adder lab' 
       if (!tim) return;
       if (st.mode === 'mux') {
         const T = tim.t[tim.t.length - 1], d = (cur[1] - cur[0]) * T;
-        const items: [string, string, string?][] = [['C1 → C2 Δt', fmt(d, 's')], ['Delay per gate tpd', fmt(tpd(), 's'), '#FBBF24'], ['Gates used', String(MUX_NETS[st.mux].gates.length)], ['Gate levels, select to Y', String(tim.depth)], ['Worst select to Y delay', fmt(tim.maxDelay, 's'), '#FBBF24'], ['Max select rate (≈ 1 / 2t)', fmt(1 / (2 * tim.depth * tpd()), 'Hz')], ['Glitches in this run', String(Math.round(tim.glitches)), tim.glitches ? '#F87171' : '#34D399'], ['Shortest glitch pulse', tim.glitches ? fmt(tim.minPulse, 's') : 'none', tim.glitches ? '#F87171' : '#34D399']];
+        const items: [string, string, string?][] = [['C1 → C2 Δt', fmt(d, 's')], ['Delay per gate tpd', fmt(tpd(), 's'), '#FBBF24'], ['Gates used', String(MUX_NETS[st.mux].gates.length)], ['Gate levels, select to Y', String(tim.depth)], ['Worst select to Y delay', tim.maxDelay ? fmt(tim.maxDelay, 's') : 'Y never changed', '#FBBF24'], ['Max select rate (≈ 1 / 2t)', fmt(1 / (2 * tim.depth * tpd()), 'Hz')], ['Glitches in this run', String(Math.round(tim.glitches)), tim.glitches ? '#F87171' : '#34D399'], ['Shortest glitch pulse', tim.glitches ? fmt(tim.minPulse, 's') : 'none', tim.glitches ? '#F87171' : '#34D399']];
         $('[data-reads]').innerHTML = items.map(([a, b, c]) => `<div><span>${a}</span><b style="color:${c ?? '#fff'}">${b}</b></div>`).join('');
         return;
       }

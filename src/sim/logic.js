@@ -300,9 +300,9 @@ export function muxAccuracy({ type = 'M2', tpd = 10e-9 }) {
   rows.push(row('Gates used', MUX_GATES[type], net.gates.length, '', 0));
   // Only I0 high: every select change that moves to or from code 0 passes through an inverter, an AND and the OR.
   const one = net.data.map((_, i) => +(i === 0)), d = muxDepth(net);
-  rows.push(row(`Select to Y delay (${d} × tpd)`, d * tpd, muxTiming({ type, data: one, tpd }).maxDelay, 's', 0.01));
+  rows.push(row(`Select to Y (${d} × tpd)`, d * tpd, muxTiming({ type, data: one, tpd }).maxDelay, 's', 0.01));
   const all = muxTiming({ type, data: net.data.map(() => 1), tpd });
-  rows.push(row('Hazard glitches per cycle, all data 1', MUX_HAZARDS[type], all.glitches / all.cycles, '', 0));
-  if (MUX_HAZARDS[type]) rows.push(row('Hazard pulse width (1 × tpd)', tpd, all.minPulse, 's', 0.01));
+  rows.push(row('Glitches per cycle, data all 1', MUX_HAZARDS[type], all.glitches / all.cycles, '', 0));
+  if (MUX_HAZARDS[type]) rows.push(row('Glitch width (1 × tpd)', tpd, all.minPulse, 's', 0.01));
   return { rows };
 }
