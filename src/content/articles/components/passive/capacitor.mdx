@@ -1,0 +1,175 @@
+---
+title: 'Capacitor: Types Compared, Codes Decoded and RC Charging'
+seoTitle: 'Capacitor Types, Codes and RC Charging Explained'
+description: 'A capacitor stores charge between two plates. Compare ceramic, film, electrolytic and tantalum datasheet numbers, read codes like 104J and time RC charging.'
+focusKeyword: 'capacitor'
+category: components
+subcategory: passive
+level: Beginner
+author: santaji-gadepatil
+pubDate: '2026-12-14T00:00:00+05:30'
+readMinutes: 11
+shape: comparison
+ending: advice
+simulator: ceramic-film-electrolytic-and-tantalum-side-by-side
+shortAnswer: 'A capacitor is a two terminal part that stores energy as electric charge on two closely spaced conductors separated by an insulator, the dielectric. Its value is measured in farads, and a code such as 104 means 10 followed by four zeros in picofarads, which is 100 nF. Through a resistor it charges along a curve set by the time constant τ = R × C.'
+featured:
+  kicker: 'Components'
+  line1: 'Capacitor'
+  line2: 'Types, codes and RC charging'
+  art: capacitor
+image:
+  alt: 'Featured image for the capacitor article with a capacitor symbol, a ceramic disc marked 104 and two RC charging curves'
+prerequisites:
+  - name: 'RC circuit'
+    href: '/basics/rc-circuit/'
+  - name: "Ohm's law"
+    href: '/basics/ohms-law/'
+learn:
+  - How to read a three digit capacitor code, the tolerance letter and the voltage code
+  - How long an RC circuit takes to reach a given voltage, and how tolerance moves that time
+  - How C0G, X7R, film, aluminium electrolytic and tantalum parts differ on datasheet numbers
+  - Why an X7R ceramic loses capacitance when DC voltage is applied across it
+  - Which type to pick for timing, decoupling, bulk storage and hot locations
+interview:
+  - q: 'What does the code 104 on a capacitor mean?'
+    a: 'The first two digits are the significant figures and the third is the number of zeros, in picofarads. So 104 is 100 000 pF, which is 100 nF or 0.1 µF.'
+  - q: 'What is the difference between C0G and X7R ceramic capacitors?'
+    a: 'C0G is a Class 1 dielectric: its value moves by only ±30 ppm/°C and does not change with DC voltage. X7R is a Class 2 dielectric: it may change by ±15 % from −55 °C to +125 °C and loses capacitance when a DC voltage is applied.'
+  - q: 'What is DC bias derating in an MLCC?'
+    a: 'The drop in capacitance of a high dielectric constant ceramic when DC voltage is applied across it. Analog Devices measured a 4.7 µF X7R 0805 part at only 1.53 µF with 12 V applied.'
+  - q: 'How long does an RC circuit take to reach a given voltage?'
+    a: 'For a step from 0 to V, the capacitor voltage is V(1 − e^(−t/RC)). Solving for t gives t = RC ln(V / (V − Vth)), where Vth is the target voltage.'
+  - q: 'Why must an electrolytic or tantalum capacitor be connected with the right polarity?'
+    a: 'Reverse voltage makes an aluminium electrolytic heat up inside and produce gas, and KEMET warns its tantalum parts may be destroyed if connected the wrong way round.'
+references:
+  - text: 'Analog Devices, Temperature and Voltage Variation of Ceramic Capacitors, or Why Your 4.7 µF Capacitor Becomes a 0.33 µF Capacitor'
+    url: 'https://www.analog.com/en/resources/technical-articles/temperature-and-voltage-variation-ceramic-capacitor.html'
+  - text: 'KEMET, Surface Mount Multilayer Ceramic Chip Capacitors, C0G Dielectric (C1003)'
+    url: 'https://content.kemet.com/datasheets/KEM_C1003_C0G_SMD.pdf'
+  - text: 'KEMET, Surface Mount Multilayer Ceramic Chip Capacitors, X7R Dielectric (C1002), Mouser copy'
+    url: 'https://www.mouser.com/datasheet/3/72/1/KEM_C1002_X7R_SMD.pdf'
+  - text: 'KEMET, R71H Single Metallized Polypropylene Film Capacitors (F3130)'
+    url: 'https://content.kemet.com/datasheets/KEM_F3130_R71H.pdf'
+  - text: 'KEMET, ESK +85 °C Radial Aluminum Electrolytic Capacitors (A4004), Mouser copy'
+    url: 'https://www.mouser.com/datasheet/3/72/1/KEM_A4004_ESK.pdf'
+  - text: 'KEMET, T491 Industrial Grade MnO2 Tantalum Capacitors (T2005), Mouser copy'
+    url: 'https://www.mouser.com/datasheet/3/72/1/KEM_T2005_T491.pdf'
+  - text: 'Murata, FAQ: DC bias characteristics of ceramic capacitors'
+    url: 'https://www.murata.com/en-us/support/faqs/products/capacitor/mlcc/char/0005'
+  - text: 'Murata, RDE series leaded MLCC catalogue (C0G, 50 V and 100 V)'
+    url: 'https://pim.murata.com/asset/pim4/ceramicCapacitorLead/RDE_C0G_50V-100V_E_PDF_CERAMICCAPACITORLEAD'
+  - text: 'Vishay, Time dependent capacitance drift of X7R MLCCs exposed to a constant DC bias voltage'
+    url: 'https://www.vishay.com/docs/45263/timedepcapdrix7rmlccexptoconstdcbiasvolt.pdf'
+  - text: 'TDK Tech Mag, Electronics primer on aluminum electrolytic capacitors'
+    url: 'https://www.tdk.com/en/tech-mag/electronics_primer/10'
+  - text: 'Wikipedia, Capacitor'
+    url: 'https://en.wikipedia.org/wiki/Capacitor'
+next:
+  name: 'Inductor'
+  href: '/components/inductor/'
+---
+
+import RLCSim from '../../../../components/sims/RLCSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+A capacitor is a two terminal part that stores energy as electric charge on two closely spaced surfaces. The [Wikipedia capacitor article](https://en.wikipedia.org/wiki/Capacitor) describes the usual build: two conductors with an insulator, the dielectric, between them. Capacitance is measured in farads (F). Most parts you handle are in picofarads (pF), nanofarads (nF) or microfarads (µF).
+
+Two capacitors with the same marked value can still act very differently. The dielectric decides how far the value drifts with heat, voltage and time, and the makers' datasheets put numbers on it.
+
+## Reading the code: 104, J and the voltage digit
+
+Small capacitors have no room for "100 nF" on the body, so makers print a code. KEMET's [C0G datasheet](https://content.kemet.com/datasheets/KEM_C1003_C0G_SMD.pdf) sums up the value code as "two significant digits and number of zeros", in picofarads.
+
+So 104 means 1, 0 and then four zeros: 100 000 pF, which is 100 nF or 0.1 µF. In the same way, 102 is 1 nF and 223 is 22 nF. KEMET's [X7R datasheet](https://www.mouser.com/datasheet/3/72/1/KEM_C1002_X7R_SMD.pdf) gives its own example: 106 is 10 µF.
+
+A letter after the number gives the tolerance: how far the real value may sit from the marked one. KEMET lists F for ±1 %, G for ±2 %, J for ±5 %, K for ±10 % and M for ±20 %. Very small values use B, C and D, which mean ±0.10 pF, ±0.25 pF and ±0.5 pF.
+
+<figure>
+  <img src="/images/figures/capacitor-code-reading.webp" alt="A leaded ceramic disc capacitor marked 104 J. The panel decodes 104 as 1, 0 and four zeros, so 100 000 pF or 100 nF. Tolerance letters F 1 percent, G 2, J 5, K 10, M 20 percent. Voltage codes: KEMET 4 is 16 V, 3 is 25 V, 5 is 50 V, 1 is 100 V; Murata part number 1H is 50 V and 2A is 100 V." width="1440" height="712" loading="lazy" />
+  <figcaption>Figure 1. A 104 J part is 100 nF ±5 %. The voltage code depends on the maker, so check its datasheet.</figcaption>
+</figure>
+
+Voltage codes differ from maker to maker. In KEMET part numbers, 4 means 16 V, 3 means 25 V, 5 means 50 V and 1 means 100 V. Murata's [RDE leaded MLCC catalogue](https://pim.murata.com/asset/pim4/ceramicCapacitorLead/RDE_C0G_50V-100V_E_PDF_CERAMICCAPACITORLEAD) uses 1H for 50 V and 2A for 100 V in the part number. On the body of those parts it prints 5 for 50 V and 1 for 100 V, and values under 100 pF appear as plain numbers.
+
+## Charging a 10 µF part: where tolerance shows up
+
+Charge a capacitor from a DC supply through a resistor and its voltage rises fast at first, then slows as it nears the supply. The time constant τ = R × C sets the pace, as the [RC circuit lesson](/basics/rc-circuit/) derives.
+
+Tolerance turns straight into timing error. Take a delay circuit that switches when the capacitor reaches 7 V. With a ±20 % (M) part, the switching time moves as much as C does.
+
+<WorkedExample
+  given={[['Supply step', '10 V'], ['Resistor R', '100 kΩ'], ['Capacitor C', '10 µF, M (±20 %)'], ['Switching threshold', '7 V']]}
+  find={['Time to reach 7 V with the marked value', 'The earliest and latest switching times']}
+  steps={[
+    { t: 'Time constant', math: ['\\tau = R C', '\\tau = 100\\,\\text{k}\\Omega \\times 10\\,\\mu\\text{F}', '\\tau = 1\\,\\text{s}'] },
+    { t: 'Charging equation', d: 'The capacitor starts at 0 V.', math: 'V_C = V (1 - e^{-t/\\tau})' },
+    { t: 'Solve for t', math: ['t = \\tau \\ln \\frac{V}{V - V_{th}}', 't = \\tau \\ln \\frac{10}{3}'] },
+    { t: 'Marked value', math: ['t = 1 \\times 1.204', 't = 1.204\\,\\text{s}'] },
+    { t: 'At 8 µF and 12 µF', d: 'Tolerance M allows 20 % either way.', math: ['t_{8\\mu} = 0.8 \\times 1.204 = 0.963\\,\\text{s}', 't_{12\\mu} = 1.2 \\times 1.204 = 1.445\\,\\text{s}'] },
+  ]}
+  answer={[['Time to 7 V (10 µF)', '1.204 s'], ['Earliest (8 µF)', '0.963 s'], ['Latest (12 µF)', '1.445 s']]}
+  note="The RC lab engine gives the same three times: 0.9632 s, 1.2040 s and 1.4448 s."
+/>
+
+<figure>
+  <img src="/images/figures/capacitor-rc-charging-tolerance.webp" alt="Three RC charging curves from 0 to 10 V through 100 kilohm for 8, 10 and 12 microfarad. They cross the 7 V threshold at 0.96 s, 1.20 s and 1.44 s." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 2. Charging curves from the RC lab engine. One resistor, three capacitors within the same M tolerance band.</figcaption>
+</figure>
+
+The answer depends only on the ratio of 7 V to the 10 V supply, so the same 1.204 τ holds for a 5 V supply and a 3.5 V threshold. What moves it is τ, and τ moves with every percent of C. If a delay must hold within a few percent, an M part cannot deliver it. A J part at ±5 % would keep the same delay between 1.144 s and 1.264 s.
+
+## Ceramic, film, electrolytic and tantalum side by side
+
+Ceramic capacitors come in two families. The [Analog Devices note on ceramic capacitors](https://www.analog.com/en/resources/technical-articles/temperature-and-voltage-variation-ceramic-capacitor.html) calls Class 1 types such as C0G far more stable than Class 2 types such as X7R, and decodes the Class 2 name. X means −55 °C, 7 means +125 °C and R means ±15 % over that range.
+
+Film capacitors use a plastic film such as polypropylene as the dielectric, and KEMET lists "self-healing" among the benefits of its metallised film parts. TDK credits aluminium electrolytics with large capacitance density. They and tantalum parts are polarised: each has a + lead and a − lead. The table compares one datasheet from each family.
+
+| Type (example datasheet) | Tolerance | Temperature range | Value drift | Loss | Leakage or insulation |
+| --- | --- | --- | --- | --- | --- |
+| C0G ceramic (KEMET C1003) | ±1 % to ±20 %, F to M | −55 to +125 °C | ±30 ppm/°C, no change at rated DC voltage, 0 % ageing | DF up to 0.1 % | 1,000 MΩ·µF or 100 GΩ |
+| X7R ceramic (KEMET C1002) | ±5 %, ±10 %, ±20 % | −55 to +125 °C | ±15 % over the range, and drops with DC voltage | DF up to 2.5 % for most parts above 25 V | 100 or 500 MΩ·µF, or 10 GΩ, the lower applies |
+| Polypropylene film (KEMET R71H) | ±10 %, ±20 %, ±5 % on request | −55 to +125 °C | −(200 ± 100) ppm/°C | DF up to 0.1 % for 2.2 µF and below | 30,000 MΩ·µF above 0.33 µF |
+| Aluminium electrolytic (KEMET ESK) | ±20 % at 120 Hz | −40 to +85 °C (6.3 to 100 V) | Polarised; impedance at −25 °C is 3 times that at 20 °C (25 V) | DF 14 % for 100 µF, 25 V, about 1.86 Ω at 120 Hz | 0.01CV or 3 µA: 25 µA for 100 µF, 25 V |
+| Tantalum MnO2 (KEMET T491) | ±10 %, ±20 % | −55 to +125 °C | Polarised; use at 50 % of rated voltage up to 85 °C | ESR 1.8 to 15 Ω at 100 kHz for 10 µF, 10 V | 0.01CV after 5 minutes: 1 µA for 10 µF, 10 V |
+
+The ESR figure for the electrolytic comes from its loss factor, DF, using ESR = DF / (2πfC) at 120 Hz. ESR is the equivalent series resistance, the small resistance a real capacitor behaves as if it had in series.
+
+One effect does not show in the table. Murata's [FAQ on DC bias](https://www.murata.com/en-us/support/faqs/products/capacitor/mlcc/char/0005) says Class 2 ceramics such as X7R and X5R lose capacitance when DC voltage is applied. C0G does not. Figure 3 shows how large that loss can be.
+
+<figure>
+  <img src="/images/figures/capacitor-x7r-dc-bias.webp" alt="Bar chart of 4.7 microfarad X7R capacitors with 12 V DC applied. 0805 case 1.53 microfarad, 32.6 percent of marked. 1206 case 3.43, 73.0 percent. 1210 case 4.16, 88.5 percent. 1812 case 4.18, 88.9 percent." width="1440" height="716" loading="lazy" />
+  <figcaption>Figure 3. Same marked value, same dielectric, different case size. Data from the Analog Devices article.</figcaption>
+</figure>
+
+<Callout type="insight">
+Murata traces DC bias loss to barium titanate, the material in high dielectric constant ceramics. The DC field ties its internal polarisation to one direction, so it can no longer reverse freely, and the capacitance falls. Murata adds that this is common to all such capacitors, not a fault of one maker.
+</Callout>
+
+Figure 4 turns the datasheet limits into the worst case change from 25 °C to 125 °C.
+
+<figure>
+  <img src="/images/figures/capacitor-temperature-drift.webp" alt="Bar chart of worst case capacitance change from 25 to 125 degrees C. C0G ceramic minus 0.3 to plus 0.3 percent. Polypropylene film minus 3.0 to minus 1.0 percent. X7R ceramic minus 15 to plus 15 percent." width="1440" height="644" loading="lazy" />
+  <figcaption>Figure 4. C0G moves by at most 0.3 % over 100 °C. X7R is allowed to move fifty times as much.</figcaption>
+</figure>
+
+The RC lab below opens at 100 kΩ and 10 µF. Drag a cursor to where V C reaches 7 V and read the time: it should be about 1.2 s. Then move C down to 4.7 µF and 2.2 µF, as if a ceramic had lost half and then four fifths of its value under bias, and watch the 7 V time shrink by the same ratio.
+
+<RLCSim circ="rc" R={100000} C={0.00001} />
+
+<Callout type="warning">
+Never reverse an electrolytic or tantalum capacitor. TDK's [electrolytic capacitor primer](https://www.tdk.com/en/tech-mag/electronics_primer/10) says reverse voltage raises the internal temperature and produces gas. KEMET's T491 datasheet allows only 15 % of rated voltage in reverse at 25 °C, and only as a transient.
+</Callout>
+
+## Picking a part without a nasty surprise
+
+For timing, oscillators and filters, use C0G up to the values it comes in, or polypropylene film above that. Their values barely move with temperature (Figure 4), so the time you calculate is close to the time you get. Pay for a tighter letter, such as F or J, only where the circuit needs it.
+
+For decoupling next to an IC, X7R is the usual choice, but read the DC bias curve before you trust the number on the reel. A 4.7 µF X7R on a 12 V rail can act like a 1.5 µF part. In the Analog Devices data a larger case kept far more of the value. [Vishay's X7R ageing study](https://www.vishay.com/docs/45263/timedepcapdrix7rmlccexptoconstdcbiasvolt.pdf) adds a slower effect. Ageing without bias is usually specified at 1 % to 3 % per decade of hours, yet with 40 % of rated voltage applied, all the competing parts in its test lost more than 20 % in 1000 hours.
+
+For bulk storage, such as a [smoothing capacitor](/analog/smoothing-capacitor/) after a rectifier, aluminium electrolytics are the usual pick: TDK notes they offer high capacitance and are inexpensive. Keep them cool. TDK's rule is that every 10 °C rise halves the service life, and the ZentaCalculator [capacitor lifetime calculator](https://zentacalculator.com/electronics/capacitor-lifetime/) runs that sum for you. Allow for leakage too: the 100 µF, 25 V part in the table may leak 25 µA at rated voltage, which matters in a timing circuit with a high value resistor. Compare ESR across series before you buy, too: the ESK example above works out to about 1.86 Ω at 120 Hz.
+
+For tantalum, follow KEMET's derating. Run the part at no more than half its rated voltage up to 85 °C, and a third above that. A 10 V tantalum belongs on a 5 V rail, not a 9 V one.
+
+When a part misbehaves, the [capacitor testing guide](/measurement/how-to-test-a-capacitor/) covers capacitance, time constant and ESR checks. The Instrumentation Blog comparison of [electrolytic, ceramic and tantalum failure modes](https://www.instrumentationblog.in/electrolytic-vs-ceramic-vs-tantalum-capacitor-failure-modes/) shows how each type fails. For values and tests of capacitors and other common parts on one page, keep the free [electronic components list](/tools/electronic-components-list/) by your bench.

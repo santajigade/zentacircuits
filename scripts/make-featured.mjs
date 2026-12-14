@@ -211,6 +211,12 @@ const ART = {
 <circle cx="1060" cy="420" r="34" fill="none" stroke="#22D3EE" stroke-width="4"/><path d="M1046 406L1074 434M1074 406L1046 434" stroke="#22D3EE" stroke-width="3"/><path d="M1000 360L1030 390M1012 346L1042 376" stroke="#F472B6" stroke-width="3"/>`,
   cmos: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><path d="M840 150H1000M920 150V200M920 290V380M920 470V520M860 520H980"/><path d="M920 200V215H895V275H920V290M886 220V270M920 380V395H895V455H920V470M886 400V450"/><circle cx="878" cy="245" r="7"/><path d="M871 245H820V425H886M760 335H820M920 335H1040"/></g>
 <path d="M1050 200H1070Q1080 330 1090 335Q1100 340 1110 470" fill="none" stroke="#22D3EE" stroke-width="4"/>`,
+  capacitor: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><path d="M760 250H830M830 190V310M860 190V310M860 250H930"/><path d="M1000 290V340M1040 290V340"/></g>
+<circle cx="1020" cy="235" r="62" fill="#FDE68A" stroke="#FFFFFF" stroke-width="4"/>
+<text x="1020" y="246" font-family="DejaVu Sans Mono, monospace" font-size="34" font-weight="700" fill="#0F172A" text-anchor="middle">104</text>
+<path d="M740 380H1110M740 380V530" stroke="#94A3B8" stroke-width="2"/>
+<path d="M740 530C800 420 880 400 1110 392" fill="none" stroke="#22D3EE" stroke-width="5"/>
+<path d="M740 530C820 440 920 420 1110 408" fill="none" stroke="#F472B6" stroke-width="4" stroke-dasharray="10 8"/>`,
   captest: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><path d="M780 200V300M740 300H820M740 325H820M780 325V430"/><rect x="900" y="170" width="190" height="260" rx="22"/><rect x="930" y="200" width="130" height="70" rx="8"/></g>
 <path d="M945 245H975M990 245H1045" stroke="#34D399" stroke-width="6"/><circle cx="995" cy="350" r="40" fill="none" stroke="#FBBF24" stroke-width="4"/><path d="M995 350L1020 325" stroke="#FBBF24" stroke-width="4"/>
 <path d="M730 510Q800 420 880 400T1100 380" fill="none" stroke="#F472B6" stroke-width="4"/>`,
