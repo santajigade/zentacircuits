@@ -234,6 +234,11 @@ const ART = {
 <g stroke="#1E293B" stroke-width="2"><path d="M720 360H1110M720 440H1110M720 520H1110M817 330V540M915 330V540M1012 330V540"/></g>
 <path d="M730 360L920 372C960 376 980 400 1000 440S1050 520 1100 530" fill="none" stroke="#22D3EE" stroke-width="5"/>
 <path d="M730 520C790 420 830 395 900 388S1040 384 1100 384" fill="none" stroke="#FBBF24" stroke-width="4"/>`,
+  relay: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><path d="M740 150H800M740 290H800M800 130V310"/><rect x="800" y="150" width="70" height="140" rx="6"/><path d="M800 290L870 150"/><path d="M870 220H950" stroke-dasharray="10 8"/><path d="M960 250L1060 190M1060 190H1100M1060 280H1100M920 250H960"/></g>
+<g fill="#FFFFFF"><circle cx="960" cy="250" r="8"/><circle cx="1066" cy="190" r="8"/><circle cx="1066" cy="280" r="8"/></g>
+<g stroke="#1E293B" stroke-width="2"><path d="M720 380H1110M720 460H1110M720 540H1110M817 350V560M915 350V560M1012 350V560"/></g>
+<path d="M730 540C770 430 820 410 900 405H930C950 470 975 520 1000 540H1100" fill="none" stroke="#22D3EE" stroke-width="5"/>
+<path d="M730 540H930V370H960V520H1100" fill="none" stroke="#FBBF24" stroke-width="4"/>`,
   generic: `<g stroke="#1E293B" stroke-width="2"><path d="M720 200H1110M720 300H1110M720 400H1110M720 500H1110M817 150V540M915 150V540M1012 150V540"/></g>
 <path d="M720 340C760 200 800 200 840 340S920 480 960 340S1040 200 1080 340L1110 380" fill="none" stroke="#22D3EE" stroke-width="5"/>
 <path d="M720 470H790V420H880V470H960V420H1040V470H1110" fill="none" stroke="#FBBF24" stroke-width="4"/>`,

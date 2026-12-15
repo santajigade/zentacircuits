@@ -1,21 +1,37 @@
 ---
 // Live series RC and RLC lab: time response and Bode plot. Runs in the browser (src/sim/rlc.js), no server.
-const { circ = 'rlc', R = 100, L = 10e-3, C = 1e-6, src = 'step', out, tab = 'time', fsrc = 1000 } = Astro.props as { circ?: 'rc' | 'rl' | 'rlc'; R?: number; L?: number; C?: number; src?: 'step' | 'square' | 'sine'; out?: 'vC' | 'vR' | 'vL' | 'i'; tab?: 'time' | 'freq'; fsrc?: number };
+// Relay coil mode (circ="relay", or relay={true} to offer it next to RC, RL and RLC): coil R and L switched by a
+// transistor, with a flyback diode, diode + Zener or no clamp at turn off.
+import { RELAY_DEFAULTS as RD, RELAY_LISTS, RELAY_RANGES as RG } from '../../sim/rlc.js';
+const { circ = 'rlc', R = 100, L = 10e-3, C = 1e-6, src = 'step', out, tab = 'time', fsrc = 1000, relay = false, V = circ === 'relay' ? RD.V : 10, Vnom = RD.Vnom, Rc = RD.Rc, Lc = RD.Lc, clamp = RD.clamp } = Astro.props as { circ?: 'rc' | 'rl' | 'rlc' | 'relay'; R?: number; L?: number; C?: number; src?: 'step' | 'square' | 'sine'; out?: 'vC' | 'vR' | 'vL' | 'i'; tab?: 'time' | 'freq'; fsrc?: number; relay?: boolean; V?: number; Vnom?: number; Rc?: number; Lc?: number; clamp?: 'diode' | 'dz' | 'none' };
+const showRelay = relay || circ === 'relay';
 const Rs = [1.0, 2.2, 4.7, 10.0, 22.0, 47.0, 50, 100.0, 200, 220.0, 470.0, 500, 1000.0, 2200.0, 4700.0, 10000.0, 22000.0, 47000.0, 100000.0, 220000.0, 470000.0, 1000000.0], Ls = [1e-06, 2.2e-06, 4.7e-06, 1e-05, 2.2e-05, 4.7e-05, 0.0001, 0.00022, 0.00047, 0.001, 0.0022, 0.0047, 0.01, 0.022, 0.047, 0.1, 0.22, 0.47, 1.0], Cs = [1e-09, 2.2e-09, 4.7e-09, 1e-08, 2.2e-08, 4.7e-08, 1e-07, 2.2e-07, 4.7e-07, 1e-06, 2.2e-06, 4.7e-06, 1e-05, 2.2e-05, 4.7e-05, 0.0001, 0.00022, 0.00047, 0.001];
 const fsrcs = [10, 20, 50, 100, 200, 500, 1000, 1591.549, 2000, 5000, 10000, 20000, 50000, 100000];
 const near = (list: number[], v: number) => list.reduce((b, x, i) => (Math.abs(Math.log(x / v)) < Math.abs(Math.log(list[b] / v)) ? i : b), 0);
 const sl = [
-  { k: 'V', label: 'Source amplitude V', min: 1, max: 20, step: 0.5, val: 10, unit: 'V' },
-  { k: 'fsrc', label: 'Source frequency', list: fsrcs, val: fsrc, unit: 'Hz' },
-  { k: 'R', label: 'Resistance R', list: Rs, val: R, unit: 'Ω' },
-  { k: 'L', label: 'Inductance L', list: Ls, val: L, unit: 'H', rlc: true },
-  { k: 'C', label: 'Capacitance C', list: Cs, val: C, unit: 'F', needc: true },
+  { k: 'V', label: 'Source amplitude V', rlab: 'Supply voltage V', min: RG.V[0], max: RG.V[1], step: 0.5, val: V, unit: 'V' },
+  { k: 'fsrc', label: 'Source frequency', list: fsrcs, val: fsrc, unit: 'Hz', nr: true },
+  { k: 'R', label: 'Resistance R', list: Rs, val: R, unit: 'Ω', nr: true },
+  { k: 'L', label: 'Inductance L', list: Ls, val: L, unit: 'H', rlc: true, nr: true },
+  { k: 'C', label: 'Capacitance C', list: Cs, val: C, unit: 'F', needc: true, nr: true },
 ];
-const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab' : 'RLC circuit lab';
+// Relay coil sliders (shown only in relay coil mode).
+const rsl = [
+  { k: 'Vnom', label: 'Coil rated voltage', list: RELAY_LISTS.Vnom, val: Vnom, unit: 'V' },
+  { k: 'Rc', label: 'Coil resistance', list: RELAY_LISTS.Rc, val: Rc, unit: 'Ω' },
+  { k: 'Lc', label: 'Coil inductance', list: RELAY_LISTS.Lc, val: Lc, unit: 'H' },
+  { k: 'pull', label: 'Must operate (pull-in)', min: RG.pull[0], max: RG.pull[1], step: 5, val: RD.pull, unit: '%' },
+  { k: 'rel', label: 'Must release (drop-out)', min: RG.rel[0], max: RG.rel[1], step: 5, val: RD.rel, unit: '%' },
+  { k: 'Vf', label: 'Diode forward drop Vf', min: RG.Vf[0], max: RG.Vf[1], step: 0.1, val: RD.Vf, unit: 'V' },
+  { k: 'Vz', label: 'Zener voltage Vz', min: RG.Vz[0], max: RG.Vz[1], step: 1, val: RD.Vz, unit: 'V' },
+  { k: 'Vbr', label: 'Switch breakdown (VCEO)', min: RG.Vbr[0], max: RG.Vbr[1], step: 5, val: RD.Vbr, unit: 'V' },
+];
+const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab' : circ === 'relay' ? 'Relay coil lab' : 'RLC circuit lab';
+const NR = 'Not used in relay coil mode: the coil is switched on and off by the transistor, so there is no source waveform, C or separate R and L.';
 ---
-<section class="sim" data-rlc-sim data-circ={circ} data-src={src} data-out={out} data-tab0={tab} data-pagefind-ignore aria-label={`${name} simulator`}>
+<section class="sim" data-rlc-sim data-circ={circ} data-src={src} data-out={out} data-tab0={tab} data-clamp0={clamp} data-name={name} data-nr={showRelay ? NR : undefined} data-pagefind-ignore aria-label={`${name} simulator`}>
   <div class="top">
-    <div><p class="kick">Simulator</p><p class="ttl">{name}</p></div>
+    <div><p class="kick">Simulator</p><p class="ttl" data-ttl>{name}</p></div>
     <div class="topr"><span class="badge" data-mode>First order</span><button type="button" class="tb" data-fs>Full screen</button></div>
   </div>
   <div class="tabs" role="tablist">
@@ -25,20 +41,35 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
   <div class="body">
     <div class="panel">
       <p class="grp">Circuit</p>
-      <div class="seg"><button type="button" class="tb" data-circ="rc">Series RC</button><button type="button" class="tb" data-circ="rl">Series RL</button><button type="button" class="tb" data-circ="rlc">Series RLC</button></div>
+      <div class="seg"><button type="button" class="tb" data-circ="rc">Series RC</button><button type="button" class="tb" data-circ="rl">Series RL</button><button type="button" class="tb" data-circ="rlc">Series RLC</button>{showRelay && <button type="button" class="tb" data-circ="relay">Relay coil</button>}</div>
       <p class="grp">Source <span class="srcnote" data-srcnote hidden>(time response only; Bode uses a sine sweep)</span></p>
-      <div class="seg"><button type="button" class="tb" data-src="step">Step</button><button type="button" class="tb" data-src="square">Square</button><button type="button" class="tb" data-src="sine">Sine</button></div>
+      <div class="seg" data-norelay><button type="button" class="tb" data-src="step">Step</button><button type="button" class="tb" data-src="square">Square</button><button type="button" class="tb" data-src="sine">Sine</button></div>
       <p class="grp">Output for Bode plot</p>
-      <div class="seg"><button type="button" class="tb" data-out="vC" data-needc>V C</button><button type="button" class="tb" data-out="vR">V R</button><button type="button" class="tb" data-out="vL" data-rlc>V L</button><button type="button" class="tb" data-out="i">Current</button></div>
+      <div class="seg" data-norelay><button type="button" class="tb" data-out="vC" data-needc>V C</button><button type="button" class="tb" data-out="vR">V R</button><button type="button" class="tb" data-out="vL" data-rlc>V L</button><button type="button" class="tb" data-out="i">Current</button></div>
       {sl.map((s) => (
-        <label class="ctl" data-rlc={s.rlc ? '' : undefined} data-needc={s.needc ? '' : undefined}>
-          <span class="row"><span>{s.label}</span><output data-out-v={s.k}></output></span>
+        <label class="ctl" data-rlc={s.rlc ? '' : undefined} data-needc={s.needc ? '' : undefined} data-norelay={s.nr ? '' : undefined}>
+          <span class="row"><span data-lab={s.label} data-rlab={s.rlab}>{s.label}</span><output data-out-v={s.k}></output></span>
           {s.list
             ? <input type="range" data-k={s.k} data-scale="list" data-list={JSON.stringify(s.list)} data-unit={s.unit} data-def={near(s.list, s.val)} min="0" max={s.list.length - 1} step="1" value={near(s.list, s.val)} />
             : <input type="range" data-k={s.k} data-scale="lin" data-unit={s.unit} data-def={s.val} min={s.min} max={s.max} step={s.step} value={s.val} />}
         </label>
       ))}
-      <label class="chk"><input type="checkbox" data-k="rest" data-def="0" /> Start square or sine from rest</label>
+      <label class="chk" data-norelay><input type="checkbox" data-k="rest" data-def="0" /> Start square or sine from rest</label>
+      {showRelay && (
+        <div class="zen" data-relay>
+          <p class="grp">Clamp at turn off</p>
+          <div class="seg"><button type="button" class="tb" data-clamp="diode">Flyback diode</button><button type="button" class="tb" data-clamp="dz">Diode + Zener</button><button type="button" class="tb" data-clamp="none">No clamp</button></div>
+          <p class="grp">Relay coil</p>
+          {rsl.map((s) => (
+            <label class="ctl">
+              <span class="row"><span>{s.label}</span><output data-out-v={s.k}></output></span>
+              {s.list
+                ? <input type="range" data-k={s.k} data-scale="list" data-list={JSON.stringify(s.list)} data-unit={s.unit} data-def={near(s.list, s.val)} min="0" max={s.list.length - 1} step="1" value={near(s.list, s.val)} />
+                : <input type="range" data-k={s.k} data-scale="lin" data-unit={s.unit} data-def={s.val} min={s.min} max={s.max} step={s.step} value={s.val} />}
+            </label>
+          ))}
+        </div>
+      )}
       <div class="btns"><button type="button" class="tb" data-reset>Reset</button><button type="button" class="tb" data-share>Copy link</button><button type="button" class="tb" data-csv>Export CSV</button></div>
     </div>
     <div class="scopewrap">
@@ -49,7 +80,14 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
         <label style="--c:#FBBF24" data-rlc><input type="checkbox" data-ch="vL" /> V L</label>
         <label style="--c:#22D3EE"><input type="checkbox" data-ch="i" checked /> Current</label>
       </div>
-      <div class="chs" data-fchs hidden><span style="color:#F472B6">Gain</span><span style="color:#22D3EE">Phase</span><span style="color:#94A3B8">Dashed: −3 dB and fc or f0</span><span style="color:#C4B5FD">Dotted: source frequency</span></div>
+      {showRelay && (
+        <div class="chs" data-rchs hidden>
+          <label style="--c:#F87171"><input type="checkbox" data-ch="vsw" checked /> Switch voltage</label>
+          <label style="--c:#FBBF24"><input type="checkbox" data-ch="vcoil" /> Coil voltage</label>
+          <label style="--c:#22D3EE"><input type="checkbox" data-ch="ic" checked /> Coil current</label>
+        </div>
+      )}
+      <div class="chs" data-fchs hidden><span style="color:#F472B6">Gain</span><span style="color:#22D3EE">Phase</span><span style="color:#94A3B8">Dashed: −3 dB and fc or f0</span><span style="color:#C4B5FD" data-srcleg>Dotted: source frequency</span></div>
       <canvas class="scope" aria-label="Oscilloscope and Bode plot view of the RC or RLC circuit" role="img"></canvas>
       <p class="hint" data-hint></p>
       <div class="reads" data-reads></div>
@@ -63,17 +101,21 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
     <div class="card2">
       <p class="grp">Circuit values</p>
       <div class="loss" data-loss></div>
+      {showRelay && <div class="tblw" data-cmpw hidden><table><thead><tr><th>Clamp</th><th>Vc</th><th>Release</th><th>Peak VCE</th></tr></thead><tbody data-cmp></tbody></table></div>}
     </div>
   </div>
-  <p class="note">Model: ideal R, L and C in series with an ideal voltage source. Time response by RK4 integration, 4,000 steps per window, with the exact periodic steady state for square and sine sources. Frequency response from complex impedance; −3 dB points and resonance are found numerically.</p>
+  {showRelay && <p class="note" data-relay>Relay coil model: coil inductance L in series with coil resistance R, an ideal transistor switch that closes at t = 0 and opens halfway through the window, and constant voltage clamps (diode Vf, diode plus Zener Vf + Vz, or the switch's own breakdown voltage). Pull-in and drop-out are the instants the coil current crosses the must operate and must release currents; armature travel, contact bounce and the change of L when the armature closes are not modelled. Exact exponential solution on every step, with the zero current instant located exactly.</p>}
+  <p class="note" data-rlcnote>Model: ideal R, L and C in series with an ideal voltage source. Time response by RK4 integration, 4,000 steps per window, with the exact periodic steady state for square and sine sources. Frequency response from complex impedance; −3 dB points and resonance are found numerically.</p>
 </section>
 
 <script>
   import { fmtSI } from '../../sim/format.js';
-  import { timeResponse, sweep, accuracy, params, H, mag, phase } from '../../sim/rlc.js';
+  import { timeResponse, sweep, accuracy, params, H, mag, phase, relayResponse, relayTheory, CLAMPS } from '../../sim/rlc.js';
 
   const fmt = (v: number, unit = '') => fmtSI(v, unit, 1e-12);
-  const COL: Record<string, string> = { vs: '#A78BFA', vC: '#F472B6', vR: '#34D399', vL: '#FBBF24', i: '#22D3EE' };
+  const COL: Record<string, string> = { vs: '#A78BFA', vC: '#F472B6', vR: '#34D399', vL: '#FBBF24', i: '#22D3EE', vsw: '#F87171', vcoil: '#FBBF24', ic: '#22D3EE' };
+  // The relay coil seen from the Bode tab: a series RL with the coil current as output.
+  const asRL = (p: any) => (p.circ === 'relay' ? { ...p, circ: 'rl', R: p.Rc, L: p.Lc, out: 'i' } : p);
 
   document.querySelectorAll<HTMLElement>('[data-rlc-sim]').forEach((root) => {
     const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
@@ -81,11 +123,11 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
     const inputs = $$<HTMLInputElement>('input[data-k]');
     const canvas = $<HTMLCanvasElement>('canvas');
     const ctx = canvas.getContext('2d')!;
-    const def = { circ: root.dataset.circ!, src: root.dataset.src!, out: root.dataset.out || (root.dataset.circ === 'rl' ? 'vR' : 'vC') };
+    const def = { circ: root.dataset.circ!, src: root.dataset.src!, out: root.dataset.out || (root.dataset.circ === 'rl' ? 'vR' : 'vC'), clamp: root.dataset.clamp0 || 'diode' };
     const st = { ...def };
     let tab: 'time' | 'freq' = root.dataset.tab0 === 'freq' ? 'freq' : 'time';
     let cur = tab === 'time' ? [0.2, 0.45] : [0.5, 0.5];
-    let rec: any = null, bode: any = null, win: number[] | null = null, winCirc = '';
+    let rec: any = null, bode: any = null, win: number[] | null = null, winCirc = '', rr: any = null;
 
     const valOf = (el: HTMLInputElement) => (el.type === 'checkbox' ? el.checked : el.dataset.scale === 'list' ? JSON.parse(el.dataset.list!)[+el.value] : +el.value);
     const P = () => { const p: any = { ...st }; inputs.forEach((el) => (p[el.dataset.k!] = valOf(el))); return p; };
@@ -93,7 +135,8 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
       const m = location.hash.match(/rlc=([^&]+)/);
       if (!m) return;
       const q = new URLSearchParams(decodeURIComponent(m[1]));
-      (['circ', 'src', 'out'] as const).forEach((k) => { if (q.get(k)) st[k] = q.get(k)!; });
+      (['circ', 'src', 'out', 'clamp'] as const).forEach((k) => { if (q.get(k)) st[k] = q.get(k)!; });
+      if (st.circ === 'relay' && !root.querySelector('[data-circ="relay"]')) st.circ = def.circ;
       inputs.forEach((el) => { const v = q.get(el.dataset.k!); if (v == null) return; if (el.type === 'checkbox') el.checked = v === '1'; else el.value = v; });
     };
 
@@ -143,8 +186,65 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
       ctx.setLineDash([]);
     }
 
+    // Relay coil scope: switch and coil voltage on top, coil current below, with the pull-in, switch off and release marks.
+    function drawRelay(W: number, H: number) {
+      const th = rr.th, r = rr.rec, n = r.t.length, pw = W - left - right, T = th.window;
+      const on = (k: string) => !!root.querySelector<HTMLInputElement>(`[data-ch="${k}"]`)?.checked;
+      const XT = (t: number) => left + (t / T) * pw;
+      const bands: { keys: string[]; unit: string; w: number }[] = [];
+      const volt = ['vsw', 'vcoil'].filter(on);
+      if (volt.length) bands.push({ keys: volt, unit: 'V', w: 1.4 });
+      if (on('ic')) bands.push({ keys: ['ic'], unit: 'A', w: 1 });
+      const tw = bands.reduce((a, b) => a + b.w, 0) || 1;
+      const nice = (v: number) => { if (v <= 0) return 0; const e = 10 ** Math.floor(Math.log10(v)), m = v / e; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * e; };
+      let y0 = top;
+      bands.forEach((b) => {
+        const bh = ((H - top - bottom) * b.w) / tw;
+        let mn = 0, mx = 0;
+        b.keys.forEach((k) => { for (const v of (k === 'ic' ? r.i : r[k])) { if (v < mn) mn = v; if (v > mx) mx = v; } });
+        if (b.unit === 'A') mx = Math.max(mx, th.If, th.Ip);
+        if (mx > 0) mx = nice(mx * 1.02); if (mn < -1e-12) mn = -nice(-mn * 1.02);
+        const pad = (mx - mn) * 0.05, lo = mn - pad, hi = mx + pad, Y = (v: number) => y0 + 6 + (1 - (v - lo) / (hi - lo)) * (bh - 12);
+        grid(left, y0, pw, bh);
+        ctx.strokeStyle = '#334155'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(left, Y(0)); ctx.lineTo(left + pw, Y(0)); ctx.stroke(); ctx.setLineDash([]);
+        if (b.unit === 'A') {
+          // Must operate and must release current levels.
+          ctx.font = '11px "IBM Plex Mono", monospace'; ctx.textAlign = 'right';
+          [[th.Ip, '#34D399', 'pull-in Ip'], [th.Ir, '#F472B6', 'drop-out Ir']].forEach(([v, col, lab]: any) => {
+            ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(left, Y(v)); ctx.lineTo(left + pw, Y(v)); ctx.stroke(); ctx.setLineDash([]);
+            ctx.fillStyle = col; ctx.fillText(lab, left + pw - 4, Y(v) - 4);
+          });
+        }
+        b.keys.forEach((k) => {
+          const data = k === 'ic' ? r.i : r[k];
+          ctx.strokeStyle = COL[k]; ctx.lineWidth = 2; ctx.beginPath();
+          for (let i = 0; i < n; i++) { const x = XT(r.t[i]), y = Y(data[i]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+          ctx.stroke();
+        });
+        ctx.fillStyle = '#94A3B8'; ctx.font = '11px "IBM Plex Mono", monospace'; ctx.textAlign = 'left';
+        ctx.fillText(fmt(mx, b.unit), 4, Y(mx) + 4); ctx.fillText(mn < -1e-9 ? fmt(mn, b.unit) : '0', 4, Y(mn < -1e-9 ? mn : 0) + 4);
+        y0 += bh;
+      });
+      // Event markers: pull-in, switch off, release.
+      const marks: [number, string, string][] = [[th.Ton, '#94A3B8', 'off']];
+      if (th.pulled) marks.unshift([th.tp, '#34D399', 'pull-in']), marks.push([th.Ton + th.trel, '#F472B6', 'release']);
+      ctx.font = '11px "IBM Plex Mono", monospace'; ctx.textAlign = 'left';
+      marks.forEach(([t, col, lab], k) => {
+        const x = XT(t); ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, H - bottom); ctx.stroke(); ctx.setLineDash([]);
+        const w = ctx.measureText(lab).width, lx = Math.min(x + 4, left + pw - w - 2);
+        ctx.fillStyle = col; ctx.fillText(lab, lx, top + 28 + 14 * k);
+      });
+      ctx.fillStyle = '#64748B'; ctx.textAlign = 'center';
+      const nt = pw < 420 ? 2 : 4;
+      for (let g = 0; g <= nt; g++) { ctx.textAlign = g === 0 ? 'left' : g === nt ? 'right' : 'center'; ctx.fillText(fmt((T * g) / nt, 's'), left + (g * pw) / nt, H - 6); }
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = '#FB923C'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
+      cur.forEach((c, i) => { const x = left + c * pw; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, H - bottom); ctx.stroke(); ctx.fillStyle = '#FDBA74'; ctx.fillText(`C${i + 1}`, x + 10, top + 12); });
+      ctx.setLineDash([]);
+    }
+
     function drawFreq(W: number, H: number) {
-      const p = P(), c = params(p), fk = p.circ !== 'rlc' ? c.fc : c.f0;
+      const p0 = P(), p = asRL(p0), c = params(p), fk = p.circ !== 'rlc' ? c.fc : c.f0;
       const pw = W - left - right, n = bode.f.length, lf0 = Math.log10(bode.f[0]), lf1 = Math.log10(bode.f[n - 1]);
       const X = (f: number) => left + ((Math.log10(f) - lf0) / (lf1 - lf0)) * pw;
       const bh = (H - top - bottom) / 2;
@@ -174,7 +274,7 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
         ctx.textAlign = 'left'; ctx.fillText(t, l, H - 6); lastR = l + tw;
       }
       ctx.textAlign = 'center';
-      if (p.fsrc >= bode.f[0] && p.fsrc <= bode.f[n - 1]) {
+      if (p0.circ !== 'relay' && p.fsrc >= bode.f[0] && p.fsrc <= bode.f[n - 1]) {
         const xs = X(p.fsrc); ctx.strokeStyle = '#A78BFA'; ctx.lineWidth = 1.5; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(xs, top); ctx.lineTo(xs, H - bottom); ctx.stroke(); ctx.setLineDash([]);
         ctx.fillStyle = '#C4B5FD'; ctx.textAlign = 'left'; ctx.fillText('source f', xs + 4, H - bottom - 6); ctx.textAlign = 'center';
       }
@@ -187,13 +287,24 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
       const dpr = Math.min(2, devicePixelRatio || 1), W = canvas.clientWidth, H = canvas.clientHeight;
       canvas.width = W * dpr; canvas.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = '#0E1828'; ctx.fillRect(0, 0, W, H);
-      if (tab === 'time' && rec) drawTime(W, H); else if (tab === 'freq' && bode) drawFreq(W, H);
+      if (tab === 'time' && st.circ === 'relay' && rr) drawRelay(W, H);
+      else if (tab === 'time' && st.circ !== 'relay' && rec) drawTime(W, H); else if (tab === 'freq' && bode) drawFreq(W, H);
       reads();
     }
 
     function reads() {
-      const p = P(), c = params(p);
+      const p0 = P(), p = asRL(p0), c = params(p);
       const items: [string, string, string?][] = [];
+      if (p0.circ === 'relay' && tab === 'time' && rr) {
+        const th = rr.th, r = rr.rec;
+        const at = (u: number) => { const t = u * th.window; let k = r.t.findIndex((x: number) => x >= t); if (k < 0) k = r.t.length - 1; return k; };
+        const a = at(cur[0]), b = at(cur[1]);
+        items.push(['C1 → C2 Δt', fmt(r.t[b] - r.t[a], 's')], ['Coil current C1 / C2', `${fmt(r.i[a], 'A')} / ${fmt(r.i[b], 'A')}`, '#22D3EE'], ['Switch V at C1 / C2', `${fmt(r.vsw[a], 'V')} / ${fmt(r.vsw[b], 'V')}`, '#F87171']);
+        items.push(['Pull-in time', th.pulled ? fmt(th.tp, 's') : 'does not pull in', '#34D399'], ['Release time', th.pulled ? fmt(th.trel, 's') : 'not pulled in', '#F472B6'], ['Peak switch voltage', fmt(th.Vpk, 'V'), '#F87171']);
+        items.push(['Energy into clamp', fmt(th.Eclamp, 'J'), '#FBBF24'], ['Stored ½ L I0²', fmt(th.Estored, 'J')], ['Time constant τ = L/R', fmt(th.tau, 's'), '#FBBF24'], ['Final current V/R', fmt(th.If, 'A')]);
+        $('[data-reads]').innerHTML = items.map(([x, y, col]) => `<div><span>${x}</span><b style="color:${col ?? '#fff'}">${y}</b></div>`).join('');
+        return;
+      }
       if (tab === 'time' && rec) {
         const at = (u: number, k: string) => { const i = Math.min(rec.t.length - 1, Math.round(u * (rec.t.length - 1))); return [rec.t[i] - rec.t[0], rec[k][i]]; };
         const vk = p.circ === 'rl' ? 'vR' : 'vC';
@@ -204,33 +315,53 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
       if (tab === 'freq' && bode) {
         const f = bode.f[0] * (bode.f[bode.f.length - 1] / bode.f[0]) ** cur[0], z = H(p, f);
         const zs = H(p, p.fsrc), unitOut = p.out === 'i' ? 'A' : 'V';
-        items.push(['Output at source f', `${fmt(p.V * mag(zs), unitOut)} peak`, '#C4B5FD']);
+        if (p0.circ !== 'relay') items.push(['Output at source f', `${fmt(p.V * mag(zs), unitOut)} peak`, '#C4B5FD']);
         items.push(['Frequency at C1', fmt(f, 'Hz')], ['Gain at C1', `${(20 * Math.log10(mag(z)) - (p.out === 'i' ? 20 * Math.log10(1 / p.R) : 0)).toFixed(2)} dB`, '#F472B6'], ['Phase at C1', `${phase(z).toFixed(1)}°`, '#22D3EE']);
       }
-      if (p.circ !== 'rlc') items.push(['Time constant τ', fmt(c.tau, 's'), '#FBBF24'], ['Cutoff fc', fmt(c.fc, 'Hz'), '#FBBF24']);
+      if (p0.circ === 'relay') items.push(['Coil τ = L/R', fmt(c.tau, 's'), '#FBBF24'], ['Coil corner R/(2πL)', fmt(c.fc, 'Hz'), '#FBBF24']);
+      else if (p.circ !== 'rlc') items.push(['Time constant τ', fmt(c.tau, 's'), '#FBBF24'], ['Cutoff fc', fmt(c.fc, 'Hz'), '#FBBF24']);
       else { items.push(['Resonance f0', fmt(c.f0, 'Hz'), '#FBBF24'], ['Q factor', c.Q.toFixed(3)], ['Damping ratio ζ', c.zeta.toFixed(3)], ['Bandwidth', fmt(c.bw, 'Hz')]); if (c.fd) items.push(['Ringing fd', fmt(c.fd, 'Hz')]); }
       $('[data-reads]').innerHTML = items.map(([a, b, col]) => `<div><span>${a}</span><b style="color:${col ?? '#fff'}">${b}</b></div>`).join('');
     }
 
     function run() {
-      const p = P(), c = params(p);
-      inputs.forEach((el) => { const o = root.querySelector(`[data-out-v="${el.dataset.k}"]`); if (o) o.textContent = el.dataset.k === 'fsrc' ? fmt(p.fsrc, 'Hz') : fmt(p[el.dataset.k!], el.dataset.unit); });
-      ([['circ', st.circ], ['src', st.src], ['out', st.out]] as const).forEach(([k, v]) => $$<HTMLButtonElement>(`[data-${k}]`).forEach((b) => b.tagName === 'BUTTON' && b.classList.toggle('on', b.getAttribute(`data-${k}`) === v)));
+      const p = P(), relay = p.circ === 'relay', c = params(asRL(p));
+      inputs.forEach((el) => { const o = root.querySelector(`[data-out-v="${el.dataset.k}"]`); if (o) o.textContent = el.dataset.k === 'fsrc' ? fmt(p.fsrc, 'Hz') : el.dataset.unit === '%' ? `${p[el.dataset.k!]} %` : fmt(p[el.dataset.k!], el.dataset.unit); });
+      ([['circ', st.circ], ['src', st.src], ['out', st.out], ['clamp', st.clamp]] as const).forEach(([k, v]) => $$<HTMLButtonElement>(`[data-${k}]`).forEach((b) => b.tagName === 'BUTTON' && b.classList.toggle('on', b.getAttribute(`data-${k}`) === v)));
       $$<HTMLElement>('[data-rlc]').forEach((e) => (e.style.display = p.circ === 'rc' ? 'none' : ''));
       $$<HTMLElement>('[data-needc]').forEach((e) => (e.style.display = p.circ === 'rl' ? 'none' : ''));
+      $$<HTMLElement>('[data-relay]').forEach((e) => (e.style.display = relay ? '' : 'none'));
       if (p.circ === 'rc' && st.out === 'vL') { st.out = 'vC'; return run(); }
       if (p.circ === 'rl' && st.out === 'vC') { st.out = 'vR'; return run(); }
-      const restBox = root.querySelector<HTMLInputElement>('input[data-k="rest"]')!; restBox.disabled = st.src === 'step'; restBox.closest('label')!.style.opacity = st.src === 'step' ? '0.45' : '';
-      restBox.closest('label')!.title = st.src === 'step' ? 'A step always starts from rest. Choose Square or Sine to use this.' : '';
-      $('[data-mode]').textContent = c.type;
-      if (tab === 'time') rec = timeResponse(p).rec;
+      // Controls that the relay coil mode does not use are disabled there, with the reason as a tooltip.
+      $$<HTMLElement>('[data-norelay]').forEach((e) => {
+        const ctls = e.matches('input, button') ? [e as HTMLInputElement] : [...e.querySelectorAll<HTMLInputElement>('input, button')];
+        ctls.forEach((x) => { if (x.dataset.k !== 'rest') x.disabled = relay; });
+        e.style.opacity = relay ? '0.45' : ''; e.title = relay ? root.dataset.nr || '' : '';
+      });
+      const restBox = root.querySelector<HTMLInputElement>('input[data-k="rest"]')!; restBox.disabled = relay || st.src === 'step'; restBox.closest('label')!.style.opacity = relay || st.src === 'step' ? '0.45' : '';
+      restBox.closest('label')!.title = relay ? 'Not used in relay coil mode: the coil is switched on and off by the transistor.' : st.src === 'step' ? 'A step always starts from rest. Choose Square or Sine to use this.' : '';
+      const lab = root.querySelector<HTMLElement>('[data-rlab]'); if (lab) lab.textContent = relay ? lab.dataset.rlab! : lab.dataset.lab!;
+      $('[data-ttl]').textContent = relay ? 'Relay coil lab' : root.dataset.name === 'Relay coil lab' ? 'RLC circuit lab' : root.dataset.name!;
+      const rnote = root.querySelector<HTMLElement>('[data-rlcnote]'); if (rnote) rnote.style.display = relay ? 'none' : '';
+      if (relay) {
+        const th = relayTheory(p); $('[data-mode]').textContent = th.pulled ? 'Relay pulls in' : 'Does not pull in'; $('[data-mode]').classList.toggle('warn', !th.pulled);
+      } else { $('[data-mode]').textContent = c.type; $('[data-mode]').classList.remove('warn'); }
+      if (tab === 'time' && relay) rr = relayResponse(p);
+      else if (tab === 'time') rec = timeResponse(p).rec;
       else {
         const fk = p.circ !== 'rlc' ? c.fc : c.f0;
         if (!win || winCirc !== p.circ || fk < win[0] * 10 || fk > win[1] / 10) { const d = Math.round(Math.log10(fk)); win = [10 ** (d - 3), 10 ** (d + 3)]; winCirc = p.circ; }
-        bode = sweep(p, 600, win);
+        bode = sweep(asRL(p), 600, win);
       }
       const acc = accuracy(p);
       $('[data-acc]').innerHTML = acc.rows.map((r: any) => `<tr><td>${r.name}</td><td>${r.unit === '°' ? r.theory.toFixed(2) + '°' : r.unit === '%' ? r.theory.toFixed(2) + ' %' : fmt(r.theory, r.unit)}</td><td>${r.unit === '°' ? r.sim.toFixed(2) + '°' : r.unit === '%' ? r.sim.toFixed(2) + ' %' : fmt(r.sim, r.unit)}</td><td>${r.err.toFixed(3)}%</td><td class="${r.pass ? 'sim-ok' : 'sim-bad'}">${r.pass ? '✓ Pass' : '✗ Fail'}</td></tr>`).join('');
+      const cmpw = root.querySelector<HTMLElement>('[data-cmpw]'); if (cmpw) cmpw.hidden = !relay;
+      if (relay) {
+        const th = relayTheory(p);
+        $('[data-loss]').innerHTML = ([['Pull-in current Ip', fmt(th.Ip, 'A')], ['Drop-out current Ir', fmt(th.Ir, 'A')], ['Coil current at turn off I0', fmt(th.I0, 'A')], ['Coil power V²/R', fmt((p.V * p.V) / p.Rc, 'W')], ['Energy lost in coil R at turn off', fmt(th.Eres, 'J')]] as [string, string][]).map(([a, b]) => `<span>${a}</span><b>${b}</b>`).join('');
+        $('[data-cmp]').innerHTML = Object.entries(CLAMPS).map(([k, nm]) => { const t = relayTheory(p, k); return `<tr${k === st.clamp ? ' class="sim-ok"' : ''}><td>${nm}</td><td>${fmt(t.Vc, 'V')}</td><td>${t.pulled ? fmt(t.trel, 's') : 'not pulled in'}</td><td>${fmt(t.Vpk, 'V')}</td></tr>`; }).join('');
+      }
       const w = 2 * Math.PI * p.fsrc, xl = p.circ === 'rc' ? 0 : w * p.L, xc = p.circ === 'rl' ? 0 : 1 / (w * p.C), z = Math.hypot(p.R, xl - xc);
       const rows: [string, string][] = [];
       if (p.circ !== 'rl') rows.push(['Reactance XC at source f', fmt(xc, 'Ω')]);
@@ -239,9 +370,13 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
       if (p.circ === 'rlc') rows.push(['Characteristic impedance √(L/C)', fmt(Math.sqrt(p.L / p.C), 'Ω')], ['Critical resistance 2√(L/C)', fmt(2 * Math.sqrt(p.L / p.C), 'Ω')], ['Peak energy in C (step)', fmt(0.5 * p.C * (p.V * (1 + (c.fd ? Math.exp((-Math.PI * c.zeta) / Math.sqrt(1 - c.zeta ** 2)) : 0))) ** 2, 'J')]);
       else if (p.circ === 'rl') rows.push(['Final current V / R', fmt(p.V / p.R, 'A')], ['Energy in L at final current', fmt(0.5 * p.L * (p.V / p.R) ** 2, 'J')]);
       else rows.push(['Energy in C when charged', fmt(0.5 * p.C * p.V * p.V, 'J')]);
-      $('[data-loss]').innerHTML = rows.map(([a, b]) => `<span>${a}</span><b>${b}</b>`).join('');
-      $('[data-tchs]').hidden = tab !== 'time'; $('[data-fchs]').hidden = tab !== 'freq'; $('[data-srcnote]').hidden = tab !== 'freq';
-      $('[data-hint]').textContent = tab === 'time'
+      if (!relay) $('[data-loss]').innerHTML = rows.map(([a, b]) => `<span>${a}</span><b>${b}</b>`).join('');
+      $('[data-tchs]').hidden = tab !== 'time' || relay; $('[data-fchs]').hidden = tab !== 'freq'; $('[data-srcnote]').hidden = tab !== 'freq' || relay;
+      const rch = root.querySelector<HTMLElement>('[data-rchs]'); if (rch) rch.hidden = tab !== 'time' || !relay;
+      $<HTMLElement>('[data-srcleg]').style.display = relay ? 'none' : '';
+      $('[data-hint]').textContent = relay
+        ? (tab === 'time' ? 'The transistor switches the coil on at t = 0 and off halfway across. Dotted lines mark pull-in, switch off and release; drag C1 and C2 to measure.' : 'The coil seen as a series RL: coil current against frequency, relative to the DC current V/R. Corner at R/(2πL).')
+        : tab === 'time'
         ? (p.src === 'step' ? 'Response to a step from 0 to V at t = 0. Drag C1 and C2 to measure.' : p.rest ? 'Source switched on at t = 0 with the circuit at rest.' : 'Two periods of the steady state response.')
         : 'Bode plot: R, L and C move the curve; the dotted line is the source frequency. Drag the cursor to read gain and phase. Amplitude only scales the output, so watch it in the readouts or the Time response tab.';
       draw();
@@ -253,7 +388,7 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
     const schedule = () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(run); };
     inputs.forEach((el) => el.addEventListener('input', schedule));
     const rlChannels = () => { if (st.circ === 'rl') ['vR', 'vL'].forEach((k) => { const el = root.querySelector<HTMLInputElement>(`[data-ch="${k}"]`); if (el) el.checked = true; }); };
-    (['circ', 'src', 'out'] as const).forEach((k) => $$<HTMLButtonElement>(`button[data-${k}]`).forEach((b) => b.addEventListener('click', () => { st[k] = b.getAttribute(`data-${k}`)!; if (k === 'circ') rlChannels(); if (k === 'src' && tab === 'freq') { root.querySelector<HTMLButtonElement>('[data-tab="time"]')!.click(); return; } schedule(); })));
+    (['circ', 'src', 'out', 'clamp'] as const).forEach((k) => $$<HTMLButtonElement>(`button[data-${k}]`).forEach((b) => b.addEventListener('click', () => { st[k] = b.getAttribute(`data-${k}`)!; if (k === 'circ') rlChannels(); if (k === 'src' && tab === 'freq') { root.querySelector<HTMLButtonElement>('[data-tab="time"]')!.click(); return; } schedule(); })));
     rlChannels();
     if (root.dataset.out) { const el = root.querySelector<HTMLInputElement>(`[data-ch="${root.dataset.out}"]`); if (el) el.checked = true; }
     $$<HTMLInputElement>('[data-ch]').forEach((el) => el.addEventListener('change', draw));
@@ -265,7 +400,9 @@ const name = circ === 'rc' ? 'RC circuit lab' : circ === 'rl' ? 'RL circuit lab'
     $('[data-reset]').addEventListener('click', () => { Object.assign(st, def); inputs.forEach((el) => { if (el.type === 'checkbox') el.checked = el.dataset.def === '1'; else el.value = el.dataset.def!; }); schedule(); });
     $('[data-share]').addEventListener('click', async (e) => { const b = e.currentTarget as HTMLButtonElement; try { await navigator.clipboard.writeText(location.href); b.textContent = 'Link copied'; } catch { b.textContent = 'Copy failed'; } setTimeout(() => (b.textContent = 'Copy link'), 2000); });
     $('[data-csv]').addEventListener('click', () => {
-      const rows = tab === 'time'
+      const rows = st.circ === 'relay' && tab === 'time'
+        ? ['time_s,switch_V,coil_V,coil_current_A', ...rr.rec.t.map((t: number, i: number) => [t, rr.rec.vsw[i], rr.rec.vcoil[i], rr.rec.i[i]].map((x: number) => x.toPrecision(6)).join(','))]
+        : tab === 'time'
         ? ['time_s,v_source_V,v_C_V,v_R_V,v_L_V,current_A', ...rec.t.map((t: number, i: number) => [t, rec.vs[i], rec.vC[i], rec.vR[i], rec.vL[i], rec.i[i]].map((x: number) => x.toPrecision(6)).join(','))]
         : ['frequency_Hz,gain_dB,phase_deg', ...bode.f.map((f: number, i: number) => [f, bode.db[i], bode.ph[i]].map((x: number) => x.toPrecision(6)).join(','))];
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })); a.download = `${st.circ}-${tab}.csv`; a.click();
