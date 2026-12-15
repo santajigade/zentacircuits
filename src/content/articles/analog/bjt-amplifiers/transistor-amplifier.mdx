@@ -1,0 +1,193 @@
+---
+title: 'Transistor Amplifier: Common Emitter Bias, Gain and Clipping'
+seoTitle: 'Transistor Amplifier: CE Bias, Q Point, Gain and Distortion'
+description: 'Transistor amplifier design for a common emitter stage: divider bias, Q point, load lines, re and hybrid-π gain, and why 10 mV in gives 8.75 % distortion.'
+focusKeyword: 'transistor amplifier'
+category: analog
+subcategory: bjt-amplifiers
+level: Intermediate
+author: santaji-gadepatil
+pubDate: '2026-12-15T00:00:00+05:30'
+readMinutes: 11
+shape: deep-analysis
+ending: faq
+simulator: the-ce-mode-of-the-transistor-lab
+shortAnswer: 'A transistor amplifier uses a small change in base voltage to control a much larger collector current, which a collector resistor turns into a bigger, inverted voltage swing. In the common emitter stage, a divider and an emitter resistor set the Q point, and the gain is about −(RC‖RL)/(re + RE), with re = VT/IC. Bypassing RE raises the gain and the distortion.'
+featured:
+  kicker: 'Analog Electronics'
+  line1: 'Transistor Amplifier'
+  line2: 'Common emitter bias, gain and clipping'
+  art: ceamp
+image:
+  alt: 'Transistor amplifier featured image with a common emitter stage, a small amber input sine and a larger cyan output with a flattened bottom'
+prerequisites:
+  - name: "Thevenin's theorem"
+    href: '/basics/thevenins-theorem/'
+  - name: 'Voltage divider'
+    href: '/basics/voltage-divider/'
+learn:
+  - How a voltage divider and an emitter resistor set a Q point that barely moves when β changes
+  - How to find VB, VE, VC, IC and VCE by hand and check them against an exact solver
+  - Why −RC/re, −(RC‖RL)/re and the hybrid-π model give three different gains for one stage
+  - How much distortion a bypassed stage makes at 10 mV input, and where it starts to clip
+  - What an unbypassed (swamped) emitter resistor trades away and what it buys
+interview:
+  - q: 'What is a common emitter amplifier?'
+    a: 'A BJT stage with the input at the base, the output at the collector and the emitter common to both. It gives voltage gain and current gain, and its output is 180 degrees out of phase with the input.'
+  - q: 'What is re and how do you calculate it?'
+    a: 're is the small signal resistance of the emitter junction, re = VT/IC. At room temperature VT is about 25.85 mV, so a stage at 2.713 mA has re of about 9.53 Ω.'
+  - q: 'Why do we use voltage divider bias instead of a single base resistor?'
+    a: 'With a single base resistor, the collector current is β times the base current, so it follows the spread of β. A stiff divider and an emitter resistor fix the emitter voltage instead, so IC depends mostly on the resistors.'
+  - q: 'What does the emitter bypass capacitor do?'
+    a: 'It shorts RE at the signal frequency, so RE still sets the DC bias but drops out of the gain. The gain rises from about −(RC‖RL)/(re + RE) to about −(RC‖RL)/re.'
+  - q: 'What is emitter degeneration?'
+    a: 'An unbypassed resistor in the emitter. It lowers the gain but makes it depend mainly on a resistor ratio, which improves linearity and stability against temperature and β.'
+  - q: 'What are the DC and AC load lines?'
+    a: 'The DC load line has slope −1/(RC + RE) and shows every possible DC operating point. The AC load line passes through the Q point with slope −1/(RC‖RL), plus any unbypassed RE, and shows the path the signal actually takes.'
+faq:
+  - q: 'What input resistance does the source see?'
+    a: 'With RE bypassed, the source sees rπ in parallel with R1‖R2: 1.497 kΩ against 8.246 kΩ, about 1.27 kΩ. Without the bypass, the base looks like rπ + (β + 1)RE, about 75.8 kΩ, so the divider dominates and the total rises to about 7.44 kΩ.'
+  - q: 'Which BC547 gain group should I buy for this circuit?'
+    a: 'The onsemi datasheet gives minimum hFE of 110 for group A, 200 for group B and 420 for group C at 2 mA and 5 V. Because the divider bias makes IC change little with β, any group works. A higher group mainly raises the bypassed gain a little, as the β table above shows.'
+  - q: 'Is the lab transistor a real BC547?'
+    a: 'No. The lab uses an Ebers-Moll model with βF 150 and an Early voltage of 100 V as model parameters, not datasheet figures. Its VBE of 0.679 V at 2.71 mA does sit inside the BC547 datasheet range of 0.55 to 0.7 V at 2 mA and 5 V.'
+references:
+  - text: 'All About Circuits, Semiconductors, Chapter 4: The Common-emitter Amplifier'
+    url: 'https://www.allaboutcircuits.com/textbook/semiconductors/chpt-4/common-emitter-amplifier/'
+  - text: 'Wikipedia, Common emitter'
+    url: 'https://en.wikipedia.org/wiki/Common_emitter'
+  - text: 'Texas A&M University, ELEN 325 lecture notes, Chapter 5: Bipolar Junction Transistor (J. Silva-Martinez)'
+    url: 'https://people.engr.tamu.edu/spalermo/ecen325/Chapter%20Va.pdf'
+  - text: 'MIT OpenCourseWare, 6.101 Introductory Analog Electronics Laboratory: Transistor Bias Stability as a Function of βF Variations'
+    url: 'https://ocw.mit.edu/courses/6-101-introductory-analog-electronics-laboratory-spring-2007/c1f00d7c29bc7d4414741fc3b8c3fd7c_bias_stability.pdf'
+  - text: 'onsemi, BC546, BC547, BC548 NPN amplifier transistors datasheet'
+    url: 'https://www.onsemi.com/pdf/datasheet/bc546-d.pdf'
+  - text: 'onsemi, 2N3903, 2N3904 general purpose transistors datasheet (copy hosted by Montana State University)'
+    url: 'https://www.montana.edu/aolson/ee503/2N3903-D_onsemi.pdf'
+prev:
+  name: 'Op amp integrator'
+  href: '/analog/op-amp-integrator/'
+next:
+  name: 'MOSFET amplifier'
+  href: '/analog/mosfet-amplifier/'
+---
+
+import TransistorSim from '../../../../components/sims/TransistorSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+Feed 10 mV into a textbook common emitter stage with the emitter bypassed and the gain is about −181. On a scope, though, the output is lopsided: +1.52 V on one peak and −2.16 V on the other, which works out to 8.75 % distortion.
+
+A transistor amplifier uses a small change in base voltage to control a much larger collector current. A collector resistor then turns that current into a bigger voltage swing. In the common emitter (CE) stage, the input goes to the base, the output comes from the collector, and the emitter is common to both. [Wikipedia's common emitter page](https://en.wikipedia.org/wiki/Common_emitter) notes that the output is 180 degrees out of phase with the input.
+
+## The bias network: a Thevenin divider that shrugs off beta
+
+A transistor only amplifies while it stays in its active region. [All About Circuits' common emitter chapter](https://www.allaboutcircuits.com/textbook/semiconductors/chpt-4/common-emitter-amplifier/) shows what happens with no DC bias: the transistor sits in cutoff for part of every cycle, and the output is distorted. So the first job is to park the base at a steady DC voltage.
+
+<figure>
+  <img src="/images/figures/transistor-amplifier-circuit.webp" alt="Common emitter amplifier: R1 47 kΩ and R2 10 kΩ divider from 12 V to the base, input through Cin, RC 2.2 kΩ, RE 470 Ω with bypass capacitor CE, and a 10 kΩ load through Cout. DC node voltages VB 1.963 V, VE 1.283 V and VC 6.030 V." width="1320" height="892" loading="lazy" />
+  <figcaption>Figure 1. The stage used throughout this article. Red values are the exact DC node voltages from the lab engine.</figcaption>
+</figure>
+
+R1 and R2 form a divider. Seen from the base, the divider plus the 12 V supply reduces to one source and one resistor, which is just [Thevenin's theorem](/basics/thevenins-theorem/) at work. VTH = 12 × 10/57 = 2.105 V, and RTH = R1‖R2 = 8.246 kΩ.
+
+A divider is worth the extra part because β, the current gain, varies a lot between parts. The onsemi 2N3904 datasheet allows an hFE of 100 to 300 at 10 mA. The BC547 is sold in gain groups whose minimums run from 110 to 420. Bias a stage with one base resistor and the collector current follows that spread.
+
+An MIT lab note on [bias stability](https://ocw.mit.edu/courses/6-101-introductory-analog-electronics-laboratory-spring-2007/c1f00d7c29bc7d4414741fc3b8c3fd7c_bias_stability.pdf) measured the difference. Over a βF range of 50 to 300, single resistor bias moved IC by 2.5 mA, and the divider bias moved it by only 0.6 mA. The trick is to keep the base resistance small compared with βF × RE. Here βF × RE = 150 × 470 Ω = 70.5 kΩ, about 8.5 times RTH.
+
+## Q point and DC load line, worked through
+
+The Q point (quiescent point) is the DC collector current and voltage with no signal applied. The worked example finds it from the Thevenin values. It uses the model's own VBE and β so the result matches the exact solver to every digit.
+
+<WorkedExample
+  given={[['Supply VCC', '12 V'], ['R1 (VCC to base)', '47 kΩ'], ['R2 (base to ground)', '10 kΩ'], ['Collector resistor RC', '2.2 kΩ'], ['Emitter resistor RE', '470 Ω'], ['VBE at the Q point (model)', '0.6794 V'], ['β = IC/IB at the Q point (model)', '157.12']]}
+  find={['Collector current IC', 'VB, VE and VC', 'VCE and re']}
+  steps={[
+    { t: 'Reduce the divider', math: ['V_{TH} = 12 \\times \\frac{10}{57} = 2.1053\\,\\text{V}', 'R_{TH} = R_1 \\parallel R_2 = 8.2456\\,\\text{k}\\Omega'] },
+    { t: 'Find alpha', d: 'Alpha is the share of emitter current that reaches the collector.', math: '\\alpha = \\frac{\\beta}{\\beta + 1} = 0.99368' },
+    { t: 'Solve the base loop for IC', d: 'Base current drops voltage across RTH, emitter current across RE.', math: ['I_C = \\frac{V_{TH} - V_{BE}}{R_{TH}/\\beta + R_E/\\alpha}', 'I_C = \\frac{1.4259}{52.48 + 472.99}', 'I_C = 2.7135\\,\\text{mA}'] },
+    { t: 'Find the node voltages', math: ['V_E = I_E R_E = 1.2835\\,\\text{V}', 'V_B = V_E + V_{BE} = 1.9629\\,\\text{V}', 'V_C = 12 - I_C R_C = 6.0303\\,\\text{V}'] },
+    { t: 'Find VCE', math: 'V_{CE} = V_C - V_E = 4.7468\\,\\text{V}' },
+    { t: 'Find re', d: 'VT is 25.852 mV at 300 K in the model.', math: 'r_e = \\frac{V_T}{I_C} = 9.527\\,\\Omega' },
+  ]}
+  answer={[['IC', '2.7135 mA'], ['VB', '1.963 V'], ['VE', '1.283 V'], ['VC', '6.030 V'], ['VCE', '4.747 V'], ['re', '9.527 Ω']]}
+  note="The quick estimate (VTH − 0.7)/RE gives 2.990 mA, 10.2 % high, mainly because the 17.27 µA base current pulls VB down by 0.142 V."
+/>
+
+On a graph, the DC load line runs from VCE = 12 V at zero current to IC = 12 V/(RC + RE/α) = 4.489 mA at VCE = 0. The Q point sits on it at 4.75 V and 2.71 mA.
+
+The signal sees a different load. The capacitors short RE and connect RL, so it moves along a steeper AC load line through Q, with slope −1/(RC‖RL) and RC‖RL = 1.803 kΩ. That line ends at 9.64 V. The output can rise only IC × (RC‖RL) = 4.893 V before the transistor cuts off. It can fall only 4.628 V before it saturates.
+
+<figure>
+  <img src="/images/figures/transistor-amplifier-load-lines.webp" alt="Collector current against VCE with the DC load line from 12 V to 4.49 mA and the steeper AC load line through the Q point at 4.75 V and 2.71 mA, ending at 9.64 V. The 10 mV signal path is a short cyan segment and the 50 mV path is a long amber segment reaching the saturation end." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 2. DC and AC load lines from the lab engine. At 50 mV input the signal runs into the saturation end of the AC load line.</figcaption>
+</figure>
+
+## Where a gain of −181 comes from
+
+With RE bypassed, the small signal gain is set by re. The [instrumentationblog.in common emitter guide](https://www.instrumentationblog.in/transistor-common-emitter-amplifier/) uses the familiar form Av = −RC/re with re = 26 mV/IC. For this stage that gives −2200/9.527 = −230.9. That figure ignores the load. Put RL in parallel with RC and the estimate drops to −(RC‖RL)/re = −189.3. The [Texas A&M ELEN 325 notes](https://people.engr.tamu.edu/spalermo/ecen325/Chapter%20Va.pdf) write the same thing as −gm(RC‖RL), where gm = IC/VT is the transconductance, 104.96 mS here.
+
+The hybrid-π model also includes the output resistance ro = (VA + VCE)/IC = 38.60 kΩ, which comes from the Early effect. It sits in parallel with RC‖RL and brings the gain to −180.8. That is the number the full nonlinear solver confirms when it nudges the input by 20 µV either side of the Q point.
+
+Leave RE unbypassed and the gain becomes −(RC‖RL)/(re + RE) = −3.761, or −3.732 with the exact hybrid-π model. The 470 Ω resistor swamps the 9.5 Ω of re.
+
+## The CE mode of the transistor lab
+
+The lab opens on the stage of Figure 1. Every sample of the waveform solves the full Ebers-Moll circuit, so clipping and distortion appear on their own. The capacitors are treated as large and the source as ideal.
+
+<TransistorSim mode="ce" />
+
+Untick the bypass capacitor and watch the gain fall to about −3.7 while the THD readout drops to 0.00 % (the engine puts it at 0.0036 %). Raise the input to 50 or 100 mV and the Scope view clips. Drop the input to 0.1 mV and the measured gain lands on the theory row. Set R1 to 2.2 kΩ and the badge reports a saturated Q point. Change RL and the green AC load line on the Load lines view tilts.
+
+<figure>
+  <img src="/images/figures/transistor-amplifier-waveforms.webp" alt="Two periods of output voltage at 1 kHz. With 10 mV input the output swings from +1.52 V to −2.16 V against an ideal ±1.81 V sine, 8.75 % THD. With 50 mV input the bottom flattens at the −4.63 V saturation limit, 22.5 % THD." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 3. Output waveforms from the lab engine. Even the 10 mV output is lopsided compared with the dashed ideal sine.</figcaption>
+</figure>
+
+## Distortion at 10 mV, measured harmonic by harmonic
+
+The collector current depends exponentially on VBE, and with RE bypassed the whole input lands across the base-emitter junction. The ELEN 325 notes put the small signal limit at about 0.4 VT, or 10 mV. THD (total harmonic distortion) in the table is the combined size of the harmonics as a share of the fundamental.
+
+| Input (peak) | Gain, RE bypassed | THD, bypassed | Clipping, bypassed | Gain, RE unbypassed | THD, unbypassed |
+| --- | --- | --- | --- | --- | --- |
+| 0.1 mV | −180.8 | 0.088 % | none | −3.732 | 0.000035 % |
+| 1 mV | −180.9 | 0.881 % | none | −3.732 | 0.00036 % |
+| 5 mV | −181.5 | 4.40 % | none | −3.732 | 0.0018 % |
+| 10 mV | −183.3 | 8.75 % | none | −3.732 | 0.0036 % |
+| 20 mV | −186.3 | 15.5 % | saturation | −3.732 | 0.0072 % |
+| 50 mV | −105.0 | 22.5 % | saturation | −3.731 | 0.018 % |
+| 100 mV | −58.5 | 31.1 % | both ends | −3.731 | 0.036 % |
+| 1 V | −6.1 | 42.5 % | both ends | −3.706 | 0.71 % |
+
+<Callout type="insight">
+At the 10 mV small signal limit, the bypassed stage already makes 8.75 % THD, mostly second harmonic. To stay under 1 % it needs an input of about 1 mV or less.
+</Callout>
+
+<figure>
+  <img src="/images/figures/transistor-amplifier-thd.webp" alt="Log-log chart of THD against input amplitude from 0.1 mV to 1 V. The bypassed stage rises from 0.088 % to about 42 %, passing 8.75 % at 10 mV. The unbypassed stage stays between 0.000035 % and 0.71 %." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 4. THD against input from the lab engine. At 10 mV the unbypassed stage makes about 2,400 times less distortion.</figcaption>
+</figure>
+
+Wikipedia calls an unbypassed emitter resistor emitter degeneration and says the gain then depends almost entirely on the ratio of the resistors. Distortion and stability improve at the cost of gain. The second table changes only β and keeps everything else at the defaults.
+
+| βF (model) | IC | VCE | Gain, bypassed | Gain, unbypassed |
+| --- | --- | --- | --- | --- |
+| 50 | 2.255 mA | 5.959 V | −151.5 | −3.670 |
+| 100 | 2.581 mA | 5.097 V | −172.4 | −3.716 |
+| 150 | 2.713 mA | 4.747 V | −180.8 | −3.732 |
+| 300 | 2.861 mA | 4.356 V | −190.2 | −3.748 |
+| 500 | 2.925 mA | 4.187 V | −194.2 | −3.754 |
+
+A 10 to 1 spread in β moves the bypassed gain by 28 %. The unbypassed gain moves by 2.3 %. The swamped stage has about 48 times less gain, but you can predict that gain from two resistors.
+
+## Bench checks with a meter and a scope
+
+Before you probe, confirm the pin order on the [transistor pinout chart](/tools/transistor-pinout/). Then power the stage with no signal and measure the three DC node voltages to ground.
+
+1. VB should be about 1.96 V. Close to 2.1 V means the base draws no current, so check the transistor.
+2. VE should be about 1.28 V. VE/RE is the emitter current: 1.28 V/470 Ω is about 2.7 mA.
+3. VC should be about 6.0 V. A VCE near zero means the transistor is saturated. Fitting a 2.2 kΩ R1 by mistake does exactly that, and the lab puts VCE at 0.030 V.
+
+The [instrumentationblog.in operating regions guide](https://www.instrumentationblog.in/transistor-operating-regions-cutoff-saturation/) has a table of junction voltages for working out the region from meter readings.
+
+For the AC test, put the input on channel 1 and the output on channel 2, then raise the input until the output stops looking like a sine. One flat side means the swing has reached one end of the AC load line. Here the saturation end comes first, at a 4.628 V peak. If the flat side shows up much earlier than that, measure RL. A 1 kΩ load brings the cutoff limit down to 1.866 V and the gain down to −70.9.
