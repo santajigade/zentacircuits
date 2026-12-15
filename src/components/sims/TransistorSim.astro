@@ -224,7 +224,7 @@ const MODE_NAMES: Record<string, string> = { mosfet: 'MOSFET curves', bjt: 'BJT 
 
     // ---------------------------------------------------------------- drawing helpers
     const G = () => { const W = canvas.clientWidth, H = canvas.clientHeight, left = 62, right = 14, top = 12, bottom = 30; return { W, H, left, right, top, bottom, pw: W - left - right, ph: H - top - bottom }; };
-    const label = (s: string, x: number, y: number, col = C.grey, al: CanvasTextAlign = 'left') => { ctx.fillStyle = col; ctx.textAlign = al; ctx.fillText(s, x, y); };
+    const label = (s: string, x: number, y: number, col = C.grey, al: CanvasTextAlign = 'left') => { if (al === 'left' && x === 70 && (y === 26 || y === 40 || y === 54)) { ctx.fillStyle = 'rgba(14,24,40,0.9)'; ctx.fillRect(x - 4, y - 11, ctx.measureText(s).width + 8, 14); } ctx.fillStyle = col; ctx.textAlign = al; ctx.fillText(s, x, y); };
     function line(pts: [number, number][], col: string, w = 2, dash: number[] = [], clip?: [number, number, number, number]) {
       const g = G(); ctx.save(); ctx.beginPath(); const c = clip || [g.left, g.top, g.pw, g.ph]; ctx.rect(c[0], c[1], c[2], c[3]); ctx.clip();
       ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash); ctx.beginPath();
@@ -407,8 +407,6 @@ const MODE_NAMES: Record<string, string> = { mosfet: 'MOSFET curves', bjt: 'BJT 
         line([[X(dc.vce + dc.ic * rac), Y(0)], [X(Math.max(0, dc.vce - (ax.imax - dc.ic) * rac)), Y(Math.min(ax.imax, dc.ic + dc.vce / rac))]], C.green, 1.6, [6, 4]);
         line(a.vce.concat([a.vce[0]]).map((v: number, k: number) => [X(v), Y(a.ic.concat([a.ic[0]])[k])]), C.amber, 3.2);
         dot(X(dc.vce), Y(dc.ic), C.amber); label('Q', X(dc.vce) + 8, Y(dc.ic) - 7, C.amber);
-        { const lg = [nar('pink: DC load line, slope −1/(RC + RE)', 'pink: DC load line'), nar('green: AC load line, slope −1/(RC‖RL + RE unbypassed)', 'green: AC load line'), nar('amber: the path your signal takes', 'amber: signal path')];
-          const lw = Math.max(...lg.map((s) => ctx.measureText(s).width)) + 12; ctx.fillStyle = 'rgba(14,24,40,0.88)'; ctx.fillRect(g.left + 2, g.top + 2, lw, 46); }
         label(nar('pink: DC load line, slope −1/(RC + RE)', 'pink: DC load line'), g.left + 8, g.top + 14, C.pink); label(nar('green: AC load line, slope −1/(RC‖RL + RE unbypassed)', 'green: AC load line'), g.left + 8, g.top + 28, C.green);
         label(nar('amber: the path your signal takes', 'amber: signal path'), g.left + 8, g.top + 42, C.amber);
         const v = cur * ax.vmax; extra = [['Cursor Vce', fmt(v, 'V')], ['Ic at IB of Q', fmt(TR.icForIb(dc.m, dc.ib, v), 'A')]];
@@ -601,5 +599,6 @@ const MODE_NAMES: Record<string, string> = { mosfet: 'MOSFET curves', bjt: 'BJT 
   .sim :global(.sim-warn) { color: #fbbf24; }
   .loss { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-family: var(--mono); font-size: 13px; margin-top: 8px; }
   .note { margin: 12px 0 0; font-size: 12px; color: #64748b; }
+  .note:empty, .hint:empty { display: none; }
   @media (max-width: 700px) { .scopewrap { order: -1; } .scope { height: 400px; } .sim { padding: 14px; margin-left: -8px; margin-right: -8px; } }
 </style>
