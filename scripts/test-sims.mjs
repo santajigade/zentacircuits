@@ -175,6 +175,54 @@ for (const c of lcases) {
   }
   console.log(`${bad ? 'FAIL' : 'PASS'}  RLC lab corner sweep: ${n} combinations, ${bad} bad`); fail += bad;
 }
+// Relay coil mode of the RLC lab: theory rows at typical, small and large coils for every clamp, the whole waveform
+// against the closed form written out here independently, then a corner sweep over every relay slider extreme.
+{
+  const RD = { ...L0, circ: 'relay', ...rlc.RELAY_DEFAULTS };
+  const rcases = [
+    { name: 'Omron G2R 12 V coil (275 Ω, 1.15 H)', p: { ...RD } },
+    { name: 'Omron G2R 12 V coil, armature closed L (2.29 H)', p: { ...RD, Lc: 2.29 } },
+    { name: 'Omron G5LE 5 V coil (63 Ω) at 5 V, 75 % / 10 %', p: { ...RD, V: 5, Vnom: 5, Rc: 63, Lc: 0.2, pull: 75, rel: 10 } },
+    { name: 'Small: 3 V coil, 22.5 Ω, 10 mH', p: { ...RD, V: 3, Vnom: 3, Rc: 22.5, Lc: 0.01 } },
+    { name: 'Large: 24 V coil 5.76 kΩ, 8.55 H driven at 20 V', p: { ...RD, V: 20, Vnom: 24, Rc: 5760, Lc: 8.55, pull: 50, rel: 5 } },
+    { name: 'Overdriven: 5 V coil at 9 V', p: { ...RD, V: 9, Vnom: 5, Rc: 63, Lc: 0.2 } },
+    { name: 'Under driven: 12 V coil at 5 V (never pulls in)', p: { ...RD, V: 5 } },
+  ];
+  let bad = 0, n = 0;
+  for (const c of rcases) for (const clamp of Object.keys(rlc.CLAMPS)) {
+    const p = { ...c.p, clamp }, a = rlc.accuracy(p);
+    for (const r of a.rows) {
+      n++; if (!r.pass) { bad++; console.log(`FAIL  Relay ${c.name} (${clamp}) ${r.name}: theory ${r.theory} sim ${r.sim}`); }
+    }
+    // Independent closed form at every sample: on i = (V/R)(1 − e^(−t/τ)); off i = (I0 + Vc/R) e^(−(t − Ton)/τ) − Vc/R, floored at 0.
+    const { rec } = rlc.relayResponse(p), tau = p.Lc / p.Rc, Vc = clamp === 'diode' ? p.Vf : clamp === 'dz' ? p.Vf + p.Vz : p.Vbr - p.V, Ton = rec.t[rec.t.length - 1] / 2;
+    const I0 = (p.V / p.Rc) * (1 - Math.exp(-Ton / tau));
+    const exact = (t) => (t <= Ton ? (p.V / p.Rc) * (1 - Math.exp(-t / tau)) : Math.max(0, (I0 + Vc / p.Rc) * Math.exp(-(t - Ton) / tau) - Vc / p.Rc));
+    const worst = Math.max(...rec.t.map((t, k) => Math.abs(rec.i[k] - exact(t))));
+    n++; if (worst > 1e-9 * (p.V / p.Rc)) { bad++; console.log(`FAIL  Relay ${c.name} (${clamp}): waveform off the closed form by ${worst} A`); }
+    // Pulled in exactly when the final current exceeds the pull-in current.
+    n++; if (a.th.pulled !== (p.V > (p.pull / 100) * p.Vnom * 1.0001)) { bad++; console.log(`FAIL  Relay ${c.name} (${clamp}): pull-in flag ${a.th.pulled}`); }
+    // Energy balance: clamp energy plus coil resistance loss during the decay equals ½ L I0².
+    let er = 0; const tt = rec.t, ii = rec.i;
+    for (let k = 1; k < tt.length; k++) if (tt[k - 1] >= Ton) er += 0.5 * p.Rc * (ii[k] ** 2 + ii[k - 1] ** 2) * (tt[k] - tt[k - 1]);
+    n++; if (Math.abs(er + a.th.Eclamp - 0.5 * p.Lc * I0 * I0) > 0.01 * 0.5 * p.Lc * I0 * I0) { bad++; console.log(`FAIL  Relay ${c.name} (${clamp}): energy balance ${er} + ${a.th.Eclamp} vs ${0.5 * p.Lc * I0 * I0}`); }
+  }
+  // A faster clamp always releases sooner: none (40 V switch) faster than diode + Zener 15 V, faster than a diode.
+  { const t = (clamp) => rlc.relayTheory({ ...RD, clamp }).trel; n++; if (!(t('none') < t('dz') && t('dz') < t('diode'))) { bad++; console.log('FAIL  Relay release order of clamps'); } }
+  console.log(`${bad ? 'FAIL' : 'PASS'}  Relay coil mode: ${rcases.length} coils x 3 clamps, ${n} checks (theory rows, closed form waveform, energy balance)`); fail += bad;
+  // Corner sweep over every relay slider extreme: finite values, current between 0 and V/R, switch voltage between 0 and V + Vc.
+  const L = rlc.RELAY_LISTS, G = rlc.RELAY_RANGES, ends = (l) => [l[0], l[l.length - 1]];
+  let m = 0, cb = 0;
+  for (const clamp of Object.keys(rlc.CLAMPS)) for (const V of G.V) for (const Vnom of ends(L.Vnom)) for (const Rc of ends(L.Rc)) for (const Lc of ends(L.Lc))
+    for (const pull of G.pull) for (const rel of G.rel) for (const Vf of G.Vf) for (const Vz of G.Vz) for (const Vbr of G.Vbr) {
+      const p = { ...RD, clamp, V, Vnom, Rc, Lc, pull, rel, Vf, Vz, Vbr }; m++;
+      const a = rlc.accuracy(p), { rec } = rlc.relayResponse(p), Vc = rlc.relayClampV(p), If = V / Rc;
+      const ok = rec.i.every((x) => Number.isFinite(x) && x >= 0 && x <= If * (1 + 1e-12)) && rec.vsw.every((x) => Number.isFinite(x) && x >= 0 && x <= V + Vc + 1e-9)
+        && a.rows.every((r) => r.pass) && [a.th.Eclamp, a.th.t0, a.th.Vpk].every(Number.isFinite) && a.th.Eclamp <= a.th.Estored * (1 + 1e-9);
+      if (!ok) { cb++; if (cb < 10) console.log(`FAIL  Relay corner ${JSON.stringify(p)}: ${a.rows.filter((r) => !r.pass).map((r) => `${r.name} ${r.theory} vs ${r.sim}`).join('; ')}`); }
+    }
+  console.log(`${cb ? 'FAIL' : 'PASS'}  Relay coil corner sweep: ${m} combinations, ${cb} bad`); fail += cb;
+}
 import * as dc from '../src/sim/dc.js';
 {
   const D0 = dc.DEFAULTS;

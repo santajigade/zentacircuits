@@ -11,6 +11,7 @@ export const firstOrder = (p) => isRC(p) || isRL(p);
 
 /** Characteristic values. */
 export function params(p) {
+  if (p.circ === 'relay') { const tau = p.Lc / p.Rc; return { tau, fc: 1 / (TWO_PI * tau), slow: tau, type: 'Relay coil' }; }
   if (isRC(p)) { const tau = p.R * p.C; return { tau, fc: 1 / (TWO_PI * tau), slow: tau, type: 'First order' }; }
   if (isRL(p)) { const tau = p.L / p.R; return { tau, fc: 1 / (TWO_PI * tau), slow: tau, type: 'First order' }; }
   const w0 = 1 / Math.sqrt(p.L * p.C), zeta = (p.R / 2) * Math.sqrt(p.C / p.L), Q = (1 / p.R) * Math.sqrt(p.L / p.C);
@@ -177,6 +178,7 @@ export function measure(p) {
 }
 
 export function accuracy(p) {
+  if (p.circ === 'relay') return relayAccuracy(p);
   const c = params(p), m = measure(p), rows = [];
   const row = (name, th, sim, unit, tol) => { const err = th ? (Math.abs(sim - th) / Math.abs(th)) * 100 : Math.abs(sim); return { name, theory: th, sim, unit, tol, err, pass: isFinite(sim) && err <= tol }; };
   const sineRow = () => {
@@ -208,4 +210,109 @@ export function accuracy(p) {
   if (c.fd && m.os !== undefined && c.zeta < 0.9) rows.push(row('Overshoot', 100 * Math.exp((-Math.PI * c.zeta) / Math.sqrt(1 - c.zeta ** 2)), m.os, '%', 1));
   sineRow();
   return { rows, c, m };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Relay coil mode: a coil (inductance Lc in series with resistance Rc) switched from a supply V by an ideal
+// transistor switch. The switch closes at t = 0 and opens at Ton. At turn off the coil current keeps flowing through
+// a clamp that holds the coil at a constant reverse voltage Vc:
+//   diode         Vc = Vf             (flyback diode across the coil; the switch sees V + Vf)
+//   dz            Vc = Vf + Vz        (diode in series with a Zener across the coil; the switch sees V + Vf + Vz)
+//   none          Vc = Vbr − V        (no clamp: the switch avalanches at its breakdown voltage Vbr)
+// On:  Lc di/dt = V − Rc i        i = If (1 − e^(−t/τ)),            τ = Lc / Rc, If = V / Rc
+// Off: Lc di/dt = −(Rc i + Vc)    i = (I0 + Vc/Rc) e^(−t/τ) − Vc/Rc until i = 0, then i stays 0.
+// The armature pulls in when i reaches Ip = (pull % × Vnom) / Rc and drops out when i falls below Ir = (rel % × Vnom) / Rc.
+// Each step uses the exact exponential solution, so it is stable for any Rc and Lc; the zero current instant is
+// located exactly inside its step.
+
+export const RELAY_DEFAULTS = { V: 12, Vnom: 12, Rc: 275, Lc: 1.15, pull: 70, rel: 15, clamp: 'diode', Vf: 1, Vz: 15, Vbr: 40 };
+// Slider ranges shared by the browser lab and the corner sweep in scripts/test-sims.mjs.
+// Coil resistances and inductances include the Omron G5LE and G2R datasheet values.
+export const RELAY_LISTS = {
+  Vnom: [3, 5, 6, 9, 12, 24],
+  Rc: [22.5, 47, 63, 68, 90, 200, 275, 360, 1100, 1440, 4170, 5760],
+  Lc: [0.01, 0.02, 0.05, 0.1, 0.2, 0.28, 0.5, 1.15, 2.29, 4.27, 8.55],
+};
+export const RELAY_RANGES = { V: [1, 20], pull: [50, 90], rel: [5, 40], Vf: [0.3, 1.2], Vz: [5, 75], Vbr: [25, 400] };
+export const CLAMPS = { diode: 'Flyback diode', dz: 'Diode + Zener', none: 'No clamp' };
+export const isRelay = (p) => p.circ === 'relay';
+
+const nice125 = (v) => { const e = 10 ** Math.floor(Math.log10(v)), m = v / e; return (m <= 1 + 1e-9 ? 1 : m <= 2 + 1e-9 ? 2 : m <= 5 + 1e-9 ? 5 : 10) * e; };
+
+/** Coil clamp voltage Vc (reverse voltage across the coil while the current decays). */
+export function relayClampV(p, clamp = p.clamp) {
+  if (clamp === 'diode') return p.Vf;
+  if (clamp === 'dz') return p.Vf + p.Vz;
+  return Math.max(p.Vbr - p.V, 1e-3);
+}
+
+/** Closed form values for the relay coil (theory column). */
+export function relayTheory(p, clamp = p.clamp) {
+  const R = p.Rc, tau = p.Lc / R, If = p.V / R, Ip = (p.pull / 100) * p.Vnom / R, Ir = (p.rel / 100) * p.Vnom / R;
+  const tpRaw = Ip < If ? -tau * Math.log(1 - Ip / If) : Infinity;
+  // On time: a 1, 2, 5 step at least 5 τ, long enough for the pull-in, at most about 20 τ.
+  const Ton = Math.min(nice125(Math.max(5 * tau, 1.3 * (Number.isFinite(tpRaw) ? tpRaw : 0))), nice125(20 * tau));
+  const pulled = tpRaw < 0.95 * Ton;
+  const I0 = If * (1 - Math.exp(-Ton / tau)), Vc = relayClampV(p, clamp), a = Vc / R;
+  const t0 = tau * Math.log((I0 + a) / a); // time for the current to reach zero after turn off
+  const trel = pulled ? tau * Math.log((I0 + a) / (Ir + a)) : NaN;
+  const Eclamp = Vc * (tau * I0 - a * t0), Estored = 0.5 * p.Lc * I0 * I0;
+  return { tau, If, Ip, Ir, Ton, window: 2 * Ton, tp: pulled ? tpRaw : NaN, pulled, I0, Vc, t0, trel, Vpk: p.V + Vc, Eclamp, Estored, Eres: Estored - Eclamp };
+}
+
+/** Time response: switch on at 0, off at Ton, window 2 Ton. Records switch voltage, coil voltage and coil current. */
+export function relayResponse(p, n = 4000) {
+  const th = relayTheory(p), R = p.Rc, tau = th.tau, Ton = th.Ton, h = th.window / n, e = Math.exp(-h / tau);
+  const a = th.Vc / R, rec = { t: [], vsw: [], vcoil: [], i: [] };
+  const push = (t, i, on) => { rec.t.push(t); rec.i.push(i); rec.vsw.push(on ? 0 : i > 0 ? p.V + th.Vc : p.V); rec.vcoil.push(on ? p.V : i > 0 ? -th.Vc : 0); };
+  let i = 0; push(0, 0, true);
+  for (let k = 1; k <= n / 2; k++) { i = i * e + th.If * (1 - e); push(k * h, i, true); }
+  push(Ton, i, false); // the switch opens: same current, the clamp takes over (vertical edge on the scope)
+  for (let k = n / 2 + 1; k <= n; k++) {
+    const t = k * h;
+    if (i > 0) {
+      const nx = (i + a) * e - a;
+      if (nx <= 0) { const tc = t - h + tau * Math.log((i + a) / a); push(tc, 0, false); i = 0; }
+      else i = nx;
+    }
+    push(t, i, false);
+  }
+  return { rec, th };
+}
+
+const crossing = (t, y, level, from, rising) => {
+  for (let k = Math.max(1, from); k < t.length; k++) {
+    const a = y[k - 1], b = y[k];
+    if (rising ? a < level && b >= level : a > level && b <= level) return t[k - 1] + ((level - a) / (b - a)) * (t[k] - t[k - 1]);
+  }
+  return NaN;
+};
+
+/** Values measured from the simulated waveform (simulated column). */
+export function relayMeasure(p, r = relayResponse(p)) {
+  const { rec, th } = r, t = rec.t, i = rec.i;
+  const kOff = t.findIndex((x, k) => k > 0 && x >= th.Ton - 1e-15 && rec.vsw[k] !== 0);
+  const m = { I0: i[kOff], Vpk: Math.max(...rec.vsw) };
+  m.tp = th.pulled ? crossing(t, i, th.Ip, 1, true) : NaN;
+  m.trel = th.pulled ? crossing(t, i, th.Ir, kOff + 1, false) - th.Ton : NaN;
+  const kz = i.findIndex((x, k) => k > kOff && x <= 0);
+  m.t0 = kz > 0 ? t[kz] - th.Ton : NaN;
+  let q = 0; for (let k = kOff + 1; k < t.length; k++) q += 0.5 * (i[k] + i[k - 1]) * (t[k] - t[k - 1]);
+  m.Eclamp = th.Vc * q;
+  return m;
+}
+
+export function relayAccuracy(p) {
+  const th = relayTheory(p), m = relayMeasure(p), rows = [];
+  const row = (name, theory, sim, unit, tol) => { const err = theory ? (Math.abs(sim - theory) / Math.abs(theory)) * 100 : Math.abs(sim); return { name, theory, sim, unit, tol, err, pass: Number.isFinite(sim) && err <= tol }; };
+  const cl = { diode: 'diode', dz: 'diode + Zener', none: 'no clamp' }[p.clamp];
+  rows.push(row('Current at turn off', th.I0, m.I0, 'A', 0.01));
+  if (th.pulled) {
+    rows.push(row('Pull-in time', th.tp, m.tp, 's', 0.1));
+    rows.push(row(`Release, ${cl}`, th.trel, m.trel, 's', 0.1));
+  }
+  rows.push(row('Decay to zero', th.t0, m.t0, 's', 0.1));
+  rows.push(row('Peak switch V', th.Vpk, m.Vpk, 'V', 0.01));
+  rows.push(row('Clamp energy', th.Eclamp, m.Eclamp, 'J', 0.5));
+  return { rows, th, m };
 }

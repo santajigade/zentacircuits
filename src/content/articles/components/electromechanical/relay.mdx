@@ -1,0 +1,175 @@
+---
+title: 'Relay: Coil Ratings, Flyback Diode and Release Time'
+seoTitle: 'Relay: Coil and Contact Ratings, Driver, Flyback Diode, Zener'
+description: 'Relay explained from a real Omron G2R datasheet: coil and contact ratings, a transistor driver, why the flyback diode slows release and when to add a Zener.'
+focusKeyword: 'relay'
+category: components
+subcategory: electromechanical
+level: Beginner
+author: santaji-gadepatil
+pubDate: '2026-12-15T00:00:00+05:30'
+readMinutes: 11
+shape: story
+ending: checklist
+simulator: the-spike-at-turn-off-in-the-relay-coil-lab
+shortAnswer: 'A relay is an electrically operated switch: current through a coil pulls an iron armature, and the armature moves a set of contacts. A small transistor can drive the coil, but the coil current cannot stop instantly, so the driver needs a flyback diode across the coil. A diode on its own slows the release; a diode plus a Zener keeps the voltage spike safe and lets the relay drop out much faster.'
+featured:
+  kicker: 'Components'
+  line1: 'Relay'
+  line2: 'Coil, flyback diode and release time'
+  art: relay
+image:
+  alt: 'Relay featured image with a coil symbol driving a changeover contact, above a coil current curve and a switch voltage spike at turn off'
+prerequisites:
+  - name: 'Inductor'
+    href: '/components/inductor/'
+learn:
+  - What the coil, armature, COM, NO and NC terminals of a relay do
+  - How to read the coil and contact ratings on a relay datasheet
+  - How to size the base resistor of a transistor relay driver
+  - Why the switch sees a voltage spike at turn off, and how a flyback diode limits it
+  - Why a diode alone slows the release, and when a diode plus Zener clamp is better
+interview:
+  - q: 'What is a relay?'
+    a: 'An electrically operated switch. Current in a coil magnetises an iron path and pulls an armature, which moves one or more contacts. The coil circuit and the contact circuit are electrically separate.'
+  - q: 'What do NO, NC and COM mean on a relay?'
+    a: 'COM is the moving contact. NC (normally closed) is connected to COM while the coil is off. NO (normally open) is connected to COM only while the coil is energised. A relay with all three is SPDT, or Form C.'
+  - q: 'Why do you put a diode across a relay coil?'
+    a: 'The coil is an inductor, so its current cannot stop at once when the transistor turns off. Without a path, the voltage across the transistor rises until something breaks down. The diode gives the current a path and holds the switch voltage near the supply plus one diode drop.'
+  - q: 'Why does a flyback diode make a relay release slowly?'
+    a: 'With only a diode, the coil voltage during decay is about one diode drop, so the current falls slowly and the armature stays held for longer. For the Omron G2R the datasheet release time rises from 5 ms to 20 ms maximum with a built in diode.'
+  - q: 'What does a Zener in series with the flyback diode do?'
+    a: 'It raises the clamp voltage across the coil to the Zener voltage plus a diode drop, so the current decays much faster and the relay releases sooner. The switch then sees the supply plus that clamp voltage, which must stay below its rating.'
+  - q: 'What does must operate voltage mean?'
+    a: 'The coil voltage at or below which the relay is guaranteed to pull in. For the G2R DC coil it is 70 % of rated voltage maximum, so a 12 V coil needs at most 8.4 V.'
+references:
+  - text: 'Omron, PCB Power Relay G2R datasheet, catalog K013-E2-12A-X'
+    url: 'https://www.farnell.com/datasheets/1648376.pdf'
+  - text: 'onsemi, P2N2222A Amplifier Transistor datasheet'
+    url: 'https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf'
+  - text: 'Vishay, 1N4148 Small Signal Fast Switching Diodes, document 81857'
+    url: 'https://embedded.fel.cvut.cz/sites/default/files/kurzy/ETC/Literatura/1n4148___Vishay.pdf'
+  - text: 'Vishay, 1N4728A to 1N4761A Zener Diodes datasheet'
+    url: 'https://www.fullcompass.com/common/files/73040-VishayZenerDiodesDatasheet.pdf'
+  - text: 'TE Connectivity, Coil suppression can reduce relay life'
+    url: 'https://www.te.com/en/products/relays-and-contactors/electromechanical-relays/intersection/coil-suppression-relay-life.html'
+  - text: 'Wikipedia, Relay'
+    url: 'https://en.wikipedia.org/wiki/Relay'
+  - text: 'Control.com, How to Troubleshoot Mechanical Relays'
+    url: 'https://control.com/technical-articles/How-to-Troubleshoot-Mechanical-Relays/'
+prev:
+  name: 'Inductor'
+  href: '/components/inductor/'
+next:
+  name: 'MOSFET'
+  href: '/components/mosfet/'
+---
+
+import RLCSim from '../../../../components/sims/RLCSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+The first board works for an afternoon. A 3.3 V microcontroller pin drives a P2N2222A transistor, the transistor switches a 12 V relay coil, and the relay clicks on and off every few seconds. Then the clicking stops. The transistor reads as a short on the meter. Nobody put a diode across the coil.
+
+A relay is an electrically operated switch. [Wikipedia's relay page](https://en.wikipedia.org/wiki/Relay) describes the parts: current in a coil pulls an armature, and the armature is linked to one or more sets of moving contacts. The coil side and the contact side are not connected electrically. So a few milliamps from a logic circuit can switch a lamp, a motor or a 230 V load.
+
+## The coil, the armature and three contact terminals
+
+Inside the relay, a spring holds the armature away from the coil, so there is an air gap in the magnetic path. Pass enough current through the coil and the magnetic pull beats the spring. The armature snaps across and moves the contacts. Cut the current and the spring pulls it back.
+
+The contacts have names. COM is the moving contact. NC, normally closed, touches COM while the coil is off. NO, normally open, touches COM only while the coil is on. A relay with all three is called SPDT (single pole, double throw), or Form C. Wikipedia calls a lone NO contact Form A and a lone NC contact Form B.
+
+The part on our bench is an Omron G2R. Its datasheet lists SPST-NO versions (G2R-1A), SPDT versions (G2R-1) and two pole DPDT versions (G2R-2). The 12 V DC coil has a resistance of 275 Ω and a rated current of 43.6 mA.
+
+The datasheet also gives the coil inductance, as a reference value. It is 1.15 H with the armature open and 2.29 H with it closed. That inductance is what killed the transistor.
+
+## The spike at turn off, in the relay coil lab
+
+When the transistor turns on, the coil current cannot jump. It rises with the time constant τ = L / R, the same way current rises in any [inductor](/components/inductor/). When the transistor turns off, the current cannot stop instantly either. It has to go somewhere.
+
+With no diode, the only path left is through the transistor. The voltage at its collector climbs until the transistor breaks down and conducts. TE Connectivity's note on [coil suppression and relay life](https://www.te.com/en/products/relays-and-contactors/electromechanical-relays/intersection/coil-suppression-relay-life.html) says an unsuppressed coil can produce hundreds or even thousands of volts. The [P2N2222A datasheet](https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf) rates its collector to emitter voltage, VCEO, at 40 V.
+
+<RLCSim circ="relay" relay />
+
+The lab opens on the G2R 12 V coil with a 1N4148 flyback diode. Read the Theory vs simulated table first: pull-in after 5.035 ms, release 6.420 ms after the switch opens, and a peak switch voltage of 13 V. Then press No clamp. The peak jumps to the 40 V breakdown setting, and the clamp energy rises from 143.5 µJ to 857.2 µJ. Finally, set the supply to 8 V. The badge says the relay does not pull in, because 8 V is below the 8.4 V must operate voltage.
+
+<figure>
+  <img src="/images/figures/relay-coil-current.webp" alt="Coil current of the G2R 12 V coil from the lab engine. It rises to 43.64 mA, crosses the 30.55 mA pull-in level at 5.03 ms, and after switch off at 50 ms falls below the 6.55 mA drop-out level after 6.42 ms with a diode, 1.89 ms with a diode and 15 V Zener and 1.23 ms with no clamp." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 1. Coil current for three clamps, from the lab engine with L = 1.15 H. The turn on is identical; only the decay changes.</figcaption>
+</figure>
+
+The clamp holds the coil at a reverse voltage Vc while the current decays. For a diode, Vc is the forward drop Vf. For a diode plus Zener, Vc = Vf + Vz. With no clamp, Vc is whatever is left of the transistor's breakdown voltage after the supply. The transistor always sees the supply plus Vc.
+
+<figure>
+  <img src="/images/figures/relay-switch-voltage.webp" alt="Voltage across the transistor after it opens. With a flyback diode it sits at 13 V for 10.73 ms. With a diode and 15 V Zener it sits at 28 V for 2.34 ms. With no clamp it sits at the 40 V breakdown for 1.49 ms. All settle at the 12 V supply." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 2. Switch voltage at turn off for the same three clamps. Without a clamp the transistor itself becomes the clamp, at its breakdown voltage.</figcaption>
+</figure>
+
+<Callout type="warning">
+The lab's 40 V breakdown is a kind assumption. A real coil with no clamp can push the voltage far above a transistor's rating, and the energy then goes into the transistor in avalanche. Fit the clamp before the first power up, not after the first failure. A diode fitted backwards shorts the 12 V supply through the transistor as soon as it turns on.
+</Callout>
+
+## Sizing the driver from the G2R datasheet
+
+Figure 3 shows the fixed circuit. The microcontroller pin drives the base through RB. The 1N4148 sits across the coil, cathode to +12 V. An optional 15 V Zener in series with it speeds up the release.
+
+<figure>
+  <img src="/images/figures/relay-driver-circuit.webp" alt="Relay driver circuit. A 3.3 V microcontroller GPIO drives a P2N2222A base through a 470 ohm resistor with an optional pull-down. The collector drives the 275 ohm relay coil from +12 V. A 1N4148 flyback diode sits across the coil with an optional 15 V Zener in series. The SPDT contacts COM, NC and NO are shown with the coil off." width="1560" height="912" loading="lazy" />
+  <figcaption>Figure 3. NPN relay driver with a flyback diode and an optional Zener for faster release.</figcaption>
+</figure>
+
+These are the G2R numbers that set the driver design.
+
+| Datasheet item (G2R, 12 V DC coil) | Value | What it means for the driver |
+| --- | --- | --- |
+| Rated current | 43.6 mA | Collector current the transistor must carry |
+| Coil resistance | 275 Ω | Sets the final current V / R |
+| Coil inductance (reference) | 1.15 H open, 2.29 H closed | Sets τ = L / R for pull-in and release |
+| Must operate voltage | 70 % of rated, maximum | Pulls in for sure at 8.4 V or more |
+| Must release voltage | 15 % of rated, minimum | Drops out for sure at 1.8 V or less |
+| Power consumption | about 0.53 W | Heat in the coil, and supply current |
+| Operate time | 15 ms maximum | Includes armature travel |
+| Release time (DC) | 5 ms max, 20 ms max with built in diode | A diode alone slows the release |
+| Contact rating, resistive | 10 A at 250 V AC and 30 V DC | For heaters and lamps without inrush |
+| Contact rating, inductive (L/R 7 ms) | 7.5 A at 250 V AC, 5 A at 30 V DC | For coils and motors |
+
+The P2N2222A datasheet tests saturation at a collector current ten times the base current: 150 mA with 15 mA. At that point VCE(sat) is 0.3 V maximum and VBE(sat) is 1.2 V maximum. Design with the same ratio of ten and the worst case VBE, and the base resistor is safe. The base current comes from a [GPIO pin](/embedded/gpio/), so check it against the pin's own current rating too.
+
+<WorkedExample
+  given={[['Relay coil (G2R, 12 V DC)', '275 Ω'], ['Supply', '12 V'], ['Coil L, armature open', '1.15 H'], ['Coil L, armature closed', '2.29 H'], ['Must operate, must release', '70 %, 15 %'], ['GPIO high level', '3.3 V'], ['VBE(sat), maximum', '1.2 V'], ['Diode Vf, Zener Vz', '1 V, 15 V']]}
+  find={['Base resistor RB', 'Pull-in time', 'Release time with the diode only', 'Release time with diode plus Zener']}
+  steps={[
+    { t: 'Coil current', math: 'I_0 = 12 / 275 = 43.64\\,\\text{mA}' },
+    { t: 'Base current', d: 'Saturate with a gain of 10, as the datasheet tests it.', math: 'I_B = 43.64 / 10 = 4.364\\,\\text{mA}' },
+    { t: 'Base resistor', d: 'Round down to the E12 value 470 Ω.', math: ['R_B = (3.3 - 1.2) / I_B', 'R_B = 481.2\\,\\Omega'] },
+    { t: 'Pull-in time', d: 'Pull-in current is 70 % of 12 V over 275 Ω.', math: ['I_p = 30.55\\,\\text{mA}', '\\tau = 1.15 / 275 = 4.182\\,\\text{ms}', 't_p = -\\tau \\ln(1 - I_p / I_0)', 't_p = 5.035\\,\\text{ms}'] },
+    { t: 'Release, diode only', d: 'Drop-out current Ir is 6.545 mA; Vc / R is 3.636 mA.', math: ['\\tau = 2.29 / 275 = 8.327\\,\\text{ms}', 't_r = \\tau \\ln \\frac{43.64 + 3.636}{6.545 + 3.636}', 't_r = 12.79\\,\\text{ms}'] },
+    { t: 'Release, diode plus Zener', d: 'Vc = 16 V, so Vc / R is 58.18 mA.', math: ['t_r = \\tau \\ln \\frac{43.64 + 58.18}{6.545 + 58.18}', 't_r = 3.772\\,\\text{ms}', 'V_{CE,pk} = 12 + 16 = 28\\,\\text{V}'] },
+  ]}
+  answer={[['RB', '470 Ω (481.2 Ω max)'], ['Pull-in time', '5.035 ms'], ['Release, diode', '12.79 ms'], ['Release, diode + 15 V Zener', '3.772 ms'], ['Peak VCE with Zener', '28 V']]}
+  note="The Zener cuts the release time to less than a third and still leaves 12 V of margin below the 40 V VCEO."
+/>
+
+These numbers line up with the datasheet. The 5 ms coil pull-in sits inside the 15 ms operate time, which also covers armature travel. The 12.79 ms diode release sits between the plain 5 ms and the 20 ms with a built in diode.
+
+TE explains why a slow release matters. A simple diode gives the slowest decay of the magnetic flux. The armature can be slowed, stopped or even pushed back while it opens, and a contact that stuck closed may then fail to break and weld. A diode plus Zener, TE says, gives a near optimum decay rate. Choose the Zener voltage to suit the switch rating. The Vishay 1N4728A to 1N4761A family covers 12, 15, 18 and 24 V parts, all 1.3 W.
+
+<figure>
+  <img src="/images/figures/relay-release-vs-clamp.webp" alt="Bar chart of release time for the G2R 12 V coil with 2.29 H. Diode only 12.79 ms at 13 V peak. Diode plus 12 V Zener 4.37 ms at 25 V. Plus 15 V Zener 3.77 ms at 28 V. Plus 18 V Zener 3.32 ms at 31 V. Plus 24 V Zener 2.69 ms at 37 V. No clamp with 40 V breakdown 2.45 ms at 40 V." width="1440" height="800" loading="lazy" />
+  <figcaption>Figure 4. Release time and peak switch voltage for each clamp. The first Zener buys most of the speed; bigger ones add little and eat into the transistor's margin.</figcaption>
+</figure>
+
+## A bench checklist for any relay driver
+
+Go through these before the board goes into a box or a panel.
+
+1. **Measure the coil.** Set the meter to ohms across the coil pins. Control.com's relay troubleshooting guide says OL means an open coil and a reading under about 5 Ω also means a failed one. Compare the rest with the datasheet: a G2R 12 V coil should read near 275 Ω.
+2. **Check the contacts both ways.** With the coil off, COM to NC should read a fraction of an ohm. Power the coil at its rated voltage and the reading should swap to NO.
+3. **Confirm the transistor pins.** The P2N2222A in TO-92 is collector, base, emitter on pins 1, 2 and 3. Other parts differ, so check against the [transistor pinout chart](/tools/transistor-pinout/) before soldering.
+4. **Fit the diode the right way round.** Cathode to the positive supply, anode to the collector. The 1N4148 is rated for 300 mA continuous and 100 V repetitive reverse voltage, well above 43.6 mA and 12 V.
+5. **Add a Zener if release time matters.** Keep the supply plus Vf plus Vz below VCEO with margin. For 12 V and a 40 V transistor, 15 V gives 28 V.
+6. **Check the supply at the coil.** A 12 V G2R needs at least 8.4 V to pull in for sure. In the lab, 9 V still pulls in, but only after 11.32 ms.
+7. **Derate the contacts for inductive loads.** The G2R drops from 10 A to 5 A at 30 V DC once the load has an L/R of 7 ms. A contactor coil or solenoid on the contacts also needs its own suppression; this [guide to PLC output module types](https://www.instrumentationblog.in/plc-output-module-types/) says to fit one across every inductive load on a relay output.
+8. **Use an interposing relay when the contact is too small.** In a panel, a PLC transistor output often drives a small relay that then switches the 230 V load. The [NO and NC contacts guide](https://www.instrumentationblog.in/no-and-nc-contacts/) adds that if a contact is still too small, you add an interposing relay or a solid state relay.
+
+The G2R datasheet rates the contacts for 100,000 electrical operations at rated load. That is the life to design for, not one afternoon.
