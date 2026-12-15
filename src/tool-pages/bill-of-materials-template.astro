@@ -1,0 +1,101 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import DownloadCard from '../components/tools/DownloadCard.astro';
+import BomTemplateTool from '../components/tools/BomTemplateTool.astro';
+import { EXAMPLES, computeBOM, orderQty, money, fix } from '../sim/bill-of-materials-template.js';
+// Every number below comes from the engine. Unit costs are the example values from the engine, not real prices.
+const rows = EXAMPLES.flasher.rows;
+const c100 = computeBOM(rows, 100), c1 = computeBOM(rows, 1), c1k = computeBOM(rows, 1000);
+const r34 = rows[4], o34 = c100.rows[4];      // R3, R4 line
+const led = rows[8], oLed = c100.rows[8];     // D1, D2 line
+const c1Line = c1.rows[5];                    // C1 at one board
+const faq = [
+  { q: 'What should an electronics BOM include?', a: 'At least the reference designators, quantity per board, value, a short description, the manufacturer, the manufacturer part number (MPN) and the package or footprint. Add a unit cost and a spare % and the same sheet also prices the build.' },
+  { q: 'Why does the quantity per board have to match the designators?', a: `Because the assembler places one part at every designator. If a line says 3 but lists R3-R4, either a part is missing from the schematic list or you will order one too many for every board. The checker flags it, as the "Flasher with 4 mistakes" example shows.` },
+  { q: 'How much spare should I order?', a: `There is no single number. The example uses 0 % for ICs and the header, ${fix(led.spare as number, 0)} % for the LEDs and ${fix(r34.spare as number, 0)} % for 0805 passives, as illustration values. Ask your assembler what attrition they plan for each package and type that in.` },
+  { q: 'Can I open the template in Google Sheets or LibreOffice?', a: 'Yes. The XLSX uses only common functions (ROUNDUP, ROUND, SUM, SUMPRODUCT, COUNTIF, TRIM, SUBSTITUTE), and it was recalculated in LibreOffice with no formula errors. Ranges such as R1-R4 are expanded only by the online checker, so in the spreadsheet write each designator out.' },
+];
+---
+<ToolLayout
+  slug="bill-of-materials-template"
+  title="Bill of Materials Template for PCBs: Excel and PDF"
+  description="Free bill of materials template for electronics: Excel with live costing, a filled 555 board example, a blank sheet, a PDF, and an online BOM checker."
+  h1="Bill of Materials Template"
+  lead="A bill of materials template for circuit boards. The Excel file prices a build with live formulas, the PDF prints a filled example and a blank form, and the editor below checks your designators, quantities and part numbers before you send anything to an assembler."
+  updated="2026-12-15"
+  faq={faq}
+  wide
+>
+  <Fragment slot="tool">
+    <DownloadCard file="/downloads/bill-of-materials-template.pdf" title="Bill of materials template, Excel and PDF" paper="A4 landscape" note="The Excel workbook has a How to use sheet, a filled 555 LED flasher BOM and a blank BOM with live order quantities, costs and checks. The PDF holds the same example, a column guide and a blank form to print." includes={['Filled example board', 'Blank BOM sheet', 'Live cost formulas', 'Check column']} also={{ file: '/downloads/bill-of-materials-template.xlsx', format: 'XLSX' }} />
+    <BomTemplateTool />
+  </Fragment>
+
+  <h2>What one BOM line has to tell the assembler</h2>
+  <p>A bill of materials is the list of parts, and the <a href="https://en.wikipedia.org/wiki/Bill_of_materials">quantities of each</a>, needed to build a product. For a circuit board, each line answers three questions.</p>
+  <div class="g-cards">
+    <div class="g-card c-blue"><b class="h">Where does it go?</b><p>The reference designators (R3, C1, U2) and the quantity per board. A <a href="https://en.wikipedia.org/wiki/Reference_designator">reference designator</a> names one location on the schematic and the PCB.</p></div>
+    <div class="g-card c-violet"><b class="h">Which exact part?</b><p>Manufacturer, MPN and package. "10 kΩ resistor" is not enough to order. CRCW080510K0FKEA is.</p></div>
+    <div class="g-card c-green"><b class="h">What does it cost?</b><p>Unit cost, spare %, order quantity and extended cost. These turn the list into a price for the whole build.</p></div>
+  </div>
+  <p>The letter in front of the number follows a convention. R is a resistor, C a capacitor, U an integrated circuit, J the fixed half of a connector pair, and D covers diodes, LEDs included.</p>
+
+  <h2>Pricing the flasher board</h2>
+  <p>The example is a small 555 LED flasher with its own 5 V regulator. It has {c100.lines} lines and {c100.placements} parts per board. The <a href="https://ti.com/product/NE555/part-details/NE555D">NE555DR</a> comes in an 8 pin SOIC, the <a href="https://www.ti.com/lit/gpn/ua78m">UA78M05CDCYR</a> in SOT-223, and the resistor codes follow the <a href="https://www.vishay.com/docs/20035/dcrcwe3.pdf">Vishay CRCW part number scheme</a>. The unit costs are made up for the example.</p>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">One line, 100 boards</button><button type="button" role="tab">Cost per board</button><button type="button" role="tab">1 board or 1000</button></div>
+    <div class="g-panel" role="tabpanel">
+      <p>Line 5 holds R3 and R4, two 330 Ω resistors with {fix(r34.spare as number, 0)} % spare, at an example cost of {fix(r34.unit as number, 2)} each.</p>
+      <p class="g-math">Order qty = {r34.qty} × 100 × 1.{fix(r34.spare as number, 0)} = {o34.order}</p>
+      <p class="g-math">Extended cost = {o34.order} × {fix(r34.unit as number, 2)} = {money(o34.ext)}</p>
+      <p>The LEDs work the same way with {fix(led.spare as number, 0)} % spare: {led.qty} × 100 × 1.05 = {oLed.order} parts.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>Add up all ten extended costs for 100 boards and divide by the build quantity.</p>
+      <p class="g-math">Order total = {money(c100.total)}</p>
+      <p class="g-math">Cost per board = {money(c100.total)} ÷ 100 = {fix(c100.perBoard, 3)}</p>
+      <p>The bare parts on one board cost {fix(c100.bare, 3)}. The gap of {fix(c100.perBoard - c100.bare, 3)} per board is the price of the spares.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>Order quantities round up to whole parts. For one board, C1 needs 1 × 1 × 1.10 = 1.1, so you order {c1Line.order}.</p>
+      <p class="g-math">1 board: {fix(c1.perBoard, 3)} per board, {c1.parts} parts</p>
+      <p class="g-math">1000 boards: {fix(c1k.perBoard, 3)} per board, {c1k.parts} parts</p>
+      <p>Small builds pay more per board because every spare rounds up to a whole part.</p>
+    </div>
+  </div>
+  <div class="g-try"><span>Load it into the editor.</span><a class="g-trybtn" data-try href="#ex=flasher&b=100">Flasher, 100 boards ↑</a><a class="g-trybtn" data-try href="#ex=flasher&b=1">Flasher, 1 board ↑</a><a class="g-trybtn" data-try href="#ex=flasher&b=1000">Flasher, 1000 boards ↑</a><a class="g-trybtn" data-try href="#ex=check&b=100">Find the 4 mistakes ↑</a><a class="g-trybtn" data-try href="#ex=blank&b=1">Start blank ↑</a></div>
+
+  <h2>Filling in your own board</h2>
+  <ol class="g-steps">
+    <li>Export the parts list from your schematic tool, or start from the blank sheet. Group identical parts on one line.</li>
+    <li>Type every designator for that line. Leave the quantity blank in the editor and it counts them for you.</li>
+    <li>Pick the exact part: manufacturer, MPN and package. Check the package matches the footprint on your PCB.</li>
+    <li>Enter the unit cost at the quantity you will really order, and a spare % where your assembler asks for one.</li>
+    <li>Set the build quantity. Read the checks, fix every red line, then export the CSV or copy the share link.</li>
+  </ol>
+  <p>If you are still choosing values, the <a href="/tools/standard-resistor-values/">standard resistor values</a> list gives the E series to pick from, and the <a href="/components/capacitor/">capacitor guide</a> compares ceramic, film, electrolytic and tantalum parts, and shows why a ceramic loses capacitance under DC voltage. For LED lines, the <a href="/components/light-emitting-diode/">LED article</a> shows how the series resistor sets the current.</p>
+
+  <h2>Designator syntax the checker reads</h2>
+  <div class="g-ops">
+    <div class="g-op"><b>List</b><code>R1, R2, R5</code></div>
+    <div class="g-op"><b>Range</b><code>R1-R4</code></div>
+    <div class="g-op"><b>Short range</b><code>C3-5</code></div>
+    <div class="g-op"><b>Not allowed</b><code>R4-R1, R1-C4</code></div>
+  </div>
+  <p>Separate designators with commas, spaces or semicolons, in upper or lower case. A range must keep one prefix and count upwards. The Excel sheet counts commas only, so write each designator out there.</p>
+
+  <h2>Four mistakes worth catching before you order</h2>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h">Duplicate designator</b><p>R1 on two lines means two parts for one pad.</p></div>
+    <div class="g-card c-amber"><b class="h">Quantity mismatch</b><p>Qty 3 against R3-R4 orders one extra per board, or hides a missing line.</p></div>
+    <div class="g-card c-violet"><b class="h">Backwards range</b><p>C4-C3 expands to nothing, so C3 and C4 drop out of the count.</p></div>
+    <div class="g-card c-slate"><b class="h">No MPN</b><p>"Red LED" leaves the choice to someone else. Give the exact code.</p></div>
+  </div>
+  <p>If you simulate first, as in the <a href="/pcb-design/ltspice/">LTspice tutorial</a>, copy the part numbers of the models you used into the BOM. The <a href="https://www.instrumentationblog.in/pcb-design-fundamentals/">PCB design fundamentals guide</a> on Instrumentation Blog walks through the steps after this, from Gerber files to pick and place assembly.</p>
+
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>A line has Qty 1, 10 % spare and an example cost of 0.12. How many parts do you order for 100 boards, and what does the line cost?</p>
+    <details><summary>Show answer</summary><p>1 × 100 × 1.10 = {orderQty(1, 100, 10)} parts, and {orderQty(1, 100, 10)} × 0.12 = {money(orderQty(1, 100, 10) * 0.12)}. That is line 6, C1, in the example.</p></details>
+  </div>
+</ToolLayout>

@@ -1,0 +1,329 @@
+---
+// Bill of materials template: a dark BOM editor (lines with designators, quantity, value, description, maker, MPN,
+// package, unit cost and spare %, a build quantity, live order quantities and costs, warnings, a cost bar chart,
+// the working for one line, CSV import and export, share link in the URL hash) over the light printable sheet
+// (the example board BOM, the column guide and a blank form). All numbers come from src/sim/bill-of-materials-template.js.
+import '../../styles/tool.css';
+import { EXAMPLES, computeBOM, money, fix } from '../../sim/bill-of-materials-template.js';
+const ex = EXAMPLES.flasher, c = computeBOM(ex.rows, ex.build);
+const pct = (v: number) => `${fix(v, 0)} %`;
+const guide = [
+  ['Item', 'Line number, one line per distinct part', '3'],
+  ['Ref designators', 'Every place the part sits on the board, from the schematic', 'R3, R4'],
+  ['Qty per board', 'How many of this part one board needs; equals the designator count', '2'],
+  ['Value', 'Resistance, capacitance, voltage or colour', '330 Ω'],
+  ['Description', 'What the part is and what it does here', 'Resistor, 1 %, LED current'],
+  ['Manufacturer', 'The company that makes the exact part', 'Vishay Dale'],
+  ['MPN', 'Manufacturer part number, the code you order by', 'CRCW0805330RFKEA'],
+  ['Package', 'Case or footprint on the PCB', '0805'],
+  ['Unit cost', 'Price per piece at your order quantity, one currency', '0.02 (example)'],
+  ['Spare %', 'Extra parts for losses in assembly', '10 %'],
+  ['Order qty', 'Qty per board × build qty × (1 + spare %), rounded up', '220'],
+  ['Extended cost', 'Order qty × unit cost', '4.40'],
+];
+const blank = Array.from({ length: 22 }, (_, i) => i + 1);
+---
+<section class="tool" data-bom-tool data-pagefind-ignore aria-label="Bill of materials editor">
+  <div class="t-top"><div><p class="t-kick">Free download</p><p class="t-ttl">BOM editor and cost calculator</p></div><span class="pill" data-bm-pill>Checking</span></div>
+
+  <div class="ex"><span>Load:</span>
+    <button type="button" data-bm-ex="ex=flasher&b=100">555 flasher, 100 boards</button>
+    <button type="button" data-bm-ex="ex=flasher&b=1000">Same board, 1000 boards</button>
+    <button type="button" data-bm-ex="ex=check&b=100">Flasher with 4 mistakes</button>
+    <button type="button" data-bm-ex="ex=blank&b=1">Blank BOM</button>
+  </div>
+
+  <div class="bm-in">
+    <label><span class="grp">Build quantity (boards)</span><input class="inp sm" data-bm-build type="text" inputmode="numeric" autocomplete="off" value="100" /></label>
+    <label><span class="grp">Spare % for every line</span><span class="bm-set"><input class="inp sm" data-bm-sp type="text" inputmode="decimal" autocomplete="off" value="10" /><button type="button" class="tb" data-bm-spgo>Apply to all</button></span></label>
+  </div>
+
+  <div class="card2 bm-ed">
+    <p class="grp">Lines (designators may be written R1, R2 or as a range R1-R4; leave Qty blank to count them)</p>
+    <div class="tblw"><table class="bm-t">
+      <thead><tr><th>#</th><th>Ref designators</th><th>Qty</th><th>Value</th><th>Description</th><th>Manufacturer</th><th>MPN</th><th>Package</th><th>Unit cost</th><th>Spare %</th><th>Order qty</th><th>Ext. cost</th><th>Line</th></tr></thead>
+      <tbody data-bm-body><tr><td>1</td></tr></tbody>
+    </table></div>
+    <div class="btns">
+      <button type="button" class="tb go" data-bm-add>Add line</button>
+      <button type="button" class="tb" data-bm-sort>Sort by designator</button>
+      <label class="tb bm-file">Import CSV<input type="file" accept=".csv,text/csv" data-bm-file /></label>
+    </div>
+  </div>
+  <div class="err" data-bm-err></div>
+
+  <div class="cards bm-cards">
+    <div class="card2"><p class="grp">Totals for this build</p><p class="res bm-big" data-bm-total>0.00</p><p class="meta" data-bm-sub>Order total</p><div data-bm-sum><p class="meta">Totals</p></div></div>
+    <div class="card2"><p class="grp">Checks</p><ul class="bm-warn" data-bm-warn><li>Checking</li></ul></div>
+    <div class="card2"><p class="grp">Working for the costliest line</p><ol class="bm-work" data-bm-work><li>Working</li></ol></div>
+  </div>
+
+  <div class="card2 bm-plot"><p class="grp">Where the money goes: extended cost per line, largest first</p>
+    <svg data-bm-plot viewBox="0 0 1000 300" role="img" aria-label="Bar chart of the extended cost of each BOM line"></svg>
+  </div>
+
+  <div class="btns">
+    <button type="button" class="tb" data-bm-share>Copy link to this BOM</button>
+    <button type="button" class="tb" data-bm-csv>Export CSV</button>
+    <a class="tb" href="/downloads/bill-of-materials-template.xlsx" download>Download XLSX</a>
+    <a class="tb" href="/downloads/bill-of-materials-template.pdf" download>Download PDF</a>
+  </div>
+  <p class="note">The example part numbers were checked on maker and distributor pages. The unit costs are example values for illustration, not real prices. Everything runs in your browser; nothing is uploaded.</p>
+</section>
+
+<div class="esc" data-print>
+  <div class="esc-head">
+    <p class="esc-brand">ZentaCircuits · Bill of materials template for electronics</p>
+    <p class="esc-sub">One line per distinct part. Order qty = qty per board × build qty × (1 + spare %), rounded up. Extended cost = order qty × unit cost. Unit costs below are example values for illustration, not real prices.</p>
+  </div>
+
+  <section class="esc-sec">
+    <h2 class="esc-h"><span>1</span>Filled example: 555 LED flasher with a 5 V regulator, {ex.build} boards</h2>
+    <table class="esc-t bm-pt">
+      <thead><tr><th>Item</th><th>Ref designators</th><th>Qty per board</th><th>Value</th><th>Description</th><th>Manufacturer</th><th>MPN</th><th>Package</th><th>Unit cost</th><th>Spare</th><th>Order qty</th><th>Ext. cost</th></tr></thead>
+      <tbody>
+        {ex.rows.map((x, i) => <tr><th>{i + 1}</th><td>{x.refs}</td><td>{x.qty}</td><td>{x.value}</td><td>{x.desc}</td><td>{x.mfr}</td><td class="mono">{x.mpn}</td><td>{x.pkg}</td><td>{fix(x.unit as number, 2)}</td><td>{pct(x.spare as number)}</td><td>{c.rows[i].order}</td><td>{money(c.rows[i].ext)}</td></tr>)}
+      </tbody>
+      <tfoot>
+        <tr><th colspan="2">Totals</th><td>{c.placements} parts</td><td colspan="7">{c.lines} lines, build quantity {ex.build}</td><td class="r">{c.parts}</td><td class="r">{money(c.total)}</td></tr>
+        <tr><th colspan="2">Per board</th><td colspan="8">Order total ÷ {ex.build} boards, spares included</td><td colspan="2" class="r">{fix(c.perBoard, 3)}</td></tr>
+        <tr><th colspan="2">Bare parts</th><td colspan="8">Sum of qty per board × unit cost, no spares</td><td colspan="2" class="r">{fix(c.bare, 3)}</td></tr>
+      </tfoot>
+    </table>
+    <p class="esc-fn">Part numbers checked on 15 Dec 2026 on the TI NE555 and uA78M pages, the Vishay D/CRCW e3 datasheet and distributor listings for the KEMET, Vishay and Würth parts. Spare percentages are example values; ask your assembler what they need.</p>
+  </section>
+
+  <section class="esc-sec">
+    <h2 class="esc-h"><span>2</span>What goes in each column</h2>
+    <table class="esc-t bm-gt">
+      <thead><tr><th>Column</th><th>What to write</th><th>Example</th></tr></thead>
+      <tbody>{guide.map(([a, b, e]) => <tr><th>{a}</th><td>{b}</td><td>{e}</td></tr>)}</tbody>
+    </table>
+    <p class="esc-fn">Check before you order: every designator appears once, the quantity per board equals the designator count, and every line has an MPN and a unit cost.</p>
+  </section>
+
+  <section class="esc-sec bm-blank">
+    <h2 class="esc-h"><span>3</span>Blank BOM</h2>
+    <div class="bm-meta"><span>Board</span><span>Revision</span><span>Build qty</span><span>Date</span></div>
+    <div class="bm-grid" role="presentation">
+      <div class="bm-gr bm-gh"><span>Item</span><span>Ref designators</span><span>Qty</span><span>Value</span><span>Description</span><span>Manufacturer</span><span>MPN</span><span>Package</span><span>Unit cost</span><span>Spare %</span><span>Order qty</span><span>Ext. cost</span></div>
+      {blank.map((k) => <div class="bm-gr"><span>{k}</span><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>)}
+    </div>
+  </section>
+  <p class="esc-foot">ZentaCircuits.com · Free to print and share</p>
+</div>
+
+<script>
+  import { computeBOM, exampleRows, parseHash, makeHash, toCSV, fromCSV, sortRefs, parseRefs, num, numField, money, fix, FIELDS, MAX_ROWS } from '../../sim/bill-of-materials-template.js';
+  const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]!));
+  const show = (v: unknown) => (v === null || v === undefined ? '' : String(v));
+  document.querySelectorAll<HTMLElement>('[data-bom-tool]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const body = $<HTMLTableSectionElement>('[data-bm-body]'), bI = $<HTMLInputElement>('[data-bm-build]'), err = $<HTMLElement>('[data-bm-err]');
+    let st = parseHash(location.hash), rows: any[] = st.rows, build: string = String(st.build);
+    const cols = [['refs', 'R1, R2', 'text'], ['qty', 'auto', 'numeric'], ['value', '10 kΩ', 'text'], ['desc', 'What it is', 'text'], ['mfr', 'Maker', 'text'], ['mpn', 'Part number', 'text'], ['pkg', '0805', 'text'], ['unit', '0.00', 'decimal'], ['spare', '0', 'decimal']];
+
+    function table() {
+      body.innerHTML = rows.map((x, i) => `<tr data-i="${i}"><td class="idx">${i + 1}</td>${cols.map(([f, ph, im]) => `<td><input data-f="${f}" value="${esc(show(x[f]))}" placeholder="${ph}" inputmode="${im}" autocomplete="off" spellcheck="false" aria-label="Line ${i + 1} ${f}" class="${f}" /></td>`).join('')}<td data-o>0</td><td data-x>0.00</td><td><button type="button" class="bm-del" data-del="${i}" aria-label="Remove line ${i + 1}">Remove</button></td></tr>`).join('');
+    }
+    function calc() {
+      const c = computeBOM(rows, build);
+      const trs = [...body.querySelectorAll<HTMLTableRowElement>('tr')];
+      c.rows.forEach((o: any, i: number) => {
+        const tr = trs[i]; if (!tr) return;
+        tr.querySelector('[data-o]')!.textContent = o.blank ? '0' : String(o.order);
+        tr.querySelector('[data-x]')!.textContent = money(o.ext);
+        tr.classList.toggle('bad', o.bad.length > 0);
+        const qi = tr.querySelector<HTMLInputElement>('input[data-f="qty"]')!;
+        qi.placeholder = o.blank ? 'auto' : `auto ${o.count}`;
+      });
+      const pill = $<HTMLElement>('[data-bm-pill]');
+      const nBad = new Set(c.warn.map((w: any) => w.row)).size;
+      pill.textContent = c.warn.length ? `${nBad} line${nBad === 1 ? '' : 's'} to fix` : c.lines ? 'All lines check out' : 'Empty BOM';
+      pill.classList.toggle('warn', c.warn.length > 0);
+      $('[data-bm-total]').textContent = money(c.total);
+      $('[data-bm-sub]').textContent = c.build ? `Order total for ${c.build} board${c.build === 1 ? '' : 's'}, spares included, in your currency.` : 'Set a build quantity to see the order.';
+      const pre: Record<string, number> = {};
+      c.rows.forEach((o: any) => o.refs.forEach((r: string) => { const p = r.match(/^[A-Z]+/)![0]; pre[p] = (pre[p] || 0) + 1; }));
+      const preTxt = Object.keys(pre).sort().map((p) => `${pre[p]} × ${p}`).join(', ') || 'none yet';
+      $('[data-bm-sum]').innerHTML = [['Cost per board', fix(c.perBoard, 3)], ['Bare parts per board', fix(c.bare, 3)], ['Lines', String(c.lines)], ['Parts per board', String(c.placements)], ['Parts to order', String(c.parts)], ['Designators', preTxt]]
+        .map(([a, b]) => `<p class="bm-ln"><span>${a}</span><b${a === 'Designators' ? ' class="tx"' : ''}>${esc(b)}</b></p>`).join('');
+      $('[data-bm-warn]').innerHTML = c.warn.length ? c.warn.slice(0, 12).map((w: any) => `<li class="bad">${w.row ? `Line ${w.row}: ` : ''}${esc(w.msg)}</li>`).join('') + (c.warn.length > 12 ? `<li>${c.warn.length - 12} more below in the table</li>` : '')
+        : `<li class="ok">No duplicate designators, every quantity matches its designators, and every line has an MPN and a unit cost.</li>`;
+      const live = c.rows.filter((o: any) => !o.blank);
+      const top = live.slice().sort((a: any, b: any) => b.ext - a.ext)[0];
+      if (top && c.build) {
+        const x = rows[top.item - 1];
+        $('[data-bm-work]').innerHTML = [`Line ${top.item}, ${esc(x.mpn || x.value || 'part')}: ${top.qty} per board${top.auto ? ' (counted from the designators)' : ''}`,
+          `${top.qty} × ${c.build} × (1 + ${fix(top.spare, top.spare % 1 ? 2 : 0)}/100) = ${fix(top.qty * c.build * (1 + top.spare / 100), 2)}`,
+          `Round up: order ${top.order} parts`, `${top.order} × ${fix(top.unit, 3)} = ${money(top.ext)}`,
+          `Cost per board = ${money(c.total)} ÷ ${c.build} = ${fix(c.perBoard, 3)}`].map((s) => `<li>${s}</li>`).join('');
+      } else $('[data-bm-work]').innerHTML = '<li>Fill in a line with a quantity and a unit cost to see the working.</li>';
+      plot(live);
+      err.textContent = c.build ? '' : 'Build quantity must be a whole number of 1 or more.';
+    }
+    function plot(live: any[]) {
+      const pl = $<SVGSVGElement>('[data-bm-plot]'), W = Math.max(300, Math.round(pl.clientWidth || 1000)), mob = W < 600;
+      const bars = live.filter((o) => o.ext > 0).sort((a, b) => b.ext - a.ext).slice(0, 12), rowH = mob ? 24 : 22;
+      const H = Math.max(80, 20 + bars.length * rowH + 24), L = mob ? 120 : 190, R = mob ? 64 : 80, max = Math.max(...bars.map((b) => b.ext), 1e-9);
+      pl.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      if (!bars.length) { pl.innerHTML = `<text x="${W / 2}" y="${H / 2}" fill="#94a3b8" font-size="14" text-anchor="middle">Add unit costs to see the chart</text>`; return; }
+      const total = bars.reduce((a, b) => a + b.ext, 0);
+      pl.innerHTML = bars.map((b, k) => {
+        const x = rows[b.item - 1], y = 14 + k * rowH, w = Math.max(2, ((W - L - R) * b.ext) / max);
+        const lab = String(x.mpn || x.value || `Line ${b.item}`).slice(0, mob ? 14 : 22);
+        return `<text x="${L - 8}" y="${y + 13}" fill="#cbd5e1" font-size="${mob ? 12 : 13}" text-anchor="end" font-family="monospace">${esc(lab)}</text>` +
+          `<rect x="${L}" y="${y + 2}" width="${w}" height="${rowH - 8}" rx="3" fill="${k === 0 ? '#fb7185' : '#38bdf8'}"/>` +
+          `<text x="${L + w + 6}" y="${y + 13}" fill="#e2e8f0" font-size="${mob ? 12 : 13}" font-family="monospace">${money(b.ext)}</text>`;
+      }).join('') + `<text x="${mob ? 8 : L}" y="${H - 6}" fill="#94a3b8" font-size="12" font-family="monospace">Shown: ${bars.length} line${bars.length === 1 ? '' : 's'}, ${money(total)} in all</text>`;
+    }
+    function save() { history.replaceState(null, '', '#' + makeHash({ rows, build: num(build) || 1 })); }
+    function load(h: string) {
+      st = parseHash(h); rows = st.rows; build = String(st.build); bI.value = build; err.textContent = '';
+      table(); calc();
+    }
+    body.addEventListener('input', (e) => {
+      const t = e.target as HTMLInputElement, tr = t.closest('tr') as HTMLTableRowElement | null;
+      if (!t.dataset.f || !tr) return;
+      const i = Number(tr.dataset.i), f = t.dataset.f;
+      rows[i] = { ...rows[i], [f]: ['qty', 'unit', 'spare'].includes(f) ? numField(f, t.value) : t.value };
+      calc(); save();
+    });
+    body.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-del]'); if (!b) return;
+      rows.splice(Number(b.dataset.del), 1);
+      if (!rows.length) rows = exampleRows('blank').slice(0, 1);
+      table(); calc(); save();
+    });
+    bI.addEventListener('input', () => { build = bI.value; calc(); if (Number.isInteger(num(build)) && (num(build) as number) >= 1) save(); });
+    $('[data-bm-spgo]').addEventListener('click', () => {
+      const v = num($<HTMLInputElement>('[data-bm-sp]').value);
+      if (v === null || !Number.isFinite(v) || v < 0 || v > 100) { err.textContent = 'Type a spare % from 0 to 100.'; return; }
+      rows = rows.map((x) => ({ ...x, spare: v })); table(); calc(); save();
+    });
+    $('[data-bm-add]').addEventListener('click', () => {
+      if (rows.length >= MAX_ROWS) { err.textContent = `This editor holds up to ${MAX_ROWS} lines.`; return; }
+      rows.push(Object.fromEntries(FIELDS.map((f) => [f, f === 'spare' ? 0 : f === 'qty' || f === 'unit' ? null : '']))); table(); calc(); save();
+      body.querySelector<HTMLInputElement>('tr:last-child input')?.focus();
+    });
+    $('[data-bm-sort]').addEventListener('click', () => {
+      const key = (x: any) => sortRefs(parseRefs(x.refs).refs)[0] || '~';
+      const order = sortRefs(rows.map(key).filter((k) => k !== '~'));
+      rows = rows.slice().sort((a, b) => { const ka = key(a), kb = key(b); return (ka === '~' ? 1e9 : order.indexOf(ka)) - (kb === '~' ? 1e9 : order.indexOf(kb)); });
+      table(); calc(); save();
+    });
+    $<HTMLInputElement>('[data-bm-file]').addEventListener('change', async (e) => {
+      const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return;
+      const r = fromCSV(await f.text());
+      if (!r.rows.length) { err.textContent = r.errors[0] || 'No lines found in that file.'; return; }
+      rows = r.rows; if (r.build) { build = String(r.build); bI.value = build; }
+      table(); calc(); save(); err.textContent = r.errors.join(' ');
+      (e.target as HTMLInputElement).value = '';
+    });
+    root.querySelectorAll<HTMLButtonElement>('[data-bm-ex]').forEach((b) => b.addEventListener('click', () => {
+      const h = '#' + b.dataset.bmEx; if (location.hash === h) load(h); else location.hash = h;
+    }));
+    $<HTMLButtonElement>('[data-bm-share]').addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLElement, old = btn.textContent; save();
+      try { await navigator.clipboard.writeText(location.href); btn.textContent = 'Copied'; } catch { btn.textContent = 'Copy failed'; }
+      setTimeout(() => (btn.textContent = old), 1400);
+    });
+    $('[data-bm-csv]').addEventListener('click', () => {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + toCSV(rows, num(build) || 1)], { type: 'text/csv' })); a.download = 'bill-of-materials.csv'; a.click();
+    });
+    window.addEventListener('hashchange', () => load(location.hash));
+    new ResizeObserver(() => calc()).observe($('[data-bm-plot]'));
+    load(location.hash);
+  });
+</script>
+
+<style>
+  .bm-in { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin-top: 10px; max-width: 640px; }
+  .bm-in label { display: flex; flex-direction: column; min-width: 0; }
+  .bm-in .inp { flex: 1 1 auto; width: 100%; box-sizing: border-box; min-width: 0; }
+  .bm-set { display: flex; gap: 6px; }
+  .bm-set .tb { flex: none; min-height: 40px; }
+  .bm-ed { margin-top: 12px; }
+  .bm-ed .tblw { max-height: 620px; }
+  .tool :global(.bm-t) { min-width: 1090px; font-size: 13px; }
+  .tool :global(.bm-t th) { text-align: left; padding: 7px 6px; font-size: 12px; }
+  .tool :global(.bm-t td) { padding: 2px 3px; text-align: left; }
+  .tool :global(.bm-t td[data-o]), .tool :global(.bm-t td[data-x]) { text-align: right; padding: 2px 8px; color: #6ee7b7; font-weight: 600; }
+  .tool :global(.bm-t input) { width: 100%; box-sizing: border-box; min-height: 32px; background: #0e1828; border: 1px solid #1e293b; border-radius: 6px; color: #f1f5f9; font: 13px var(--mono); padding: 0 6px; }
+  .tool :global(.bm-t input:focus) { outline: 2px solid var(--red); outline-offset: 0; }
+  .tool :global(.bm-t input.refs) { min-width: 104px; } .tool :global(.bm-t input.desc) { min-width: 150px; }
+  .tool :global(.bm-t input.mpn) { min-width: 140px; } .tool :global(.bm-t input.mfr) { min-width: 96px; }
+  .tool :global(.bm-t input.qty), .tool :global(.bm-t input.spare) { width: 52px; } .tool :global(.bm-t input.unit) { width: 64px; }
+  .tool :global(.bm-t input.value), .tool :global(.bm-t input.pkg) { min-width: 64px; }
+  .tool :global(.bm-t tr.bad td) { background: #2b1620; }
+  .tool :global(.bm-t tr.bad td.idx) { color: #fb7185; font-weight: 700; }
+  .tool :global(.bm-del) { background: none; border: 1px solid #334155; border-radius: 6px; color: #94a3b8; font: 12px var(--sans); padding: 5px 8px; cursor: pointer; }
+  .tool :global(.bm-del:hover) { color: #fff; border-color: var(--red); }
+  .bm-file { position: relative; overflow: hidden; display: inline-flex; align-items: center; }
+  .bm-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .bm-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tool :global(.bm-big) { font-size: 30px; color: #6ee7b7; }
+  .tool :global(.bm-ln) { display: flex; justify-content: space-between; gap: 10px; margin: 6px 0 0; flex-wrap: wrap; }
+  .tool :global(.bm-ln span) { color: #94a3b8; font-size: 13px; }
+  .tool :global(.bm-ln b) { font: 600 15px var(--mono); color: #fff; }
+  .tool :global(.bm-ln b.tx) { font: 600 14px var(--sans); }
+  .tool :global(.bm-warn) { margin: 4px 0 0; padding-left: 18px; font-size: 14px; }
+  .tool :global(.bm-warn li) { margin: 0 0 5px; }
+  .tool :global(.bm-warn li.bad) { color: #fca5a5; }
+  .tool :global(.bm-warn li.ok) { color: #6ee7b7; }
+  .tool :global(.bm-work) { margin: 4px 0 0; padding-left: 20px; font: 13.5px var(--mono); color: #e2e8f0; }
+  .tool :global(.bm-work li) { margin: 0 0 6px; }
+  .bm-plot { margin-top: 12px; }
+  .bm-plot svg { width: 100%; height: auto; display: block; }
+  @media (max-width: 900px) { .bm-cards { grid-template-columns: 1fr; } }
+  @media (max-width: 520px) { .bm-in { grid-template-columns: 1fr; } }
+
+  .esc { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin: 0 0 30px; color: var(--ink); }
+  .esc-head { border-bottom: 2px solid var(--red); padding-bottom: 10px; margin-bottom: 8px; }
+  .esc-brand { margin: 0; font: 700 18px var(--sans); color: var(--red-dark); }
+  .esc-sub { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+  .esc-sec { margin-top: 18px; min-width: 0; }
+  .esc-h { display: flex; align-items: center; gap: 10px; font-size: 21px; margin: 0 0 8px; }
+  .esc-h span { width: 28px; height: 28px; border-radius: 50%; background: var(--red-tint); color: var(--red-dark); font-size: 15px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .esc-fn { margin: 8px 0 6px; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .esc-t { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+  .esc-t th, .esc-t td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; line-height: 1.35; }
+  .esc-t thead th { font: 600 11px var(--mono); color: var(--muted); text-transform: uppercase; background: var(--paper); }
+  .esc-t tbody th, .esc-t tfoot th { font: 700 12.5px var(--mono); }
+  .esc-t tfoot td, .esc-t tfoot th { background: #f0fdf4; font-weight: 700; }
+  .esc-t .mono { font-family: var(--mono); font-size: 12px; }
+  .bm-pt td:nth-child(n+9) { text-align: right; white-space: nowrap; }
+  .bm-pt tfoot td.r { text-align: right; }
+  .bm-gt td:last-child { font-family: var(--mono); font-size: 12.5px; white-space: nowrap; }
+  .bm-meta { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 14px; margin: 6px 0 10px; font: 600 12px var(--mono); color: var(--muted); }
+  .bm-meta span { border-bottom: 1px solid #94a3b8; padding: 14px 0 3px; }
+  .bm-grid { border: 1px solid #94a3b8; border-radius: 6px; overflow: hidden; }
+  .bm-gr { display: grid; grid-template-columns: 0.5fr 1.6fr 0.5fr 0.9fr 2.2fr 1.3fr 1.6fr 0.9fr 0.8fr 0.7fr 0.8fr 0.9fr; min-height: 26px; border-top: 1px solid #cbd5e1; }
+  .bm-gr:first-child { border-top: 0; }
+  .bm-gr > * { border-left: 1px solid #cbd5e1; padding: 3px 5px; font: 12px var(--mono); color: var(--muted); }
+  .bm-gr > *:first-child { border-left: 0; text-align: center; }
+  .bm-gh { background: var(--paper); min-height: 0; }
+  .bm-gh span { font: 600 10.5px var(--mono); text-transform: uppercase; color: var(--muted); }
+  .esc-foot { margin: 22px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-align: center; }
+  @media screen and (max-width: 760px) {
+    .esc { padding: 12px; margin-left: -8px; margin-right: -8px; overflow-x: auto; }
+    .esc-h { font-size: 18px; }
+    .bm-pt, .bm-blank { min-width: 860px; }
+  }
+  @media print {
+    .esc { border: 0; padding: 0; border-radius: 0; }
+    .esc-brand { font-size: 15px; } .esc-sub { font-size: 10px; }
+    .esc-sec { margin-top: 8px; }
+    .esc-h { font-size: 14px; margin: 0 0 4px; break-after: avoid; } .esc-h span { width: 20px; height: 20px; font-size: 11px; }
+    .esc-fn { font-size: 9.5px; margin: 4px 0; }
+    .esc-t { font-size: 9.5px; margin-top: 4px; } .esc-t th, .esc-t td { padding: 2.5px 5px; } .esc-t thead th { font-size: 8px; } .esc-t tbody th, .esc-t tfoot th { font-size: 9.5px; }
+    .esc-t .mono { font-size: 9px; }
+    .esc-t tr { break-inside: avoid; }
+    .bm-blank { break-before: page; }
+    .bm-gt td:last-child { font-size: 9px; }
+    .bm-gt th, .bm-gt td { padding: 1.5px 5px; }
+    .bm-gr { min-height: 24px; } .bm-gr > * { font-size: 9px; }
+    .bm-gh span { font-size: 7.5px; }
+    .esc-foot { margin-top: 6px; padding-top: 3px; font-size: 9px; }
+  }
+</style>

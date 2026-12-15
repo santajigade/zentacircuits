@@ -191,6 +191,7 @@ A clean RLC run is the warm up. The real work is a filter or a power stage where
 - **Check the inductors.** LTspice gives every inductor a default series resistance of 1 mΩ unless you set Rser=0. Here it changes the overshoot by less than 0.001 points, but in a high Q tank it can matter.
 - **Look at the time step.** If a waveform looks jagged, set dTmax in .tran to a small fraction of the fastest period.
 - **Use real models.** Download the vendor model and pull it in with `.lib <filename>` or `.include <filename>`. The manual says .include pastes the whole file, while .lib takes only the model and subcircuit definitions. Give the full file name, because neither one adds an extension.
+- **Carry the part numbers over.** Copy the exact parts you modelled into a [bill of materials template](/tools/bill-of-materials-template/), so the board you order uses the parts you simulated.
 - **Add the parasitics you know.** Capacitor ESR, trace resistance and the source resistance of your supply all damp a resonance.
 - **Sweep the tolerances.** Use .step on the parts that matter and confirm the worst case still meets the spec.
 - **Measure the built board.** The simulation is a prediction. Probe the same node on the bench and compare it with the .meas numbers.
