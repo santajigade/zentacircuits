@@ -1,0 +1,300 @@
+---
+// AWG wire gauge chart: a dark tool (pick a gauge, metric or inch units, copper or aluminium, the formula worked out for
+// that gauge, a nearest gauge finder from a measured diameter or a cross section area, conductor cross sections drawn
+// to scale against the gauges 3 and 6 steps away, the full interactive chart with the row highlighted, share link and
+// CSV export) over the light printable sheet (all 44 sizes from 0000 to 40 with every column, the formula, rules of
+// thumb, cross sections to scale and why no current rating is listed). All values come from src/sim/awg-wire-gauge-chart.js.
+import '../../styles/tool.css';
+import { GAUGES, SOURCES, RHO, DENSITY_CU, STEP, row, label, altLabel, diameterMm, sig, fix } from '../../sim/awg-wire-gauge-chart.js';
+const rows = GAUGES.map(row);
+const r10 = row(10);
+// Static cross sections for the sheet: gauges 0000, 0, 4, 8, 12, 16, 20, 24, 30, 36 drawn to one scale.
+const SHOW = [-3, 0, 4, 8, 12, 16, 20, 24, 30, 36];
+const SH = 170, PXMM = 10.5; // px per mm
+let x = 18;
+const circ = SHOW.map((n) => { const r = (diameterMm(n) / 2) * PXMM, cx = x + Math.max(r, 24); x = cx + Math.max(r, 24) + 18; return { n, r, cx }; });
+const SW = Math.round(x + 70); // room on the right for the 5 mm scale bar
+---
+<section class="tool" data-awg-tool data-pagefind-ignore aria-label="AWG wire gauge chart and finder">
+  <div class="t-top"><div><p class="t-kick">Free download</p><p class="t-ttl">AWG gauge chart and size finder</p></div><span class="pill">AWG formula, 20 °C</span></div>
+
+  <div class="aw-ctl">
+    <div><p class="grp">Units</p><div class="seg"><button type="button" class="tb" data-aw-u="mm">Metric (mm, mm²)</button><button type="button" class="tb" data-aw-u="in">Inch (in, kcmil)</button></div></div>
+    <div><p class="grp">Conductor</p><div class="seg"><button type="button" class="tb" data-aw-m="cu">Copper</button><button type="button" class="tb" data-aw-m="al">Aluminium</button></div></div>
+  </div>
+
+  <div class="aw-in">
+    <label><span class="grp">Highlight a gauge (AWG)</span>
+      <span class="aw-step"><button type="button" class="tb" data-aw-dn aria-label="Thicker wire, one gauge down">−</button><input class="inp" data-aw-g type="text" inputmode="numeric" autocomplete="off" spellcheck="false" /><button type="button" class="tb" data-aw-up aria-label="Thinner wire, one gauge up">+</button></span>
+    </label>
+    <label><span class="grp">Or find the gauge from a measured size</span>
+      <span class="aw-find"><select class="inp" data-aw-k aria-label="What you measured"><option value="mm">Diameter in mm</option><option value="in">Diameter in inches</option><option value="mm2">Area in mm²</option><option value="kcmil">Area in kcmil</option></select><input class="inp" data-aw-v type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="0.51" /></span>
+    </label>
+  </div>
+  <div class="err" data-aw-err></div>
+
+  <div class="cards aw-cards">
+    <div class="card2"><p class="grp">Selected size</p><p class="res aw-big" data-aw-main>12 AWG</p><p class="meta" data-aw-sub>Size</p></div>
+    <div class="card2"><p class="grp">Worked from the formula</p><ol class="aw-work" data-aw-work><li>Working</li></ol></div>
+    <div class="card2"><p class="grp" data-aw-fh>Size finder</p><div data-aw-fr><p class="meta">Type a diameter or an area to find the nearest gauge.</p></div></div>
+  </div>
+
+  <div class="card2 aw-plot"><p class="grp" data-aw-ph>Cross sections to scale</p>
+    <svg data-aw-svg viewBox="0 0 1000 300" role="img" aria-label="Conductor cross sections of the selected gauge and the gauges three and six steps either side, drawn to the same scale"></svg>
+    <p class="meta">Every 3 gauges the area halves (or doubles). Every 6 gauges the diameter halves.</p>
+  </div>
+
+  <div class="card2 aw-tab"><p class="grp" data-aw-th>Chart</p>
+    <div class="tblw"><table><thead data-aw-thead><tr><th>AWG</th></tr></thead><tbody data-aw-body><tr><td>AWG</td></tr></tbody></table></div>
+    <p class="meta">Click a row to select it. DC resistance of one solid conductor at 20 °C.</p>
+  </div>
+
+  <div class="btns">
+    <button type="button" class="tb" data-aw-share>Copy link to this size</button>
+    <button type="button" class="tb" data-aw-csv>Export the chart as CSV</button>
+    <a class="tb" href="/downloads/awg-wire-gauge-chart.pdf" download>Download PDF</a>
+  </div>
+  <p class="note">Diameters from the AWG definition in <a href={SOURCES.cu.url}>NBS Handbook 100</a> (0000 = 0.4600 in, 36 = 0.0050 in). Copper at {RHO.cu} Ω·mm²/m and aluminium at {RHO.al} Ω·mm²/m (<a href={SOURCES.al.url}>NBS Handbook 109</a>), both at 20 °C.</p>
+</section>
+
+<div class="aws" data-print data-aw-sheet>
+  <div class="aws-head">
+    <p class="aws-brand">ZentaCircuits · AWG wire gauge chart, 0000 to 40</p>
+    <p class="aws-sub">American Wire Gauge sizes for solid round conductors, computed from the AWG formula. Resistance is DC at 20 °C: copper to the International Annealed Copper Standard, aluminium as hard drawn EC grade (61 % IACS).</p>
+  </div>
+
+  <table class="aws-t aws-main">
+    <thead>
+      <tr><th rowspan="2">AWG</th><th colspan="2">Diameter</th><th colspan="2">Area</th><th colspan="2">Copper resistance</th><th colspan="2">Aluminium resistance</th><th rowspan="2">Copper mass<br />kg/km</th></tr>
+      <tr><th>in</th><th>mm</th><th>kcmil</th><th>mm²</th><th>Ω/km</th><th>Ω/1000 ft</th><th>Ω/km</th><th>Ω/1000 ft</th></tr>
+    </thead>
+    <tbody>{rows.map((r) => <tr class={r.n % 2 === 0 ? 'ev' : ''}><th>{r.name}{r.alt && <small> ({r.alt})</small>}</th><td>{sig(r.din)}</td><td>{sig(r.dmm)}</td><td>{sig(r.kcmil)}</td><td>{sig(r.mm2)}</td><td>{sig(r.cuKm)}</td><td>{sig(r.cuKft)}</td><td>{sig(r.alKm)}</td><td>{sig(r.alKft)}</td><td>{sig(r.kg)}</td></tr>)}</tbody>
+  </table>
+  <p class="aws-fn">Values to 4 significant figures. 1 kcmil = 1000 circular mils; a circular mil is the area of a circle 0.001 in across, so kcmil = (diameter in mils)² / 1000.</p>
+
+  <section class="aws-sec">
+    <h2 class="aws-h"><span>1</span>The formula behind every row</h2>
+    <div class="aws-two">
+      <table class="aws-t">
+        <tbody>
+          <tr><th>Diameter</th><td>d = 0.127 mm × 92<sup>(36 − n)/39</sup> = 0.005 in × 92<sup>(36 − n)/39</sup></td></tr>
+          <tr><th>Gauge n</th><td>0000 is n = −3, 000 is −2, 00 is −1, 0 is 0</td></tr>
+          <tr><th>Step</th><td>Each gauge is {fix(STEP, 4)} times thinner than the one before</td></tr>
+          <tr><th>Area</th><td>A = π d² / 4</td></tr>
+          <tr><th>Resistance</th><td>R per km = ρ / A × 1000, ρ in Ω·mm²/m</td></tr>
+          <tr><th>Example</th><td>10 AWG: d = 0.127 × 92<sup>26/39</sup> = {fix(r10.dmm, 3)} mm, A = {fix(r10.mm2, 3)} mm², R = {fix(RHO.cu, 6)} / {fix(r10.mm2, 3)} × 1000 = {fix(r10.cuKm, 3)} Ω/km</td></tr>
+        </tbody>
+      </table>
+      <table class="aws-t">
+        <tbody>
+          <tr><th>6 gauges</th><td>Diameter halves (or doubles): 10 AWG {fix(r10.dmm, 3)} mm, 16 AWG {fix(diameterMm(16), 3)} mm</td></tr>
+          <tr><th>3 gauges</th><td>Area halves, so resistance doubles: 10 AWG {fix(r10.cuKm, 3)}, 13 AWG {fix(row(13).cuKm, 3)} Ω/km</td></tr>
+          <tr><th>10 gauges</th><td>Area about 10 times smaller: 10 AWG {fix(r10.mm2, 3)} mm², 20 AWG {fix(row(20).mm2, 4)} mm²</td></tr>
+          <tr><th>Copper</th><td>{RHO.cu} Ω·mm²/m, {DENSITY_CU} g/cm³ (100 % IACS)</td></tr>
+          <tr><th>Aluminium</th><td>{RHO.al} Ω·mm²/m (EC-H19, 61 % IACS)</td></tr>
+          <tr><th>No ampacity</th><td>Current rating depends on insulation rating, ambient, bundling and installation, so it is not part of this chart. Use the cable rating table of your wiring code.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="aws-sec">
+    <h2 class="aws-h"><span>2</span>Cross sections drawn to one scale</h2>
+    <svg class="aws-svg" viewBox={`0 0 ${SW} ${SH}`} role="img" aria-label="Cross sections of 0000, 0, 4, 8, 12, 16, 20, 24, 30 and 36 AWG drawn to the same scale">
+      {circ.map((c) => <g><circle cx={c.cx} cy={78} r={c.r} fill="#f59e0b" stroke="#b45309" stroke-width="1" /><text x={c.cx} y={150} text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">{label(c.n)}</text><text x={c.cx} y={164} text-anchor="middle" font-size="10" fill="#64748b">{sig(diameterMm(c.n), 3)} mm</text></g>)}
+      <line x1={SW - 12 - 5 * PXMM} x2={SW - 12} y1={78} y2={78} stroke="#0f172a" stroke-width="2" /><text x={SW - 12 - 2.5 * PXMM} y={70} text-anchor="middle" font-size="10" fill="#0f172a">5 mm</text>
+    </svg>
+    <p class="aws-fn">Relative sizes are exact; the printed size depends on your printer scaling.</p>
+  </section>
+  <p class="aws-src">Sources: <a href={SOURCES.cu.url}>NBS Handbook 100, Copper Wire Tables</a> (AWG definition, IACS copper), <a href={SOURCES.al.url}>NBS Handbook 109, Aluminum Wire Tables</a> (EC aluminium), checked against the <a href={SOURCES.wiki.url}>American wire gauge table on Wikipedia</a>.</p>
+  <p class="aws-foot">ZentaCircuits.com · Free to print and share</p>
+</div>
+
+<script>
+  import { GAUGES, NMIN, NMAX, RHO, MAT, row, label, altLabel, diameterMm, nearest, parseGauge, parseHash, makeHash, sig, fix } from '../../sim/awg-wire-gauge-chart.js';
+  const neg = (s: string) => s.replace(/^-/, '−');
+  const KIND: Record<string, string> = { mm: 'mm', in: 'in', mm2: 'mm²', kcmil: 'kcmil' };
+  document.querySelectorAll<HTMLElement>('[data-awg-tool]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const gI = $<HTMLInputElement>('[data-aw-g]'), kS = $<HTMLSelectElement>('[data-aw-k]'), vI = $<HTMLInputElement>('[data-aw-v]'), err = $<HTMLElement>('[data-aw-err]');
+    const uB = [...root.querySelectorAll<HTMLButtonElement>('[data-aw-u]')], mB = [...root.querySelectorAll<HTMLButtonElement>('[data-aw-m]')];
+    let st = parseHash(location.hash);
+    const setInputs = () => { gI.value = label(st.n); if (st.find) { kS.value = st.find; vI.value = String(st.v); } else vI.value = ''; };
+    setInputs();
+    const name = (n: number) => `${label(n)}${altLabel(n) ? ` (${altLabel(n)})` : ''} AWG`;
+
+    function drawSvg() {
+      const sv = $<SVGSVGElement>('[data-aw-svg]'), PW = Math.max(300, Math.round(sv.clientWidth || 1000)), narrow = PW < 600, PH = narrow ? 230 : 300;
+      sv.setAttribute('viewBox', `0 0 ${PW} ${PH}`);
+      const offs = narrow ? [-3, 0, 3] : [-6, -3, 0, 3, 6];
+      const list = offs.map((o) => st.n + o).filter((g) => g >= NMIN && g <= NMAX);
+      const fr = st.find ? nearest(st.find, st.v) : null;
+      const dmax = Math.max(...list.map(diameterMm), fr && fr.inRange ? fr.dmm : 0);
+      const slot = (PW - 20) / list.length, top = 18, bot = PH - 52;
+      const px = Math.min((slot - 14) / dmax, (bot - top) / dmax); // px per mm, one scale for every circle
+      const cy = top + (bot - top) / 2, fs = narrow ? 12 : 14;
+      let g = '';
+      list.forEach((n, i) => {
+        const cx = 10 + slot * (i + 0.5), r = Math.max(1.2, (diameterMm(n) / 2) * px), on = n === st.n;
+        g += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${on ? '#f59e0b' : '#b45309'}" opacity="${on ? 1 : 0.75}" stroke="${on ? '#fde68a' : 'none'}" stroke-width="2"/>`;
+        if (on && fr && fr.inRange) g += `<circle cx="${cx}" cy="${cy}" r="${(fr.dmm / 2) * px}" fill="none" stroke="#fb7185" stroke-width="2" stroke-dasharray="6 4"/>`;
+        g += `<text x="${cx}" y="${PH - 30}" text-anchor="middle" fill="${on ? '#fff' : '#cbd5e1'}" font-size="${fs}" font-weight="${on ? 700 : 500}" font-family="monospace">${label(n)} AWG</text>`;
+        const d = st.u === 'in' ? `${sig(diameterMm(n) / 25.4, 3)} in` : `${sig(diameterMm(n), 3)} mm`;
+        g += `<text x="${cx}" y="${PH - 12}" text-anchor="middle" fill="#94a3b8" font-size="${fs - 1}" font-family="monospace">${d}</text>`;
+      });
+      // scale bar of 1, 2 or 5 × 10^k mm, about a fifth of the width or less
+      const want = (PW * 0.18) / px, p10 = 10 ** Math.floor(Math.log10(want)), bar = [5, 2, 1].map((m) => m * p10).find((b) => b <= want) ?? p10;
+      g += `<line x1="${PW - 14 - bar * px}" x2="${PW - 14}" y1="10" y2="10" stroke="#e2e8f0" stroke-width="2"/><text x="${PW - 14 - (bar * px) / 2}" y="26" text-anchor="middle" fill="#e2e8f0" font-size="${fs - 1}" font-family="monospace">${sig(bar, 2).replace(/\.?0+$/, '')} mm</text>`;
+      sv.innerHTML = g;
+      $('[data-aw-ph]').textContent = fr && fr.inRange ? `Cross sections to scale, dashed ring = your ${fix(fr.dmm, 3)} mm` : 'Cross sections to scale';
+    }
+
+    function draw() {
+      uB.forEach((b) => { const on = b.dataset.awU === st.u; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      mB.forEach((b) => { const on = b.dataset.awM === st.m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      const r = row(st.n), cu = st.m === 'cu', inch = st.u === 'in';
+      const R = cu ? (inch ? r.cuKft : r.cuKm) : (inch ? r.alKft : r.alKm), Ru = inch ? 'Ω/1000 ft' : 'Ω/km';
+      $('[data-aw-main]').textContent = name(st.n);
+      $('[data-aw-sub]').textContent = inch
+        ? `${sig(r.din)} in across, ${sig(r.kcmil)} kcmil (${sig(r.cmil, 5)} cmil), ${sig(R)} ${Ru} ${cu ? 'copper' : 'aluminium'}`
+        : `${sig(r.dmm)} mm across, ${sig(r.mm2)} mm², ${sig(R)} ${Ru} ${cu ? 'copper' : 'aluminium'}`;
+      const e = `(36 − ${neg(String(st.n))})/39`.replace('− −', '+ ');
+      $('[data-aw-work]').innerHTML = (inch
+        ? [`d = 0.005 in × 92<sup>${e}</sup> = ${sig(r.din)} in`, `d in mils = ${sig(r.din * 1000)}, area = ${sig(r.din * 1000)}² = ${sig(r.cmil, 5)} cmil`, `R = ${fix(RHO[st.m], 6)} / ${sig(r.mm2)} mm² × 1000 = ${sig(cu ? r.cuKm : r.alKm)} Ω/km`, `Per 1000 ft: × 0.3048 = ${sig(R)} ${Ru}`]
+        : [`d = 0.127 mm × 92<sup>${e}</sup> = ${sig(r.dmm)} mm`, `A = π × ${sig(r.dmm)}² / 4 = ${sig(r.mm2)} mm²`, `R = ${fix(RHO[st.m], 6)} / ${sig(r.mm2)} × 1000 = ${sig(R)} ${Ru}`, cu ? `Mass = ${sig(r.mm2)} × 8.89 = ${sig(r.kg)} kg/km` : `Aluminium is ${fix(RHO.al / RHO.cu, 3)} times copper's resistance`]).map((w) => `<li>${w}</li>`).join('');
+      // finder
+      const fr = st.find ? nearest(st.find, st.v) : null;
+      if (fr) {
+        const thick = fr.atLeast;
+        $('[data-aw-fh]').textContent = `Nearest gauge to ${st.v} ${KIND[st.find]}`;
+        $('[data-aw-fr]').innerHTML = `<p class="aw-ln"><span>Exact gauge number</span><b>${neg(fix(fr.g, 2))}</b></p>`
+          + `<p class="aw-ln"><span>Nearest by area</span><b>${name(fr.n)}</b></p>`
+          + `<p class="aw-ln"><span>Not thinner than yours</span><b>${thick === null ? 'thicker than 0000' : name(thick)}</b></p>`
+          + `<p class="meta">${fr.inRange ? `${name(fr.n)} has ${fix(Math.abs(fr.diff), 1)} % ${fr.diff >= 0 ? 'more' : 'less'} copper area than your ${sig(fr.mm2)} mm².` : 'That size is outside 0000 to 40 AWG, so the chart shows the end size.'} For stranded wire, measure the area or use the strand count, not the outside diameter.</p>`;
+      } else {
+        $('[data-aw-fh]').textContent = 'Size finder';
+        $('[data-aw-fr]').innerHTML = '<p class="meta">Type a diameter from your calipers or an area from a cable label, and the tool picks the nearest gauge and the next size up.</p>';
+      }
+      // table
+      $('[data-aw-th]').textContent = `Full chart, ${inch ? 'inch units' : 'metric units'}, ${MAT[st.m].toLowerCase()}`;
+      $('[data-aw-thead]').innerHTML = inch
+        ? `<tr><th>AWG</th><th>Diameter in</th><th>Area kcmil</th><th>Area cmil</th><th>R ${Ru}</th><th class="aw-vs">Area vs ${label(st.n)}</th></tr>`
+        : `<tr><th>AWG</th><th>Diameter mm</th><th>Area mm²</th><th>R ${Ru}</th><th>Copper kg/km</th><th class="aw-vs">Area vs ${label(st.n)}</th></tr>`;
+      $('[data-aw-body]').innerHTML = GAUGES.map((n) => {
+        const q = row(n), RR = cu ? (inch ? q.cuKft : q.cuKm) : (inch ? q.alKft : q.alKm), dn = n - st.n;
+        const ratio = q.mm2 / r.mm2, step = dn === 0 ? 'selected' : `× ${ratio >= 100 ? fix(ratio, 0) : sig(ratio, 3)}`;
+        const cells = inch ? [sig(q.din), sig(q.kcmil), sig(q.cmil, 5), sig(RR), step] : [sig(q.dmm), sig(q.mm2), sig(RR), sig(q.kg), step];
+        return `<tr data-n="${n}" class="${n === st.n ? 'hit' : ''}"><td class="aw-g">${label(n)}${altLabel(n) ? ` <small>${altLabel(n)}</small>` : ''}</td>${cells.map((c, i) => `<td${i === 4 ? ' class="aw-vs"' : ''}>${c}</td>`).join('')}</tr>`;
+      }).join('');
+      const hit = $<HTMLElement>('[data-aw-body] tr.hit'), box = hit?.closest('.tblw') as HTMLElement | null;
+      if (hit && box) box.scrollTop = Math.max(0, hit.offsetTop - box.clientHeight / 2);
+      drawSvg();
+    }
+    const save = () => history.replaceState(null, '', '#' + makeHash(st));
+    const setN = (n: number) => { st = { ...st, n: Math.min(NMAX, Math.max(NMIN, n)), find: null, v: 0 }; setInputs(); err.textContent = ''; draw(); save(); };
+    gI.addEventListener('input', () => {
+      if (!gI.value.trim()) return;
+      const n = parseGauge(gI.value);
+      if (!Number.isFinite(n)) { err.textContent = 'Type a gauge from 0000 to 40, for example 12, 00 or 4/0.'; return; }
+      st = { ...st, n, find: null, v: 0 }; vI.value = ''; err.textContent = ''; draw(); save();
+    });
+    $('[data-aw-dn]').addEventListener('click', () => setN(st.n - 1));
+    $('[data-aw-up]').addEventListener('click', () => setN(st.n + 1));
+    const fromFind = () => {
+      const raw = vI.value.trim().replace(',', '.');
+      if (!raw) { st = { ...st, find: null, v: 0 }; err.textContent = ''; draw(); save(); return; }
+      const v = Number(raw);
+      if (!Number.isFinite(v) || v <= 0) { err.textContent = 'Type a size above zero, for example 0.51 or 2.5.'; return; }
+      const r = nearest(kS.value, v)!;
+      st = { ...st, find: kS.value as any, v, n: r.n }; gI.value = label(r.n); err.textContent = ''; draw(); save();
+    };
+    vI.addEventListener('input', fromFind); kS.addEventListener('change', fromFind);
+    uB.forEach((b) => b.addEventListener('click', () => { st = { ...st, u: b.dataset.awU as any }; draw(); save(); }));
+    mB.forEach((b) => b.addEventListener('click', () => { st = { ...st, m: b.dataset.awM as any }; draw(); save(); }));
+    $('[data-aw-body]').addEventListener('click', (e) => { const tr = (e.target as HTMLElement).closest('tr'); if (tr?.dataset.n) setN(Number(tr.dataset.n)); });
+    $<HTMLButtonElement>('[data-aw-share]').addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLElement, old = btn.textContent;
+      try { await navigator.clipboard.writeText(location.origin + location.pathname + '#' + makeHash(st)); btn.textContent = 'Copied'; } catch { btn.textContent = 'Copy failed'; }
+      setTimeout(() => (btn.textContent = old), 1400);
+    });
+    $('[data-aw-csv]').addEventListener('click', () => {
+      const lines = ['awg,diameter_in,diameter_mm,area_kcmil,area_mm2,copper_ohm_per_km,copper_ohm_per_1000ft,aluminium_ohm_per_km,aluminium_ohm_per_1000ft,copper_kg_per_km',
+        ...GAUGES.map((n) => { const q = row(n); return [label(n), q.din.toPrecision(6), q.dmm.toPrecision(6), q.kcmil.toPrecision(6), q.mm2.toPrecision(6), q.cuKm.toPrecision(6), q.cuKft.toPrecision(6), q.alKm.toPrecision(6), q.alKft.toPrecision(6), q.kg.toPrecision(6)].join(','); })];
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' })); a.download = 'awg-wire-gauge-chart.csv'; a.click();
+    });
+    window.addEventListener('hashchange', () => { st = parseHash(location.hash); setInputs(); err.textContent = ''; draw(); });
+    new ResizeObserver(() => drawSvg()).observe($('[data-aw-svg]'));
+    draw();
+  });
+</script>
+
+<style>
+  .aw-ctl { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+  .aw-in { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 4px 14px; margin-top: 8px; }
+  .aw-in label { display: flex; flex-direction: column; min-width: 0; }
+  .aw-step, .aw-find { display: flex; gap: 6px; min-width: 0; }
+  .aw-step .inp { flex: 1 1 60px; min-width: 0; text-align: center; }
+  .aw-step .tb { min-width: 48px; min-height: 48px; font: 700 20px var(--mono); }
+  .aw-find select.inp { flex: 0 1 190px; font-size: 15px; min-width: 0; }
+  .aw-find input.inp { flex: 1 1 100px; min-width: 0; }
+  .aw-cards { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr) minmax(0, 1fr); }
+  .tool :global(.aw-big) { font-size: 28px; color: #fbbf24; }
+  .tool :global(.aw-work) { margin: 4px 0 0; padding-left: 20px; font: 14px var(--mono); color: #e2e8f0; }
+  .tool :global(.aw-work li) { margin: 0 0 6px; }
+  .tool :global(.aw-ln) { display: flex; justify-content: space-between; gap: 10px; margin: 0 0 6px; flex-wrap: wrap; }
+  .tool :global(.aw-ln span) { color: #94a3b8; font-size: 13px; }
+  .tool :global(.aw-ln b) { font: 600 15px var(--mono); color: #fff; }
+  .aw-plot, .aw-tab { margin-top: 12px; }
+  .aw-plot svg { width: 100%; height: auto; display: block; }
+  .aw-tab .tblw { max-height: 430px; }
+  .aw-tab :global(td) { padding: 5px 8px; font-size: 13.5px; }
+  .aw-tab :global(td.aw-g) { color: #fbbf24; font-weight: 700; text-align: left; }
+  .aw-tab :global(td.aw-g small) { color: #94a3b8; font-weight: 400; }
+  .aw-tab :global(tbody tr) { cursor: pointer; }
+  .aw-tab :global(tbody tr:hover td) { background: #16233a; }
+  .aw-tab :global(tbody tr.hit td) { background: #3f0d1c; }
+  @media (max-width: 860px) { .aw-cards { grid-template-columns: 1fr; } .aw-in { grid-template-columns: 1fr; } }
+  @media (max-width: 520px) { .aw-tab :global(td), .aw-tab :global(th) { padding: 4px 3px; font-size: 11.5px; white-space: normal; } .aw-tab :global(td.aw-g small) { display: block; } .aw-tab :global(.aw-vs) { display: none; } }
+
+  .aws { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin: 0 0 30px; color: var(--ink); }
+  .aws-head { border-bottom: 2px solid var(--red); padding-bottom: 10px; margin-bottom: 10px; }
+  .aws-brand { margin: 0; font: 700 18px var(--sans); color: var(--red-dark); }
+  .aws-sub { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+  .aws-sec { margin-top: 18px; min-width: 0; }
+  .aws-h { display: flex; align-items: center; gap: 10px; font-size: 21px; margin: 0 0 8px; }
+  .aws-h span { width: 28px; height: 28px; border-radius: 50%; background: var(--red-tint); color: var(--red-dark); font-size: 15px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .aws-fn { margin: 8px 0 6px; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .aws-t { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .aws-t th, .aws-t td { padding: 4px 7px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; line-height: 1.35; }
+  .aws-t tbody th { font: 700 13px var(--mono); white-space: nowrap; }
+  .aws-main thead th { font: 600 11px var(--mono); color: var(--muted); text-transform: uppercase; background: var(--paper); text-align: center; vertical-align: bottom; }
+  .aws-main td { font: 500 13px var(--mono); text-align: right; }
+  .aws-main tbody th { color: var(--red-dark); }
+  .aws-main tbody th small { color: var(--muted); font-weight: 500; }
+  .aws-main tr.ev td, .aws-main tr.ev th { background: #f8fafc; }
+  .aws-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+  .aws-svg { width: 100%; height: auto; display: block; font-family: var(--mono); }
+  .aws-src { margin: 16px 0 0; font-size: 12.5px; color: var(--muted); }
+  .aws-foot { margin: 22px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-align: center; }
+  @media screen and (max-width: 760px) {
+    .aws { padding: 12px; margin-left: -8px; margin-right: -8px; overflow-x: auto; }
+    .aws-h { font-size: 18px; }
+    .aws-two { grid-template-columns: 1fr; }
+    .aws-main td, .aws-main th { font-size: 10.5px; padding: 3px 3px; }
+  }
+  @media print {
+    .aws { border: 0; padding: 0; border-radius: 0; }
+    .aws-brand { font-size: 15px; } .aws-sub { font-size: 10px; }
+    .aws-main td, .aws-main tbody th { font-size: 9.6px; padding: 1.6px 5px; line-height: 1.2; }
+    .aws-main thead th { font-size: 8px; padding: 2px 4px; }
+    .aws-main tr { break-inside: avoid; }
+    .aws-fn { font-size: 9px; margin: 4px 0; }
+    .aws-sec { margin-top: 10px; break-inside: avoid; }
+    .aws-sec:first-of-type { break-before: page; }
+    .aws-h { font-size: 14px; margin: 0 0 4px; } .aws-h span { width: 20px; height: 20px; font-size: 11px; }
+    .aws-t { font-size: 10px; } .aws-t th, .aws-t td { padding: 2px 5px; } .aws-t tbody th { font-size: 10px; }
+    .aws-svg { max-width: 680px; margin: 0 auto; }
+    .aws-src { font-size: 9px; }
+    .aws-foot { margin-top: 8px; padding-top: 3px; font-size: 9px; }
+  }
+</style>

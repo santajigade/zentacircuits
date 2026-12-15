@@ -91,6 +91,9 @@ export const TOOLS: Tool[] = [
   { slug: 'transistor-pinout', name: 'Transistor Pinout Chart', short: 'Transistor pinout', sub: 'BC547, 2N2222, TIP120, MOSFETs', group: 'downloads', live: '2026-12-14T00:00:00+05:30', fmt: 'PDF',
     blurb: '18 transistor pin orders from maker datasheets, package drawings, a step by step meter check, an unknown part solver and a PDF.',
     icon: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h6M9 7v10M9 10l6-4V3M9 14l6 4v3M12.5 17.5l2.5.5-.8-2.4' },
+  { slug: 'awg-wire-gauge-chart', name: 'AWG Wire Gauge Chart', short: 'AWG wire gauge chart', sub: '0000 to 40, mm, mm², ohms', group: 'downloads', live: '2026-12-15T00:00:00+05:30', fmt: 'PDF',
+    blurb: 'All 44 AWG sizes from the gauge formula: diameter, mm², kcmil, copper and aluminium ohms per km, a size finder and a PDF.',
+    icon: 'M9 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M9 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M19 7a2 2 0 1 0 0 4a2 2 0 1 0 0-4M19 15v.01' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live
