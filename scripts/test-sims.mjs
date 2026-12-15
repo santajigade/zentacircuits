@@ -3591,6 +3591,7 @@ import * as TR from '../src/sim/transistor.js';
   }
   console.log(`${bad ? 'FAIL' : 'PASS'}  Transistor lab: ${n} checks, ${bad} bad`);
   if (bad) { console.error('Transistor lab tests failed.'); process.exit(1); }
+}
 // AWG wire gauge chart (/tools/awg-wire-gauge-chart/): the AWG geometric progression d(n) = 0.127 mm × 92^((36 − n)/39),
 // IACS copper 0.017241 Ω·mm²/m and EC-H19 aluminium 0.028264 Ω·mm²/m at 20 °C (NBS Handbooks 100 and 109, fetched
 // 15 Dec 2026). Checked against the published table on https://en.wikipedia.org/wiki/American_wire_gauge (fetched
