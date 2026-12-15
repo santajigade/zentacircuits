@@ -91,6 +91,9 @@ export const TOOLS: Tool[] = [
   { slug: 'transistor-pinout', name: 'Transistor Pinout Chart', short: 'Transistor pinout', sub: 'BC547, 2N2222, TIP120, MOSFETs', group: 'downloads', live: '2026-12-14T00:00:00+05:30', fmt: 'PDF',
     blurb: '18 transistor pin orders from maker datasheets, package drawings, a step by step meter check, an unknown part solver and a PDF.',
     icon: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h6M9 7v10M9 10l6-4V3M9 14l6 4v3M12.5 17.5l2.5.5-.8-2.4' },
+  { slug: 'bill-of-materials-template', name: 'Bill of Materials Template', short: 'BOM template', sub: 'Excel with live costing', group: 'downloads', live: '2026-12-15T00:00:00+05:30', fmt: 'PDF+XLSX',
+    blurb: 'An electronics BOM in Excel with live order quantities and costs, a filled 555 board, a blank sheet, a PDF and an online checker.',
+    icon: 'M6 3h12v18H6zM9 7h6M9 11h6M9 15h3M15 15h.01M9 19h6' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live
@@ -132,7 +135,7 @@ export const PLANNED: { slug: string; name: string; sub: string; group: Group; f
   { slug: 'rtd-pt100-table', name: 'RTD Pt100 table', sub: '−200 to 850 °C in 1 °C steps', group: 'downloads', fmt: 'PDF+XLSX' },
   { slug: 'transistor-pinout', name: 'Transistor pinout chart', sub: 'BC547, 2N2222, TIP120, MOSFETs', group: 'downloads', fmt: 'PDF' },
   { slug: 'thermocouple-table', name: 'Thermocouple table', sub: 'Types K, J, T, E, N, R, S, B', group: 'downloads', fmt: 'PDF+XLSX' },
-  { slug: 'bill-of-materials-template', name: 'BOM template', sub: 'Excel with live costing', group: 'downloads', fmt: 'XLSX' },
+  { slug: 'bill-of-materials-template', name: 'BOM template', sub: 'Excel with live costing', group: 'downloads', fmt: 'PDF+XLSX' },
   { slug: 'awg-wire-gauge-chart', name: 'AWG wire gauge chart', sub: 'Diameter, area, current, mm²', group: 'downloads', fmt: 'PDF' },
   { slug: 'smd-package-sizes', name: 'SMD package sizes', sub: '0201 to 2512, SOT, SOIC', group: 'downloads', fmt: 'PDF' },
   { slug: 'mini-project-report-format', name: 'Mini project report format', sub: 'Editable report template', group: 'downloads', fmt: 'DOCX' },

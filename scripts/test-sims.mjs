@@ -1087,6 +1087,92 @@ import * as TC from '../src/sim/thermocouple-table.js';
   console.log(`${bad ? 'FAIL' : 'PASS'}  thermocouple table: ${n} checks (${pts} NIST table points, ${inv} NIST inverse points in their error bands, ${rows} rows with round trip, continuity, 4000 random inversions, 2000 CJC round trips, edges, invalid input, hash)`);
   fail += bad;
 }
+// Bill of materials template (/tools/bill-of-materials-template/): designator parsing vectors, order quantity and cost
+// totals worked out by hand, warnings, CSV out and back in (RFC 4180 quoting), share hash round trips and edge cases.
+import * as BOM from '../src/sim/bill-of-materials-template.js';
+{
+  let n = 0, bad = 0;
+  const ck = (ok, msg) => { n++; if (!ok) { bad++; console.log('FAIL  BOM template: ' + msg); } };
+  const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  // Designator vectors: input, expected list, expected error count.
+  const V = [
+    ['R1', ['R1'], 0], ['R1, R2, R5', ['R1', 'R2', 'R5'], 0], ['R1-R4', ['R1', 'R2', 'R3', 'R4'], 0], ['r1-4', ['R1', 'R2', 'R3', 'R4'], 0],
+    ['C3 - C5; c7', ['C3', 'C4', 'C5', 'C7'], 0], ['U1,U2', ['U1', 'U2'], 0], ['  ', [], 0], ['', [], 0], [null, [], 0],
+    ['R4-R1', [], 1], ['R1-C4', [], 1], ['R', [], 1], ['12', [], 1], ['R1-', [], 1], ['-R1', [], 1], ['R1-R2-R3', [], 1],
+    ['LED1, SW2', ['LED1', 'SW2'], 0], ['R1–R3', ['R1', 'R2', 'R3'], 0], ['R5-R5', ['R5'], 0], ['R1-R501', [], 1], ['R1-R500', null, 0],
+  ];
+  for (const [t, want, ne] of V) {
+    const p = BOM.parseRefs(t);
+    ck((want === null ? p.refs.length === 500 : eq(p.refs, want)) && p.errors.length === ne, `parseRefs(${JSON.stringify(t)}) gave ${JSON.stringify(p)}`);
+  }
+  ck(BOM.compactRefs(['R4', 'R1', 'R2', 'R3', 'R7', 'C2', 'R10', 'R9']) === 'C2, R1-R4, R7, R9, R10', 'compactRefs natural order and runs');
+  ck(eq(BOM.parseRefs(BOM.compactRefs(BOM.parseRefs('R1-R40, C1-C3, U7').refs)).refs, BOM.sortRefs(BOM.parseRefs('R1-R40, C1-C3, U7').refs)), 'compact then parse round trip');
+  // Order quantity rule: roundup(qty × build × (1 + spare / 100)), immune to 110.00000000000001.
+  for (const [q, b, s, w] of [[1, 100, 10, 110], [2, 100, 10, 220], [2, 100, 5, 210], [1, 100, 0, 100], [3, 7, 10, 24], [1, 1, 10, 2], [4, 25, 2.5, 103], [1, 1000, 1, 1010], [0, 100, 10, 0], [1, 0, 10, 0], [1, 10, 100, 20]])
+    ck(BOM.orderQty(q, b, s) === w, `orderQty(${q}, ${b}, ${s}) = ${BOM.orderQty(q, b, s)}, want ${w}`);
+  // Flasher at 100 boards, worked by hand: 40 + 55 + 2.2 + 2.2 + 4.4 + 13.2 + 3.3 + 6.6 + 12.6 + 10 = 149.5.
+  const ex = BOM.computeBOM(BOM.exampleRows('flasher'), 100);
+  ck(ex.warn.length === 0, `flasher has no warnings (${JSON.stringify(ex.warn)})`);
+  ck(Math.abs(ex.total - 149.5) < 1e-9 && Math.abs(ex.perBoard - 1.495) < 1e-12 && Math.abs(ex.bare - 1.46) < 1e-12, `flasher totals ${ex.total}, ${ex.perBoard}, ${ex.bare}`);
+  ck(ex.lines === 10 && ex.placements === 13 && ex.parts === 1390, `flasher counts ${ex.lines} lines, ${ex.placements} placements, ${ex.parts} parts`);
+  ck(eq(ex.rows.map((o) => o.order), [100, 100, 110, 110, 220, 110, 110, 220, 210, 100]), 'flasher order quantities');
+  const e1 = BOM.computeBOM(BOM.exampleRows('flasher'), 1);
+  ck(eq(e1.rows.map((o) => o.order), [1, 1, 2, 2, 3, 2, 2, 3, 3, 1]) && Math.abs(e1.total - (0.4 + 0.55 + 0.04 + 0.04 + 0.06 + 0.24 + 0.06 + 0.09 + 0.18 + 0.1)) < 1e-12, `one board rounds every spare up (${e1.total})`);
+  // Every example MPN on the flasher is filled and every designator is unique.
+  const all = ex.rows.flatMap((o) => o.refs);
+  ck(new Set(all).size === all.length && all.length === 13, 'flasher designators unique, 13 in all');
+  // The check example raises exactly the four planted mistakes.
+  const kinds = BOM.computeBOM(BOM.exampleRows('check'), 100).warn.map((w) => `${w.row}:${w.kind}`);
+  ck(eq(kinds, ['4:dup', '4:mismatch', '5:mismatch', '8:range', '9:mpn']), `check example warnings ${kinds}`);
+  // Warnings on single rows.
+  const w = (row, b = 10) => BOM.computeBOM([{ refs: '', qty: null, value: '', desc: '', mfr: '', mpn: 'X1', pkg: '', unit: 1, spare: 0, ...row }], b);
+  ck(w({ refs: 'R1, R1' }).warn.some((x) => x.kind === 'dup'), 'duplicate inside one line');
+  ck(w({ refs: 'R1-R3' }).rows[0].qty === 3 && w({ refs: 'R1-R3' }).rows[0].auto, 'blank qty takes the designator count');
+  ck(w({ refs: 'R1', qty: 0 }).warn.some((x) => x.kind === 'qty') && w({ refs: 'R1', qty: 0 }).total === 0, 'zero quantity warns and orders nothing');
+  ck(w({ refs: 'R1', qty: 1.5 }).warn.some((x) => x.kind === 'qty'), 'fractional quantity warns');
+  ck(w({ refs: 'R1', qty: 'abc' }).warn.some((x) => x.kind === 'qty'), 'text quantity warns');
+  ck(w({ refs: 'R1', qty: 1, unit: null }).warn.some((x) => x.kind === 'cost'), 'missing unit cost warns');
+  ck(w({ refs: 'R1', qty: 1, unit: -1 }).warn.some((x) => x.kind === 'cost'), 'negative unit cost warns');
+  ck(w({ refs: 'R1', qty: 1, spare: 150 }).warn.some((x) => x.kind === 'spare'), 'spare over 100 % warns');
+  ck(w({ refs: 'R1', qty: 1, mpn: ' ' }).warn.some((x) => x.kind === 'mpn'), 'blank MPN warns');
+  ck(w({ refs: 'R1', qty: 1 }, 0).warn.some((x) => x.kind === 'build') && w({ refs: 'R1', qty: 1 }, 2.5).warn.some((x) => x.kind === 'build') && w({ refs: 'R1', qty: 1 }, 'x').total === 0, 'bad build quantity warns');
+  const empty = BOM.computeBOM(BOM.exampleRows('blank'), 1);
+  ck(empty.warn.length === 0 && empty.lines === 0 && empty.total === 0 && empty.perBoard === 0, 'blank BOM: no lines, no warnings, zero cost');
+  ck(BOM.computeBOM([], 5).total === 0, 'no rows at all');
+  ck(BOM.num('1,5') === 1.5 && BOM.num(' 2 ') === 2 && BOM.num('') === null && Number.isNaN(BOM.num('2x')) && BOM.num('−3') === -3, 'number reader');
+  // CSV out and back in, for the examples and for random rows with commas, quotes and line breaks.
+  const back = (rows, b) => { const r = BOM.fromCSV(BOM.toCSV(rows, b)); return { r, ok: r.build === b && eq(r.rows, rows.filter((x, i) => !BOM.computeBOM(rows, b).rows[i].blank)) }; };
+  for (const k of ['flasher', 'check']) ck(back(BOM.exampleRows(k), 100).ok, `CSV round trip ${k}`);
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const tr = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v])); // import trims cells
+  const bits = ['R', 'C', 'U', '"', ',', ' ', 'x', '\n', 'Ω', 'µ', '1', '0805', 'a, "b"', ''];
+  let trips = 0;
+  for (let j = 0; j < 400; j++) {
+    const rows = Array.from({ length: 1 + (j % 6) }, (_, i) => ({ refs: `R${i * 10 + 1}-R${i * 10 + 1 + (j % 4)}`, qty: (j % 4) + 1, value: pick(bits) + pick(bits), desc: pick(bits) + pick(bits) + pick(bits), mfr: pick(bits), mpn: 'P' + j + pick(bits), pkg: pick(bits), unit: Math.round(Math.random() * 1e4) / 1e3, spare: Math.round(Math.random() * 20) })).map(tr);
+    const b = 1 + Math.floor(Math.random() * 5000);
+    const t = back(rows, b); trips++;
+    if (!t.ok) { ck(false, `CSV round trip ${JSON.stringify(rows)}`); break; }
+    const c1 = BOM.computeBOM(rows, b), c2 = BOM.computeBOM(t.r.rows, t.r.build);
+    if (Math.abs(c1.total - c2.total) > 1e-9) { ck(false, 'CSV round trip totals'); break; }
+  }
+  ck(trips === 400, 'random CSV round trips');
+  ck(eq(BOM.parseCSV('a,"b,c","d""e"\r\n"f\ng",h\n'), [['a', 'b,c', 'd"e'], ['f\ng', 'h']]), 'RFC 4180 parse');
+  const foreign = BOM.fromCSV('Designator,Quantity,Comment,Footprint,Manufacturer Part Number\n"R1,R2",2,10k,0805,CRCW080510K0FKEA\n');
+  ck(foreign.rows.length === 1 && foreign.rows[0].refs === 'R1,R2' && foreign.rows[0].qty === 2 && foreign.rows[0].pkg === '0805' && foreign.rows[0].mpn === 'CRCW080510K0FKEA', `CSV with other header names ${JSON.stringify(foreign)}`);
+  ck(BOM.fromCSV('').errors.length === 1 && BOM.fromCSV('foo,bar\n1,2').errors.length === 1, 'empty or unknown CSV gives an error');
+  // Share hash.
+  for (let j = 0; j < 200; j++) {
+    const rows = BOM.exampleRows(pick(['flasher', 'check'])).map((x) => ({ ...x, desc: x.desc + pick(bits), unit: Math.round(Math.random() * 1e5) / 1e4 }));
+    const b = 1 + Math.floor(Math.random() * 9999), h = BOM.parseHash('#' + BOM.makeHash({ rows, build: b }));
+    if (!(eq(h.rows, rows) && h.build === b && h.ex === null)) { ck(false, `hash round trip ${j}`); break; }
+  }
+  ck(true, 'hash round trips');
+  ck(BOM.parseHash('#ex=check&b=250').ex === 'check' && BOM.parseHash('#ex=check&b=250').build === 250, 'example hash');
+  const d = BOM.parseHash('#ex=nope&b=-3'), g = BOM.parseHash('#d=%%%&b=2');
+  ck(d.ex === 'flasher' && d.build === 100 && g.ex === 'flasher' && g.build === 2 && BOM.parseHash('').ex === 'flasher', 'bad hash falls back to the flasher');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  BOM template: ${n} checks (${V.length} designator vectors, order quantity rule, flasher totals 149.50 and 1.495 per board, warnings, ${trips} random CSV round trips, RFC 4180, other CSV headers, 200 hash round trips, edge cases)`);
+  fail += bad;
+}
 if (fail) { console.error(`\nSimulator tests failed: ${fail}`); process.exit(1); }
 console.log('\nSimulator tests: all passed.');
 
