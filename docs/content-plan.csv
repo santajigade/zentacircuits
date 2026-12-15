@@ -50,9 +50,9 @@ date,focus_keyword,url,category,subcategory,simulator,lab,notes,status
 2026-12-14,multiplexer,/digital/multiplexer/,digital,combinational,Logic lab,Extend,,published
 2026-12-14,capacitor,/components/capacitor/,components,passive,RC / RL / RLC lab,Ready,"Fills Passive components. RC charging and discharging, capacitor types, codes",published
 2026-12-14,inductor,/components/inductor/,components,magnetics,RC / RL / RLC lab,Ready,"Fills Magnetics. RL current rise, energy, saturation and core types",published
-2026-12-15,relay,/components/relay/,components,electromechanical,RC / RL / RLC lab,Extend,Fills Electromechanical. Add relay coil mode with flyback diode clamp and pull-in time,planned
-2026-12-15,mosfet,/components/mosfet/,components,transistors,Transistor lab,New,"Fills Transistors. Build the transistor lab (MOSFET and BJT output curves, load line, switch mode)",planned
-2026-12-15,transistor amplifier,/analog/transistor-amplifier/,analog,bjt-amplifiers,Transistor lab,Extend,"Fills BJT amplifiers. Common emitter amplifier mode: bias, gain, clipping",planned
+2026-12-15,relay,/components/relay/,components,electromechanical,RC / RL / RLC lab,Extend,Fills Electromechanical. Add relay coil mode with flyback diode clamp and pull-in time,published
+2026-12-15,mosfet,/components/mosfet/,components,transistors,Transistor lab,New,"Fills Transistors. Build the transistor lab (MOSFET and BJT output curves, load line, switch mode)",published
+2026-12-15,transistor amplifier,/analog/transistor-amplifier/,analog,bjt-amplifiers,Transistor lab,Extend,"Fills BJT amplifiers. Common emitter amplifier mode: bias, gain, clipping",published
 2026-12-16,mosfet amplifier,/analog/mosfet-amplifier/,analog,fet-amplifiers,Transistor lab,Extend,Fills FET amplifiers. Common source mode,planned
 2026-12-16,power amplifier,/analog/power-amplifier/,analog,power-amplifiers,Transistor lab,Extend,"Fills Power amplifiers. Class A, B and AB push pull modes, crossover distortion, efficiency",planned
 2026-12-16,water level indicator,/projects/water-level-indicator/,projects,beginner,Transistor lab,Ready,"Fills Beginner projects. Transistor switch per level, parts list, build and test",planned
