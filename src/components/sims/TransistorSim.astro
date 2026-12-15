@@ -407,6 +407,8 @@ const MODE_NAMES: Record<string, string> = { mosfet: 'MOSFET curves', bjt: 'BJT 
         line([[X(dc.vce + dc.ic * rac), Y(0)], [X(Math.max(0, dc.vce - (ax.imax - dc.ic) * rac)), Y(Math.min(ax.imax, dc.ic + dc.vce / rac))]], C.green, 1.6, [6, 4]);
         line(a.vce.concat([a.vce[0]]).map((v: number, k: number) => [X(v), Y(a.ic.concat([a.ic[0]])[k])]), C.amber, 3.2);
         dot(X(dc.vce), Y(dc.ic), C.amber); label('Q', X(dc.vce) + 8, Y(dc.ic) - 7, C.amber);
+        { const lg = [nar('pink: DC load line, slope −1/(RC + RE)', 'pink: DC load line'), nar('green: AC load line, slope −1/(RC‖RL + RE unbypassed)', 'green: AC load line'), nar('amber: the path your signal takes', 'amber: signal path')];
+          const lw = Math.max(...lg.map((s) => ctx.measureText(s).width)) + 12; ctx.fillStyle = 'rgba(14,24,40,0.88)'; ctx.fillRect(g.left + 2, g.top + 2, lw, 46); }
         label(nar('pink: DC load line, slope −1/(RC + RE)', 'pink: DC load line'), g.left + 8, g.top + 14, C.pink); label(nar('green: AC load line, slope −1/(RC‖RL + RE unbypassed)', 'green: AC load line'), g.left + 8, g.top + 28, C.green);
         label(nar('amber: the path your signal takes', 'amber: signal path'), g.left + 8, g.top + 42, C.amber);
         const v = cur * ax.vmax; extra = [['Cursor Vce', fmt(v, 'V')], ['Ic at IB of Q', fmt(TR.icForIb(dc.m, dc.ib, v), 'A')]];

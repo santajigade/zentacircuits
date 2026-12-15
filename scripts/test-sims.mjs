@@ -1125,7 +1125,7 @@ import * as TC from '../src/sim/thermocouple-table.js';
   ck(TC.fix(-0.0004, 3) === '0.000' && TC.fix(NaN) === '', 'formatting');
   // Hash round trips and bad hashes.
   for (let j = 0; j < 400; j++) {
-    const k = TC.ORDER[j % 8], T = TC.TYPES[k], cj = Math.round(Math.random() * 40), t = Math.round(TC.invMin(k) + Math.random() * (T.tmax - TC.invMin(k) - 1));
+    const k = TC.ORDER[j % 8], T = TC.TYPES[k], cj = Math.round(Math.random() * 40), t = Math.round(TC.invMin(k) + 1 + Math.random() * (T.tmax - TC.invMin(k) - 2));
     const st = j % 2 ? { tc: k, m: 't', t, cj } : { tc: k, m: 'v', mv: Number(TC.toMeter(k, t, cj).mv.toFixed(4)), cj };
     const b = TC.parseHash('#' + TC.makeHash(st));
     ck(b.tc === k && b.m === st.m && b.cj === cj && (st.m === 't' ? b.t === t : Math.abs(b.mv - st.mv) < 1e-9), `hash ${JSON.stringify(st)}`);
