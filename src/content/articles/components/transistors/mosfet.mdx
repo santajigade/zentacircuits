@@ -1,0 +1,186 @@
+---
+title: 'MOSFET: Gate Threshold, Operating Regions and Logic Level Drive'
+seoTitle: 'MOSFET: Types, Operating Regions, MOSFET vs BJT, Datasheet'
+description: 'MOSFET explained for students: N and P channel types, cutoff, triode and saturation in a live lab, MOSFET vs BJT, and how to read a logic level datasheet.'
+focusKeyword: 'mosfet'
+category: components
+subcategory: transistors
+level: Beginner
+author: santaji-gadepatil
+pubDate: '2026-12-15T00:00:00+05:30'
+readMinutes: 11
+shape: q-and-a
+ending: advice
+simulator: how-does-the-gate-voltage-control-the-drain-current
+shortAnswer: 'A MOSFET is a transistor with an insulated gate: the gate to source voltage sets how well the drain to source channel conducts. Below the threshold Vth it is off. Well above it, with a small drain voltage, it acts like a low resistor (triode). In between, the gate sets the current (saturation). The gate draws almost no steady current, so a logic pin can drive it.'
+featured:
+  kicker: 'Components'
+  line1: 'MOSFET'
+  line2: 'Gate threshold, regions and logic level drive'
+  art: mosfet
+image:
+  alt: 'MOSFET featured image with an N-channel enhancement MOSFET symbol labelled G, D and S above a set of output curves with a load line and Q point'
+prerequisites:
+  - name: 'Diode'
+    href: '/components/diode/'
+  - name: 'GPIO'
+    href: '/embedded/gpio/'
+learn:
+  - What the gate, drain and source do, and how N, P, enhancement and depletion types differ
+  - How the gate voltage moves a MOSFET through cutoff, triode and saturation
+  - Where a MOSFET beats a BJT as a switch, and where the BJT still wins
+  - Which datasheet numbers matter for a switch, using the IRLZ44N as the example
+  - How to pick, drive and bench test a MOSFET for a microcontroller project
+interview:
+  - q: 'What is a MOSFET?'
+    a: 'A metal oxide semiconductor field effect transistor. It has an insulated gate, and the voltage on that gate, measured from the source, controls how well the channel between drain and source conducts.'
+  - q: 'What is the difference between enhancement and depletion mode?'
+    a: 'In an enhancement mode MOSFET, gate voltage increases conduction, so the part is off with the gate at the source voltage. In a depletion mode MOSFET, gate voltage reduces conduction, so it conducts with zero gate voltage.'
+  - q: 'Name the three regions of operation of a MOSFET.'
+    a: 'Cutoff, where Vgs is at or below Vth and no drain current flows. Triode (also called linear or ohmic), where Vds is below Vgs − Vth and the channel acts like a resistor set by the gate. Saturation, where Vds is at or above Vgs − Vth and the current depends mainly on Vgs.'
+  - q: 'Why is a MOSFET called voltage controlled?'
+    a: 'The gate is insulated by a thin oxide, so the only gate current is leakage once the gate capacitance has charged. The 2N7000 lists gate leakage of 10 nA maximum at 15 V. A BJT needs a steady base current instead.'
+  - q: 'What does Rds(on) depend on?'
+    a: 'On the gate voltage and the current at which it is measured. The IRLZ44N lists 0.022 Ω at 10 V, 0.025 Ω at 5 V and 0.035 Ω at 4 V, all maximum values.'
+  - q: 'What is the Miller plateau?'
+    a: 'The flat or slowed part of the gate voltage during switching, when the gate driver current goes into charging the gate to drain capacitance while the drain voltage swings. TI describes it as the Miller plateau region of the gate voltage waveform.'
+references:
+  - text: 'Infineon, IRLZ44NPbF HEXFET Power MOSFET datasheet'
+    url: 'https://www.infineon.com/assets/row/public/documents/24/49/infineon-irlz44npbf-datasheet-en.pdf'
+  - text: 'onsemi, 2N7000 Small Signal MOSFET datasheet'
+    url: 'https://www.onsemi.com/download/data-sheet/pdf/2n7000-d.pdf'
+  - text: 'onsemi, P2N2222A Amplifier Transistor datasheet'
+    url: 'https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf'
+  - text: 'Texas Instruments, Fundamentals of MOSFET and IGBT Gate Driver Circuits, SLUA618A'
+    url: 'https://ti.com/lit/SLUA618'
+  - text: 'Toshiba, MOSFETs are sensitive to static electricity. How do you protect them?'
+    url: 'https://toshiba.semicon-storage.com/eu/semiconductor/knowledge/faq/mosfet/mos-is-sensitive-to-static-electricityhow-do-you-protect-mosfets.html'
+  - text: 'Wikipedia, MOSFET'
+    url: 'https://en.wikipedia.org/wiki/MOSFET'
+prev:
+  name: 'Relay'
+  href: '/components/relay/'
+next:
+  name: 'Transistor amplifier'
+  href: '/analog/transistor-amplifier/'
+---
+
+import TransistorSim from '../../../../components/sims/TransistorSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+A MOSFET (metal oxide semiconductor field effect transistor) is a transistor with an insulated gate. The voltage on that gate, measured from the source, sets how well the channel between drain and source conducts. Because the gate is insulated, it draws almost no steady current. That is why a microcontroller pin can switch a motor or a lamp through one. The answers below use the Transistor lab and real datasheets.
+
+## What is a MOSFET, and what do its three pins do?
+
+The three pins you solder are the gate (G), the drain (D) and the source (S). The gate is the control input. The load current flows between drain and source. [Wikipedia's MOSFET page](https://en.wikipedia.org/wiki/MOSFET) notes that the device really has a fourth terminal, the body. A discrete part brings out only three pins.
+
+There are two ways to sort MOSFETs. The first is by channel. An N-channel part conducts with electrons and turns on when the gate goes above the source. A P-channel part conducts with holes and turns on when the gate goes below the source.
+
+The second is by mode. In an enhancement mode MOSFET, gate voltage increases conduction, so the part is off with zero gate voltage. In a depletion mode MOSFET, gate voltage reduces conduction, so it is on at zero. Enhancement types are by far the more common kind.
+
+<figure>
+  <img src="/images/figures/mosfet-symbols.webp" alt="Schematic symbols of an N-channel and a P-channel enhancement MOSFET with gate, drain and source labelled. The N-channel body arrow points in toward the channel, the P-channel arrow points out. Pin order notes: IRLZ44N in TO-220 is G, D, S; 2N7000 in TO-92 is pin 1 source, pin 2 gate, pin 3 drain." width="1440" height="852" loading="lazy" />
+  <figcaption>Figure 1. N-channel and P-channel enhancement MOSFET symbols. The broken channel line marks enhancement mode.</figcaption>
+</figure>
+
+The symbol does not tell you the pin order. The IRLZ44N in TO-220 is gate, drain, source. The 2N7000 in TO-92 is source, gate, drain. Always check the datasheet, or the [transistor pinout chart](/tools/transistor-pinout/), before you solder.
+
+## How does the gate voltage control the drain current?
+
+Call the gate voltage Vgs and the drain voltage Vds, both measured from the source. The threshold voltage Vth is the gate voltage where the channel starts to form. The amount above it, Vgs − Vth, is called the overdrive. The lab uses the square law model, with three regions:
+
+- **Cutoff:** Vgs ≤ Vth. No channel, no drain current.
+- **Triode** (also called linear or ohmic): Vds below Vgs − Vth. The channel behaves like a resistor, and more gate voltage makes that resistor smaller.
+- **Saturation:** Vds at or above Vgs − Vth. The current is set by the gate, Id = (k/2)(Vgs − Vth)², and barely depends on Vds.
+
+The small rise of current with Vds in saturation is channel length modulation. The lab models it with a factor (1 + λVds).
+
+<TransistorSim mode="mosfet" modes={['mosfet','bjt','switch']} />
+
+The lab opens with Vgs at 2.8 V, Vth at 2 V and a 100 Ω drain resistor from 12 V. The Q point sits in saturation at 70.35 mA and 4.965 V. Now push the gate voltage to 4 V. Q slides left into triode, and Vds falls to 0.315 V (0.203 V at 5 V): the MOSFET has become a closed switch. Drop Vgs below 2 V for cutoff, set λ to 0 to flatten the curves, and change RD to tilt the pink load line.
+
+<figure>
+  <img src="/images/figures/mosfet-output-curves.webp" alt="Output curves of the lab MOSFET, drain current against drain voltage for gate voltages of 2.5, 2.8, 3 and 5 V, with a 12 V, 100 ohm load line. The Q point at Vgs 2.8 V is 4.96 V and 70.4 mA in saturation. At Vgs 5 V it is 0.20 V and 118.0 mA in triode. An amber dashed parabola marks Vds equal to Vgs minus Vth." width="1440" height="836" loading="lazy" />
+  <figcaption>Figure 2. Output curves from the lab engine. Left of the amber line is triode, right of it is saturation.</figcaption>
+</figure>
+
+Open the Gate sweep view next. It sweeps the gate from 0 to 10 V with RD in place. The power in the MOSFET peaks at 0.360 W with Vgs at 2.73 V, where Vds is 6.03 V, about half the supply. That matches VDD² / 4RD = 0.36 W. Fully off or fully on, the MOSFET dissipates little. The loss sits in between.
+
+<figure>
+  <img src="/images/figures/mosfet-gate-sweep.webp" alt="Gate sweep from the lab engine with RD of 100 ohms and 12 V. Drain current is zero below the 2 V threshold, rises along a square law curve and levels off near the 120 mA limit set by VDD over RD. Power in the MOSFET is zero when off, peaks at 0.360 W at a gate voltage of 2.73 V and a drain voltage of 6.03 V, then falls when fully on." width="1440" height="1048" loading="lazy" />
+  <figcaption>Figure 3. Drain current and MOSFET power as the gate sweeps. A switch should spend as little time as possible near the peak.</figcaption>
+</figure>
+
+## Is a MOSFET better than a BJT for switching?
+
+Press BJT curves in the lab. The NPN transistor there is driven by a base current, not a voltage. At its default 40 µA base current it carries 6.34 mA at Vce 5.66 V, a ratio of 158.5. Take the base current away and the collector current goes with it. The MOSFET in the first tab holds 70.35 mA with no gate current at all in the model.
+
+Real parts show the same split. Here are two small TO-92 parts from onsemi datasheets.
+
+| Item | P2N2222A (NPN BJT) | 2N7000 (N-channel MOSFET) |
+| --- | --- | --- |
+| Controlled by | Base current | Gate to source voltage |
+| Control current while on | 15 mA base for 150 mA (saturation test) | Gate leakage 10 nA max at 15 V |
+| On state drop | VCE(sat) 0.3 V max at 150 mA | VDS(on) 0.45 V max at 75 mA, VGS 4.5 V |
+| Continuous current | 600 mA | 200 mA |
+| Voltage rating | VCEO 40 V | VDSS 60 V |
+| Power rating at 25 °C | 625 mW | 350 mW |
+
+So the MOSFET wins on drive: a pin only has to charge the gate. The BJT here wins on current per package and has a lower drop at 150 mA. For amps rather than milliamps, you move to a power MOSFET such as the IRLZ44N. The same voltage controlled idea scales up to logic gates in a [CMOS inverter](/vlsi/cmos-inverter/), which pairs an N-channel and a P-channel device.
+
+<Callout type="insight">
+"Saturation" means opposite things for the two parts. A saturated BJT is fully on, with a small VCE. A MOSFET in saturation is only partly on, with the current set by the gate. A MOSFET used as a switch should sit in triode, the region the lab shows at Vgs 5 V.
+</Callout>
+
+## What should you read first on a MOSFET datasheet?
+
+Start with the numbers that decide whether your gate drive can turn the part fully on. The [IRLZ44N datasheet](https://www.infineon.com/assets/row/public/documents/24/49/infineon-irlz44npbf-datasheet-en.pdf) lists "Logic Level Gate Drive" among its features. Here is what it says.
+
+| IRLZ44N item | Value | Why it matters |
+| --- | --- | --- |
+| VDSS | 55 V min | Highest drain voltage when off |
+| ID continuous | 47 A at 25 °C case, 33 A at 100 °C | Needs a heatsink to get near it |
+| VGS(th) | 1.0 V min, 2.0 V max at 250 µA | Only where it starts to turn on |
+| RDS(on) max | 0.022 Ω at 10 V, 0.025 Ω at 5 V, 0.035 Ω at 4 V | Sets the conduction loss |
+| VGS max | ±16 V | Never exceed, even briefly |
+| Qg / Qgs / Qgd max | 48 / 8.6 / 25 nC at VGS 5 V | Charge the driver must supply |
+| Ciss / Coss / Crss typ | 1700 / 400 / 150 pF at 25 V | Input and Miller capacitance |
+| RthJA | 62 °C/W | Heating with no heatsink |
+| Tj max | 175 °C | The limit your loss must respect |
+
+Notice that VGS(th) is measured at only 250 µA. A gate at threshold does not mean the part is on. Use the RDS(on) row at the gate voltage you actually have. The datasheet also gives a Maximum Safe Operating Area graph (Fig. 8), which limits current and voltage together during long switching edges.
+
+Gate charge sets switching speed. TI's [gate driver fundamentals note](https://ti.com/lit/SLUA618) says "what really determines the switching times of the device is the gate drive current capability". Switch the lab to MOSFET switch to see it. Untick the Miller capacitance and the rise time falls from 747.6 ns to 304.0 ns. Drop Rg from 1 kΩ to 100 Ω and the average loss falls from 20.84 mW to 12.89 mW. At 10 kΩ, or at 1 MHz, the badge warns that the edges no longer settle.
+
+<figure>
+  <img src="/images/figures/mosfet-switching-edge.webp" alt="Turn-on edge from the lab engine with a 5 V gate drive through 1 kilohm and a 1 nF gate source capacitance. With the 100 pF Miller capacitance included, the gate voltage slows above the 2 V threshold and the drain falls from 12 V to near 0 V by about 1.5 microseconds. With it left out, the drain falls by about 0.9 microseconds." width="1440" height="1008" loading="lazy" />
+  <figcaption>Figure 4. The gate slows while the drain swings and the gate to drain capacitance charges. TI calls this the Miller plateau.</figcaption>
+</figure>
+
+<WorkedExample
+  given={[['Load (12 V lamp or heater)', '5 A'], ['RDS(on) max at VGS 5 V', '0.025 Ω'], ['RDS(on) max at VGS 4 V', '0.035 Ω'], ['RthJA (no heatsink)', '62 °C/W'], ['Ambient', '25 °C'], ['Gate drive', '5 V'], ['Gate resistor Rg', '220 Ω'], ['Qg max at VGS 5 V', '48 nC'], ['PWM frequency', '1 kHz']]}
+  find={['Conduction loss and junction temperature', 'Peak gate current and charge time', 'Gate drive power']}
+  steps={[
+    { t: 'Conduction loss', math: ['P = I^2 R_{DS(on)}', 'P = 5^2 \\times 0.025 = 0.625\\,\\text{W}'] },
+    { t: 'Temperature rise', d: 'No heatsink, so use junction to ambient.', math: ['\\Delta T = 0.625 \\times 62 = 38.75\\,^\\circ\\text{C}', 'T_j = 25 + 38.75 = 63.75\\,^\\circ\\text{C}'] },
+    { t: 'Same load at 4 V drive', math: ['P = 25 \\times 0.035 = 0.875\\,\\text{W}', '\\Delta T = 54.25\\,^\\circ\\text{C}'] },
+    { t: 'Peak gate current', d: 'At the first instant the gate is at 0 V.', math: 'I_{pk} = 5 / 220 = 22.73\\,\\text{mA}' },
+    { t: 'Shortest charge time', d: 'The current falls as the gate charges, so this is a floor.', math: 't = Q_g / I_{pk} = 2.112\\,\\mu\\text{s}' },
+    { t: 'Gate drive power', d: 'TI gives P = V × Qg × f.', math: ['P_g = 5 \\times 48\\,\\text{n} \\times 1\\,\\text{k}', 'P_g = 0.240\\,\\text{mW}'] },
+  ]}
+  answer={[['Conduction loss', '0.625 W'], ['Junction temperature', '63.75 °C'], ['Loss at 4 V drive', '0.875 W'], ['Peak gate current', '22.73 mA'], ['Gate charge time', '2.112 µs or more'], ['Gate drive power', '0.240 mW']]}
+  note="Well inside 175 °C with no heatsink, and the gate costs almost nothing at 1 kHz."
+/>
+
+The [MOSFET power loss calculation guide](https://www.instrumentationblog.in/mosfet-power-loss-calculation/) adds switching loss and duty cycle to the same sum, for faster PWM.
+
+## How do you choose and drive a MOSFET for a real project?
+
+1. Pick on RDS(on) at your gate voltage. The IRLZ44N has no RDS(on) row below 4 V, so a 3.3 V pin is outside its guaranteed range. Choose a part rated at your actual drive. The [MOSFET working principle guide](https://www.instrumentationblog.in/what-is-a-mosfet-working-principle/) explains why logic level parts have a lower threshold.
+2. Put a resistor in series with the gate. TI's note says the gate resistor "allows adjustment of the MOSFET turn-on speed". It also limits the pin current: 220 Ω from 5 V caps it at 22.73 mA. Check that against the pin rating in the [GPIO](/embedded/gpio/) article.
+3. Add a pulldown from gate to source. TI says protection "can usually be provided by a resistor between the gate and source terminals". It holds the MOSFET off while the microcontroller is still booting. A 10 kΩ pulldown takes 0.5 mA from a 5 V pin.
+4. Clamp inductive loads: a coil, motor or solenoid on the drain needs a flyback diode, just as the [relay driver](/components/relay/) does.
+5. Handle the gate with care. Toshiba's [static electricity FAQ](https://toshiba.semicon-storage.com/eu/semiconductor/knowledge/faq/mosfet/mos-is-sensitive-to-static-electricityhow-do-you-protect-mosfets.html) warns that static on the gate during mounting can destroy the gate oxide. Ground the bench, the iron and yourself with a wrist strap.
+6. Bench test with a meter. On diode test from source to drain you should see the body diode, which the IRLZ44N datasheet calls an integral reverse p-n junction diode. With the gate shorted to the source, drain to source should then read open the other way. A short there means a dead part.
+7. Last, measure Vds with the load on. At 5 A, 0.125 V or less means the part is fully on; much more means the gate drive is too low.

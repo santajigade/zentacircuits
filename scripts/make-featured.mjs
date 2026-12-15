@@ -239,6 +239,12 @@ const ART = {
 <g stroke="#1E293B" stroke-width="2"><path d="M720 380H1110M720 460H1110M720 540H1110M817 350V560M915 350V560M1012 350V560"/></g>
 <path d="M730 540C770 430 820 410 900 405H930C950 470 975 520 1000 540H1100" fill="none" stroke="#22D3EE" stroke-width="5"/>
 <path d="M730 540H930V370H960V520H1100" fill="none" stroke="#FBBF24" stroke-width="4"/>`,
+  mosfet: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><path d="M750 290H830V180"/><path d="M852 172V204M852 224V256M852 276V308" stroke-width="7"/><path d="M852 188H930V130M852 292H930V350M852 240H930V292"/></g>
+<path d="M856 240l22 -11v22z" fill="#FFFFFF"/><circle cx="930" cy="292" r="7" fill="#FFFFFF"/>
+<g font-family="DejaVu Sans Mono, monospace" font-size="30" font-weight="700" fill="#FB7185"><text x="752" y="275">G</text><text x="948" y="150">D</text><text x="948" y="350">S</text></g>
+<g stroke="#1E293B" stroke-width="2"><path d="M720 400H1110M720 470H1110M720 540H1110M817 380V560M915 380V560M1012 380V560"/></g>
+<g fill="none" stroke-width="3"><path d="M730 540Q750 500 775 498H1100" stroke="#475569"/><path d="M730 540Q760 450 800 446H1100" stroke="#22D3EE" stroke-width="5"/><path d="M730 540Q770 405 830 400H1100" stroke="#64748B"/></g>
+<path d="M730 380L1100 540" fill="none" stroke="#F472B6" stroke-width="4" stroke-dasharray="12 8"/><circle cx="883" cy="446" r="11" fill="#FBBF24"/>`,
   generic: `<g stroke="#1E293B" stroke-width="2"><path d="M720 200H1110M720 300H1110M720 400H1110M720 500H1110M817 150V540M915 150V540M1012 150V540"/></g>
 <path d="M720 340C760 200 800 200 840 340S920 480 960 340S1040 200 1080 340L1110 380" fill="none" stroke="#22D3EE" stroke-width="5"/>
 <path d="M720 470H790V420H880V470H960V420H1040V470H1110" fill="none" stroke="#FBBF24" stroke-width="4"/>`,
