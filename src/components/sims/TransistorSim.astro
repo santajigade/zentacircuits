@@ -1,0 +1,603 @@
+---
+// Live transistor lab: MOSFET and BJT output curves with a load line and Q point, a MOSFET switching stage and a
+// common emitter amplifier. Runs in the browser (src/sim/transistor.js), no server.
+// Props: mode ('mosfet' | 'bjt' | 'switch' | 'ce') is the starting mode, modes lists the mode tabs to show, view
+// ('a' | 'b' | 'c') the starting view, and any key of DEFAULTS in src/sim/transistor.js sets a starting value
+// (for example vgs={4} or byp={false}).
+import { DEFAULTS, LISTS, RANGES, MODES } from '../../sim/transistor.js';
+type Mode = 'mosfet' | 'bjt' | 'switch' | 'ce';
+const props = Astro.props as Record<string, any> & { mode?: Mode; modes?: Mode[]; view?: 'a' | 'b' | 'c' };
+const modes = (props.modes ?? MODES).filter((m: string) => MODES.includes(m)) as Mode[];
+const mode0 = modes.includes(props.mode as Mode) ? (props.mode as Mode) : modes[0];
+const view0 = ['a', 'b', 'c'].includes(props.view ?? '') ? props.view : 'a';
+const init = (k: string) => props[k] ?? (DEFAULTS as any)[k];
+const near = (list: number[], v: number) => list.reduce((b, x, i) => (Math.abs(Math.log((x || 1e-12) / (v || 1e-12))) < Math.abs(Math.log((list[b] || 1e-12) / (v || 1e-12))) ? i : b), 0);
+const L = LISTS as Record<string, number[]>, R = RANGES as Record<string, number[]>;
+// Controls in panel order: key, label, unit, modes it acts in, group.
+const ctls: [string, string, string, string, string][] = [
+  ['vgs', 'Gate voltage Vgs', 'V', 'mosfet', 'drive'], ['ib', 'Base current Ib', 'A', 'bjt', 'drive'],
+  ['vdrv', 'Gate drive amplitude', 'V', 'switch', 'drive'], ['fsw', 'Switching frequency f', 'Hz', 'switch', 'drive'], ['rg', 'Gate resistor Rg', 'Ω', 'switch', 'drive'],
+  ['vin', 'Input amplitude (peak)', 'V', 'ce', 'drive'], ['fin', 'Signal frequency f', 'Hz', 'ce', 'drive'],
+  ['vdd', 'Supply VDD', 'V', 'mosfet switch', 'circ'], ['rd', 'Drain resistor RD', 'Ω', 'mosfet switch', 'circ'],
+  ['vcc', 'Supply VCC', 'V', 'bjt ce', 'circ'], ['rcb', 'Collector resistor RC', 'Ω', 'bjt', 'circ'],
+  ['r1', 'Divider R1 (to VCC)', 'Ω', 'ce', 'circ'], ['r2', 'Divider R2 (to ground)', 'Ω', 'ce', 'circ'], ['rc', 'Collector resistor RC', 'Ω', 'ce', 'circ'],
+  ['re', 'Emitter resistor RE', 'Ω', 'ce', 'circ'], ['byp', 'Bypass capacitor CE across RE', '', 'ce', 'circ'], ['rl', 'Load resistor RL', 'Ω', 'ce', 'circ'],
+  ['cgs', 'Gate-source capacitance Cgs', 'F', 'switch', 'cap'], ['miller', 'Include the Miller capacitance Cgd', '', 'switch', 'cap'], ['cgd', 'Gate-drain capacitance Cgd', 'F', 'switch', 'cap'],
+  ['vth', 'Threshold voltage Vth', 'V', 'mosfet switch', 'model'], ['kn', 'Transconductance parameter k', 'A/V²', 'mosfet switch', 'model'], ['lam', 'Channel length modulation λ', '/V', 'mosfet switch', 'model'],
+  ['bf', 'Current gain βF', '', 'bjt ce', 'model'], ['va', 'Early voltage VA', 'V', 'bjt ce', 'model'],
+  ['load', 'Load line and Q point', '', 'mosfet bjt', 'model'],
+];
+const groups: [string, string, string][] = [['drive', 'Drive', 'mosfet bjt switch ce'], ['circ', 'Circuit', 'mosfet bjt switch ce'], ['cap', 'Gate capacitance', 'switch'], ['model', 'Model parameters', 'mosfet bjt switch ce']];
+const MODE_NAMES: Record<string, string> = { mosfet: 'MOSFET curves', bjt: 'BJT curves', switch: 'MOSFET switch', ce: 'CE amplifier' };
+---
+<section class="sim" data-tr-sim data-mode0={mode0} data-view0={view0} data-pagefind-ignore aria-label="Transistor lab simulator">
+  <div class="top">
+    <div><p class="kick">Simulator</p><p class="ttl">Transistor lab</p></div>
+    <div class="topr"><span class="badge" data-badge>Saturation</span><button type="button" class="tb" data-fs>Full screen</button></div>
+  </div>
+  {modes.length > 1 && (
+    <div class="tabs modes" role="tablist" aria-label="Lab mode">
+      {modes.map((m) => <button type="button" role="tab" class="tb" data-mode={m} aria-selected="false">{MODE_NAMES[m]}</button>)}
+    </div>
+  )}
+  <div class="tabs" role="tablist" aria-label="View">
+    {['a', 'b', 'c'].map((v) => <button type="button" role="tab" class="tb vt" data-view={v} aria-selected="false">View</button>)}
+  </div>
+  <div class="body">
+    <div class="panel">
+      {groups.map(([g, name, gm]) => (
+        <Fragment>
+          <p class="grp" data-grp={g} data-modes={gm}>{name}</p>
+          {ctls.filter((c) => c[4] === g).map(([k, lab, unit, cm]) => typeof (DEFAULTS as any)[k] === 'boolean' ? (
+            <label class="chk" data-modes={cm} data-wrap={k}><input type="checkbox" data-k={k} checked={!!init(k)} data-def={init(k) ? '1' : '0'} /> {lab}</label>
+          ) : L[k] ? (
+            <label class="ctl" data-modes={cm} data-wrap={k}>
+              <span class="row"><span>{lab}</span><output data-out={k}></output></span>
+              <input type="range" data-k={k} data-list={JSON.stringify(L[k])} data-unit={unit} data-def={near(L[k], init(k))} min="0" max={L[k].length - 1} step="1" value={near(L[k], init(k))} />
+            </label>
+          ) : (
+            <label class="ctl" data-modes={cm} data-wrap={k}>
+              <span class="row"><span>{lab}</span><output data-out={k}></output></span>
+              <input type="range" data-k={k} data-unit={unit} data-def={init(k)} min={R[k][0]} max={R[k][1]} step={R[k][2]} value={init(k)} />
+            </label>
+          ))}
+        </Fragment>
+      ))}
+      <svg class="sch" viewBox="0 0 300 176" role="img" aria-label="Circuit diagram of the selected stage">
+        <g fill="none" stroke="#94A3B8" stroke-width="2">
+          <g data-show="mosfet switch">
+            <path d="M150 14H250M200 14V26M200 56V74H190M190 116H200V148M190 95H200V116" />
+            <rect x="193" y="26" width="14" height="30" rx="2" fill="#16233A" />
+            <path d="M190 78v10M190 90v10M190 102v10" stroke="#E2E8F0" stroke-width="2.5" />
+            <path d="M182 80V112" stroke="#E2E8F0" stroke-width="2.5" />
+            <path d="M191 95l7 -4v8z" fill="#94A3B8" stroke="none" />
+            <path d="M188 148H212M192 153H208M196 158H204" />
+          </g>
+          <g data-show="mosfet">
+            <path d="M182 95H70V110M70 140V156H200V148" />
+            <circle cx="70" cy="125" r="15" fill="#16233A" />
+          </g>
+          <g data-show="switch">
+            <path d="M182 95H140M110 95H60V110M60 140V156H200V148" />
+            <rect x="110" y="88" width="30" height="14" rx="2" fill="#16233A" />
+            <circle cx="60" cy="125" r="15" fill="#16233A" />
+            <path d="M52 131h5v-12h6v12h5" stroke="#FBBF24" stroke-width="1.6" />
+            <path d="M160 95V112M152 112H168M152 117H168M160 117V156" stroke-dasharray="3 3" />
+            <path d="M166 95V66H178M178 59V73M184 59V73M184 66H200" stroke-dasharray="3 3" data-cgd />
+          </g>
+          <g data-show="bjt">
+            <path d="M150 14H250M200 14V26M200 56V72L184 86M184 104L200 118V148M184 95H96V110M96 140V156H200V148" />
+            <rect x="193" y="26" width="14" height="30" rx="2" fill="#16233A" />
+            <path d="M184 80V110" stroke="#E2E8F0" stroke-width="3" />
+            <path d="M200 118l-9 -1 5 -6z" fill="#94A3B8" stroke="none" />
+            <circle cx="96" cy="125" r="15" fill="#16233A" />
+            <path d="M96 133V117M91 122l5 -6 5 6" stroke="#FBBF24" stroke-width="1.6" />
+            <path d="M188 148H212M192 153H208M196 158H204" />
+          </g>
+          <g data-show="ce">
+            <path d="M20 12H280M120 12V20M120 46V92M120 118V158M196 12V20M196 46V62L178 76M178 94L196 108V122M196 148V158M20 158H280" />
+            <rect x="113" y="20" width="14" height="26" rx="2" fill="#16233A" /><rect x="113" y="92" width="14" height="26" rx="2" fill="#16233A" />
+            <rect x="189" y="20" width="14" height="26" rx="2" fill="#16233A" /><rect x="189" y="122" width="14" height="26" rx="2" fill="#16233A" />
+            <path d="M178 70V100" stroke="#E2E8F0" stroke-width="3" />
+            <path d="M196 108l-9 -1 5 -6z" fill="#94A3B8" stroke="none" />
+            <path d="M120 85H178M86 85H98M98 77V93M104 77V93M104 85H120" />
+            <circle cx="30" cy="108" r="13" fill="#16233A" /><path d="M30 95V85H86M30 121V158" />
+            <path d="M23 108q3.5 -8 7 0t7 0" stroke="#FBBF24" stroke-width="1.6" />
+            <path d="M196 54H224M224 46V62M230 46V62M230 54H252V96M252 122V158" /><rect x="245" y="96" width="14" height="26" rx="2" fill="#16233A" />
+            <g data-bypass><path d="M196 116H226V128M216 128H236M216 134H236M226 134V152H196" /></g>
+          </g>
+        </g>
+        <g font-size="11" fill="#E2E8F0">
+          <g data-show="mosfet switch">
+            <text x="250" y="10" text-anchor="end" data-s="vdd">VDD</text>
+            <text x="212" y="44" data-s="rd">RD</text>
+            <text x="208" y="88" fill="#22D3EE" data-s="id">Id</text>
+            <text x="208" y="118" fill="#F472B6" data-s="vds">Vds</text>
+          </g>
+          <text data-show="mosfet" x="70" y="78" text-anchor="middle" fill="#FBBF24" data-s="vgs">Vgs</text>
+          <text data-show="switch" x="125" y="82" text-anchor="middle" data-s="rg">Rg</text>
+          <text data-show="switch" x="60" y="78" text-anchor="middle" fill="#FBBF24" data-s="vdrv">0 to V</text>
+          <text data-show="switch" x="146" y="132" text-anchor="end" fill="#94A3B8">Cgs</text>
+          <text x="172" y="55" text-anchor="middle" fill="#94A3B8" data-cgdl>Cgd</text>
+          <g data-show="bjt">
+            <text x="250" y="10" text-anchor="end" data-s="vcc">VCC</text>
+            <text x="212" y="44" data-s="rcb">RC</text>
+            <text x="214" y="88" fill="#22D3EE" data-s="ic">Ic</text>
+            <text x="214" y="118" fill="#F472B6" data-s="vce">Vce</text>
+            <text x="96" y="78" text-anchor="middle" fill="#FBBF24" data-s="ib">Ib</text>
+          </g>
+          <g data-show="ce" font-size="10">
+            <text x="280" y="9" text-anchor="end" data-s="vccc">VCC</text>
+            <text x="108" y="36" text-anchor="end" data-s="r1">R1</text><text x="108" y="108" text-anchor="end" data-s="r2">R2</text>
+            <text x="186" y="36" text-anchor="end" data-s="rc">RC</text><text x="184" y="140" text-anchor="end" data-s="re">RE</text>
+            <text x="252" y="90" text-anchor="middle" data-s="rl">RL</text>
+            <text x="240" y="138" data-bypass>CE</text>
+            <text x="30" y="140" text-anchor="middle" fill="#FBBF24" data-s="vin">vin</text>
+            <text x="246" y="44" fill="#22D3EE" text-anchor="middle">vout</text>
+          </g>
+        </g>
+        <text x="150" y="173" text-anchor="middle" fill="#64748B" font-size="10.5" data-s="eq">Id = (k/2)(Vgs − Vth)²(1 + λVds)</text>
+      </svg>
+      <div class="btns"><button type="button" class="tb" data-reset>Reset</button><button type="button" class="tb" data-share>Copy link</button><button type="button" class="tb" data-csv>Export CSV</button></div>
+    </div>
+    <div class="scopewrap">
+      <canvas class="scope" aria-label="Plot of the transistor curves or waveforms for the selected view" role="img"></canvas>
+      <p class="hint" data-hint>Drag the orange cursor to read the plot.</p>
+      <div class="reads" data-reads></div>
+    </div>
+  </div>
+  <div class="lower">
+    <div class="card2">
+      <p class="grp" data-acct>Theory vs simulated</p>
+      <div class="tblw"><table><thead><tr><th>Quantity</th><th>Theory</th><th>Simulated</th><th>Error</th><th>Test</th></tr></thead><tbody data-acc></tbody></table></div>
+    </div>
+    <div class="card2">
+      <p class="grp">Model</p>
+      <div class="loss" data-model></div>
+    </div>
+  </div>
+  <p class="note" data-note></p>
+</section>
+
+<script>
+  import { fmtSI } from '../../sim/format.js';
+  import * as TR from '../../sim/transistor.js';
+
+  const fmt = (v: number, u = '') => fmtSI(v, u, 1e-15);
+  const dec = (v: number, u: string) => fmtSI(v, u).replace(/(\.\d*?)0+( |$)/, '$1$2').replace(/\.( |$)/, '$1').replace(/^-/, '−');
+  const sgn = (s: string) => s.replace(/^-/, '−');
+  const fmtR = (v: number) => (Number.isFinite(v) && v < 1e12 ? fmt(v, 'Ω') : 'no limit');
+  const NOTE: Record<string, [string, string]> = {
+    cut: ['device is off', 'nothing to compare'], edge: ['at the region edge', 'slope not defined'], lam0: ['λ = 0: ro has no limit', 'flat curve'],
+    satq: ['not in active region', 'Q point saturated'], settle: ['not settled', 'half period too short'], noon: ['drive below Vth', 'never turns on'],
+    miller: ['Miller on', 'not one exponential'], nodrive: ['no gate drive', 'nothing to compare'], clip: ['output clips', 'needs a linear output'],
+    large: ['large signal', 'input too big'],
+  };
+  const VIEWS: Record<string, [string, string, string]> = {
+    mosfet: ['Output curves', 'Transfer curve', 'Gate sweep'], bjt: ['Output curves', 'Gummel plot', 'Base current sweep'],
+    switch: ['One period', 'Turn-on edge', 'Turn-off edge'], ce: ['Scope', 'Transfer curve', 'Load lines'],
+  };
+  const DRIVE: Record<string, string> = { mosfet: 'Gate drive', bjt: 'Base drive', switch: 'Gate drive', ce: 'Input signal' };
+  const EQ: Record<string, string> = {
+    mosfet: 'Id = (k/2)(Vgs − Vth)²(1 + λVds) in saturation', bjt: 'Ic = βF·Ib·(1 + Vce/VA) in the active region',
+    switch: 'Gate charges through Rg into Cgs and Cgd', ce: 'Av ≈ −(RC‖RL)/(re + RE unbypassed)',
+  };
+  const C = { cyan: '#22D3EE', amber: '#FBBF24', pink: '#F472B6', green: '#34D399', violet: '#A78BFA', grey: '#94A3B8', dim: '#64748B', red: '#F87171', cur: '#FB923C' };
+
+  document.querySelectorAll<HTMLElement>('[data-tr-sim]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const $$ = <T extends Element>(s: string) => [...root.querySelectorAll<T>(s)];
+    const inputs = $$<HTMLInputElement>('input[data-k]');
+    const canvas = $<HTMLCanvasElement>('canvas'), ctx = canvas.getContext('2d')!;
+    const modeBtns = $$<HTMLButtonElement>('[data-mode]');
+    const allowed = modeBtns.length ? modeBtns.map((b) => b.dataset.mode!) : [root.dataset.mode0!];
+    let mode = root.dataset.mode0!, view = root.dataset.view0!, cur = 0.6;
+    let P: any = null, A: any = null, D: any = {};
+
+    const valOf = (el: HTMLInputElement) => (el.type === 'checkbox' ? el.checked : el.dataset.list ? JSON.parse(el.dataset.list)[+el.value] : +el.value);
+    const params = () => { const p: any = { mode }; inputs.forEach((el) => (p[el.dataset.k!] = valOf(el))); return p; };
+    const inMode = (el: HTMLElement) => (el.dataset.modes || '').split(' ').includes(mode);
+
+    function modeControls(p: any) {
+      $$<HTMLElement>('[data-modes]').forEach((el) => (el.hidden = !inMode(el)));
+      const cgdWrap = $<HTMLElement>('[data-wrap="cgd"]'), cgdIn = cgdWrap.querySelector('input')!;
+      cgdIn.disabled = !p.miller; cgdWrap.classList.toggle('off', !p.miller); cgdWrap.title = p.miller ? '' : 'Tick "Include the Miller capacitance Cgd" to use this slider';
+      $('[data-grp="drive"]').textContent = DRIVE[mode];
+      modeBtns.forEach((b) => { const on = b.dataset.mode === mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+      $$<HTMLButtonElement>('[data-view]').forEach((b, i) => { const on = b.dataset.view === view; b.textContent = VIEWS[mode][i]; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+      $$<SVGElement>('[data-show]').forEach((g) => (g.style.display = g.dataset.show!.split(' ').includes(mode) ? '' : 'none'));
+      $$<SVGElement>('[data-bypass]').forEach((g) => (g.style.display = p.byp ? '' : 'none'));
+      const showCgd = mode === 'switch' && p.miller; ($('[data-cgd]') as SVGElement).style.display = showCgd ? '' : 'none'; ($('[data-cgdl]') as SVGElement).style.display = showCgd ? '' : 'none';
+    }
+    const showVals = (p: any) => inputs.forEach((el) => {
+      const o = root.querySelector(`[data-out="${el.dataset.k}"]`); if (!o) return;
+      const k = el.dataset.k!, v = p[k];
+      o.textContent = k === 'lam' ? (v === 0 ? '0 (off)' : `${v} /V`) : k === 'bf' ? String(v) : k === 'kn' ? `${v} A/V²` : k === 'ib' && v === 0 ? '0 A' : k === 'vdrv' && v === 0 ? '0 V (off)' : dec(v, el.dataset.unit!);
+    });
+    const fromHash = () => {
+      const m = location.hash.match(/transistor=([^&]+)/); if (!m) return;
+      const q = new URLSearchParams(decodeURIComponent(m[1]));
+      if (allowed.includes(q.get('mode') || '')) mode = q.get('mode')!;
+      if (['a', 'b', 'c'].includes(q.get('view') || '')) view = q.get('view')!;
+      inputs.forEach((el) => { const v = q.get(el.dataset.k!); if (v == null) return; if (el.type === 'checkbox') el.checked = v === '1'; else el.value = v; });
+    };
+
+    // ---------------------------------------------------------------- drawing helpers
+    const G = () => { const W = canvas.clientWidth, H = canvas.clientHeight, left = 62, right = 14, top = 12, bottom = 30; return { W, H, left, right, top, bottom, pw: W - left - right, ph: H - top - bottom }; };
+    const label = (s: string, x: number, y: number, col = C.grey, al: CanvasTextAlign = 'left') => { ctx.fillStyle = col; ctx.textAlign = al; ctx.fillText(s, x, y); };
+    function line(pts: [number, number][], col: string, w = 2, dash: number[] = [], clip?: [number, number, number, number]) {
+      const g = G(); ctx.save(); ctx.beginPath(); const c = clip || [g.left, g.top, g.pw, g.ph]; ctx.rect(c[0], c[1], c[2], c[3]); ctx.clip();
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash); ctx.beginPath();
+      pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); ctx.restore();
+    }
+    const dot = (x: number, y: number, c: string, r = 5) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); };
+    const tickStep = (max: number, n = 5) => { const raw = max / n, e = 10 ** Math.floor(Math.log10(raw)), f = raw / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e; };
+    const ticks = (max: number, n = 5) => { const s = tickStep(max, n), out: number[] = []; for (let k = 1; k * s <= max * (1 + 1e-9); k++) out.push(k * s); return out; };
+    function frameXY(g: any, X: (v: number) => number, Y: (v: number) => number, xmax: number, ymax: number, xu: string, yu: string, xmin = 0) {
+      const xt = ticks(xmax - xmin, g.pw < 300 ? 3 : g.pw < 420 ? 4 : 6).map((v) => v + xmin), yt = ticks(ymax, 5), xr = g.left + g.pw, yb = g.top + g.ph;
+      ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1; ctx.strokeRect(g.left, g.top, g.pw, g.ph); ctx.beginPath();
+      xt.forEach((v) => { ctx.moveTo(X(v), g.top); ctx.lineTo(X(v), yb); }); yt.forEach((v) => { ctx.moveTo(g.left, Y(v)); ctx.lineTo(xr, Y(v)); }); ctx.stroke();
+      xt.forEach((v, i) => label(dec(v, xu), X(v), g.H - 10, C.grey, i === xt.length - 1 && X(v) > xr - 30 ? 'right' : 'center'));
+      label(xmin === 0 ? '0' : dec(xmin, xu), g.left, g.H - 10, C.grey, 'left');
+      yt.forEach((v) => label(dec(v, yu), g.left - 6, Y(v) + 4, C.grey, 'right'));
+    }
+    function cursorLine(g: any, x: number) { ctx.strokeStyle = C.cur; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, g.top); ctx.lineTo(x, g.top + g.ph); ctx.stroke(); ctx.setLineDash([]); label('C1', x + (cur > 0.9 ? -8 : 8), g.top + g.ph - 8, '#FDBA74', cur > 0.9 ? 'right' : 'left'); }
+    // Stacked bands with their own stepped scales, sharing one x axis.
+    function bands(g: any, xs: number[], specs: { ys: number[]; ref?: number[]; col: string; name: string; unit: string; hi?: number }[], X: (x: number) => number) {
+      const n = specs.length, bh = g.ph / n, Ys: ((v: number) => number)[] = [];
+      ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1; ctx.strokeRect(g.left, g.top, g.pw, g.ph);
+      specs.forEach((s, b) => {
+        const y0 = g.top + b * bh, all = s.ref ? s.ys.concat(s.ref) : s.ys;
+        let mx = -Infinity, mn = Infinity; for (const v of all) { if (v > mx) mx = v; if (v < mn) mn = v; }
+        const hiV = s.hi ?? (mx > 0 ? TR.niceUp(mx * 1.02) : 0), loV = mn < -1e-3 * Math.max(Math.abs(hiV), 1e-30) ? -TR.niceUp(-mn * 1.02) : 0, hh = hiV - loV || 1;
+        const Y = (v: number) => y0 + 14 + (1 - (v - loV) / hh) * (bh - 24);
+        ctx.strokeStyle = '#1E293B'; ctx.beginPath(); ctx.moveTo(g.left, y0 + bh); ctx.lineTo(g.left + g.pw, y0 + bh); ctx.stroke();
+        ctx.strokeStyle = '#334155'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(g.left, Y(0)); ctx.lineTo(g.left + g.pw, Y(0)); ctx.stroke(); ctx.setLineDash([]);
+        const clip: [number, number, number, number] = [g.left, y0 + 2, g.pw, bh - 4];
+        if (s.ref) line(xs.map((x, k) => [X(x), Y(s.ref![k])] as [number, number]), C.grey, 1.4, [6, 5], clip);
+        line(xs.map((x, k) => [X(x), Y(s.ys[k])] as [number, number]), s.col, 2.2, [], clip);
+        if (hiV) label(dec(hiV, s.unit), g.left - 6, Y(hiV) + 4, C.grey, 'right');
+        if (loV) label(dec(loV, s.unit), g.left - 6, Y(loV) + 4, C.grey, 'right');
+        if ((!hiV || Y(0) - Y(hiV) > 14) && (!loV || Y(loV) - Y(0) > 14)) label('0', g.left - 6, Y(0) + 4, C.grey, 'right');
+        label(s.name, g.left + 8, y0 + 12, s.col);
+        Ys.push(Y);
+      });
+      return Ys;
+    }
+    function xTicks(g: any, X: (v: number) => number, x0: number, x1: number, unit: string) {
+      const span = x1 - x0, tt = ticks(span, g.pw < 300 ? 3 : g.pw < 420 ? 4 : 6);
+      ctx.strokeStyle = '#1E293B'; ctx.beginPath(); tt.forEach((v) => { ctx.moveTo(X(x0 + v), g.top); ctx.lineTo(X(x0 + v), g.top + g.ph); }); ctx.stroke();
+      label('0', g.left, g.H - 10, C.grey, 'left');
+      tt.forEach((v, i) => label(dec(v, unit), X(x0 + v), g.H - 10, C.grey, i === tt.length - 1 && X(x0 + v) > g.left + g.pw - 30 ? 'right' : 'center'));
+    }
+
+    // ---------------------------------------------------------------- views
+    function draw() {
+      const dpr = Math.min(2, devicePixelRatio || 1), g = G();
+      canvas.width = g.W * dpr; canvas.height = g.H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = '#0E1828'; ctx.fillRect(0, 0, g.W, g.H);
+      if (!A) return;
+      ctx.font = '11px "IBM Plex Mono", monospace';
+      const p = P, xr = g.left + g.pw, yb = g.top + g.ph;
+      let extra: [string, string][] = [];
+      const nar = (long: string, short: string) => (g.pw < 460 ? short : long);
+      if (mode === 'mosfet' && view === 'a') {
+        const ax = D.ax, X = (v: number) => g.left + (v / ax.vmax) * g.pw, Y = (i: number) => yb - (i / ax.imax) * g.ph, m = TR.mosModel(p);
+        frameXY(g, X, Y, ax.vmax, ax.imax, 'V', 'A');
+        const edge: [number, number][] = []; for (let k = 0; k <= 120; k++) { const v = (ax.vmax * k) / 120; edge.push([X(v), Y(0.5 * p.kn * v * v * (1 + p.lam * v))]); }
+        line(edge, C.amber, 1.2, [4, 4]);
+        D.fam.forEach((c: any) => { line(c.v.map((v: number, k: number) => [X(v), Y(c.i[k])]), '#475569', 1.4); const ye = Y(c.i[c.i.length - 1]); if (ye > g.top + 12 && ye < yb - 4) label(dec(c.vgs, 'V'), xr - 4, ye - 4, C.dim, 'right'); });
+        line(D.user.v.map((v: number, k: number) => [X(v), Y(D.user.i[k])]), C.cyan, 2.6);
+        if (p.load) { line([[X(0), Y(p.vdd / p.rd)], [X(p.vdd), Y(0)]], C.pink, 1.6, [6, 4]); dot(X(A.q.vds), Y(A.q.id), C.amber); label('Q', X(A.q.vds) + 8, Y(A.q.id) - 7, C.amber); }
+        label('Id against Vds, one curve per Vgs', g.left + 8, g.top + 14, C.dim);
+        label(`your Vgs ${dec(p.vgs, 'V')}`, g.left + 8, g.top + 28, C.cyan);
+        label(nar('dashed: Vds = Vgs − Vth, edge of saturation', 'dashed: edge of saturation'), g.left + 8, g.top + 42, C.amber);
+        const v = cur * ax.vmax; extra = [['Cursor Vds', fmt(v, 'V')], ['Id on your curve', fmt(TR.mosfet(m, p.vgs, v).id, 'A')]];
+        cursorLine(g, X(v));
+      } else if (mode === 'mosfet' && view === 'b') {
+        const ax = D.ax, vmax = 10, X = (v: number) => g.left + (v / vmax) * g.pw, Y = (i: number) => yb - (i / ax.imax) * g.ph, t = D.tr;
+        frameXY(g, X, Y, vmax, ax.imax, 'V', 'A');
+        line([[X(p.vth), g.top], [X(p.vth), yb]], C.amber, 1.2, [4, 4]); label('Vth', X(p.vth) + 5, yb - 8, C.amber);
+        line(t.vg.map((v: number, k: number) => [X(v), Y(t.dev[k])]), C.grey, 1.6, [6, 5]);
+        line(t.vg.map((v: number, k: number) => [X(v), Y(t.circ[k])]), C.cyan, 2.6);
+        dot(X(p.vgs), Y(A.q.id), C.amber); label('Q', X(p.vgs) + 8, Y(A.q.id) - 7, C.amber);
+        label(nar('dashed: device alone at Vds = VDD', 'dashed: device at VDD'), g.left + 8, g.top + 14, C.grey); label('solid: in the circuit with RD', g.left + 8, g.top + 28, C.cyan);
+        const v = cur * vmax, q = TR.mosQ(p, v); extra = [['Cursor Vgs', fmt(v, 'V')], ['Id device / circuit', `${fmt(TR.mosfet(TR.mosModel(p), v, p.vdd).id, 'A')} / ${fmt(q.id, 'A')}`]];
+        cursorLine(g, X(v));
+      } else if (mode === 'mosfet') {
+        const t = D.tr, X = (v: number) => g.left + (v / 10) * g.pw;
+        const Ys = bands(g, t.vg, [{ ys: t.vds, col: C.pink, name: 'Drain voltage Vds', unit: 'V', hi: TR.niceUp(p.vdd) }, { ys: t.circ, col: C.cyan, name: 'Drain current Id', unit: 'A', hi: TR.niceUp(1.02 * p.vdd / p.rd) }, { ys: t.pw, col: C.amber, name: 'Power in the MOSFET', unit: 'W', hi: TR.niceUp(1.02 * p.vdd * p.vdd / (4 * p.rd)) }], X);
+        xTicks(g, X, 0, 10, 'V');
+        [A.q.vds, A.q.id, A.q.pw].forEach((v, i) => dot(X(p.vgs), Ys[i](v), C.amber, 4.5));
+        line([[X(p.vth), g.top], [X(p.vth), yb]], C.dim, 1, [2, 4]);
+        const v = cur * 10, q = TR.mosQ(p, v); extra = [['Cursor Vgs', fmt(v, 'V')], ['Vds / Id at cursor', `${fmt(q.vds, 'V')} / ${fmt(q.id, 'A')}`], ['Power at cursor', fmt(q.pw, 'W')]];
+        cursorLine(g, X(v));
+      } else if (mode === 'bjt' && view === 'a') {
+        const ax = D.ax, X = (v: number) => g.left + (v / ax.vmax) * g.pw, Y = (i: number) => yb - (i / ax.imax) * g.ph;
+        frameXY(g, X, Y, ax.vmax, ax.imax, 'V', 'A');
+        D.fam.forEach((c: any) => { line(c.v.map((v: number, k: number) => [X(v), Y(c.i[k])]), '#475569', 1.4); const ye = Y(c.i[c.i.length - 1]); if (ye > g.top + 12 && ye < yb - 4) label(dec(c.ib, 'A'), xr - 4, ye - 4, C.dim, 'right'); });
+        line(D.user.v.map((v: number, k: number) => [X(v), Y(D.user.i[k])]), C.cyan, 2.6);
+        if (p.load) { line([[X(0), Y(p.vcc / p.rcb)], [X(p.vcc), Y(0)]], C.pink, 1.6, [6, 4]); dot(X(A.q.vce), Y(A.q.ic), C.amber); label('Q', X(A.q.vce) + 8, Y(A.q.ic) - 7, C.amber); }
+        label('Ic against Vce, one curve per Ib', g.left + 8, g.top + 14, C.dim); label(`your Ib ${dec(p.ib, 'A')}`, g.left + 8, g.top + 28, C.cyan);
+        label(nar('saturation: the curves bend down near 0.1 to 0.2 V', 'curves bend in saturation'), g.left + 8, g.top + 42, C.dim);
+        const v = cur * ax.vmax; extra = [['Cursor Vce', fmt(v, 'V')], ['Ic on your curve', fmt(TR.icForIb(TR.bjtModel(p), p.ib, v), 'A')]];
+        cursorLine(g, X(v));
+      } else if (mode === 'bjt' && view === 'b') {
+        const gm = D.gum, v0 = 0.3, v1 = 0.9, lo = -12, hi = 0;
+        const X = (v: number) => g.left + ((v - v0) / (v1 - v0)) * g.pw, Y = (i: number) => g.top + ((hi - Math.log10(Math.max(Math.abs(i), 1e-14))) / (hi - lo)) * g.ph;
+        ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1; ctx.strokeRect(g.left, g.top, g.pw, g.ph); ctx.beginPath();
+        for (let d = lo + 1; d < hi; d++) { ctx.moveTo(g.left, Y(10 ** d)); ctx.lineTo(xr, Y(10 ** d)); }
+        for (let k = 1; k < 6; k++) { ctx.moveTo(X(v0 + 0.1 * k), g.top); ctx.lineTo(X(v0 + 0.1 * k), yb); } ctx.stroke();
+        for (let d = lo; d <= hi; d += 2) label(dec(10 ** d, 'A'), g.left - 6, Y(10 ** d) + 4, C.grey, 'right');
+        for (let k = 0; k <= 6; k += g.pw < 420 ? 2 : 1) label(dec(v0 + 0.1 * k, 'V'), X(v0 + 0.1 * k), g.H - 10, C.grey, k === 0 ? 'left' : k === 6 ? 'right' : 'center');
+        line(gm.vb.map((v: number, k: number) => [X(v), Y(gm.ic[k])]), C.cyan, 2.4);
+        line(gm.vb.map((v: number, k: number) => [X(v), Y(gm.ib[k])]), C.violet, 2.4);
+        if (A.q.ic > 1e-14 && A.q.vbe > v0 && A.q.vbe < v1) { dot(X(A.q.vbe), Y(A.q.ic), C.amber); dot(X(A.q.vbe), Y(A.q.ib), C.amber); label('Q', X(A.q.vbe) + 8, Y(A.q.ic) - 6, C.amber); }
+        label(nar(`Ic (cyan) and Ib (violet) on a log scale at Vce ${dec(A.q.vce, 'V')}`, 'Ic cyan, Ib violet, log scale'), g.left + 8, g.top + 14, C.dim);
+        label(nar('the gap between the lines is the current gain β', 'gap between lines = β'), g.left + 8, g.top + 28, C.dim);
+        const v = v0 + cur * (v1 - v0), d = TR.bjt(TR.bjtModel(p), v, A.q.vce); extra = [['Cursor Vbe', fmt(v, 'V')], ['Ic / Ib at cursor', `${fmt(d.ic, 'A')} / ${fmt(d.ib, 'A')}`]];
+        cursorLine(g, X(v));
+      } else if (mode === 'bjt') {
+        const s = D.sw, ibMax = 200e-6, X = (v: number) => g.left + (v / ibMax) * g.pw;
+        const Ys = bands(g, s.ib, [{ ys: s.vce, col: C.pink, name: 'Collector voltage Vce', unit: 'V', hi: TR.niceUp(p.vcc) }, { ys: s.ic, col: C.cyan, name: 'Collector current Ic', unit: 'A', hi: TR.niceUp(1.02 * p.vcc / p.rcb) }, { ys: s.pw, col: C.amber, name: 'Power in the transistor', unit: 'W' }], X);
+        xTicks(g, X, 0, ibMax, 'A');
+        [A.q.vce, A.q.ic, A.q.pw].forEach((v, i) => dot(X(p.ib), Ys[i](v), C.amber, 4.5));
+        const v = cur * ibMax, q = TR.bjtQ(p, v); extra = [['Cursor Ib', fmt(v, 'A')], ['Vce / Ic at cursor', `${fmt(q.vce, 'V')} / ${fmt(q.ic, 'A')}`]];
+        cursorLine(g, X(v));
+      } else if (mode === 'switch') {
+        const s = A.s, r = s.rec, m = s.meas;
+        let t0 = 0, t1 = s.T;
+        // Zoom windows: about 2.5 times the time the drain needs to finish its swing (or the gate settling time when it never switches).
+        const wOn = m.switches && Number.isFinite(m.on10) ? 2.5 * m.on10 : 1.25 * m.tOnSettle, wOff = m.switches && Number.isFinite(m.off90) ? 2.5 * (m.off90 - s.half) : 1.25 * m.tOffSettle;
+        if (view === 'b') t1 = TR.niceUp(Math.max(wOn, 1e-12)); else if (view === 'c') { t0 = s.half; t1 = s.half + TR.niceUp(Math.max(wOff, 1e-12)); }
+        t1 = Math.min(t1, view === 'b' ? s.half : s.T);
+        const idx: number[] = []; for (let i = 0; i < r.t.length; i++) if (r.t[i] >= t0 - 1e-18 && r.t[i] <= t1 * (1 + 1e-12)) idx.push(i);
+        const xs = idx.map((i) => r.t[i]), X = (t: number) => g.left + ((t - t0) / (t1 - t0)) * g.pw;
+        const pk = (a: number[]) => a.reduce((x, y) => Math.max(x, y), 0);
+        const Ys = bands(g, xs, [
+          { ys: idx.map((i) => r.vg[i]), ref: idx.map((i) => r.u[i]), col: C.amber, name: nar('Gate voltage Vgs (dashed: drive)', 'Gate Vgs (dashed: drive)'), unit: 'V', hi: TR.niceUp(1.12 * Math.max(p.vdrv, 1)) },
+          { ys: idx.map((i) => r.vd[i]), col: C.pink, name: 'Drain voltage Vds', unit: 'V', hi: TR.niceUp(1.12 * Math.max(p.vdd, pk(r.vd))) },
+          { ys: idx.map((i) => r.id[i]), col: C.cyan, name: 'Drain current Id', unit: 'A', hi: TR.niceUp(1.12 * Math.max(p.vdd / p.rd, pk(r.id))) },
+          { ys: idx.map((i) => r.p[i]), col: C.green, name: 'Power in the MOSFET', unit: 'W', hi: TR.niceUp(1.12 * Math.max(pk(r.p), 1e-12)) },
+        ], X);
+        xTicks(g, X, t0, t1, 's');
+        if (p.vdrv > p.vth) line([[g.left, Ys[0](p.vth)], [xr, Ys[0](p.vth)]], C.dim, 1, [2, 4]);
+        const mark = (t: number, txt: string, row: number) => { if (Number.isFinite(t) && t >= t0 && t <= t1) { line([[X(t), g.top + g.ph / 4], [X(t), g.top + g.ph / 2]], C.violet, 1.2, [2, 3]); label(txt, X(t) + 4, g.top + g.ph / 2 - 8 - 13 * row, C.violet); } };
+        if (m.switches && view === 'b') { mark(m.on90, '90 %', 1); mark(m.on10, '10 %', 0); }
+        if (m.switches && view === 'c') { mark(m.off10, '10 %', 1); mark(m.off90, '90 %', 0); }
+        const tc = t0 + cur * (t1 - t0); let k = idx[0]; for (const i of idx) { if (r.t[i] <= tc) k = i; else break; }
+        extra = [['Cursor t', fmt(r.t[k] - (view === 'c' ? s.half : 0), 's')], ['Vgs / Vds at cursor', `${fmt(r.vg[k], 'V')} / ${fmt(r.vd[k], 'V')}`], ['Id / power at cursor', `${fmt(r.id[k], 'A')} / ${fmt(r.p[k], 'W')}`]];
+        cursorLine(g, X(tc));
+      } else if (mode === 'ce' && view === 'a') {
+        const a = A.a, N = a.N, T = 1 / p.fin, div1 = TR.step125(p.vin / 3.5), vmx = Math.max(a.vout.reduce((x: number, y: number) => Math.max(x, Math.abs(y)), 0), 1e-6), div2 = TR.step125(vmx / 3.5);
+        const X = (t: number) => g.left + (t / (2 * T)) * g.pw, Y1 = (v: number) => g.top + g.ph / 2 - (v / div1) * (g.ph / 8), Y2 = (v: number) => g.top + g.ph / 2 - (v / div2) * (g.ph / 8);
+        ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1; ctx.strokeRect(g.left, g.top, g.pw, g.ph); ctx.beginPath();
+        for (let k = 1; k < 10; k++) { ctx.moveTo(g.left + (k * g.pw) / 10, g.top); ctx.lineTo(g.left + (k * g.pw) / 10, yb); } for (let k = 1; k < 8; k++) { ctx.moveTo(g.left, g.top + (k * g.ph) / 8); ctx.lineTo(xr, g.top + (k * g.ph) / 8); } ctx.stroke();
+        ctx.strokeStyle = '#475569'; ctx.beginPath(); ctx.moveTo(g.left, g.top + g.ph / 2); ctx.lineTo(xr, g.top + g.ph / 2); ctx.stroke();
+        const ts: number[] = [], vi: number[] = [], vo: number[] = [];
+        for (let k = 0; k <= 2 * N; k++) { ts.push((k / N) * T); vi.push(p.vin * Math.sin((2 * Math.PI * k) / N)); vo.push(a.vout[k % N]); }
+        [[a.cut, 'cutoff'], [a.satOut, 'saturation']].forEach(([v, n]: any) => { if (Number.isFinite(v) && Math.abs(v) / div2 < 3.9) { line([[g.left, Y2(v)], [xr, Y2(v)]], C.red, 1.2, [3, 4]); label(`${n} limit`, xr - 6, Y2(v) + (v > 0 ? -5 : 13), C.red, 'right'); } });
+        line(ts.map((t, k) => [X(t), Y1(vi[k])]), C.amber, 2);
+        line(ts.map((t, k) => [X(t), Y2(vo[k])]), C.cyan, 2.4);
+        label(`CH1 vin ${dec(div1, 'V')}/div`, g.left + 8, g.top + 14, C.amber); label(`CH2 vout ${dec(div2, 'V')}/div`, g.left + 8, g.top + 28, C.cyan);
+        label(`${dec(T / 5, 's')}/div`, xr, g.H - 10, C.grey, 'right'); label('0', g.left, g.H - 10, C.grey, 'left');
+        const k = Math.min(2 * N, Math.round(cur * 2 * N)); extra = [['Cursor t', fmt(ts[k], 's')], ['vin / vout at cursor', `${sgn(fmt(vi[k], 'V'))} / ${sgn(fmt(vo[k], 'V'))}`]];
+        cursorLine(g, X(ts[k]));
+      } else if (mode === 'ce' && view === 'b') {
+        const t = D.tf, rg = D.range, ymax = TR.niceUp(Math.max(1.1 * t.y.reduce((x: number, y: number) => Math.max(x, Math.abs(y)), 0), 1e-3));
+        const X = (v: number) => g.left + ((v + rg) / (2 * rg)) * g.pw, Y = (v: number) => g.top + ((ymax - v) / (2 * ymax)) * g.ph;
+        ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1; ctx.strokeRect(g.left, g.top, g.pw, g.ph); ctx.beginPath();
+        for (let k = 1; k < 8; k++) { ctx.moveTo(g.left + (k * g.pw) / 8, g.top); ctx.lineTo(g.left + (k * g.pw) / 8, yb); ctx.moveTo(g.left, g.top + (k * g.ph) / 8); ctx.lineTo(xr, g.top + (k * g.ph) / 8); } ctx.stroke();
+        ctx.strokeStyle = '#475569'; ctx.beginPath(); ctx.moveTo(g.left, Y(0)); ctx.lineTo(xr, Y(0)); ctx.moveTo(X(0), g.top); ctx.lineTo(X(0), yb); ctx.stroke();
+        [-1, -0.5, 0.5, 1].forEach((f) => { if (g.pw < 420 && Math.abs(f) === 0.5) return; label(dec(f * rg, 'V'), X(f * rg), g.H - 10, C.grey, f === -1 ? 'left' : f === 1 ? 'right' : 'center'); });
+        [-1, -0.5, 0.5, 1].forEach((f) => label(dec(f * ymax, 'V'), g.left - 6, Y(f * ymax) + 4, C.grey, 'right'));
+        ctx.fillStyle = 'rgba(251,191,36,0.10)'; const sx0 = Math.max(g.left, X(-p.vin)), sx1 = Math.min(xr, X(p.vin)); ctx.fillRect(sx0, g.top, Math.max(1, sx1 - sx0), g.ph);
+        [[A.a.cut, C.red], [A.a.satOut, C.red]].forEach(([v, c]: any) => { if (Number.isFinite(v) && Math.abs(v) < ymax) line([[g.left, Y(v)], [xr, Y(v)]], c, 1.2, [3, 4]); });
+        line(t.x.map((x: number, k: number) => [X(x), Y(t.y[k])]), C.cyan, 2.4);
+        dot(X(0), Y(0), C.amber); label('Q', X(0) + 8, Y(0) - 7, C.amber);
+        label('vout against a slowly changing vin', g.left + 8, g.top + 14, C.dim); label(nar('shaded: your input swing; red: clip levels', 'shaded: input; red: clip'), g.left + 8, g.top + 28, C.amber);
+        const xc = -rg + cur * 2 * rg, yc = TR.ceSolve(p, A.a.dc, A.a.dc.vb + xc).vout; extra = [['Cursor vin', sgn(fmt(xc, 'V'))], ['vout at cursor', sgn(fmt(yc, 'V'))]];
+        cursorLine(g, X(xc));
+      } else {
+        const ax = D.ll, X = (v: number) => g.left + (v / ax.vmax) * g.pw, Y = (i: number) => yb - (i / ax.imax) * g.ph, a = A.a, dc = a.dc;
+        frameXY(g, X, Y, ax.vmax, ax.imax, 'V', 'A');
+        D.llfam.forEach((c: any) => { line(c.v.map((v: number, k: number) => [X(v), Y(c.i[k])]), '#475569', 1.4); const ye = Y(c.i[c.i.length - 1]); if (ye > g.top + 12 && ye < yb - 4) label(dec(c.ib, 'A'), xr - 4, ye - 4, C.dim, 'right'); });
+        const alpha = dc.ie > 0 ? dc.ic / dc.ie : 1, rdc = p.rc + p.re / alpha, rac = a.hp.RLp + a.hp.REu / alpha;
+        line([[X(0), Y(p.vcc / rdc)], [X(p.vcc), Y(0)]], C.pink, 1.6, [6, 4]);
+        line([[X(dc.vce + dc.ic * rac), Y(0)], [X(Math.max(0, dc.vce - (ax.imax - dc.ic) * rac)), Y(Math.min(ax.imax, dc.ic + dc.vce / rac))]], C.green, 1.6, [6, 4]);
+        line(a.vce.concat([a.vce[0]]).map((v: number, k: number) => [X(v), Y(a.ic.concat([a.ic[0]])[k])]), C.amber, 3.2);
+        dot(X(dc.vce), Y(dc.ic), C.amber); label('Q', X(dc.vce) + 8, Y(dc.ic) - 7, C.amber);
+        label(nar('pink: DC load line, slope −1/(RC + RE)', 'pink: DC load line'), g.left + 8, g.top + 14, C.pink); label(nar('green: AC load line, slope −1/(RC‖RL + RE unbypassed)', 'green: AC load line'), g.left + 8, g.top + 28, C.green);
+        label(nar('amber: the path your signal takes', 'amber: signal path'), g.left + 8, g.top + 42, C.amber);
+        const v = cur * ax.vmax; extra = [['Cursor Vce', fmt(v, 'V')], ['Ic at IB of Q', fmt(TR.icForIb(dc.m, dc.ib, v), 'A')]];
+        cursorLine(g, X(v));
+      }
+      reads(extra);
+    }
+
+    function reads(extra: [string, string][]) {
+      const p = P, items: [string, string, string?][] = [];
+      if (mode === 'mosfet') {
+        const q = A.q, gds = q.gds, ro = gds > 0 ? 1 / gds : Infinity;
+        items.push(['Region', q.region, C.amber], ['Drain voltage Vds', fmt(q.vds, 'V'), C.pink], ['Drain current Id', fmt(q.id, 'A'), C.cyan], ['Overdrive Vgs − Vth', sgn(fmt(q.vov, 'V'))],
+          ['Power in MOSFET', fmt(q.pw, 'W')], ['gm', fmt(q.gm, 'S')], ['Output resistance ro', q.region === 'cutoff' ? 'off' : fmtR(ro)], ['Vds / Id', q.region === 'cutoff' ? 'off' : fmtR(q.rds)],
+          ['Saturation current here', fmt(q.vov > 0 ? 0.5 * p.kn * q.vov * q.vov * (1 + p.lam * q.vds) : 0, 'A')], ['Small signal gain −gm·(RD‖ro)', q.region === 'cutoff' ? '0' : sgn(fmtSI(-q.gm * (ro === Infinity ? p.rd : (p.rd * ro) / (p.rd + ro)), ''))]);
+      } else if (mode === 'bjt') {
+        const q = A.q, act = q.region === 'active';
+        items.push(['Region', q.region, C.amber], ['Collector voltage Vce', fmt(q.vce, 'V'), C.pink], ['Collector current Ic', fmt(q.ic, 'A'), C.cyan], ['Base-emitter Vbe', fmt(q.vbe, 'V')],
+          ['Ic / Ib', q.ib > 0 ? dec(q.beta, '') : 'no base current'], ['Emitter current Ie', fmt(q.ie, 'A')], ['Power in transistor', fmt(q.pw, 'W')],
+          ['gm = Ic/VT', act ? fmt(q.ic / TR.VT, 'S') : 'active only'], ['ro = (VA + Vce)/Ic', act ? fmtR((p.va + q.vce) / q.ic) : 'active only'], ['re = VT/Ic', act ? fmtR(TR.VT / q.ic) : 'active only']);
+      } else if (mode === 'switch') {
+        const m = A.s.meas, sw = m.switches, simple = p.rg * (p.cgs + (p.miller ? p.cgd : 0)) * Math.log(p.vdrv / (p.vdrv - p.vth));
+        items.push(['Vds on / off', `${fmt(m.vdOn, 'V')} / ${fmt(m.vdOff, 'V')}`, C.pink], ['Id when on', fmt(m.idOn, 'A'), C.cyan], ['Rds(on) = Vds/Id', m.idOn > 1e-12 ? fmtR(m.vdOn / m.idOn) : 'off'],
+          ['td(on) / tr', sw ? `${fmt(m.tdOn, 's')} / ${fmt(m.tr, 's')}` : 'does not switch'], ['td(off) / tf', sw ? `${fmt(m.tdOff, 's')} / ${fmt(m.tf, 's')}` : 'does not switch'],
+          ['Average loss', fmt(m.pAvg, 'W'), C.green], ['Conduction / switching', `${fmt(m.pCond, 'W')} / ${fmt(m.pSw, 'W')}`], ['Energy per on / off edge', `${fmt(m.eOn, 'J')} / ${fmt(m.eOff, 'J')}`],
+          ['Peak power', fmt(m.pPeak, 'W')], ['Gate charge Qg', fmt(m.qg, 'C')], ['Gate drive power', fmt(m.pDrv, 'W')],
+          ['Quick delay Rg·Ciss·ln(V/(V − Vth))', p.vdrv > p.vth ? fmt(simple, 's') : 'drive below Vth']);
+      } else {
+        const a = A.a, dc = a.dc, hp = a.hp, act = dc.ic > 1e-6 && dc.sat <= 1e-6, f = a.flags;
+        const clip = f.sat && f.cut ? 'both ends' : f.sat ? 'saturation' : f.cut ? 'cutoff' : 'none';
+        items.push(['VB / VE', `${fmt(dc.vb, 'V')} / ${fmt(dc.ve, 'V')}`], ['VC / VCE', `${fmt(dc.vc, 'V')} / ${fmt(dc.vce, 'V')}`, C.pink], ['IC', fmt(dc.ic, 'A'), C.cyan],
+          ['re = VT/IC', act ? fmtR(dc.re_) : 'active only'], ['gm / rπ', act ? `${fmt(hp.gm, 'S')} / ${fmtR(hp.rpi)}` : 'active only'], ['ro = (VA + VCE)/IC', act ? fmtR(hp.ro) : 'active only'],
+          ['Measured gain (fundamental)', `${sgn(fmtSI(a.gain, ''))} (${(20 * Math.log10(Math.max(Math.abs(a.gain), 1e-9))).toFixed(1)} dB)`, C.cyan],
+          ['Textbook −(RC‖RL)/(re + RE)', act ? sgn(fmtSI(hp.avSimple, '')) : 'active only'], ['Output peak to peak', fmt(Math.max(...a.vout) - Math.min(...a.vout), 'V')],
+          ['Distortion THD', `${(a.thd * 100).toFixed(2)} %`, a.thd > 0.05 ? C.red : undefined], ['Clipping', clip, clip === 'none' ? C.green : C.red], ['Max symmetric swing', fmt(a.swing, 'V') + ' peak'],
+          ['Quick IC ≈ (VB − 0.7)/RE', fmt(Math.max(0, (dc.vth - 0.7) / p.re), 'A')]);
+      }
+      extra.forEach(([a, b]) => items.push([a, b, '#FDBA74']));
+      $('[data-reads]').innerHTML = items.map(([a, b, c]) => `<div><span>${a}</span><b style="color:${c ?? '#fff'}">${b}</b></div>`).join('');
+    }
+
+    // ---------------------------------------------------------------- model, theory table, schematic text
+    function run() {
+      const p = params(); P = p; modeControls(p); showVals(p);
+      A = TR.accuracy(p); D = {};
+      if (mode === 'mosfet') {
+        D.ax = TR.mosAxes(p);
+        if (view === 'a') { D.fam = D.ax.vgsList.map((v: number) => TR.mosCurve(p, v, D.ax.vmax, 160)); D.user = TR.mosCurve(p, p.vgs, D.ax.vmax, 240); }
+        else D.tr = TR.mosTransfer(p, 10, 200);
+      } else if (mode === 'bjt') {
+        D.ax = TR.bjtAxes(p);
+        if (view === 'a') { D.fam = D.ax.ibList.map((v: number) => TR.bjtCurve(p, v, D.ax.vmax, 120)); D.user = TR.bjtCurve(p, p.ib, D.ax.vmax, 200); }
+        else if (view === 'b') D.gum = TR.bjtGummel(p, A.q.vce, 0.3, 0.9, 200);
+        else D.sw = TR.bjtSweep(p, 200e-6, 100);
+      } else if (mode === 'ce') {
+        const a = A.a, dc = a.dc;
+        if (view === 'b') { D.range = TR.ceRange(p, a); D.tf = TR.ceTransfer(p, dc, D.range, 160); }
+        if (view === 'c') {
+          const alpha = dc.ie > 0 ? dc.ic / dc.ie : 1, iDC = p.vcc / (p.rc + p.re / alpha), iAC = dc.ic + Math.max(0, dc.vce) / (a.hp.RLp + a.hp.REu / alpha);
+          const imax = TR.niceUp(1.15 * Math.max(iDC, Math.min(iAC, 3 * iDC), ...a.ic, 1e-9)), vmax = TR.niceUp(1.05 * p.vcc);
+          const dib = TR.step125(imax / (5 * p.bf * (1 + vmax / (2 * p.va))));
+          D.ll = { imax, vmax }; D.llfam = [1, 2, 3, 4, 5].map((n) => TR.bjtCurve(p, n * dib, vmax, 100));
+        }
+      }
+      // Badge
+      const badge = $('[data-badge]'); let txt = '', warn = false;
+      if (mode === 'mosfet') { txt = `MOSFET · ${A.q.region}`; warn = A.q.region === 'cutoff'; }
+      else if (mode === 'bjt') { txt = `NPN · ${A.q.region}`; warn = A.q.region !== 'active'; }
+      else if (mode === 'switch') { const m = A.s.meas; txt = !m.switches ? 'Switch · does not turn on' : !(m.settledOn && m.settledOff) ? 'Switch · edges do not settle' : 'Switch · clean switching'; warn = !m.switches || !(m.settledOn && m.settledOff); }
+      else { const a = A.a, f = a.flags; txt = a.dc.ic <= 1e-6 ? 'CE · transistor off' : a.dc.sat > 1e-6 ? 'CE · Q point saturated' : f.sat || f.cut ? 'CE · clipping' : 'CE · linear'; warn = txt !== 'CE · linear'; }
+      badge.textContent = txt; badge.classList.toggle('warn', warn);
+      // Schematic labels
+      const S = (k: string, v: string) => { const e = root.querySelector(`[data-s="${k}"]`); if (e) e.textContent = v; };
+      S('vdd', `VDD ${dec(p.vdd, 'V')}`); S('rd', `RD ${dec(p.rd, 'Ω')}`); S('vgs', `Vgs ${dec(p.vgs, 'V')}`); S('rg', `Rg ${dec(p.rg, 'Ω')}`); S('vdrv', `0 to ${dec(p.vdrv, 'V')}`);
+      if (mode === 'mosfet') { S('id', `Id ${fmt(A.q.id, 'A')}`); S('vds', `Vds ${fmt(A.q.vds, 'V')}`); }
+      if (mode === 'switch') { S('id', `Id ${fmt(A.s.meas.idOn, 'A')}`); S('vds', `Vds ${fmt(A.s.meas.vdOn, 'V')}`); }
+      S('vcc', `VCC ${dec(p.vcc, 'V')}`); S('rcb', `RC ${dec(p.rcb, 'Ω')}`); S('ib', `Ib ${dec(p.ib, 'A')}`);
+      if (mode === 'bjt') { S('ic', `Ic ${fmt(A.q.ic, 'A')}`); S('vce', `Vce ${fmt(A.q.vce, 'V')}`); }
+      S('vccc', `VCC ${dec(p.vcc, 'V')}`); S('r1', `R1 ${dec(p.r1, 'Ω')}`); S('r2', `R2 ${dec(p.r2, 'Ω')}`); S('rc', `RC ${dec(p.rc, 'Ω')}`); S('re', `RE ${dec(p.re, 'Ω')}`); S('rl', `RL ${dec(p.rl, 'Ω')}`); S('vin', `${dec(p.vin, 'V')} pk`);
+      S('eq', EQ[mode]);
+      // Theory table
+      $('[data-acct]').textContent = mode === 'switch' ? 'Theory vs simulated · steady states, gate RC network and gate charge' : mode === 'ce' ? 'Theory vs simulated · bias, small signal gain and clip level' : 'Theory vs simulated · exact equations at the Q point';
+      $('[data-acc]').innerHTML = A.rows.map((r: any) => r.note
+        ? `<tr><td>${r.name}</td><td>${NOTE[r.note][0]}</td><td>${NOTE[r.note][1]}</td><td>·</td><td class="sim-warn">Outside formula range</td></tr>`
+        : `<tr><td>${r.name}</td><td>${r.unit === 'Ω' ? fmtR(r.theory) : sgn(fmt(r.theory, r.unit))}</td><td>${r.unit === 'Ω' ? fmtR(r.sim) : sgn(fmt(r.sim, r.unit))}</td><td>${r.err < 0.0005 ? '0.000' : r.err.toFixed(3)}%</td><td class="${r.pass ? 'sim-ok' : 'sim-bad'}">${r.pass ? '✓ Pass' : '✗ Fail'}</td></tr>`).join('');
+      // Model card
+      let rows: [string, string][] = [];
+      if (mode === 'mosfet' || mode === 'switch') rows = [['Device', 'N-channel enhancement MOSFET'], ['Threshold Vth', fmt(p.vth, 'V')], ['k = µn·Cox·W/L', `${p.kn} A/V²`], ['λ', p.lam ? `${p.lam} /V` : '0 (off)']];
+      if (mode === 'switch') rows.push(['Cgs / Cgd', `${fmt(p.cgs, 'F')} / ${p.miller ? fmt(p.cgd, 'F') : 'left out'}`], ['Cds (fixed)', fmt(TR.CDS, 'F')], ['Time steps in one period', String(A.s.rec.t.length)], ['Periods run to settle', String(A.s.cycles)]);
+      if (mode === 'bjt' || mode === 'ce') rows = [['Device', 'NPN, Ebers-Moll with Early effect'], ['βF / βR', `${p.bf} / ${TR.BJT_BR}`], ['Is', fmt(TR.BJT_IS, 'A')], ['Early voltage VA', fmt(p.va, 'V')], ['VT = kT/q at 300 K', fmt(TR.VT, 'V')]];
+      if (mode === 'ce') rows.push(['VTH = VCC·R2/(R1 + R2)', fmt(A.a.dc.vth, 'V')], ['RTH = R1‖R2', fmt(A.a.dc.rth, 'Ω')], ['RE in the signal path', p.byp ? '0 (bypassed)' : fmt(p.re, 'Ω')]);
+      $('[data-model]').innerHTML = rows.map(([x, y]) => `<span>${x}</span><b>${y}</b>`).join('');
+      $('[data-note]').textContent = mode === 'mosfet' || mode === 'switch'
+        ? 'Model: square law N-channel MOSFET with channel length modulation, k = µn·Cox·W/L in A/V². Values are model parameters in the range of a small logic level MOSFET, not datasheet figures. The Q point comes from a bracketed root finder, so it always converges. The switch is integrated with an L-stable two stage SDIRK method; Cgs and Cgd are constant, and the body diode, gate leakage and package inductance are not modelled.'
+        : mode === 'bjt'
+        ? 'Model: Ebers-Moll transport model of an NPN transistor with the Early effect (as in the SPICE Gummel-Poon model without high injection), at 300 K. Is, βR and the other values are model parameters, not datasheet figures. Each point is found with a bracketed root finder, so it always converges. Base and collector series resistance and high current roll-off are not modelled.'
+        : 'Model: the same Ebers-Moll NPN. The coupling capacitors and CE are large: they keep their DC voltages and act as short circuits at the signal frequency (mid-band), so the frequency only sets the time scale. Every sample solves the full nonlinear circuit, so clipping and distortion appear by themselves. The source is ideal (no source resistance).';
+      $('[data-hint]').textContent = ({
+        mosfet: ['The cyan curve is your gate voltage. The pink load line meets it at the Q point. Left of the amber dashed edge the MOSFET is in triode. Drag the cursor C1.', 'Grey dashed: the bare MOSFET. Cyan: the current RD lets through. The curve flattens once the MOSFET is fully on. Drag the cursor C1.', 'The gate is swept from 0 to 10 V with RD in place. Power peaks halfway, where the MOSFET is neither off nor fully on. Drag the cursor C1.'],
+        bjt: ['The cyan curve is your base current. The pink load line meets it at the Q point. Drag the cursor C1.', 'Both currents grow by 10 times for every 60 mV or so of Vbe. Drag the cursor C1.', 'The base current is swept from 0 to 200 µA with RC in place. Drag the cursor C1.'],
+        switch: ['One full period: gate, drain voltage, drain current and the power the MOSFET burns. Drag the cursor C1.', 'Zoom on the turn-on edge. Violet marks: Vds at 90 % and 10 % of its swing (the rise time tr). Drag the cursor C1.', 'Zoom on the turn-off edge. Violet marks: Vds at 10 % and 90 % of its swing (the fall time tf). Drag the cursor C1.'],
+        ce: ['Two periods on a two channel scope with its own volts per division on each channel. Red lines: the clip levels. Drag the cursor C1.', 'The output against a slowly changing input. The flat ends are the clip levels. Drag the cursor C1.', 'Output curves with the DC and AC load lines. The amber path is your signal moving along the AC load line. Drag the cursor C1.'],
+      } as any)[mode]['abc'.indexOf(view)];
+      draw();
+      const qs = new URLSearchParams({ mode, view, ...Object.fromEntries(inputs.map((el) => [el.dataset.k!, el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value])) });
+      history.replaceState(null, '', `#transistor=${encodeURIComponent(qs.toString())}`);
+    }
+
+    let pending = 0;
+    const schedule = () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(run); };
+    inputs.forEach((el) => el.addEventListener('input', schedule));
+    modeBtns.forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode!; cur = 0.6; schedule(); }));
+    $$<HTMLButtonElement>('[data-view]').forEach((b) => b.addEventListener('click', () => { view = b.dataset.view!; cur = 0.6; schedule(); }));
+    $('[data-reset]').addEventListener('click', () => { inputs.forEach((el) => { if (el.type === 'checkbox') el.checked = el.dataset.def === '1'; else el.value = el.dataset.def!; }); schedule(); });
+    $('[data-share]').addEventListener('click', async (e) => { const b = e.currentTarget as HTMLButtonElement; try { await navigator.clipboard.writeText(location.href); b.textContent = 'Link copied'; } catch { b.textContent = 'Copy failed'; } setTimeout(() => (b.textContent = 'Copy link'), 2000); });
+    $('[data-csv]').addEventListener('click', () => {
+      const p = P, f = (x: number) => x.toPrecision(6); let rows: string[] = [];
+      if (mode === 'mosfet' && view === 'a') rows = ['vds_V,' + D.fam.map((c: any) => `id_A_vgs_${c.vgs.toFixed(3)}`).join(',') + `,id_A_your_vgs_${p.vgs}`, ...D.user.v.map((v: number, k: number) => [v, ...D.fam.map((c: any) => TR.mosfet(TR.mosModel(p), c.vgs, v).id), D.user.i[k]].map(f).join(','))];
+      else if (mode === 'mosfet') rows = ['vgs_V,id_device_A,id_circuit_A,vds_V,power_W', ...D.tr.vg.map((v: number, k: number) => [v, D.tr.dev[k], D.tr.circ[k], D.tr.vds[k], D.tr.pw[k]].map(f).join(','))];
+      else if (mode === 'bjt' && view === 'a') rows = ['vce_V,' + D.fam.map((c: any) => `ic_A_ib_${c.ib}`).join(',') + `,ic_A_your_ib_${p.ib}`, ...D.user.v.map((v: number, k: number) => [v, ...D.fam.map((c: any) => TR.icForIb(TR.bjtModel(p), c.ib, v)), D.user.i[k]].map(f).join(','))];
+      else if (mode === 'bjt' && view === 'b') rows = ['vbe_V,ic_A,ib_A', ...D.gum.vb.map((v: number, k: number) => [v, D.gum.ic[k], D.gum.ib[k]].map(f).join(','))];
+      else if (mode === 'bjt') rows = ['ib_A,vce_V,ic_A,power_W', ...D.sw.ib.map((v: number, k: number) => [v, D.sw.vce[k], D.sw.ic[k], D.sw.pw[k]].map(f).join(','))];
+      else if (mode === 'switch') { const r = A.s.rec; rows = ['time_s,drive_V,vgs_V,vds_V,id_A,power_W', ...r.t.map((t: number, k: number) => [t, r.u[k], r.vg[k], r.vd[k], r.id[k], r.p[k]].map(f).join(','))]; }
+      else if (view === 'b') rows = ['vin_V,vout_V', ...D.tf.x.map((x: number, k: number) => [x, D.tf.y[k]].map(f).join(','))];
+      else { const a = A.a; rows = ['time_s,vin_V,vout_V,ic_A,vce_V', ...a.vout.map((v: number, k: number) => [k / a.N / p.fin, p.vin * Math.sin((2 * Math.PI * k) / a.N), v, a.ic[k], a.vce[k]].map(f).join(','))]; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })); a.download = `transistor-${mode}-${VIEWS[mode]['abc'.indexOf(view)].toLowerCase().replace(/ /g, '-')}.csv`; a.click();
+    });
+    $('[data-fs]').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.()));
+    root.addEventListener('fullscreenchange', () => setTimeout(draw, 50));
+
+    let drag = false;
+    const posOf = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left - 62) / (r.width - 76))); };
+    canvas.addEventListener('pointerdown', (e) => { drag = true; cur = posOf(e); canvas.setPointerCapture(e.pointerId); draw(); });
+    canvas.addEventListener('pointermove', (e) => { if (!drag) return; cur = posOf(e); draw(); });
+    canvas.addEventListener('pointerup', () => (drag = false));
+
+    new ResizeObserver(() => draw()).observe(canvas);
+    fromHash();
+    const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); run(); } }, { rootMargin: '200px' });
+    io.observe(root);
+  });
+</script>
+
+<style>
+  .sim { background: var(--bench); color: #e2e8f0; border-radius: 20px; padding: 22px; margin: 24px 0 16px; font-size: 15px; line-height: 1.5; }
+  .sim:fullscreen { overflow-y: auto; border-radius: 0; }
+  .sim [hidden] { display: none !important; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kick { margin: 0; font-family: var(--mono); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: #fda4af; }
+  .ttl { margin: 2px 0 0; font-size: 22px; font-weight: 600; color: #fff; }
+  .topr { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .badge { background: #064e3b; color: #6ee7b7; padding: 6px 10px; border-radius: 999px; font-family: var(--mono); font-size: 12px; }
+  .badge.warn { background: #78350f; color: #fcd34d; }
+  .tb { min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334155; background: var(--bench-2); color: #e2e8f0; font: 500 13px var(--sans); cursor: pointer; }
+  .tb.on { background: var(--red); border-color: var(--red); color: #fff; }
+  .tb:disabled { cursor: not-allowed; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tabs.modes { margin-bottom: 8px; }
+  .tabs.modes .tb { font-weight: 600; }
+  .tabs .vt.on { background: #1e3a5f; border-color: #38bdf8; }
+  .body { display: flex; flex-wrap: wrap; gap: 16px; }
+  .panel { flex: 1 1 250px; min-width: 0; background: var(--bench-2); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .grp { margin: 4px 0 0; font-family: var(--mono); font-size: 12px; color: #94a3b8; text-transform: uppercase; }
+  .ctl { display: flex; flex-direction: column; gap: 2px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+  output { font-family: var(--mono); color: #fff; white-space: nowrap; }
+  input[type='range'] { width: 100%; accent-color: var(--red); height: 24px; }
+  input[type='range']:disabled { cursor: not-allowed; }
+  .chk { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+  .chk input { width: 18px; height: 18px; accent-color: var(--red); flex: none; }
+  .off { opacity: 0.45; }
+  .sch { width: 100%; max-width: 320px; height: auto; font-family: var(--mono); }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .scopewrap { flex: 3 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .scope { width: 100%; height: 460px; border-radius: 12px; touch-action: none; cursor: ew-resize; display: block; }
+  .hint { margin: 0; font-size: 12px; color: #64748b; }
+  .reads { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; font-family: var(--mono); font-size: 13px; }
+  .reads :global(div) { background: var(--bench-2); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; min-width: 0; }
+  .reads :global(span) { color: #94a3b8; font-size: 12px; }
+  .reads :global(b) { overflow-wrap: anywhere; }
+  .lower { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
+  .card2 { flex: 1 1 300px; min-width: 0; background: var(--bench-2); border-radius: 12px; padding: 14px 16px; }
+  .card2:first-child { flex: 1 1 100%; }
+  .tblw { overflow-x: auto; }
+  .sim :global(table) { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 13px; margin-top: 8px; }
+  .sim :global(th) { text-align: left; color: #94a3b8; font-weight: 400; padding: 6px 8px; background: none; }
+  .sim :global(td) { padding: 6px 8px; border-top: 1px solid var(--bench-line); color: #e2e8f0; white-space: nowrap; }
+  .sim :global(.sim-ok) { color: #34d399; }
+  .sim :global(.sim-bad) { color: #f87171; }
+  .sim :global(.sim-warn) { color: #fbbf24; }
+  .loss { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-family: var(--mono); font-size: 13px; margin-top: 8px; }
+  .note { margin: 12px 0 0; font-size: 12px; color: #64748b; }
+  @media (max-width: 700px) { .scopewrap { order: -1; } .scope { height: 400px; } .sim { padding: 14px; margin-left: -8px; margin-right: -8px; } }
+</style>

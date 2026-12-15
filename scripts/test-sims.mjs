@@ -3333,3 +3333,128 @@ import { readFileSync as espRead } from 'node:fs';
   console.log(`${bad ? 'FAIL' : 'PASS'}  DC GPIO: ${n} checks, ${bad} bad`);
   if (bad || bc) { console.error('DC GPIO tests failed.'); process.exit(1); }
 }
+
+// Transistor lab (src/sim/transistor.js): MOSFET and BJT output curves with a load line, the MOSFET switch and the
+// common emitter amplifier. Formula checks, independent hand solutions, accuracy rows at typical, small and large
+// values, and a corner sweep over every slider of every mode.
+import * as TR from '../src/sim/transistor.js';
+{
+  let n = 0, bad = 0;
+  const ok = (c, msg) => { n++; if (!c) bad++; console.log(`${c ? 'PASS' : 'FAIL'}  Transistor ${msg}`); };
+  const rel = (a, b) => Math.abs(a - b) / Math.max(Math.abs(b), 1e-300);
+  const P = (x) => ({ ...TR.DEFAULTS, ...x });
+  ok(Math.abs(TR.VT - 0.0258520) < 1e-7, `VT = kT/q at 300 K = ${(TR.VT * 1e3).toFixed(4)} mV from the exact SI constants`);
+
+  // MOSFET square law, written out independently.
+  const mm = { vth: 2, k: 0.2, lam: 0.02 };
+  for (const [vgs, vds] of [[2.8, 6], [5, 10], [3, 0.4], [10, 0.05], [2.05, 0.01]]) {
+    const vov = vgs - 2, sat = vds >= vov;
+    const want = sat ? 0.1 * vov * vov * (1 + 0.02 * vds) : 0.2 * (vov * vds - vds * vds / 2) * (1 + 0.02 * vds);
+    ok(rel(TR.mosfet(mm, vgs, vds).id, want) < 1e-12, `MOSFET ${sat ? 'saturation' : 'triode'} Id at Vgs ${vgs} V, Vds ${vds} V = ${want.toPrecision(6)} A`);
+  }
+  ok(TR.mosfet(mm, 1.99, 10).id === 0 && TR.mosfet(mm, 2, 10).id === 0, 'MOSFET cutoff: Id = 0 for Vgs ≤ Vth');
+  for (const vgs of [2.1, 2.8, 6, 12]) {
+    const vov = vgs - 2, e = 1e-9 * vov, a = TR.mosfet(mm, vgs, vov - e), b = TR.mosfet(mm, vgs, vov + e);
+    ok(rel(a.id, b.id) < 1e-7 && rel(a.gds, b.gds) < 1e-4 && rel(a.gm, b.gm) < 1e-7, `MOSFET Id, gm and gds continuous at the triode/saturation edge Vds = ${vov.toFixed(2)} V`);
+  }
+  // MOSFET Q points: KVL exactly, and the closed forms (linear, quadratic, cubic) against the root finder.
+  for (const [name, x] of [['typical saturation', {}], ['small: k 0.01, RD 10 kΩ', { kn: 0.01, rd: 1e4, vgs: 3 }], ['triode switch: Vgs 10 V', { vgs: 10 }],
+    ['triode, λ = 0 (quadratic)', { vgs: 5, lam: 0 }], ['large: k 2, RD 1 Ω, VDD 30 V', { kn: 2, rd: 1, vdd: 30, vgs: 4 }], ['triode, λ 0.1, RD 10 kΩ', { vgs: 6, lam: 0.1, rd: 1e4 }], ['cutoff', { vgs: 1.5 }]]) {
+    const p = P(x), q = TR.mosQ(p), th = TR.mosQTheory(p);
+    ok(Math.abs(p.vdd - q.id * p.rd - q.vds) <= 1e-9 * p.vdd && rel(q.id + 1e-30, th.id + 1e-30) < 1e-7 && q.region === th.region, `MOSFET Q ${name}: ${q.region}, Vds ${q.vds.toPrecision(6)} V, Id ${q.id.toPrecision(6)} A matches the closed form, KVL exact`);
+  }
+
+  // BJT: active region Ic = βF·Ib·(1 + Vce/VA), saturation Vce small, Vce(sat) by Ebers-Moll.
+  const bm = TR.bjtModel(P({}));
+  for (const [ib, vce] of [[1e-6, 5], [40e-6, 5.66], [200e-6, 20], [10e-6, 1]]) {
+    const ic = TR.icForIb(bm, ib, vce), want = 150 * ib * (1 + vce / 100);
+    ok(rel(ic, want) < 1e-6, `BJT active: Ib ${ib * 1e6} µA, Vce ${vce} V gives Ic ${(ic * 1e3).toFixed(5)} mA = βF·Ib·(1 + Vce/VA)`);
+  }
+  for (const [ib, rcb] of [[200e-6, 10e3], [100e-6, 47e3]]) {
+    const q = TR.bjtQ(P({ ib, rcb })), x = q.ic / q.ib, F = q.F;
+    const vsat = TR.VT * Math.log((150 * (1 + F + x)) / (F * 150 - x));
+    ok(q.region === 'saturation' && q.vce > 0.02 && q.vce < 0.2 && rel(q.vce, vsat) < 1e-6, `BJT saturation: Ib ${ib * 1e6} µA, RC ${rcb / 1e3} kΩ, Vce(sat) ${(q.vce * 1e3).toFixed(2)} mV (forced β ${x.toFixed(1)}) by the Ebers-Moll formula`);
+  }
+  { const c = TR.bjtCurve(P({}), 40e-6, 1, 400), i90 = 0.9 * TR.icForIb(bm, 40e-6, 1), v = c.v.find((_, k) => c.i[k] >= i90);
+    ok(v > 0.1 && v < 0.3, `BJT output curve knee: Ic reaches 90 % of its active value at Vce ${(v * 1e3).toFixed(0)} mV`); }
+  { const q = TR.bjtQ(P({})); ok(Math.abs(12 - q.ic * 1000 - q.vce) < 1e-9, `BJT Q point on the load line: Vce ${q.vce.toFixed(5)} V, Ic ${(q.ic * 1e3).toFixed(5)} mA, KVL exact`); }
+
+  // Switch: gate RC without Miller, steady states, exact turn-on delay, gate charge.
+  { const p = P({ mode: 'switch', miller: false, rg: 470, cgs: 2.2e-9, fsw: 5e3 }), s = TR.switchSim(p), r = s.meas, tau = 470 * 2.2e-9;
+    ok(rel(r.gRise, Math.log(9) * tau) < 1e-3 && rel(r.gRise, 2.2 * tau) < 2e-3, `switch gate 10-90 % rise ${(r.gRise * 1e6).toFixed(4)} µs = ln 9·Rg·Cgs = 2.197·Rg·Cgs (about 2.2·Rg·C)`);
+    ok(rel(r.vdOn, TR.mosQ(p, p.vdrv).vds) < 1e-6 && rel(r.vdOff, p.vdd) < 1e-9, `switch steady states: on Vds ${(r.vdOn * 1e3).toFixed(3)} mV equals the DC load line, off Vds = VDD`);
+    ok(rel(r.tTh, tau * Math.log(5 / 3)) < 2e-3, `switch delay to Vth without Miller = Rg·Cgs·ln(Vdrive/(Vdrive − Vth)) (${(r.tTh * 1e9).toFixed(2)} ns)`); }
+  { const p = P({ mode: 'switch' }), s = TR.switchSim(p), r = s.meas;
+    ok(r.switches && r.tr > 0 && r.tf > 0 && r.tdOn > 0 && r.tdOff > 0, `switch default: td(on) ${(r.tdOn * 1e9).toFixed(1)} ns, tr ${(r.tr * 1e9).toFixed(1)} ns, td(off) ${(r.tdOff * 1e9).toFixed(1)} ns, tf ${(r.tf * 1e9).toFixed(1)} ns`);
+    ok(rel(r.tTh, TR.switchDelayTheory(p)) < 2e-3, 'switch delay to Vth with Miller matches the exact two capacitor RC solution');
+    ok(r.pAvg > r.pCond && r.pSw > 0 && rel(r.pAvg * s.T, r.eOn + r.eOff + r.pCond * s.T) < 0.02, `switch losses: average ${(r.pAvg * 1e3).toFixed(2)} mW = conduction ${(r.pCond * 1e3).toFixed(2)} mW + switching ${(r.pSw * 1e3).toFixed(2)} mW`); }
+
+  // Common emitter amplifier: bias against an independent hand solution of the same model (fixed point on F inside
+  // a bisection on IC), gain at small amplitude, clipping at large amplitude.
+  const handCE = (p) => {
+    const Is = TR.BJT_IS, br = TR.BJT_BR, vt = (1.380649e-23 * 300) / 1.602176634e-19, vth = (p.vcc * p.r2) / (p.r1 + p.r2), rth = (p.r1 * p.r2) / (p.r1 + p.r2);
+    const st = (ic) => { let F = 1, ib = 0, ie = 0, vce = 0, vbe = 0; for (let k = 0; k < 60; k++) { const icc = (ic - Is / br) / F - Is; vbe = vt * Math.log1p(icc / Is); ib = icc / p.bf - Is / br; ie = ic + ib; vce = p.vcc - ic * p.rc - ie * p.re; F = 1 + vce / p.va; } return { ib, ie, vce, vbe, r: vth - ib * rth - vbe - ie * p.re }; };
+    let lo = 1e-9, hi = p.vcc / (p.rc + p.re); for (let k = 0; k < 200; k++) { const mid = 0.5 * (lo + hi); if (st(mid).r > 0) lo = mid; else hi = mid; }
+    return { ic: 0.5 * (lo + hi), ...st(0.5 * (lo + hi)) };
+  };
+  for (const [name, x] of [['textbook 12 V, 47k/10k, 2.2k, 470 Ω', {}], ['small: 5 V, 100k/22k, 4.7k, 1k, β 50', { vcc: 5, r1: 100e3, r2: 22e3, rc: 4.7e3, re: 1e3, bf: 50 }], ['large: 24 V, 22k/4.7k, 1k, 220 Ω, β 300, VA 20', { vcc: 24, r1: 22e3, r2: 4.7e3, rc: 1e3, re: 220, bf: 300, va: 20 }]]) {
+    const p = P({ mode: 'ce', ...x }), dc = TR.ceDC(p), h = handCE(p);
+    ok(rel(dc.ic, h.ic) < 1e-7 && Math.abs(dc.vce - h.vce) < 1e-6 && Math.abs(dc.vbe - h.vbe) < 1e-7, `CE bias ${name}: IC ${(dc.ic * 1e3).toFixed(5)} mA, VCE ${dc.vce.toFixed(5)} V, VBE ${dc.vbe.toFixed(5)} V match the hand solution`);
+  }
+  for (const byp of [true, false]) {
+    const p = P({ mode: 'ce', byp, vin: 1e-4 }), a = TR.ceAmp(p), simple = -((2200 * 1e4) / 12200) / (TR.VT / a.dc.ic + (byp ? 0 : 470));
+    ok(rel(a.gain, a.hp.av) < 0.005 && rel(a.slope, a.hp.av) < 1e-5, `CE ${byp ? 'bypassed' : 'unbypassed'} at 0.1 mV: measured gain ${a.gain.toFixed(3)}, hybrid-π ${a.hp.av.toFixed(3)} (within 0.5 %)`);
+    ok(rel(a.gain, simple) < 0.06, `CE ${byp ? 'bypassed' : 'unbypassed'}: textbook −(RC‖RL)/(re + RE) = ${simple.toFixed(3)} within 6 % of the measured gain (ro and α ignored)`);
+  }
+  { const a = TR.ceAmp(P({ mode: 'ce', vin: 0.1 })); ok(a.flags.sat && a.flags.cut && a.thd > 0.2, `CE bypassed at 100 mV: clips at saturation and cutoff, THD ${(a.thd * 100).toFixed(1)} %`); }
+  { const a = TR.ceAmp(P({ mode: 'ce', byp: false, vin: 2 })); ok(a.flags.sat && a.thd > 0.05, `CE unbypassed at 2 V: clips at saturation, THD ${(a.thd * 100).toFixed(1)} %`); }
+  { const a = TR.ceAmp(P({ mode: 'ce', byp: false, vin: 0.01 })); ok(!a.flags.sat && !a.flags.cut && a.thd < 0.01, `CE unbypassed at 10 mV: no clipping, THD ${(a.thd * 100).toFixed(3)} %`); }
+  { const a = TR.ceAmp(P({ mode: 'ce' })); ok(Math.abs(a.cut - a.dc.ic * (2200 * 1e4) / 12200) < 1e-6 && a.swing > 4 && a.swing < 5, `CE max symmetric swing ${a.swing.toFixed(3)} V peak (cutoff level ${a.cut.toFixed(3)} V, saturation edge ${a.satOut.toFixed(3)} V)`); }
+
+  // Theory vs simulated rows of every mode at typical, small and large values.
+  const cases = [
+    ['MOSFET default', {}], ['MOSFET triode', { vgs: 6 }], ['MOSFET small k, λ 0', { kn: 0.01, lam: 0, vgs: 4, rd: 1e4 }], ['MOSFET large k, 30 V, 1 Ω', { kn: 2, vdd: 30, rd: 1, vgs: 3 }], ['MOSFET cutoff', { vgs: 1 }],
+    ['BJT default', { mode: 'bjt' }], ['BJT small Ib 1 µA', { mode: 'bjt', ib: 1e-6 }], ['BJT saturated', { mode: 'bjt', ib: 200e-6, rcb: 10e3 }], ['BJT no base current', { mode: 'bjt', ib: 0 }], ['BJT large: β 500, VA 10, 30 V', { mode: 'bjt', bf: 500, va: 10, vcc: 30, rcb: 100, ib: 150e-6 }],
+    ['switch default', { mode: 'switch' }], ['switch no Miller', { mode: 'switch', miller: false }], ['switch 1 MHz, 10 Ω gate', { mode: 'switch', fsw: 1e6, rg: 10, cgs: 100e-12 }], ['switch large: 15 V drive, 1 nF Cgd, 30 V', { mode: 'switch', vdrv: 15, cgd: 1e-9, vdd: 30, fsw: 1e3 }], ['switch drive below Vth', { mode: 'switch', vdrv: 1 }],
+    ['CE default (bypassed)', { mode: 'ce' }], ['CE unbypassed', { mode: 'ce', byp: false }], ['CE small 0.1 mV', { mode: 'ce', vin: 1e-4 }], ['CE large 0.5 V (clipping)', { mode: 'ce', vin: 0.5 }], ['CE saturated bias (R1 2.2 kΩ)', { mode: 'ce', r1: 2.2e3 }],
+  ];
+  for (const [name, x] of cases) for (const r of TR.accuracy(P(x)).rows) {
+    n++; if (!r.pass) bad++;
+    console.log(`${r.pass ? 'PASS' : 'FAIL'}  Transistor ${name}  ${r.name}: ${r.note ? `outside the formula range (${r.note})` : `theory ${r.theory.toPrecision(6)} ${r.unit}, sim ${r.sim.toPrecision(6)} ${r.unit}, error ${r.err.toExponential(2)}% (limit ${r.tol}%)`}`);
+  }
+
+  // Corner sweep: every slider of every mode at both ends, every checkbox both ways. Every theory row must pass and
+  // every output must stay finite and physically bounded.
+  const ends = (k) => (typeof TR.DEFAULTS[k] === 'boolean' ? [false, true] : TR.LISTS[k] ? [TR.LISTS[k][0], TR.LISTS[k].at(-1)] : TR.RANGES[k].slice(0, 2));
+  const SETS = { mosfet: ['vgs', 'vth', 'kn', 'lam', 'vdd', 'rd'], bjt: ['ib', 'bf', 'va', 'vcc', 'rcb'], switch: ['vdrv', 'fsw', 'rg', 'cgs', 'miller', 'cgd', 'vdd', 'rd', 'vth', 'kn', 'lam'], ce: ['vcc', 'r1', 'r2', 'rc', 're', 'byp', 'rl', 'vin', 'bf', 'va'] };
+  const fin = (...a) => a.flat().every(Number.isFinite);
+  for (const mode of TR.MODES) {
+    const keys = SETS[mode]; let nc = 0, bc = 0;
+    for (let b = 0; b < 1 << keys.length; b++) {
+      const p = P({ mode }); keys.forEach((k, i) => (p[k] = ends(k)[(b >> i) & 1])); nc++;
+      const a = TR.accuracy(p); let good = a.rows.every((r) => r.pass);
+      if (mode === 'mosfet') {
+        const q = a.q, ax = TR.mosAxes(p), c = TR.mosCurve(p, p.vgs, ax.vmax, 40), t = TR.mosTransfer(p, 10, 40);
+        good &&= fin(q.vds, q.id, q.pw, c.i, t.dev, t.circ, t.vds) && q.vds >= 0 && q.vds <= p.vdd && q.id >= 0 && q.id <= (p.vdd / p.rd) * (1 + 1e-9) && q.pw >= 0 && q.pw <= (p.vdd * p.vdd) / (4 * p.rd) * (1 + 1e-9);
+      } else if (mode === 'bjt') {
+        const q = a.q, ax = TR.bjtAxes(p), c = TR.bjtCurve(p, p.ib, ax.vmax, 40), g = TR.bjtGummel(p, q.vce, 0.3, 0.9, 20), s = TR.bjtSweep(p, 200e-6, 20);
+        good &&= fin(q.vce, q.ic, q.vbe, c.i, g.ic, g.ib, s.vce, s.ic) && q.vce >= 0 && q.vce <= p.vcc && q.ic >= 0 && q.ic <= (p.vcc / p.rcb) * (1 + 1e-9) && q.vbe < 1 && q.ic <= p.bf * p.ib * (1 + p.vcc / p.va) + 1e-9;
+      } else if (mode === 'switch') {
+        const s = a.s, r = s.rec, U = p.vdrv, kd = s.Cgd / (s.Cgd + TR.CDS), m = s.meas, tolV = 5e-4 * (p.vdd + U); // numerical overshoot below 0.05 % of the span
+        const idMax = (p.kn / 2) * Math.max(0, U - p.vth) ** 2 * (1 + p.lam * (p.vdd + kd * U)) * (1 + 1e-9);
+        good &&= fin(r.vg, r.vd, r.id, r.p, m.pAvg, m.qg) && r.vg.every((v) => v >= -tolV && v <= U + tolV) && r.vd.every((v) => v >= -kd * U - tolV && v <= p.vdd + kd * U + tolV)
+          && r.id.every((v) => v <= idMax + 1e-15) && r.p.every((v) => v >= 0) && m.pAvg >= 0 && m.pAvg <= idMax * (p.vdd + kd * U) + 1e-12;
+      } else {
+        const A = a.a, dc = A.dc, t = TR.ceTransfer(p, dc, TR.ceRange(p, A), 30), lo = p.byp ? dc.ve - 0.05 : -0.05, hiC = dc.vc + A.cut + 1e-9;
+        good &&= fin(dc.vb, dc.ve, dc.vc, dc.ic, A.vout, A.ic, A.gain, A.thd, A.swing, t.y) && dc.vc <= p.vcc && dc.ve >= 0 && dc.vce >= -1e-9
+          // The collector stays between the emitter and the cutoff level, except that a base driven above that level
+          // (unbypassed stage, huge input) lifts it through the forward biased collector junction.
+          && A.w.every((s) => s.vc >= lo && s.vc <= Math.max(hiC, s.vb) && s.vce >= -0.05) && t.y.every((v, k) => dc.vc + v <= Math.max(hiC, dc.vb + t.x[k]) && dc.vc + v >= lo) && A.swing >= 0 && A.swing <= p.vcc;
+      }
+      if (!good) { bc++; console.log(`FAIL  Transistor ${mode} corner ${JSON.stringify(Object.fromEntries(keys.map((k) => [k, p[k]])))}`); }
+    }
+    console.log(`${bc ? 'FAIL' : 'PASS'}  Transistor ${mode} corner sweep: ${nc} combinations, ${bc} bad`); n++; if (bc) bad++;
+  }
+  console.log(`${bad ? 'FAIL' : 'PASS'}  Transistor lab: ${n} checks, ${bad} bad`);
+  if (bad) { console.error('Transistor lab tests failed.'); process.exit(1); }
+}
