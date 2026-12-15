@@ -18,7 +18,7 @@ const require = createRequire(import.meta.url);
 let chromium;
 try { ({ chromium } = require('playwright')); } catch { ({ chromium } = await import('playwright')); }
 
-const root = new URL('..', import.meta.url).pathname, dist = join(root, 'dist'), PORT = 4399;
+const root = new URL('..', import.meta.url).pathname, dist = join(root, 'dist'), PORT = Number(process.env.UI_PORT || 4399);
 const only = process.argv.slice(2);
 const pages = [];
 const walk = (d) => readdirSync(d).forEach((f) => { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (f === 'index.html' && /<section class="sim"[^>]*aria-label="[^"]*simulator"/.test(readFileSync(p, 'utf8'))) pages.push('/' + p.slice(dist.length + 1).replace(/index\.html$/, '')); });
