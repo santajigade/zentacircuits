@@ -3591,4 +3591,82 @@ import * as TR from '../src/sim/transistor.js';
   }
   console.log(`${bad ? 'FAIL' : 'PASS'}  Transistor lab: ${n} checks, ${bad} bad`);
   if (bad) { console.error('Transistor lab tests failed.'); process.exit(1); }
+// AWG wire gauge chart (/tools/awg-wire-gauge-chart/): the AWG geometric progression d(n) = 0.127 mm × 92^((36 − n)/39),
+// IACS copper 0.017241 Ω·mm²/m and EC-H19 aluminium 0.028264 Ω·mm²/m at 20 °C (NBS Handbooks 100 and 109, fetched
+// 15 Dec 2026). Checked against the published table on https://en.wikipedia.org/wiki/American_wire_gauge (fetched
+// 15 Dec 2026; diameter in inches and mm, area in kcmil and mm², copper Ω/km and Ω/1000 ft), each to the printed digits.
+// Also the definitions (36 AWG = 0.0050 in, 0000 = 0.4600 in), the 6 and 3 gauge rules, round trips, edges, hash.
+import * as AWG from '../src/sim/awg-wire-gauge-chart.js';
+{
+  let n = 0, bad = 0;
+  const ck = (ok, msg) => { n++; if (!ok) { bad++; console.log('FAIL  AWG chart: ' + msg); } };
+  // Value printed with k digits after the point (or k significant figures when given as 's'): |calc − printed| ≤ half a unit.
+  const near = (calc, printed) => { const s = String(printed), dp = s.includes('.') ? s.split('.')[1].length : 0; return Math.abs(calc - printed) <= 0.5 * 10 ** -dp * (1 + 1e-9); };
+  // [gauge, d in, d mm, kcmil, mm², Ω/km, Ω/1000 ft] as printed on the Wikipedia table
+  const WIKI = [
+    ['0000', '0.4600', '11.684', '212', '107', '0.1608', '0.04901'],
+    ['0', '0.3249', '8.251', '106', '53.5', '0.3224', '0.09827'],
+    ['4', '0.2043', '5.189', '41.7', '21.2', '0.8152', '0.2485'],
+    ['10', '0.1019', '2.588', '10.4', '5.26', '3.277', '0.9989'],
+    ['12', '0.0808', '2.053', '6.53', '3.31', '5.211', '1.588'],
+    ['14', '0.0641', '1.628', '4.11', '2.08', '8.286', '2.525'],
+    ['18', '0.0403', '1.024', '1.62', '0.823', '20.95', '6.385'],
+    ['22', '0.0253', '0.644', '0.642', '0.326', '52.96', '16.14'],
+    ['24', '0.0201', '0.511', '0.404', '0.205', '84.22', '25.67'],
+    ['30', '0.0100', '0.255', '0.101', '0.0509', '338.6', '103.2'],
+    ['36', '0.00500', '0.127', '0.0250', '0.0127', '1361', '414.8'],
+    ['40', '0.00314', '0.0799', '0.00989', '0.00501', '3441', '1049'],
+  ];
+  for (const [g, din, dmm, kc, mm2, km, kft] of WIKI) {
+    const r = AWG.row(AWG.parseGauge(g));
+    ck(near(r.din, din), `${g} AWG d = ${r.din} in, published ${din}`);
+    ck(near(r.dmm, dmm), `${g} AWG d = ${r.dmm} mm, published ${dmm}`);
+    ck(near(r.kcmil, kc), `${g} AWG = ${r.kcmil} kcmil, published ${kc}`);
+    ck(near(r.mm2, mm2), `${g} AWG = ${r.mm2} mm², published ${mm2}`);
+    // The page states 100 % IACS as 58.0 MS/m, i.e. 1/58 Ω·mm²/m. NBS gives 0.017241 Ω·mm²/m, 0.0024 % lower, so scale
+    // to the page's own basis before comparing to the printed digits (and confirm the two bases differ by under 0.003 %).
+    const nearR = (c, p) => near(c * (1 / 58) / AWG.RHO.cu, p) && Math.abs((1 / 58) / AWG.RHO.cu - 1) < 3e-5;
+    ck(nearR(r.cuKm, km), `${g} AWG copper ${r.cuKm} Ω/km, published ${km}`);
+    ck(nearR(r.cuKft, kft), `${g} AWG copper ${r.cuKft} Ω/1000 ft, published ${kft}`);
+  }
+  // Definitions and rules
+  ck(AWG.diameterMm(36) === 0.127 && Math.abs(AWG.diameterIn(36) - 0.005) < 1e-15, '36 AWG is exactly 0.127 mm, 0.0050 in');
+  ck(Math.abs(AWG.diameterIn(-3) - 0.46) < 1e-12 && Math.abs(AWG.diameterMm(-3) - 11.684) < 1e-10, '0000 AWG is 0.4600 in = 11.684 mm');
+  ck(Math.abs(AWG.STEP - 1.1229322) < 5e-8, `step ratio ${AWG.STEP}, NBS Handbook 100 gives 1.122 932 2`);
+  for (const g of AWG.GAUGES) {
+    const d = AWG.diameterMm(g);
+    if (g + 6 <= AWG.NMAX) ck(Math.abs(d / AWG.diameterMm(g + 6) - 2) < 0.006, `6 gauges about halve the diameter at ${g}`);
+    if (g + 3 <= AWG.NMAX) ck(Math.abs(AWG.areaMm2(g) / AWG.areaMm2(g + 3) - 2) < 0.006 && Math.abs(AWG.ohmPerKm(g + 3) / AWG.ohmPerKm(g) - 2) < 0.006, `3 gauges about halve the area and double R at ${g}`);
+    if (g + 1 <= AWG.NMAX) ck(Math.abs(d / AWG.diameterMm(g + 1) - AWG.STEP) < 1e-12, `neighbour ratio at ${g}`);
+    ck(Math.abs(AWG.diameterIn(g) * 25.4 - d) < 1e-12, `inch and mm agree at ${g}`);
+    ck(Math.abs(AWG.circularMils(g) / 1973.525 - AWG.areaMm2(g) * 1e6 / 1973525.2) < 1e-3 * AWG.areaMm2(g) * 1e3, `cmil and mm² agree at ${g}`);
+    ck(Math.abs(AWG.ohmPerKm(g, 'al') / AWG.ohmPerKm(g, 'cu') - 0.028264 / 0.017241) < 1e-12, `aluminium over copper ratio at ${g}`);
+    ck(Math.abs(AWG.kgPerKm(g) - AWG.areaMm2(g) * 8.89) < 1e-12, `copper mass at ${g}`);
+    // round trips through the inverse
+    ck(Math.abs(AWG.gaugeFromDiameter(d) - g) < 1e-9 && Math.abs(AWG.gaugeFromArea(AWG.areaMm2(g)) - g) < 1e-9, `inverse round trip at ${g}`);
+    for (const [k, v] of [['mm', d], ['in', AWG.diameterIn(g)], ['mm2', AWG.areaMm2(g)], ['kcmil', AWG.kcmil(g)]]) { const r = AWG.nearest(k, v); ck(r && r.n === g && r.atLeast === g && Math.abs(r.diff) < 1e-9, `nearest(${k}) round trip at ${g}`); }
+    ck(AWG.parseGauge(AWG.label(g)) === g && (g > 0 || AWG.parseGauge(AWG.altLabel(g)) === g), `label round trip at ${g}`);
+    const h = AWG.parseHash('#' + AWG.makeHash({ n: g, u: 'in', m: 'al' })); ck(h.n === g && h.u === 'in' && h.m === 'al', `hash round trip at ${g}`);
+  }
+  // Random diameters: the nearest gauge really is the closest by area, and atLeast is never thinner
+  let s = 12345; const rnd = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
+  for (let i = 0; i < 3000; i++) {
+    const dmm = 0.08 * Math.exp(rnd() * Math.log(11.68 / 0.08)), a = Math.PI / 4 * dmm * dmm, r = AWG.nearest('mm', dmm);
+    const best = AWG.GAUGES.reduce((b, g) => (Math.abs(Math.log(AWG.areaMm2(g) / a)) < Math.abs(Math.log(AWG.areaMm2(b) / a)) ? g : b), AWG.NMIN);
+    ck(r.n === best, `nearest for ${dmm} mm gave ${r.n}, best ${best}`);
+    ck(r.atLeast === null || AWG.areaMm2(r.atLeast) >= a * (1 - 1e-12), `atLeast thinner than ${dmm} mm`);
+    const back = AWG.nearest('mm2', a); ck(Math.abs(back.g - r.g) < 1e-9, `area and diameter agree for ${dmm} mm`);
+  }
+  // Edges and invalid input
+  ck(AWG.nearest('mm', 0) === null && AWG.nearest('mm', -1) === null && AWG.nearest('mm', NaN) === null && AWG.nearest('cubits', 1) === null, 'bad finder input gives null');
+  { const r = AWG.nearest('mm', 20); ck(r.n === -3 && !r.inRange && r.atLeast === null, 'thicker than 0000 clamps to 0000, no size at least as big'); }
+  { const r = AWG.nearest('mm', 0.01); ck(r.n === 40 && !r.inRange && r.atLeast === 40, 'thinner than 40 clamps to 40'); }
+  ck([41, -4, 'x', '', '00000', '5/0', '1.5'].every((t) => Number.isNaN(AWG.parseGauge(t))) && AWG.parseGauge(' 4/0 ') === -3 && AWG.parseGauge('12 AWG') === 12, 'parseGauge rejects bad text');
+  { const r = AWG.nearest('mm2', 2.5); ck(r.n === 13 && r.atLeast === 13 && Math.abs(r.g - 13.2) < 0.05, `2.5 mm² sits near 13 AWG (g ${r.g})`); }
+  const d = AWG.parseHash('#awg=99&u=ft&m=gold'); ck(d.n === 12 && d.u === 'mm' && d.m === 'cu' && d.find === null, 'bad hash falls back to 12 AWG, mm, copper');
+  const f = AWG.parseHash('#find=mm2&v=2.5'); ck(f.find === 'mm2' && f.v === 2.5 && f.n === 13, 'find hash');
+  ck(AWG.parseHash('#find=mm&v=-2').find === null, 'negative find value ignored');
+  ck(AWG.chart().length === 44 && AWG.chart().every((r) => Object.values(r).every((v) => typeof v === 'string' || Number.isFinite(v))), 'chart: 44 finite rows');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  AWG chart: ${n} checks (${WIKI.length} published rows × 6 columns (resistance on the page's 58.0 MS/m basis), definitions, 6 and 3 gauge rules, inverse and finder round trips for 44 gauges, 3000 random diameters, edges, hash)`);
+  if (bad) { console.error('AWG chart tests failed.'); process.exit(1); }
 }

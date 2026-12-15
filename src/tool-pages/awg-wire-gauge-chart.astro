@@ -1,0 +1,101 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import DownloadCard from '../components/tools/DownloadCard.astro';
+import AwgChartTool from '../components/tools/AwgChartTool.astro';
+import { SOURCES, RHO, STEP, row, nearest, sig, fix } from '../sim/awg-wire-gauge-chart.js';
+// Every number below is computed by the engine from the AWG formula and the NBS resistivities.
+const r10 = row(10), r12 = row(12), r13 = row(13), r14 = row(14), r16 = row(16), r20 = row(20), r24 = row(24), r0000 = row(-3);
+const cal = nearest('mm', 0.51);        // worked example 2: calipers on a bare conductor
+const lab = nearest('mm2', 2.5);        // worked example 3: an area printed on a cable
+const par = r13.cuKm / 2;               // two 13 AWG wires in parallel
+const faq = [
+  { q: 'Why does a bigger AWG number mean a thinner wire?', a: `The gauge started as a count of the drawing operations used to make the wire. More drawing gave a thinner wire and a higher number. That is why 40 AWG is ${sig(row(40).dmm, 3)} mm across and 0000 is ${sig(r0000.dmm, 4)} mm.` },
+  { q: 'How do I convert AWG to mm²?', a: `Find the diameter with d = 0.127 mm × 92^((36 − n)/39), then A = π d² / 4. For 12 AWG that gives ${sig(r12.dmm)} mm and ${sig(r12.mm2)} mm². The finder works the other way, from mm² back to the nearest gauge.` },
+  { q: 'Does stranded wire use the same chart?', a: `Yes, for the area. The gauge of a stranded wire is set by the area of the solid conductor it matches, so the mm² and resistance columns still apply. Its outside diameter is a little larger than a solid wire of the same gauge, so do not use calipers over the strands.` },
+  { q: 'How much current can 12 AWG carry?', a: `There is no single answer, which is why this chart leaves current out. The figure depends on the insulation temperature rating, the air around the cable, how many cables run together and how it is installed. Take it from the cable rating table of the wiring code you work to.` },
+];
+---
+<ToolLayout
+  slug="awg-wire-gauge-chart"
+  title="AWG Wire Gauge Chart: 0000 to 40, mm and mm²"
+  description="AWG wire gauge chart from 0000 to 40 with diameter, mm², kcmil and copper or aluminium ohms per km, a nearest gauge finder, cross sections to scale and a PDF."
+  h1="AWG Wire Gauge Chart"
+  lead="Every American Wire Gauge size from 0000 to 40, computed from the AWG formula: diameter in mm and inches, area in mm² and kcmil, and DC resistance for copper and aluminium. Measure a wire, type the size, and the finder tells you which gauge it is."
+  updated="2026-12-15"
+  faq={faq}
+  wide
+>
+  <Fragment slot="tool">
+    <DownloadCard file="/downloads/awg-wire-gauge-chart.pdf" title="AWG wire gauge chart, 0000 to 40" paper="A4" note="All 44 sizes with diameter, area, copper and aluminium resistance and copper mass, plus the formula, the rules of thumb and cross sections drawn to one scale." includes={['44 gauges', 'mm and inch', 'Copper and aluminium', 'Formula', 'Cross sections']} />
+    <AwgChartTool />
+  </Fragment>
+
+  <h2>One formula makes the whole chart</h2>
+  <p>Only two AWG sizes are fixed by definition. Every other size sits between them in equal ratio steps. The <a href={SOURCES.cu.url}>NBS copper wire tables</a> define 0000 as 0.4600 inch and 36 as 0.0050 inch, with 38 sizes in between.</p>
+  <p class="g-math">d = 0.127 mm × 92<sup>(36 − n)/39</sup></p>
+  <p>Here n is the gauge number. The thick sizes count below zero: 0 is n = 0, 00 is −1, 000 is −2 and 0000 is −3. Each step down the chart makes the wire {fix(STEP, 4)} times thinner.</p>
+  <div class="g-cards">
+    <div class="g-card c-amber"><b class="h">Diameter</b><p>Straight from the formula, in mm or inches. Measure the bare metal, not the insulation.</p></div>
+    <div class="g-card c-blue"><b class="h">Area</b><p>A = π d² / 4 in mm². In inch units the chart uses kcmil, thousands of circular mils.</p></div>
+    <div class="g-card c-green"><b class="h">Resistance</b><p>ρ / A at 20 °C. Copper uses {RHO.cu} Ω·mm²/m, the annealed copper standard.</p></div>
+  </div>
+
+  <h2>Three wires, worked by hand</h2>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">10 AWG from scratch</button><button type="button" role="tab">Calipers read 0.51 mm</button><button type="button" role="tab">A cable says 2.5 mm²</button></div>
+    <div class="g-panel" role="tabpanel">
+      <p>Work out one row yourself, then check it against the chart.</p>
+      <p class="g-math">d = 0.127 × 92<sup>26/39</sup> = {fix(r10.dmm, 3)} mm</p>
+      <p class="g-math">A = π × {fix(r10.dmm, 3)}² / 4 = {fix(r10.mm2, 3)} mm²</p>
+      <p class="g-math">R = {RHO.cu} / {fix(r10.mm2, 3)} × 1000 = {fix(r10.cuKm, 3)} Ω/km</p>
+      <p>In feet that is {fix(r10.cuKft, 4)} Ω per 1000 ft, very close to one ohm.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>You strip an unknown hookup wire and the calipers read 0.51 mm on the bare copper.</p>
+      <p class="g-math">n = 36 − 39 × log<sub>92</sub>(0.51 / 0.127) = {fix(cal.g, 2)}</p>
+      <p>That is {cal.n} AWG, whose real diameter is {fix(r24.dmm, 4)} mm. Your 0.51 mm is only {fix(Math.abs(cal.dmm / r24.dmm - 1) * 100, 1)} % off that, so call it {cal.n} AWG.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>A cable is marked 2.5 mm² and you want the AWG size beside it.</p>
+      <p class="g-math">d = √(4 × 2.5 / π) = {fix(lab.dmm, 3)} mm</p>
+      <p class="g-math">n = {fix(lab.g, 2)}</p>
+      <p>The nearest size is {lab.n} AWG at {fix(r13.mm2, 3)} mm². 14 AWG is thinner, only {fix(r14.mm2, 3)} mm². If the wire must not shrink, go up to {lab.atLeast} AWG or thicker.</p>
+    </div>
+  </div>
+  <div class="g-try"><span>Load each case into the tool.</span><a class="g-trybtn" data-try href="#awg=10&u=mm&m=cu">10 AWG ↑</a><a class="g-trybtn" data-try href="#find=mm&v=0.51&u=mm&m=cu">0.51 mm wire ↑</a><a class="g-trybtn" data-try href="#find=mm2&v=2.5&u=mm&m=cu">2.5 mm² ↑</a><a class="g-trybtn" data-try href="#awg=0000&u=in&m=al">0000 aluminium ↑</a><a class="g-trybtn" data-try href="#awg=30&u=in&m=cu">30 AWG in inches ↑</a></div>
+
+  <h2>Finding the gauge of a wire in your drawer</h2>
+  <ol class="g-steps">
+    <li>Strip a short length. The gauge describes the metal only, so the insulation tells you nothing.</li>
+    <li>For solid wire, close the calipers on the bare metal and read the diameter.</li>
+    <li>For stranded wire, do not measure across the bundle. Its outside is larger than a solid wire of the same gauge. Use the area printed on the jacket instead.</li>
+    <li>Pick diameter or area in the finder, type the number and read the nearest gauge.</li>
+    <li>Look at the cross section picture: the dashed ring is your wire next to the true gauge size.</li>
+  </ol>
+
+  <h2>Rules you can do in your head</h2>
+  <div class="g-ops">
+    <div class="g-op"><b>3 gauges</b><code>area halves, R doubles</code></div>
+    <div class="g-op"><b>6 gauges</b><code>diameter halves</code></div>
+    <div class="g-op"><b>10 gauges</b><code>area about ÷ 10</code></div>
+    <div class="g-op"><b>Aluminium</b><code>like copper 2 sizes thinner</code></div>
+  </div>
+  <p>Check them on the chart. 10 AWG is {fix(r10.dmm, 3)} mm and 16 AWG is {fix(r16.dmm, 3)} mm. 10 AWG has {fix(r10.mm2, 3)} mm² and 20 AWG has {fix(r20.mm2, 4)} mm². The <a href={SOURCES.wiki.url}>Wikipedia AWG article</a> states the same rules. Aluminium 10 AWG works out at {fix(row(10).alKm, 3)} Ω/km, close to copper 12 AWG at {fix(r12.cuKm, 3)} Ω/km. The aluminium figure uses {RHO.al} Ω·mm²/m from the <a href={SOURCES.al.url}>NBS aluminium wire tables</a>.</p>
+  <p>The 3 gauge rule also explains parallel wires. Two 13 AWG wires side by side give {fix(par, 3)} Ω/km, almost exactly one 10 AWG at {fix(r10.cuKm, 3)} Ω/km. That is plain <a href="/basics/series-and-parallel-circuits/">series and parallel circuits</a> maths.</p>
+
+  <h2>Why the chart leaves out current ratings</h2>
+  <p>Some charts, Wikipedia's included, add an amps column, but the formula cannot give one. How much current a wire can carry depends on how hot it may run, not on its size alone.</p>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h">Insulation</b><p>Wikipedia's table lists separate figures for 60, 75 and 90 °C insulation on the same copper.</p></div>
+    <div class="g-card c-violet"><b class="h">Bundling</b><p>Cables packed together cannot shed heat, so each one is derated.</p></div>
+    <div class="g-card c-slate"><b class="h">Ambient</b><p>A higher air temperature around the cable leaves less headroom.</p></div>
+  </div>
+  <p>The ampacity table on Wikipedia, for example, follows one US code table and assumes no more than three current carrying conductors in a 30 °C ambient. Change those conditions and the numbers change. This <a href="https://www.instrumentationblog.in/cable-sizing-motor-feeders/">motor feeder cable sizing walkthrough</a> on Instrumentation Blog shows how temperature and grouping factors can cut a cable's rating by 30 to 40 %.</p>
+  <p>Resistance is different, because it is pure geometry and metal. For a run length and current, the <a href="https://zentacalculator.com/electrical/wire-resistance/">wire resistance calculator</a> on ZentaCalculator does the sum, and the <a href="https://zentacalculator.com/electrical/cable-voltage-drop/">cable voltage drop calculator</a> tells you whether the load still gets enough volts. Both are <a href="/basics/ohms-law/">Ohm's law</a> with the chart's Ω/km figure. If you wind your own coil, the same column sets its DC resistance, the DCR in the <a href="/components/inductor/">inductor guide</a>.</p>
+
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>You have 20 m of 24 AWG copper. What is its resistance at 20 °C?</p>
+    <details><summary>Show answer</summary><p>24 AWG is {fix(r24.cuKm, 2)} Ω/km, so 20 m is {fix(r24.cuKm, 2)} × 0.020 = {fix(r24.cuKm * 0.02, 2)} Ω. For the go and return wires of a 20 m run, double it.</p></details>
+  </div>
+</ToolLayout>

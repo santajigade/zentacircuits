@@ -94,6 +94,9 @@ export const TOOLS: Tool[] = [
   { slug: 'bill-of-materials-template', name: 'Bill of Materials Template', short: 'BOM template', sub: 'Excel with live costing', group: 'downloads', live: '2026-12-15T00:00:00+05:30', fmt: 'PDF+XLSX',
     blurb: 'An electronics BOM in Excel with live order quantities and costs, a filled 555 board, a blank sheet, a PDF and an online checker.',
     icon: 'M6 3h12v18H6zM9 7h6M9 11h6M9 15h3M15 15h.01M9 19h6' },
+  { slug: 'awg-wire-gauge-chart', name: 'AWG Wire Gauge Chart', short: 'AWG wire gauge chart', sub: '0000 to 40, mm, mm², ohms', group: 'downloads', live: '2026-12-15T00:00:00+05:30', fmt: 'PDF',
+    blurb: 'All 44 AWG sizes from the gauge formula: diameter, mm², kcmil, copper and aluminium ohms per km, a size finder and a PDF.',
+    icon: 'M9 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M9 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M19 7a2 2 0 1 0 0 4a2 2 0 1 0 0-4M19 15v.01' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live
