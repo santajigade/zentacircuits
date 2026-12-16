@@ -1,0 +1,341 @@
+---
+// SMD package sizes: a dark tool (pick a chip resistor size, compare it with a second size drawn to the same scale next
+// to a 1 mm bar, read its dimensions in mm or inches with tolerances, the ratings from Vishay and Yageo, look up any
+// imperial or metric code, find the smallest size for a resistor from its voltage, current or power with the working
+// shown, the full table, share link and CSV export) over the light printable sheet (both makers' tables, how the codes
+// are read, every size drawn to one scale, the power and voltage rule with an example). Values: src/sim/smd-package-sizes.js.
+import '../../styles/tool.css';
+import { SOURCES, VISHAY, YAGEO, SIZES, frac, tol, mmToIn, codeFromDims, codeMatchesDims, smallest, vLimit, sig, fix } from '../../sim/smd-package-sizes.js';
+const v2010 = VISHAY.find((r) => r.imp === '2010')!;
+const d2010 = codeFromDims(v2010.L.n, v2010.W.n);
+const ex = smallest('vishay', { R: 1000, V: 12 })!;
+// Every size drawn at one scale for the sheet.
+const PX = 19, GAP = 22, TOP = 26;
+let x = 16;
+const maxW = Math.max(...SIZES.map((s) => s.W.n));
+const chips = SIZES.map((s) => { const w = s.L.n * PX, h = s.W.n * PX, cx = x; x += Math.max(w, 30) + GAP; const t1 = s.v ? s.v.T1.n * PX : Math.min(0.5 * PX, w * 0.2); return { s, x: cx + (Math.max(w, 30) - w) / 2, y: TOP + (maxW * PX - h) / 2, w, h, t1, mid: cx + Math.max(w, 30) / 2 }; });
+const SW = Math.round(x + 40), SH = Math.round(TOP + maxW * PX + 44);
+const pY = (s: string) => `${fix(frac(s), 3).replace(/0+$/, '').replace(/\.$/, '')} W (${s} W)`;
+---
+<section class="tool" data-smd-tool data-pagefind-ignore aria-label="SMD package size chart, drawing and finder">
+  <div class="t-top"><div><p class="t-kick">Free download</p><p class="t-ttl">SMD chip resistor sizes and finder</p></div><span class="pill">Vishay and Yageo datasheets</span></div>
+
+  <p class="grp">Size (imperial code)</p>
+  <div class="seg sp-sizes">{SIZES.map((s) => <button type="button" class="tb" data-sp-s={s.imp}>{s.imp}</button>)}</div>
+  <div class="sp-ctl">
+    <label><span class="grp">Compare with</span>
+      <select class="inp sm" data-sp-c aria-label="Second size to draw next to it"><option value="">No second size</option>{SIZES.map((s) => <option value={s.imp}>{s.imp}</option>)}</select>
+    </label>
+    <div><p class="grp">Units</p><div class="seg"><button type="button" class="tb" data-sp-u="mm">mm</button><button type="button" class="tb" data-sp-u="in">inch</button></div></div>
+    <label><span class="grp">Look up any code</span>
+      <input class="inp sm" data-sp-q type="text" autocomplete="off" spellcheck="false" placeholder="0603, 1608 or RR1608M" />
+    </label>
+  </div>
+  <div class="sp-look" data-sp-look hidden></div>
+
+  <div class="cards sp-cards">
+    <div class="card2"><p class="grp">Selected size</p><p class="res sp-big" data-sp-main>0603</p><p class="meta" data-sp-sub>Metric code</p><table class="sp-dim"><tbody data-sp-dims><tr><td>L</td><td>1.60</td></tr></tbody></table></div>
+    <div class="card2"><p class="grp">Ratings at 70 °C</p><div data-sp-rate><p class="meta">Ratings</p></div></div>
+  </div>
+
+  <div class="card2 sp-plot"><p class="grp" data-sp-ph>Top view to scale</p>
+    <svg data-sp-svg viewBox="0 0 1000 260" role="img" aria-label="Top view of the selected chip resistor, and the comparison size if chosen, drawn to scale next to a 1 mm bar"></svg>
+    <p class="meta">Grey is the resistor body, silver ends are the terminations (end width T1 from the Vishay sheet where it lists one).</p>
+  </div>
+
+  <div class="card2 sp-find"><p class="grp">Smallest size for your resistor</p>
+    <div class="sp-fin">
+      <label><span class="grp">Resistance (Ω)</span><input class="inp sm" data-sp-r type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="1000" /></label>
+      <label><span class="grp">You know the</span><select class="inp sm" data-sp-m aria-label="Which quantity you know"><option value="v">Voltage across it (V)</option><option value="i">Current through it (A)</option><option value="p">Power in it (W)</option></select></label>
+      <label><span class="grp" data-sp-xl>Voltage (V)</span><input class="inp sm" data-sp-x type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="12" /></label>
+    </div>
+    <div class="err" data-sp-err></div>
+    <div data-sp-fr><p class="meta">Type the resistance and one of voltage, current or power. The finder checks each size from the smallest up.</p></div>
+  </div>
+
+  <div class="card2 sp-tab"><p class="grp" data-sp-th>All sizes</p>
+    <div class="tblw"><table><thead data-sp-thead><tr><th>Size</th></tr></thead><tbody data-sp-body><tr><td>Size</td></tr></tbody></table></div>
+    <p class="meta">Click a row to select it. L × W are nominal body sizes; Vishay where it lists the size, else Yageo.</p>
+  </div>
+
+  <div class="btns">
+    <button type="button" class="tb" data-sp-share>Copy link to this view</button>
+    <button type="button" class="tb" data-sp-csv>Export the table as CSV</button>
+    <a class="tb" href="/downloads/smd-package-sizes.pdf" download>Download PDF</a>
+  </div>
+  <p class="note">Data from <a href={SOURCES.vishay.url}>{SOURCES.vishay.name}</a> and <a href={SOURCES.yageo.url}>{SOURCES.yageo.name}</a>. Working voltage is the lesser of √(P × R) and the maximum working voltage.</p>
+</section>
+
+<div class="sps" data-print data-sp-sheet>
+  <div class="sps-head">
+    <p class="sps-brand">ZentaCircuits · SMD chip resistor package sizes, 01005 to 2512</p>
+    <p class="sps-sub">Imperial and metric codes, body dimensions with tolerances and power and voltage ratings, from two maker datasheets. Dimensions in mm unless marked.</p>
+  </div>
+
+  <h2 class="sps-h"><span>1</span>Vishay CRCW-SR e3: dimensions and ratings</h2>
+  <table class="sps-t sps-main">
+    <thead><tr><th>Imperial</th><th>Metric</th><th>L</th><th>W</th><th>H</th><th>T1</th><th>T2</th><th>Mass mg</th><th>P70</th><th>Umax</th><th>Film max</th></tr></thead>
+    <tbody>{VISHAY.map((r, i) => <tr class={i % 2 ? 'ev' : ''}><th>{r.imp}</th><td class="c">{r.met}{!codeMatchesDims(r) && <sup>*</sup>}</td><td>{tol(r.L)}</td><td>{tol(r.W)}</td><td>{tol(r.H)}</td><td>{tol(r.T1)}</td><td>{tol(r.T2)}</td><td>{r.mg}</td><td>{r.P} W</td><td>{r.U} V</td><td>{r.film} °C</td></tr>)}</tbody>
+  </table>
+  <p class="sps-fn">L length, W width, H height, T1 and T2 the termination widths on the top and bottom. P70 is the rated power at 70 °C; Umax is the operating voltage, AC RMS or DC. <sup>*</sup>Printed as RR3246M in the datasheet, although its own 2010 dimensions ({fix(v2010.L.n, 2)} × {fix(v2010.W.n, 2)} mm) give the digits {fix(d2010.metL, 0)} and {fix(d2010.metW, 0)}. Check the code with your supplier.</p>
+
+  <h2 class="sps-h"><span>2</span>Yageo RC_L: dimensions and ratings</h2>
+  <table class="sps-t sps-main">
+    <thead><tr><th>Size</th><th>Part</th><th>L</th><th>W</th><th>H</th><th>Power at 70 °C</th><th>High power version</th><th>Max working</th><th>Max overload</th></tr></thead>
+    <tbody>{YAGEO.map((r, i) => <tr class={i % 2 ? 'ev' : ''}><th>{r.imp}</th><td class="c">{r.part}</td><td>{tol(r.L)}</td><td>{tol(r.W)}</td><td>{tol(r.H)}</td><td>{pY(r.P)}</td><td>{r.hp ? pY(r.hp) : 'none listed'}</td><td>{r.U} V</td><td>{r.ov} V{r.hpOv && <small> (2 W part {r.hpOv} V)</small>}</td></tr>)}</tbody>
+  </table>
+  <p class="sps-fn">Working voltage is the lesser of √(P × R) and the max working voltage. 1218 has its terminals on the long sides, so W is larger than L.</p>
+
+  <section class="sps-sec">
+    <h2 class="sps-h"><span>3</span>Reading the codes</h2>
+    <div class="sps-two">
+      <table class="sps-t">
+        <tbody>
+          <tr><th>Imperial</th><td>Length and width in hundredths of an inch. 0603 = 0.06 in × 0.03 in.</td></tr>
+          <tr><th>Metric</th><td>Length and width in tenths of a mm. 1608 = 1.6 mm × 0.8 mm.</td></tr>
+          <tr><th>Check</th><td>0.06 in × 25.4 = 1.524 mm; the 0603 body is 1.60 mm long.</td></tr>
+          <tr><th>Trap</th><td>Imperial 0603 is 1.60 × 0.80 mm. Metric 0603 is imperial 0201, 0.60 × 0.30 mm. Always say which system.</td></tr>
+        </tbody>
+      </table>
+      <table class="sps-t sps-code">
+        <thead><tr><th>Imperial</th><th>L × W in</th><th>Metric</th><th>L × W mm</th></tr></thead>
+        <tbody>{VISHAY.map((r) => <tr><th>{r.imp}</th><td>{fix(mmToIn(r.L.n), 3)} × {fix(mmToIn(r.W.n), 3)}</td><td>{r.met.slice(2, 6)}{!codeMatchesDims(r) && <sup>*</sup>}</td><td>{fix(r.L.n, 2)} × {fix(r.W.n, 2)}</td></tr>)}</tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="sps-sec">
+    <h2 class="sps-h"><span>4</span>Every size drawn to one scale</h2>
+    <svg class="sps-svg" viewBox={`0 0 ${SW} ${SH}`} role="img" aria-label="Top views of chip resistor sizes 01005 to 2512 drawn to the same scale with a 1 mm bar">
+      {chips.map((c) => <g><rect x={c.x} y={c.y} width={c.w} height={c.h} rx="1" fill="#334155" /><rect x={c.x} y={c.y} width={Math.min(c.t1, c.w / 2)} height={c.h} fill="#cbd5e1" /><rect x={c.x + c.w - Math.min(c.t1, c.w / 2)} y={c.y} width={Math.min(c.t1, c.w / 2)} height={c.h} fill="#cbd5e1" /><text x={c.mid} y={SH - 22} text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">{c.s.imp}</text><text x={c.mid} y={SH - 9} text-anchor="middle" font-size="9" fill="#64748b">{fix(c.s.L.n, 1)}×{fix(c.s.W.n, 1)}</text></g>)}
+      <line x1={SW - 12 - PX} x2={SW - 12} y1={14} y2={14} stroke="#0f172a" stroke-width="2" /><text x={SW - 12 - PX / 2} y={10} text-anchor="middle" font-size="9" fill="#0f172a">1 mm</text>
+    </svg>
+  </section>
+
+  <section class="sps-sec">
+    <h2 class="sps-h"><span>5</span>Is the size big enough?</h2>
+    <table class="sps-t">
+      <tbody>
+        <tr><th>Power</th><td>P = V² / R or P = I² × R. It must not exceed the rated power.</td></tr>
+        <tr><th>Voltage</th><td>V must not exceed the lesser of √(P<sub>rated</sub> × R) and Umax.</td></tr>
+        <tr><th>Example</th><td>12 V across 1 kΩ: P = 144 / 1000 = {fix(ex.load.P, 3)} W. 0603 (0.1 W) and 0805 (0.125 W) are too small. {ex.imp} ({ex.Prated} W): limit = min(√({ex.Prated} × 1000), 200) = {fix(vLimit(ex.Prated, ex.U, 1000), 1)} V, above 12 V, so {ex.imp} fits.</td></tr>
+      </tbody>
+    </table>
+  </section>
+  <p class="sps-src">Sources: <a href={SOURCES.vishay.url}>{SOURCES.vishay.name}</a>; <a href={SOURCES.yageo.url}>{SOURCES.yageo.name}</a>. Ratings and sizes differ between makers and series: use the datasheet of the part you buy.</p>
+  <p class="sps-foot">ZentaCircuits.com · Free to print and share</p>
+</div>
+
+<script>
+  import { SIZES, SOURCES, frac, tol, tolIn, mmToIn, readings, rating, load, fits, smallest, vLimit, parseHash, makeHash, queryOf, ohms, sig, fix } from '../../sim/smd-package-sizes.js';
+  type St = ReturnType<typeof parseHash>;
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c]);
+  const W = (P: number) => `${Number(P.toPrecision(3))} W`;
+  const Vf = (v: number) => `${sig(v, 3)} V`;
+  const num = (v: number) => String(Number(v.toPrecision(6)));
+  const Af = (a: number) => (a < 1 ? `${sig(a * 1000, 3)} mA` : `${sig(a, 3)} A`);
+  const XL: Record<string, string> = { v: 'Voltage (V)', i: 'Current (A)', p: 'Power (W)' };
+  const XP: Record<string, string> = { v: '12', i: '0.1', p: '0.25' };
+  document.querySelectorAll<HTMLElement>('[data-smd-tool]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const sB = [...root.querySelectorAll<HTMLButtonElement>('[data-sp-s]')], uB = [...root.querySelectorAll<HTMLButtonElement>('[data-sp-u]')];
+    const cS = $<HTMLSelectElement>('[data-sp-c]'), qI = $<HTMLInputElement>('[data-sp-q]'), rI = $<HTMLInputElement>('[data-sp-r]'), mS = $<HTMLSelectElement>('[data-sp-m]'), xI = $<HTMLInputElement>('[data-sp-x]'), err = $<HTMLElement>('[data-sp-err]');
+    let st: St = parseHash(location.hash);
+    const size = (imp: string) => SIZES.find((s) => s.imp === imp)!;
+    const setInputs = () => { cS.value = st.c; mS.value = st.m; if (st.find) { rI.value = String(st.R); xI.value = String(st.x); } else { rI.value = ''; xI.value = ''; } };
+    setInputs();
+    const len = (mm: number) => (st.u === 'in' ? `${fix(mmToIn(mm), 4)} in` : `${fix(mm, 2)} mm`);
+
+    function drawSvg() {
+      const sv = $<SVGSVGElement>('[data-sp-svg]'), PW = Math.max(300, Math.round(sv.clientWidth || 1000)), narrow = PW < 600, PH = narrow ? 230 : 260;
+      sv.setAttribute('viewBox', `0 0 ${PW} ${PH}`);
+      const list = [st.s, st.c].filter(Boolean).map(size);
+      const top = 40, bot = PH - 46, slotW = (PW - 40) / list.length;
+      const maxL = Math.max(...list.map((s) => s.L.n)), maxW = Math.max(...list.map((s) => s.W.n));
+      const px = Math.min((slotW - 30) / maxL, (bot - top) / maxW, 120); // px per mm, one scale for both
+      const fs = narrow ? 12 : 14;
+      let g = '';
+      list.forEach((s, i) => {
+        const w = s.L.n * px, h = s.W.n * px, cx = 20 + slotW * (i + 0.5), x0 = cx - w / 2, y0 = top + (bot - top - h) / 2;
+        const t1 = Math.min((s.v ? s.v.T1.n : 0.2 * s.L.n) * px, w / 2), on = i === 0;
+        g += `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="${Math.min(3, h / 6)}" fill="${on ? '#475569' : '#334155'}" stroke="${on ? '#fbbf24' : '#64748b'}" stroke-width="${on ? 2 : 1}"/>`;
+        g += `<rect x="${x0}" y="${y0}" width="${t1}" height="${h}" fill="#cbd5e1"/><rect x="${x0 + w - t1}" y="${y0}" width="${t1}" height="${h}" fill="#cbd5e1"/>`;
+        g += `<text x="${cx}" y="${PH - 26}" text-anchor="middle" fill="${on ? '#fff' : '#cbd5e1'}" font-size="${fs}" font-weight="700" font-family="monospace">${s.imp}${s.v ? ` (${s.v.met.slice(2, 6)})` : ''}</text>`;
+        g += `<text x="${cx}" y="${PH - 9}" text-anchor="middle" fill="#94a3b8" font-size="${fs - 1}" font-family="monospace">${st.u === 'in' ? `${fix(mmToIn(s.L.n), 3)} × ${fix(mmToIn(s.W.n), 3)} in` : `${fix(s.L.n, 2)} × ${fix(s.W.n, 2)} mm`}</text>`;
+      });
+      g += `<line x1="16" x2="${16 + px}" y1="16" y2="16" stroke="#e2e8f0" stroke-width="3"/><line x1="16" x2="16" y1="10" y2="22" stroke="#e2e8f0" stroke-width="1.5"/><line x1="${16 + px}" x2="${16 + px}" y1="10" y2="22" stroke="#e2e8f0" stroke-width="1.5"/>`;
+      g += `<text x="${22 + px}" y="21" fill="#e2e8f0" font-size="${fs - 1}" font-family="monospace">1 mm</text>`;
+      sv.innerHTML = g;
+      $('[data-sp-ph]').textContent = st.c ? `Top view to scale: ${st.s} next to ${st.c}` : `Top view to scale: ${st.s}`;
+    }
+
+    function finder() {
+      const fr = $('[data-sp-fr]');
+      if (!st.find) { fr.innerHTML = '<p class="meta">Type the resistance and one of voltage, current or power. The finder checks each size from the smallest up.</p>'; return; }
+      const q = queryOf(st), ld = load(q)!;
+      const R = st.R;
+      const work = ld.from === 'V' ? [`P = V² / R = ${num(ld.V)}² / ${num(R)} = ${W(ld.P)}`, `I = V / R = ${Af(ld.I)}`]
+        : ld.from === 'I' ? [`P = I² × R = ${num(ld.I)}² × ${num(R)} = ${W(ld.P)}`, `V = I × R = ${Vf(ld.V)}`]
+        : [`V = √(P × R) = √(${num(ld.P)} × ${num(R)}) = ${Vf(ld.V)}`, `I = V / R = ${Af(ld.I)}`];
+      const pv = smallest('vishay', q)!, py = smallest('yageo', q)!;
+      const pick = (p: any, mk: string) => p.none ? `<p class="sp-ln"><span>${mk}</span><b class="bad">no size here is enough</b></p>`
+        : `<p class="sp-ln"><span>${mk}</span><b>${p.imp}</b> <button type="button" class="tb sp-show" data-sp-go="${p.imp}">Show ${p.imp}</button></p>`;
+      let rows = '';
+      for (const s of SIZES) {
+        const cell = (mk: 'vishay' | 'yageo', pk: any) => { const f = fits(s.imp, mk, ld); if (!f) return '<td class="idx" colspan="2">not in this series</td>'; const hit = !pk.none && pk.imp === s.imp; return `<td>${W(f.Prated)} / ${Vf(f.vlim)}</td><td class="${f.ok ? 'ok' : 'bad'}">${f.ok ? (hit ? 'smallest fit' : 'fits') : !f.powerOk ? 'power' : 'voltage'}</td>`; };
+        rows += `<tr class="${(!pv.none && pv.imp === s.imp) || (!py.none && py.imp === s.imp) ? 'hit' : ''}"><td class="sp-g">${s.imp}</td>${cell('vishay', pv)}${cell('yageo', py)}</tr>`;
+      }
+      const v1 = !pv.none ? `<li>Vishay ${pv.imp}: ${W(pv.Prated)} ≥ ${W(ld.P)}, limit = min(√(${pv.Prated} × ${num(R)}), ${pv.U} V) = ${Vf(pv.vlim)} ≥ ${Vf(ld.V)}</li>` : '';
+      fr.innerHTML = `<ol class="sp-work"><li>${ohms(R)} with ${ld.from === 'V' ? Vf(ld.V) : ld.from === 'I' ? Af(ld.I) : W(ld.P)}</li>${work.map((w) => `<li>${w}</li>`).join('')}${v1}</ol>`
+        + `<div class="sp-picks">${pick(pv, 'Vishay CRCW-SR')}${pick(py, 'Yageo RC_L')}</div>`
+        + `<div class="tblw sp-ft"><table><thead><tr><th>Size</th><th>Vishay P / V limit</th><th>Vishay</th><th>Yageo P / V limit</th><th>Yageo</th></tr></thead><tbody>${rows}</tbody></table></div>`
+        + `<p class="meta">V limit is the lesser of √(P × R) and the maker's Umax. A size marked "power" runs too hot; "voltage" means the voltage limit is lower than ${Vf(ld.V)}.</p>`;
+      fr.querySelectorAll<HTMLButtonElement>('[data-sp-go]').forEach((b) => b.addEventListener('click', () => { st = { ...st, s: b.dataset.spGo!, c: st.c === b.dataset.spGo ? '' : st.c }; setInputs(); draw(); save(); }));
+    }
+
+    function look() {
+      const box = $<HTMLElement>('[data-sp-look]'), raw = qI.value.trim();
+      if (!raw) { box.hidden = true; box.innerHTML = ''; return; }
+      const r = readings(raw);
+      const btn = (s: any) => `<button type="button" class="tb sp-show" data-sp-go="${s.imp}">Show ${s.imp}</button>`;
+      const parts: string[] = [];
+      if (r.imperial) parts.push(`<p class="sp-ln"><span>As an imperial code</span><b>${r.imperial.imp}: ${fix(r.imperial.L.n, 2)} × ${fix(r.imperial.W.n, 2)} mm</b> ${btn(r.imperial)}</p>`);
+      if (r.metric) parts.push(`<p class="sp-ln"><span>As a metric code (${esc(r.metric.v.met)})</span><b>imperial ${r.metric.imp}: ${fix(r.metric.L.n, 2)} × ${fix(r.metric.W.n, 2)} mm</b> ${btn(r.metric)}</p>`);
+      if (r.imperial && r.metric) parts.push('<p class="meta sp-warn">Both readings exist. These are two different parts, so check which system the drawing or order uses.</p>');
+      if (!parts.length) parts.push(`<p class="meta">"${esc(raw)}" is not a size in these two datasheets. Try a 4 or 5 digit code such as 0805, 2012 or 01005.</p>`);
+      box.innerHTML = parts.join(''); box.hidden = false;
+      box.querySelectorAll<HTMLButtonElement>('[data-sp-go]').forEach((b) => b.addEventListener('click', () => { st = { ...st, s: b.dataset.spGo!, c: st.c === b.dataset.spGo ? '' : st.c }; setInputs(); draw(); save(); }));
+    }
+
+    function draw() {
+      sB.forEach((b) => { const on = b.dataset.spS === st.s; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      uB.forEach((b) => { const on = b.dataset.spU === st.u; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      $('[data-sp-xl]').textContent = XL[st.m]; xI.placeholder = XP[st.m];
+      const s = size(st.s), d = s.v || s.y!;
+      $('[data-sp-main]').textContent = `${s.imp} imperial`;
+      $('[data-sp-sub]').textContent = s.v ? `Metric code ${s.v.met} (${s.v.met.slice(2, 6)}). Body ${len(s.L.n)} × ${len(s.W.n)}.` : `No metric code in these datasheets (Yageo ${s.y!.part}). Body ${len(s.L.n)} × ${len(s.W.n)}.`;
+      const T = st.u === 'in' ? tolIn : (x: any) => `${tol(x)} mm`;
+      const dims: [string, any, string][] = [['L length', s.v?.L, 'Vishay'], ['W width', s.v?.W, 'Vishay'], ['H height', s.v?.H, 'Vishay'], ['T1 top end', s.v?.T1, 'Vishay'], ['T2 bottom end', s.v?.T2, 'Vishay'], ['L length', s.y?.L, 'Yageo'], ['W width', s.y?.W, 'Yageo'], ['H height', s.y?.H, 'Yageo']];
+      $('[data-sp-dims]').innerHTML = dims.filter((r) => r[1]).map(([k, x, mk]) => `<tr><td>${k}</td><td>${T(x)}${st.u === 'in' ? ' in' : ''}</td><td class="idx">${mk}</td></tr>`).join('')
+        + (s.v ? `<tr><td>Mass</td><td>${s.v.mg} mg</td><td class="idx">Vishay</td></tr>` : '');
+      const rv = rating(s.imp, 'vishay'), ry = rating(s.imp, 'yageo');
+      $('[data-sp-rate]').innerHTML = (rv ? `<p class="sp-ln"><span>Vishay CRCW-SR power</span><b>${W(rv.P)}</b></p><p class="sp-ln"><span>Vishay Umax (AC RMS or DC)</span><b>${rv.U} V</b></p><p class="sp-ln"><span>Max film temperature</span><b>${s.v!.film} °C</b></p>` : '<p class="meta">Vishay CRCW-SR has no such size.</p>')
+        + (ry ? `<p class="sp-ln"><span>Yageo RC_L power</span><b>${W(ry.P)} (${s.y!.P} W)</b></p>${s.y!.hp ? `<p class="sp-ln"><span>Yageo high power version</span><b>${W(frac(s.y!.hp))} (${s.y!.hp} W)</b></p>` : ''}<p class="sp-ln"><span>Yageo max working / overload</span><b>${ry.U} V / ${ry.ov} V</b></p>` : '<p class="meta">Yageo RC_L has no such size.</p>')
+        + `<p class="meta">The working voltage is also capped by √(P × R): at 1 kΩ that is ${Vf(vLimit((rv || ry)!.P, (rv || ry)!.U, 1000))} for this size.</p>`;
+      const inch = st.u === 'in';
+      $('[data-sp-th]').textContent = `All sizes, ${inch ? 'inches' : 'mm'}`;
+      $('[data-sp-thead]').innerHTML = `<tr><th>Imperial</th><th>Metric</th><th>L × W ${inch ? 'in' : 'mm'}</th><th>Vishay P</th><th>Vishay Umax</th><th>Yageo P</th><th>Yageo Umax</th><th>Yageo overload</th></tr>`;
+      $('[data-sp-body]').innerHTML = SIZES.map((q) => {
+        const a = rating(q.imp, 'vishay'), b = rating(q.imp, 'yageo');
+        const lw = inch ? `${fix(mmToIn(q.L.n), 3)} × ${fix(mmToIn(q.W.n), 3)}` : `${fix(q.L.n, 2)} × ${fix(q.W.n, 2)}`;
+        return `<tr data-s="${q.imp}" class="${q.imp === st.s ? 'hit' : ''}"><td class="sp-g">${q.imp}</td><td>${q.v ? q.v.met.slice(2, 6) : 'none'}</td><td>${lw}</td><td>${a ? W(a.P) : 'none'}</td><td>${a ? `${a.U} V` : 'none'}</td><td>${b ? `${q.y!.P} W` : 'none'}</td><td>${b ? `${b.U} V` : 'none'}</td><td>${b ? `${b.ov} V` : 'none'}</td></tr>`;
+      }).join('');
+      finder();
+      drawSvg();
+    }
+    const save = () => history.replaceState(null, '', '#' + makeHash(st));
+    sB.forEach((b) => b.addEventListener('click', () => { st = { ...st, s: b.dataset.spS!, c: st.c === b.dataset.spS ? '' : st.c }; setInputs(); draw(); save(); }));
+    uB.forEach((b) => b.addEventListener('click', () => { st = { ...st, u: b.dataset.spU as any }; draw(); save(); }));
+    cS.addEventListener('change', () => { st = { ...st, c: cS.value === st.s ? '' : cS.value }; cS.value = st.c; draw(); save(); });
+    qI.addEventListener('input', look);
+    const fromFind = () => {
+      const rr = rI.value.trim().replace(',', '.'), xx = xI.value.trim().replace(',', '.');
+      st = { ...st, m: mS.value as any };
+      if (!rr || !xx) { st = { ...st, find: false, R: 0, x: 0 }; err.textContent = ''; draw(); save(); return; }
+      const R = Number(rr), x = Number(xx);
+      if (!Number.isFinite(R) || R <= 0) { err.textContent = 'Type a resistance above zero in ohms, for example 1000 for 1 kΩ.'; return; }
+      if (!Number.isFinite(x) || x < 0) { err.textContent = 'Type a voltage, current or power of zero or more, for example 12 or 0.1.'; return; }
+      st = { ...st, R, x, find: true }; err.textContent = ''; draw(); save();
+    };
+    rI.addEventListener('input', fromFind); xI.addEventListener('input', fromFind); mS.addEventListener('change', fromFind);
+    $('[data-sp-body]').addEventListener('click', (e) => { const tr = (e.target as HTMLElement).closest('tr'); if (tr?.dataset.s) { st = { ...st, s: tr.dataset.s, c: st.c === tr.dataset.s ? '' : st.c }; setInputs(); draw(); save(); } });
+    $<HTMLButtonElement>('[data-sp-share]').addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLElement, old = btn.textContent;
+      try { await navigator.clipboard.writeText(location.origin + location.pathname + '#' + makeHash(st)); btn.textContent = 'Copied'; } catch { btn.textContent = 'Copy failed'; }
+      setTimeout(() => (btn.textContent = old), 1400);
+    });
+    $('[data-sp-csv]').addEventListener('click', () => {
+      const lines = ['imperial,metric_vishay,vishay_L_mm,vishay_W_mm,vishay_H_mm,vishay_mass_mg,vishay_P70_W,vishay_Umax_V,yageo_part,yageo_L_mm,yageo_W_mm,yageo_H_mm,yageo_P_W,yageo_high_power_W,yageo_max_working_V,yageo_max_overload_V',
+        ...SIZES.map((q) => [q.imp, q.v?.met ?? '', q.v ? tol(q.v.L) : '', q.v ? tol(q.v.W) : '', q.v ? tol(q.v.H) : '', q.v?.mg ?? '', q.v?.P ?? '', q.v?.U ?? '', q.y?.part ?? '', q.y ? tol(q.y.L) : '', q.y ? tol(q.y.W) : '', q.y ? tol(q.y.H) : '', q.y?.P ?? '', q.y?.hp ?? '', q.y?.U ?? '', q.y?.ov ?? ''].map((c) => `"${c}"`).join(','))];
+      lines.push(`"Sources: ${SOURCES.vishay.url} ; ${SOURCES.yageo.url}"`);
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv' })); a.download = 'smd-package-sizes.csv'; a.click();
+    });
+    window.addEventListener('hashchange', () => { st = parseHash(location.hash); setInputs(); err.textContent = ''; draw(); });
+    new ResizeObserver(() => drawSvg()).observe($('[data-sp-svg]'));
+    draw();
+  });
+</script>
+
+<style>
+  .sp-sizes { margin-bottom: 4px; }
+  .sp-sizes .tb { font-family: var(--mono); min-width: 58px; }
+  .sp-ctl { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.3fr); gap: 4px 16px; align-items: end; margin-top: 4px; }
+  .sp-ctl label { display: flex; flex-direction: column; min-width: 0; }
+  .sp-ctl .inp { min-width: 0; flex: none; }
+  .sp-look { margin-top: 10px; background: var(--bench-2); border-radius: 12px; padding: 10px 14px; }
+  .sp-cards { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .tool :global(.sp-big) { font-size: 28px; color: #fbbf24; }
+  .sp-dim { margin-top: 8px; }
+  .sp-dim :global(td) { text-align: left; padding: 4px 6px; font-size: 13.5px; white-space: normal; }
+  .tool :global(.sp-ln) { display: flex; justify-content: space-between; align-items: center; gap: 6px 10px; margin: 0 0 6px; flex-wrap: wrap; }
+  .tool :global(.sp-ln span) { color: #94a3b8; font-size: 13px; }
+  .tool :global(.sp-ln b) { font: 600 15px var(--mono); color: #fff; }
+  .tool :global(.sp-show) { min-height: 30px; font-size: 12px; }
+  .tool :global(.sp-warn) { color: #fcd34d; }
+  .tool :global(.sp-work) { margin: 4px 0 10px; padding-left: 20px; font: 14px var(--mono); color: #e2e8f0; }
+  .tool :global(.sp-work li) { margin: 0 0 6px; }
+  .tool :global(.sp-picks) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 18px; }
+  .sp-plot, .sp-tab, .sp-find { margin-top: 12px; }
+  .sp-plot svg { width: 100%; height: auto; display: block; }
+  .sp-fin { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 12px; }
+  .sp-fin label { display: flex; flex-direction: column; min-width: 0; }
+  .sp-fin .inp { min-width: 0; flex: none; }
+  .tool :global(.sp-ft) { max-height: 380px; }
+  .tool :global(.sp-ft td), .sp-tab :global(td) { padding: 5px 8px; font-size: 13.5px; }
+  .tool :global(td.sp-g) { color: #fbbf24; font-weight: 700; }
+  .sp-tab :global(tbody tr) { cursor: pointer; }
+  .sp-tab :global(tbody tr:hover td) { background: #16233a; }
+  @media (max-width: 860px) { .sp-cards, .tool :global(.sp-picks) { grid-template-columns: 1fr; } .sp-ctl { grid-template-columns: 1fr 1fr; } .sp-ctl label:last-child { grid-column: 1 / -1; } }
+  @media (max-width: 560px) { .sp-fin { grid-template-columns: 1fr; } .sp-sizes .tb { min-width: 52px; padding: 0 8px; } .sp-tab :global(td), .sp-tab :global(th), .tool :global(.sp-ft td), .tool :global(.sp-ft th) { padding: 4px 4px; font-size: 11.5px; } }
+
+  .sps { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin: 0 0 30px; color: var(--ink); }
+  .sps-head { border-bottom: 2px solid var(--red); padding-bottom: 10px; margin-bottom: 12px; }
+  .sps-brand { margin: 0; font: 700 18px var(--sans); color: var(--red-dark); }
+  .sps-sub { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+  .sps-sec { margin-top: 18px; min-width: 0; }
+  .sps-h { display: flex; align-items: center; gap: 10px; font-size: 20px; margin: 16px 0 8px; }
+  .sps-h span { width: 28px; height: 28px; border-radius: 50%; background: var(--red-tint); color: var(--red-dark); font-size: 15px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .sps-fn { margin: 8px 0 6px; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .sps-t { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .sps-t th, .sps-t td { padding: 4px 7px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; line-height: 1.35; }
+  .sps-t tbody th { font: 700 13px var(--mono); white-space: nowrap; color: var(--red-dark); }
+  .sps-main thead th, .sps-code thead th { font: 600 11px var(--mono); color: var(--muted); text-transform: uppercase; background: var(--paper); vertical-align: bottom; }
+  .sps-main td, .sps-code td { font: 500 12.5px var(--mono); white-space: nowrap; }
+  .sps-main td small { color: var(--muted); }
+  .sps-main tr.ev td, .sps-main tr.ev th { background: #f8fafc; }
+  .sps-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+  .sps-svg { width: 100%; height: auto; display: block; font-family: var(--mono); }
+  .sps-src { margin: 16px 0 0; font-size: 12.5px; color: var(--muted); }
+  .sps-foot { margin: 22px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-align: center; }
+  @media screen and (max-width: 900px) {
+    .sps { padding: 12px; margin-left: -8px; margin-right: -8px; overflow-x: auto; }
+    .sps-h { font-size: 17px; }
+    .sps-two { grid-template-columns: 1fr; }
+    .sps-main td, .sps-main th { font-size: 10.5px; padding: 3px 4px; }
+  }
+  @media print {
+    .sps { border: 0; padding: 0; border-radius: 0; }
+    .sps-brand { font-size: 15px; } .sps-sub { font-size: 10px; }
+    .sps-h { font-size: 13.5px; margin: 10px 0 4px; } .sps-h span { width: 20px; height: 20px; font-size: 11px; }
+    .sps-main td, .sps-main tbody th { font-size: 9.4px; padding: 2px 4px; line-height: 1.25; }
+    .sps-main thead th { font-size: 8px; padding: 2px 4px; }
+    .sps-main tr { break-inside: avoid; }
+    .sps-fn { font-size: 9px; margin: 4px 0; }
+    .sps-sec { margin-top: 8px; break-inside: avoid; }
+    .sps-t { font-size: 10px; } .sps-t th, .sps-t td { padding: 2px 5px; } .sps-t tbody th { font-size: 10px; }
+    .sps-code td { font-size: 9.4px; }
+    .sps-svg { max-width: 540px; margin: 0 auto; }
+    .sps-src { font-size: 9px; }
+    .sps-foot { margin-top: 8px; padding-top: 3px; font-size: 9px; }
+  }
+</style>

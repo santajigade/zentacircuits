@@ -1,0 +1,104 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import DownloadCard from '../components/tools/DownloadCard.astro';
+import MiniProjectReportTool from '../components/tools/MiniProjectReportTool.astro';
+import { EXAMPLES, budget, total, inr, semRoman, academicYear, CHECKS, CHAPTERS, MAX_TEAM, MIN_TEAM } from '../sim/mini-project-report-format.js';
+// Every number in the worked examples below comes from the engine.
+const ex = (id: string) => EXAMPLES.find((x) => x.id === id)!.st;
+const cnt = ex('counter'), soil = ex('soil'), log = ex('logger');
+const bC = budget(cnt.p, cnt.k), bS = budget(soil.p, soil.k), bL = budget(log.p, log.k);
+const ch = (b: ReturnType<typeof budget>, n: number) => b.body[n - 1];
+const backOf = (b: ReturnType<typeof budget>, id: string) => b.back.find((x) => x.id === id)?.pages ?? 0;
+const pct = (n: number, k: 'hw' | 'mix' | 'sw') => CHAPTERS[n - 1].pct[k];
+const fails = (s: typeof log) => s.x.filter((x) => x.r === 'f');
+const faq = [
+  { q: 'What is the format of a mini project report?', a: 'Front pages first: title page, bonafide certificate, team declaration, acknowledgement, abstract, contents and the lists of figures and tables, numbered in Roman numerals. Then six chapters: introduction and objectives, literature survey, block diagram and circuit design, implementation, testing and results, and conclusion. References and appendices come last.' },
+  { q: 'How many pages should a mini project report be?', a: 'Your department sets it. MJP Rohilkhand University asks for 30 to 50 pages in its project report guidelines, and the MESCOE mini project template sets a limit of 35 pages without figures, tables, captions, notes and references. Type your target into the tool and it shares the pages out across the chapters.' },
+  { q: 'Does each team member write a separate report?', a: 'That depends on your department. This template is one shared report with every member on the title page and every signature on the declaration. Ask how many printed copies you need: MJP Rohilkhand University, for example, wants one spiral bound copy and one hard bound copy.' },
+  { q: 'Can I use Arial instead of Times New Roman?', a: 'Yes, if your college asks for it. Sathyabama\'s 2024 guidelines use Arial with 12 pt body text. The template is built on Word styles, so changing the font of the Normal and Heading styles once updates the whole report.' },
+];
+---
+<ToolLayout
+  slug="mini-project-report-format"
+  title="Mini Project Report Format (Editable DOCX Template)"
+  description="Mini project report format for electronics teams: an editable DOCX template, six chapters with examples, and a tool that fills your title page and tables."
+  h1="Mini Project Report Format"
+  lead={`A Word template for a semester mini project built by a team of ${MIN_TEAM} to ${MAX_TEAM}. Enter your team, guide, parts list and test results once, and the tool fills the title page, certificate, declaration and both tables, then hands you a ready DOCX.`}
+  updated="2026-12-16"
+  faq={faq}
+>
+  <Fragment slot="tool">
+    <DownloadCard file="/downloads/mini-project-report-format.docx" format="DOCX" title="Mini project report template (editable)" paper="A4" note="Six chapters with guidance and electronics examples, Roman and Arabic page numbers already set, and tables for components and test results." includes={['Title page for 2 to 5 members', 'Six chapters', 'Components and cost table', 'Test results table']} />
+    <MiniProjectReportTool />
+  </Fragment>
+
+  <h2>Fill it in four moves</h2>
+  <ol class="g-steps">
+    <li>Load an example to see how a finished report reads, or press Clear all and type in your own project. Each member gets a row for name and roll number.</li>
+    <li>List the parts you bought, with quantity and price. The tool works out each amount and the total in rupees.</li>
+    <li>Add one test for each objective, with the target, what you measured and pass or fail.</li>
+    <li>Pick the kind of project and your page limit, then press Download filled DOCX. The file is built inside your browser. Nothing gets uploaded.</li>
+  </ol>
+  <p>The address bar keeps everything you typed. Send that link to your teammates and they will see the same form.</p>
+
+  <h2>Six chapters for a team build</h2>
+  <div class="g-cards">
+    <div class="g-card c-blue"><b class="h">1. Introduction and objectives</b><p>Why your team picked the problem, and 3 to 5 objectives you can actually test.</p></div>
+    <div class="g-card c-slate"><b class="h">2. Literature survey</b><p>Products, projects and papers that already exist, and the gap your design fills.</p></div>
+    <div class="g-card c-violet"><b class="h">3. Block diagram and circuit</b><p>Blocks, the full circuit, design calculations and why you chose each part.</p></div>
+    <div class="g-card c-green"><b class="h">4. Implementation</b><p>The components and cost table, the build, the code, and who did what.</p></div>
+    <div class="g-card c-amber"><b class="h">5. Testing and results</b><p>One row per objective: target, measured value, pass or fail.</p></div>
+    <div class="g-card c-red"><b class="h">6. Conclusion and future scope</b><p>What worked, what fell short, and what a final year version could add.</p></div>
+  </div>
+  <p>Published formats line up with these. The <a href="https://www.sathyabama.ac.in/sites/default/files/2024-04/Project%20Guidelines_2024.pdf">Sathyabama project guidelines</a> list six chapters too: introduction, literature survey, aim and scope, materials and methods, results and discussion, and summary and conclusions. Their aim and scope matches our objectives, and their materials and methods covers our Chapters 3 and 4. The printable sheet below has the full mapping, including the MESCOE template.</p>
+
+  <h2>Colleges disagree on the details</h2>
+  <div class="g-cards">
+    <div class="g-card c-blue"><b class="h">Sathyabama, 2024</b><p>Arial, 12 pt body, chapter headings in 14 pt capitals. Left margin 3 cm, others 2.5 cm. References in alphabetical order.</p></div>
+    <div class="g-card c-green"><b class="h">MJP Rohilkhand University</b><p>Times New Roman 12 pt, 1.5 spacing, justified, 30 to 50 pages. References numbered in square brackets in order of use.</p></div>
+    <div class="g-card c-amber"><b class="h">MESCOE, Pune</b><p>A mini project LaTeX template on Overleaf: Times New Roman 12 pt, A4, the same 3 cm and 2.5 cm margins, and a 35 page limit.</p></div>
+  </div>
+  <p>The <a href="https://mjpru.ac.in/pdf/2023/GuidelinesProjectReport12052023.pdf">MJPRU project report guidelines</a> also want an extended abstract of no more than two pages, and tables and figures placed near the text that cites them. The template sticks to what most of these share, listed below. Where your department's sheet says something different, go with the sheet.</p>
+  <div class="g-ops">
+    <div class="g-op"><b>Page</b><code>A4</code><code>left 3 cm</code><code>others 2.5 cm</code></div>
+    <div class="g-op"><b>Text</b><code>Times New Roman</code><code>12 pt</code><code>1.5 spacing</code></div>
+    <div class="g-op"><b>Headings</b><code>14 pt bold</code><code>1.1</code><code>1.1.1</code></div>
+    <div class="g-op"><b>Captions</b><code>Fig 3.1 below</code><code>Table 4.1 above</code></div>
+    <div class="g-op"><b>Numbers</b><code>i, ii front</code><code>1 at Chapter 1</code></div>
+    <div class="g-op"><b>References</b><code>[1]</code><code>order of use</code></div>
+  </div>
+
+  <h2>Three team builds, page by page</h2>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">555 counter</button><button type="button" role="tab">Arduino watering</button><button type="button" role="tab">ESP32 logger</button></div>
+    <div class="g-panel" role="tabpanel">
+      <p>Three students in semester {semRoman(cnt.sem)}, academic year {academicYear(cnt.y)}, build an IR object counter. Their department allows {cnt.p} pages, and the project is mostly hardware.</p>
+      <p class="g-math">Chapters: {cnt.p} − {bC.frontPages} − {bC.backPages} = {bC.bodyPages} pages. Chapter 3: {bC.bodyPages} × {pct(3, 'hw')}% → {ch(bC, 3).pages} pages, about {ch(bC, 3).words} words.</p>
+      <p>There's no code, so the code appendix drops out. The {cnt.b.length} parts come to {inr(total(cnt.b))}. If you need a refresher on the display stage, this <a href="https://www.instrumentationblog.in/7-segment-display-decoder/">seven segment display and decoder IC guide</a> covers the CD4511.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>Four students build a soil moisture monitor that runs a pump. The project mixes hardware and code, and the page target is {soil.p}.</p>
+      <p class="g-math">Chapters: {bS.bodyPages} pages. Chapter 3: {ch(bS, 3).pages}, Chapter 4: {ch(bS, 4).pages}, Chapter 5: {ch(bS, 5).pages}. Code appendix: {backOf(bS, 'code')} page.</p>
+      <p>Chapters 3 and 4 each get {pct(3, 'mix')}% of the chapter pages. The rounding hands the spare page to Chapter 3. The parts total is {inr(total(soil.b))}.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>Five students write firmware and a web dashboard for an ESP32 temperature logger. It is mostly software, with a {log.p} page target.</p>
+      <p class="g-math">Chapter 4: {ch(bL, 4).pages} pages, Chapter 3: {ch(bL, 3).pages}. Contents: {bL.front.find((x) => x.id === 'contents')!.pages} pages. Code appendix: {backOf(bL, 'code')} pages.</p>
+      <p>Implementation now outweighs design. {fails(log).length} of {log.x.length} tests failed ("{fails(log)[0].t}"), and Chapter 5 has to explain why.</p>
+    </div>
+  </div>
+  <div class="g-try"><span>Load each team into the form above.</span><a class="g-trybtn" data-try href="#ex=counter">555 counter ↑</a><a class="g-trybtn" data-try href="#ex=soil">Arduino watering ↑</a><a class="g-trybtn" data-try href="#ex=logger">ESP32 logger ↑</a><a class="g-trybtn" data-try href="#ex=counter&amp;p=45&amp;k=mix">Counter at 45 pages ↑</a></div>
+
+  <h2>Where mini project reports lose marks</h2>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h">Objectives nobody tested</b><p>An objective in Chapter 1 with no row in Table 5.1 tells the examiner you never checked it.</p></div>
+    <div class="g-card c-violet"><b class="h">Phone photos of diagrams</b><p>Redraw block and circuit diagrams with standard <a href="/tools/electronic-symbols/">electronic symbols</a>. Keep photos for the prototype.</p></div>
+    <div class="g-card c-slate"><b class="h">A cost table that does not add up</b><p>Copy your parts from a <a href="/tools/bill-of-materials-template/">bill of materials template</a> and check the total against what you spent.</p></div>
+  </div>
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>A {cnt.p} page report has {bC.frontPages} front pages. Which page number gets printed on the first page of Chapter 1?</p>
+    <details><summary>Show answer</summary><p>Page 1. The front pages use their own Roman count, so the numbering starts again at the first chapter, even though it is sheet {bC.frontPages + 1} in the stack.</p></details>
+  </div>
+  <p>For project ideas, the <a href="/tools/final-year-projects-for-ece/">final year projects for ECE</a> list has block diagrams and parts, and the <a href="/projects/automatic-street-light/">automatic street light</a> is a circuit of mini project size. If you are writing up industrial training, use the <a href="/tools/internship-report-format/">internship report format</a> instead. Before you print, the tool's checklist has {CHECKS.length} items to tick.</p>
+</ToolLayout>

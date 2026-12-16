@@ -1,0 +1,110 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import DownloadCard from '../components/tools/DownloadCard.astro';
+import SmdPackageTool from '../components/tools/SmdPackageTool.astro';
+import { SOURCES, VISHAY, byImperial, readings, smallest, fits, load, rating, vLimit, mmToIn, codeFromDims, fix, sig } from '../sim/smd-package-sizes.js';
+// Every number in the worked examples below comes from the engine and the two datasheet tables in it.
+const v = (imp: string) => byImperial(imp)!.v!;
+const y = (imp: string) => byImperial(imp)!.y!;
+// Example 1: 12 V across 1 kΩ.
+const q1 = { R: 1000, V: 12 }, l1 = load(q1)!, a1 = smallest('vishay', q1)!, b1 = smallest('yageo', q1)!;
+// Example 2: 100 V across 1 MΩ, where voltage sets the size.
+const q2 = { R: 1e6, V: 100 }, l2 = load(q2)!, a2 = smallest('vishay', q2)!, f2 = fits('0603', 'vishay', l2)!;
+// Example 3: 100 mA through 10 Ω.
+const q3 = { R: 10, I: 0.1 }, l3 = load(q3)!, a3 = smallest('vishay', q3)!;
+const c0603 = codeFromDims(v('0603').L.n, v('0603').W.n);
+const trap = readings('0603');
+const n2010 = codeFromDims(v('2010').L.n, v('2010').W.n);
+const lim1206 = vLimit(rating('1206', 'vishay')!.P, rating('1206', 'vishay')!.U, 1000);
+const faq = [
+  { q: 'What are the common SMD resistor sizes?', a: `From the smallest up, these two datasheets list 01005, 0201, 0402, 0603, 0805, 1206, 1210, 2010 and 2512, and Yageo adds 1218. They run from ${fix(v('01005').L.n, 2)} × ${fix(v('01005').W.n, 2)} mm up to ${fix(v('2512').L.n, 2)} × ${fix(v('2512').W.n, 2)} mm in the Vishay table. The rated power goes from ${v('01005').P} W to ${v('2512').P} W.` },
+  { q: 'What is the difference between imperial and metric SMD codes?', a: `Both give the length and the width. Imperial counts in hundredths of an inch, metric in tenths of a millimetre. So the same 1.6 × 0.8 mm part is 0603 imperial and 1608 metric. Watch the overlap: metric 0603 is the much smaller imperial 0201.` },
+  { q: 'How much power can a 0805 resistor handle?', a: `Vishay CRCW-SR rates its 0805 at ${v('0805').P} W at 70 °C, and Yageo RC_L at ${y('0805').P} W, with a ${y('0805').hp} W high power version. Both cap the working voltage at ${v('0805').U} V. Both ratings are given at 70 °C.` },
+  { q: 'Do all makers use the same dimensions?', a: `Close, but not identical. Vishay gives a 2512 body of ${fix(v('2512').L.n, 2)} × ${fix(v('2512').W.n, 2)} mm and Yageo ${fix(y('2512').L.n, 2)} × ${fix(y('2512').W.n, 2)} mm. The heights differ too. Take the footprint from the datasheet of the part you will buy.` },
+];
+---
+<ToolLayout
+  slug="smd-package-sizes"
+  title="SMD Package Sizes: Chip Resistor Chart 01005 to 2512"
+  description="SMD package sizes for chip resistors from 01005 to 2512: imperial and metric codes, mm and inch dimensions, power and voltage ratings, a size finder and a PDF."
+  h1="SMD Package Sizes"
+  lead="Every chip resistor size from 01005 to 2512 with its imperial and metric code, body dimensions with tolerances and the power and voltage ratings from Vishay and Yageo datasheets. Draw two sizes side by side to scale, or type a resistance and a voltage to find the smallest size that copes."
+  updated="2026-12-16"
+  faq={faq}
+  wide
+>
+  <Fragment slot="tool">
+    <DownloadCard file="/downloads/smd-package-sizes.pdf" title="SMD chip resistor package sizes" paper="A4" note="Both makers' tables with every dimension and tolerance, power and voltage ratings, how to read the codes, all sizes drawn to one scale and the sizing rule." includes={['10 sizes', 'Imperial and metric', 'Tolerances', 'Power and voltage', 'Drawn to scale']} />
+    <SmdPackageTool />
+  </Fragment>
+
+  <h2>What the four digits mean</h2>
+  <p>An SMD size code is the length and width of the part. The catch: two systems use the same kind of digits.</p>
+  <div class="g-cards">
+    <div class="g-card c-blue"><b class="h">Imperial</b><p>Hundredths of an inch. 0603 means 0.06 in long and 0.03 in wide.</p></div>
+    <div class="g-card c-green"><b class="h">Metric</b><p>Tenths of a millimetre. 1608 means 1.6 mm long and 0.8 mm wide.</p></div>
+    <div class="g-card c-red"><b class="h">The trap</b><p>Metric 0603 is not imperial 0603. It is imperial {trap.metric!.imp}, only {fix(trap.metric!.L.n, 2)} × {fix(trap.metric!.W.n, 2)} mm.</p></div>
+  </div>
+  <p>You can check this against a datasheet. The <a href={SOURCES.vishay.url}>Vishay CRCW-SR e3 datasheet</a> lists the 0603 body as {fix(v('0603').L.n, 2)} × {fix(v('0603').W.n, 2)} mm. In inches that is {fix(mmToIn(v('0603').L.n), 3)} × {fix(mmToIn(v('0603').W.n), 3)} in, so the digits 06 and 03 are rounded. Going the other way, 0.06 in × 25.4 = 1.524 mm, a little short of the real {fix(v('0603').L.n, 2)} mm.</p>
+  <p>So when a drawing or an order just says "0603", ask which system it means. The look up box in the tool shows both readings.</p>
+
+  <h2>Three resistors sized by hand</h2>
+  <p>A chip has two limits. Its power rating tells you how much heat it can take. Its voltage limit is the lesser of √(P × R) and the maker's maximum working voltage.</p>
+  <p class="g-math">P = V² / R &nbsp; or &nbsp; P = I² × R</p>
+  <p class="g-math">V<sub>limit</sub> = min(√(P<sub>rated</sub> × R), U<sub>max</sub>)</p>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">12 V on 1 kΩ</button><button type="button" role="tab">100 V on 1 MΩ</button><button type="button" role="tab">100 mA in 10 Ω</button></div>
+    <div class="g-panel" role="tabpanel">
+      <p>A 1 kΩ resistor sits across a 12 V rail.</p>
+      <p class="g-math">P = 12² / 1000 = {fix(l1.P, 3)} W</p>
+      <p>0603 is rated {v('0603').P} W and 0805 is {v('0805').P} W, both too low. 1206 is {v('1206').P} W, so check its voltage limit.</p>
+      <p class="g-math">min(√({v('1206').P} × 1000), {v('1206').U}) = {fix(lim1206, 1)} V</p>
+      <p>That is above 12 V, so {a1.imp} works. Yageo gives the same answer: {b1.imp}.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>A 1 MΩ divider resistor sees 100 V. The power is tiny.</p>
+      <p class="g-math">P = 100² / 1 000 000 = {fix(l2.P, 2)} W</p>
+      <p>Even 0402 handles that power. But 0402 is limited to {v('0402').U} V and 0603 to {f2.vlim} V. The first size allowed 100 V is {a2.imp}, at {v(a2.imp).U} V. So the voltage limit sets the size here.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>100 mA flows through a 10 Ω current sense resistor.</p>
+      <p class="g-math">P = 0.1² × 10 = {fix(l3.P, 2)} W, V = 0.1 × 10 = {fix(l3.V, 1)} V</p>
+      <p>The Vishay {a3.imp} is rated exactly {v(a3.imp).P} W, so it is the smallest that fits. It runs at its full rating, with no margin.</p>
+    </div>
+  </div>
+  <div class="g-try"><span>Load each case into the finder.</span><a class="g-trybtn" data-try href="#s=1206&u=mm&R=1000&m=v&x=12">12 V on 1 kΩ ↑</a><a class="g-trybtn" data-try href="#s=0805&c=0603&u=mm&R=1000000&m=v&x=100">100 V on 1 MΩ ↑</a><a class="g-trybtn" data-try href="#s=0603&u=mm&R=10&m=i&x=0.1">100 mA in 10 Ω ↑</a><a class="g-trybtn" data-try href="#s=0603&c=0201&u=in">0603 vs 0201 ↑</a></div>
+
+  <h2>Using the picker and the finder</h2>
+  <ol class="g-steps">
+    <li>Tap a size. The card shows its metric code, every dimension with its tolerance, and both makers' ratings.</li>
+    <li>Pick a second size under <b>Compare with</b>. Both chips are drawn to one scale next to a 1 mm bar.</li>
+    <li>Switch to inches if your footprint library works in inches.</li>
+    <li>Type a code you are unsure of into <b>Look up any code</b>. It shows both readings when the digits fit either system.</li>
+    <li>For the finder, enter the resistance and one of voltage, current or power. The table marks each size as fits, too hot (power) or over the voltage limit.</li>
+  </ol>
+  <p>Picking the value comes first. The <a href="/tools/standard-resistor-values/">standard resistor values</a> finder gives you the nearest E series value. Then come back here for the size. If you need the power from scratch, it is plain <a href="/basics/ohms-law/">Ohm's law</a>.</p>
+
+  <h2>Rules worth keeping in your head</h2>
+  <div class="g-ops">
+    <div class="g-op"><b>Imperial</b><code>0.01 in per digit</code></div>
+    <div class="g-op"><b>Metric</b><code>0.1 mm per digit</code></div>
+    <div class="g-op"><b>Power</b><code>V² / R</code><code>I² × R</code></div>
+    <div class="g-op"><b>Voltage</b><code>min(√(P R), Umax)</code></div>
+  </div>
+  <p>The √(P × R) term matters for low values. A 1206 at 100 Ω reaches its {v('1206').P} W rating at only {fix(vLimit(v('1206').P, v('1206').U, 100), 1)} V, far below its {v('1206').U} V maximum. At high values the fixed Umax takes over, as in the 1 MΩ example.</p>
+
+  <h2>Where the two datasheets differ</h2>
+  <div class="g-cards">
+    <div class="g-card c-amber"><b class="h">1218</b><p>Only Yageo lists it, at {y('1218').P} W. It is {fix(y('1218').L.n, 2)} mm long and {fix(y('1218').W.n, 2)} mm wide, so the terminals sit on the long sides.</p></div>
+    <div class="g-card c-violet"><b class="h">High power parts</b><p>Yageo offers higher rated versions of some sizes, for example {y('0603').hp} W in 0603 instead of {y('0603').P} W.</p></div>
+    <div class="g-card c-slate"><b class="h">Small size gaps</b><p>The Vishay 1206 is {fix(v('1206').W.n, 2)} mm wide and the Yageo one {fix(y('1206').W.n, 2)} mm. Heights differ as well.</p></div>
+    <div class="g-card c-red"><b class="h">One odd code</b><p>Vishay prints {v('2010').met} for its 2010 size. Its own {fix(v('2010').L.n, 2)} × {fix(v('2010').W.n, 2)} mm body gives the digits {fix(n2010.metL, 0)} and {fix(n2010.metW, 0)}, so confirm that code with your supplier.</p></div>
+  </div>
+  <p>Ratings come from the <a href={SOURCES.yageo.url}>Yageo RC_L product specification</a> and the Vishay sheet above. Another series from either maker may rate the same size differently. When you list the parts in a <a href="/tools/bill-of-materials-template/">BOM template</a>, write the size and the full part number together. For through hole parts, the <a href="/tools/resistor-color-code-chart/">resistor colour code chart</a> does the same job.</p>
+
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>A 4.7 kΩ resistor sits across 24 V. Is a Vishay 0603 big enough?</p>
+    <details><summary>Show answer</summary><p>P = 24² / 4700 = {fix(load({ R: 4700, V: 24 })!.P, 3)} W, which is more than the {v('0603').P} W rating, so no. The finder picks {smallest('vishay', { R: 4700, V: 24 })!.imp}, rated {v(smallest('vishay', { R: 4700, V: 24 })!.imp).P} W.</p></details>
+  </div>
+</ToolLayout>

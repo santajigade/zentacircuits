@@ -1,0 +1,169 @@
+---
+title: 'MOSFET Amplifier: Common Source Bias, Gain and Distortion'
+seoTitle: 'MOSFET Amplifier: Common Source Bias, gm, Gain and THD'
+description: 'MOSFET amplifier in the common source stage: divider bias worked by hand, gm and gain from −77 to −3, square law distortion and the threshold spread trap.'
+focusKeyword: 'mosfet amplifier'
+category: analog
+subcategory: fet-amplifiers
+level: Intermediate
+author: santaji-gadepatil
+pubDate: '2026-12-16T00:00:00+05:30'
+readMinutes: 11
+shape: data-led
+ending: checklist
+simulator: try-it-in-the-cs-mode-of-the-lab
+shortAnswer: 'A MOSFET amplifier uses the gate voltage to control the drain current, and a drain resistor turns that current change into a larger, inverted voltage swing. In the common source stage the gain is about −gm(RD‖RL), where gm = k(VGS − Vth) in saturation. An unbypassed source resistor RS divides the gain by (1 + gm·RS) and makes the stage far more linear.'
+featured:
+  kicker: 'Analog Electronics'
+  line1: 'MOSFET Amplifier'
+  line2: 'Common source bias, gain and distortion'
+  art: csamp
+image:
+  alt: 'MOSFET amplifier featured image with a common source stage, a small amber input sine and a larger cyan output sine'
+prerequisites:
+  - name: 'MOSFET'
+    href: '/components/mosfet/'
+  - name: 'Transistor amplifier'
+    href: '/analog/transistor-amplifier/'
+learn:
+  - How a gate divider and a source resistor set the Q point, solved by hand as a quadratic
+  - How gm, RD, RL and ro set the gain, with numbers from an exact solver
+  - Why a bypassed stage already shows about 1.2 % distortion at 10 mV input
+  - How an unbypassed source resistor trades gain for linearity and a steadier bias
+  - Why the 0.8 to 3 V threshold spread of a real MOSFET can push a stage into triode
+interview:
+  - q: 'What is a common source amplifier?'
+    a: 'A MOSFET stage with the input at the gate, the output at the drain and the source common to both. It gives voltage gain with a 180 degree phase shift and has a very high input resistance, because the gate draws no DC current.'
+  - q: 'What is the voltage gain of a common source amplifier?'
+    a: 'With the source at AC ground, about −gm(RD‖RL‖ro). With an unbypassed source resistor and ro ignored, about −gm(RD‖RL)/(1 + gm·RS).'
+  - q: 'What is gm for a MOSFET in saturation?'
+    a: 'With the square law Id = (k/2)(VGS − Vth)², gm = k(VGS − Vth), which is also 2Id/(VGS − Vth). So gm rises with the overdrive voltage.'
+  - q: 'Why must the MOSFET stay in saturation to amplify?'
+    a: 'In saturation the drain current depends mainly on VGS, so the drain acts like a current source and RD turns current into voltage. In triode the MOSFET behaves like a resistor and the gain collapses.'
+  - q: 'What does source degeneration do?'
+    a: 'An unbypassed RS gives negative feedback. It lowers the gain by about (1 + gm·RS), but it makes the gain less dependent on the MOSFET, lowers distortion and steadies the bias against threshold voltage spread.'
+references:
+  - text: 'UC Berkeley, EE105 Spring 2008, Lecture 18: Common Source Stage'
+    url: 'https://inst.eecs.berkeley.edu/~ee105/sp08/lectures/lecture18.pdf'
+  - text: 'Utah State University, ECE 5420: MOSFETs as Amplifiers'
+    url: 'https://left.engr.usu.edu/courses/5420/mosfet_amplifiers.html'
+  - text: 'onsemi, 2N7000 N-channel enhancement mode field effect transistor datasheet'
+    url: 'https://www.onsemi.com/download/data-sheet/pdf/2n7000-d.pdf'
+prev:
+  name: 'Transistor amplifier'
+  href: '/analog/transistor-amplifier/'
+next:
+  name: 'Power amplifier'
+  href: '/analog/power-amplifier/'
+---
+
+import TransistorSim from '../../../../components/sims/TransistorSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+A MOSFET amplifier is a circuit that uses a small change in gate voltage to make a larger change in output voltage. The common source stage is the basic one: the signal goes into the gate, comes out at the drain, and the source is shared by both.
+
+Bias it with a 1 MΩ and 470 kΩ divider on 12 V, put 4.7 kΩ in the drain and 1 kΩ in the source, and the lab gives a gain of −77.4 with the source resistor bypassed. Remove the bypass capacitor and the gain drops to −3.07.
+
+## Setting the Q point with a gate divider
+
+The Q point (quiescent point) is the DC current and voltage the MOSFET sits at with no signal. Get it wrong and nothing else works.
+
+Start at the gate. A MOSFET gate draws no DC current, so the divider sets the gate voltage directly: VG = VDD × R2/(R1 + R2). Big resistors are fine here, which is why 1 MΩ and 470 kΩ work. The source would see R1‖R2, about 320 kΩ, as the input resistance.
+
+Next comes the gate loop. The gate voltage equals VGS plus the drop across RS. In saturation the drain current follows the square law, Id = (k/2)(VGS − Vth)², where k is the transconductance parameter and VGS − Vth is called the overdrive voltage. Put the two together and you get a quadratic in the overdrive.
+
+<figure>
+  <img src="/images/figures/mosfet-amplifier-circuit.webp" alt="Common source MOSFET amplifier: 12 V supply, gate divider R1 1 megohm and R2 470 kilohm, drain resistor 4.7 kilohm, source resistor 1 kilohm with a bypass capacitor, coupling capacitors and a 10 kilohm load. DC node voltages VG 3.837 V, VD 3.968 V, VS 1.709 V from the lab engine." width="1320" height="892" loading="lazy" />
+  <figcaption>Figure 1. The common source stage used on this page, with the DC node voltages the lab solves for.</figcaption>
+</figure>
+
+<WorkedExample
+  given={[['Supply VDD', '12 V'], ['R1 (to VDD) / R2 (to ground)', '1 MΩ / 470 kΩ'], ['RD / RS', '4.7 kΩ / 1 kΩ'], ['Load RL', '10 kΩ'], ['k / Vth', '0.2 A/V² / 2 V'], ['λ (hand solution)', '0']]}
+  find={['Gate voltage VG', 'Drain current Id and VDS', 'gm and the gain with RS bypassed and unbypassed']}
+  steps={[
+    { t: 'Gate voltage from the divider', math: 'V_G = 12 \\times \\frac{470}{1470} = 3.837\\,\\text{V}' },
+    { t: 'Write the gate loop', d: 'Let x be the overdrive VGS − Vth; then Id = 0.1x².', math: ['3.837 = 2 + x + 1000 \\times 0.1x^2', '100x^2 + x - 1.837 = 0'] },
+    { t: 'Solve for the overdrive', math: ['x = 0.1306\\,\\text{V}', 'I_d = 0.1 \\times 0.1306^2 = 1.706\\,\\text{mA}'] },
+    { t: 'Check saturation', d: 'VDS must be above the overdrive.', math: ['V_D = 12 - 4.7\\text{k} \\times 1.706\\text{m} = 3.981\\,\\text{V}', 'V_{DS} = 3.981 - 1.706 = 2.275\\,\\text{V}'] },
+    { t: 'Find gm', math: 'g_m = k\\,x = 0.2 \\times 0.1306 = 26.12\\,\\text{mS}' },
+    { t: 'Gain with RS bypassed', d: 'RD in parallel with RL is 3.197 kΩ.', math: 'A_v = -26.12\\text{m} \\times 3197 = -83.52' },
+    { t: 'Gain with RS unbypassed', math: ['1 + g_m R_S = 27.12', 'A_v = -83.52 / 27.12 = -3.079'] },
+  ]}
+  answer={[['VG', '3.837 V'], ['Id', '1.706 mA'], ['VDS', '2.275 V (saturation)'], ['gm', '26.12 mS'], ['Gain, bypassed / unbypassed', '−83.52 / −3.079']]}
+  note="The lab adds channel length modulation (λ = 0.02 /V), which moves Id to 1.709 mA and the bypassed gain to −77.37."
+/>
+
+That last note matters. A course at Utah State writes the loaded gain with the output resistance ro included as −gm·ro·RD/(RD + RS + ro + gm·ro·RS) on its [MOSFET amplifier notes](https://left.engr.usu.edu/courses/5420/mosfet_amplifiers.html). The lab uses the same expression, which is why its numbers sit a little below the hand answer.
+
+## What changes the gain, in numbers
+
+Every row below comes from the lab engine at 0.1 mV input, so nothing is clipping. Only the listed part changes from the default stage.
+
+| Change from the default stage | Id | VDS | Gain |
+|---|---|---|---|
+| None (λ = 0.02 /V, RS bypassed) | 1.709 mA | 2.259 V | −77.37 |
+| λ = 0, so ro has no limit | 1.706 mA | 2.275 V | −83.52 |
+| RS unbypassed | 1.709 mA | 2.259 V | −3.067 |
+| RL raised to 1 MΩ | 1.709 mA | 2.259 V | −108.45 |
+| VG 6 V and RS 4.7 kΩ, bypassed | 0.832 mA | 4.175 V | −57.89 |
+| VG 6 V and RS 4.7 kΩ, unbypassed | 0.832 mA | 4.175 V | −0.67 |
+| RD raised to 10 kΩ | 1.090 mA | 0.007 V | stage in triode |
+
+The second row shows what λ costs. Channel length modulation gives the MOSFET an output resistance ro = (1/λ + VDS)/Id, which comes to 30.58 kΩ at this Q point. The Berkeley EE105 notes on the [common source stage](https://inst.eecs.berkeley.edu/~ee105/sp08/lectures/lecture18.pdf) point out that ro sits in parallel with the load, so the drain really sees RD‖RL‖ro. The product gm·ro, about 817 here, is the most gain this MOSFET could give with an ideal current source load. The same notes say this intrinsic gain grows with the square root of channel length.
+
+Two more lessons stand out. First, the load is part of the gain: the drain sees RD‖RL, so a 10 kΩ load cuts the gain from −108 to −77. Second, a bigger RD does not always help. At 10 kΩ the drain drops so far that VDS falls below the overdrive and the MOSFET leaves saturation.
+
+<Callout type="insight">
+The same EE105 lecture puts the saturation rule simply: the output cannot fall below the input by more than one threshold voltage. Treat VDS headroom as part of the gain budget, not an afterthought.
+</Callout>
+
+<figure>
+  <img src="/images/figures/mosfet-amplifier-load-lines.webp" alt="MOSFET output curves with a DC load line of slope one over RD plus RS, a steeper AC load line of slope one over RD parallel RL through the Q point at 2.26 V and 1.71 mA, and the 20 mV signal path along the AC line." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 2. The signal moves along the AC load line, which is steeper than the DC line because RL is in parallel with RD.</figcaption>
+</figure>
+
+## Try it in the CS mode of the lab
+
+<TransistorSim mode="cs" modes={['cs', 'ce', 'mosfet']} />
+
+Start on the Scope view and untick the bypass capacitor CS: the output shrinks from a gain of −77 to about −3. Tick it again, then raise the input amplitude to 50 mV and watch the bottom of the wave flatten as the MOSFET enters triode. On the Load lines view, slide the threshold voltage down to 1.5 V and see the Q point slide into the triode corner.
+
+## Why 10 mV already shows 1.2 % distortion
+
+The square law is a curve, not a straight line. Expand (Vov + v)² and you get a v² term, which turns into a second harmonic. Divide the second harmonic by the fundamental and the ideal ratio comes out as v/(4·Vov).
+
+With an overdrive of only 0.128 V, that ratio is large. For 10 mV in, v/(4·Vov) predicts 1.96 %. The lab measures 1.22 % total harmonic distortion (THD) at 10 mV with RS bypassed, because the λ term in the model works partly against the v² term.
+
+<figure>
+  <img src="/images/figures/mosfet-amplifier-thd.webp" alt="Log log chart of total harmonic distortion against input amplitude. Bypassed stage rises from 0.12 percent at 1 millivolt to 1.22 percent at 10 millivolts and clips above about 28 millivolts. Unbypassed stage stays near 0.0017 percent at 10 millivolts and only clips above about 0.55 volts." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 3. Distortion against input. The unbypassed stage is about 700 times cleaner at 10 mV, for 25 times less gain.</figcaption>
+</figure>
+
+The clip levels explain where the curve turns up. With the bypass in place, the output can rise 5.464 V before the MOSFET cuts off, but it can only fall 2.106 V before VDS drops below the overdrive. Divide 2.106 V by the gain of 77.37 and you get about 27 mV of input, which is where the lab first flags triode clipping at 28 mV. So the lower clip level, not the supply, sets the largest clean signal.
+
+Leave RS unbypassed and the gate to source voltage barely moves, since the source follows the gate. The same 10 mV then gives 0.0017 % THD. Degeneration also changes what the drain looks like. The EE105 notes give the resistance looking into the drain as about gm·ro·RS + ro, which is roughly 848 kΩ with RS = 1 kΩ. That is so much larger than RD that the stage output resistance is simply RD, 4.7 kΩ. So source degeneration costs gain and buys linearity and a predictable gain figure.
+
+## A threshold spread of 0.8 to 3 V, and a checklist
+
+Now the bench angle. The [onsemi 2N7000 datasheet](https://www.onsemi.com/download/data-sheet/pdf/2n7000-d.pdf) gives VGS(th) as 0.8 V minimum and 3.0 V maximum at 1 mA. Two parts from the same bag can differ by more than 2 V.
+
+Feed that range into the default stage and the lab shows the problem. Above a threshold of about 1.61 V the stage works. Below it, the drain current rises, VDS collapses and the MOSFET sits in triode. The stiffer design, with VG at 6 V and RS at 4.7 kΩ, keeps VDS between 1.8 and 6.2 V across the whole 0.8 to 3 V range.
+
+<figure>
+  <img src="/images/figures/mosfet-amplifier-vth-spread.webp" alt="Chart of VDS at the Q point against threshold voltage from 0.8 to 3 V. The lab default design drops to nearly zero volts below 1.61 V threshold, in triode. A stiffer design with VG 6 V and RS 4.7 kilohm stays between about 1.8 and 6.2 V across the whole range." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 4. A large RS turns a wide threshold spread into a small change in Q point. The curves use the lab model with k 0.2 A/V².</figcaption>
+</figure>
+
+The datasheet also lists forward transconductance of at least 100 mS, but only at 200 mA. At the 1.7 mA used here, the lab gm is 26.7 mS. Always read the test condition next to a datasheet number.
+
+If you want more gain than one stage gives, the next step is often a [cascode amplifier](https://www.instrumentationblog.in/cascode-amplifier-working-principle/), which stacks a common gate stage on top of this one. For the BJT version of the same ideas, see the [transistor amplifier](/analog/transistor-amplifier/) page. The [MOSFET](/components/mosfet/) page covers the three operating regions this stage depends on. You can check a gate divider quickly with the [voltage divider calculator](https://zentacalculator.com/electronics/voltage-divider/).
+
+Before you build one, run through this list:
+
+1. Solve the gate loop quadratic and confirm VDS is above the overdrive with room for the signal swing.
+2. Check the bias at both ends of the datasheet threshold range, not just the typical value.
+3. Make RS large enough that the Q point barely moves, then bypass part of it if you need gain.
+4. Include RL in the gain: use RD‖RL, not RD alone.
+5. Keep the input small enough that v/(4·Vov) gives the distortion you can accept.
+6. Measure VG, VS and VD with a meter before you connect a signal generator.

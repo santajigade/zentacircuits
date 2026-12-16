@@ -26,7 +26,8 @@ export const BJT_IS = 1e-14; // saturation current Is, A (model parameter)
 export const BJT_BR = 1; // reverse current gain βR (model parameter)
 export const CDS = 10e-12; // drain to source capacitance of the switching MOSFET, F (fixed model parameter)
 
-export const MODES = ['mosfet', 'bjt', 'switch', 'ce'];
+export const MODES = ['mosfet', 'bjt', 'switch', 'ce', 'cs', 'pa'];
+export const PA_CLASSES = ['A', 'B', 'AB'];
 
 // Slider values. Lists step through standard values; plain ranges are [min, max, step].
 export const LISTS = {
@@ -49,6 +50,16 @@ export const LISTS = {
   rl: [100, 470, 1e3, 2.2e3, 4.7e3, 10e3, 22e3, 47e3, 100e3, 1e6],
   vin: [1e-4, 2e-4, 5e-4, 1e-3, 2e-3, 5e-3, 10e-3, 20e-3, 50e-3, 0.1, 0.2, 0.5, 1, 2],
   fin: [20, 50, 100, 200, 500, 1e3, 2e3, 5e3, 1e4, 2e4],
+  // Common source amplifier
+  g1: [10e3, 22e3, 47e3, 100e3, 220e3, 470e3, 1e6, 2.2e6, 4.7e6, 10e6],
+  g2: [10e3, 22e3, 47e3, 100e3, 220e3, 470e3, 1e6, 2.2e6, 4.7e6, 10e6],
+  rdc: [100, 220, 470, 1e3, 2.2e3, 3.3e3, 4.7e3, 10e3, 22e3, 47e3],
+  rs: [10, 22, 47, 100, 220, 470, 1e3, 2.2e3, 4.7e3, 10e3],
+  // Power amplifier
+  rlp: [2, 4, 8, 16, 32, 50, 100],
+  drv: [0.02, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
+  ia: [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5],
+  iq: [1e-4, 2e-4, 5e-4, 1e-3, 2e-3, 5e-3, 0.01, 0.02, 0.05, 0.1, 0.2],
 };
 export const RANGES = { vgs: [0, 10, 0.05], vth: [0.5, 4, 0.1], vdd: [1, 30, 0.5], vcc: [1, 30, 0.5] };
 
@@ -63,6 +74,10 @@ export const DEFAULTS = {
   vdrv: 5, fsw: 20e3, rg: 1000, cgs: 1e-9, miller: true, cgd: 100e-12,
   // Common emitter amplifier
   r1: 47e3, r2: 10e3, rc: 2200, re: 470, byp: true, rl: 10e3, vin: 10e-3, fin: 1e3,
+  // Common source amplifier (also uses vdd, rl, vin, fin, vth, kn, lam)
+  g1: 1e6, g2: 470e3, rdc: 4.7e3, rs: 1e3, bys: true,
+  // Power amplifier (split supply ±VCC; also uses vcc, fin, bf, va)
+  cls: 'B', rlp: 8, drv: 0.5, ia: 1, iq: 0.02,
 };
 
 const cexp = (x) => Math.exp(Math.min(x, 100)); // never overflows
@@ -435,6 +450,147 @@ export function ceRange(p, a) {
   return Math.min(niceUp(p.vcc), niceUp(Math.max(1.5 * p.vcc / av, 0.25, 1.2 * p.vin)));
 }
 
+// ---------------------------------------------------------------- Common source amplifier
+// N-channel enhancement MOSFET with a gate divider R1 (to VDD) and R2, drain resistor RD, source resistor RS with an
+// optional bypass capacitor CS, load RL through an output coupling capacitor, and an ideal sine source through an
+// input coupling capacitor. The gate draws no current, so the gate sits at VG = VDD·R2/(R1 + R2) plus the signal.
+// The MOSFET is symmetric: when the drain falls below the source, the two swap roles (only at extreme settings).
+export function mosSym(m, vgs, vds) {
+  if (vds >= 0) return mosfet(m, vgs, vds).id;
+  return -mosfet(m, vgs - vds, -vds).id;
+}
+// Drain voltage for given gate and source voltages, with RL to the quiescent drain voltage vdq (rl = Infinity at DC).
+function csDrain(p, m, vg, vs, vdq, rl) {
+  const gl = Number.isFinite(rl) ? 1 / rl : 0;
+  const f = (vd) => (p.vdd - vd) / p.rdc - (vd - vdq) * gl - mosSym(m, vg - vs, vd - vs);
+  return root(f, Math.min(vs, vdq, 0) - 1e-9, Math.max(p.vdd, vs) + 1e-9);
+}
+function csNodes(p, m, vg, vdq, rl, vsFixed) {
+  const vs = Number.isFinite(vsFixed) ? vsFixed : root((x) => mosSym(m, vg - x, csDrain(p, m, vg, x, vdq, rl) - x) - x / p.rs, Math.min(0, vg), Math.max(0, vg));
+  const vd = csDrain(p, m, vg, vs, vdq, rl);
+  return { vg, vs, vd, id: mosSym(m, vg - vs, vd - vs) };
+}
+export function csDC(p) {
+  const m = mosModel(p), vgq = (p.vdd * p.g2) / (p.g1 + p.g2), rg = par(p.g1, p.g2);
+  const n = csNodes(p, m, vgq, 0, Infinity, NaN);
+  const vgs = n.vg - n.vs, vds = n.vd - n.vs, d = mosfet(m, vgs, Math.max(vds, 0));
+  return { m, vgq, rg, vg: n.vg, vs: n.vs, vd: n.vd, id: n.id, vgs, vds, vov: vgs - p.vth, region: mosRegion(m, vgs, vds), gm: d.gm, gds: d.gds };
+}
+export function csSolve(p, dc, vg) {
+  const n = csNodes(p, dc.m, vg, dc.vd, p.rl, p.bys ? dc.vs : NaN);
+  const id = (p.vdd - n.vd) / p.rdc - (n.vd - dc.vd) / p.rl; // drain current from the resistors (KCL)
+  return { vg, vs: n.vs, vd: n.vd, vout: n.vd - dc.vd, id, vgs: vg - n.vs, vds: n.vd - n.vs };
+}
+// Small signal model at the Q point: gm = k·Vov·(1 + λVDS), ro = (1/λ + VDS)/Id, no body effect (three terminal MOSFET).
+export function csSmall(p, dc) {
+  const gm = p.kn * dc.vov * (1 + p.lam * dc.vds), ro = p.lam > 0 ? (1 / p.lam + dc.vds) / dc.id : Infinity;
+  const RDL = par(p.rdc, p.rl), RSu = p.bys ? 0 : p.rs;
+  const av = Number.isFinite(ro) ? (-gm * ro * RDL) / (ro + RDL + RSu + gm * ro * RSu) : (-gm * RDL) / (1 + gm * RSu);
+  return { gm, ro, RDL, RSu, av, avSimple: (-gm * RDL) / (1 + gm * RSu) };
+}
+export function csAmp(p, N = 160) {
+  const dc = csDC(p), A = p.vin, w = [];
+  for (let k = 0; k < N; k++) w.push(csSolve(p, dc, dc.vgq + A * Math.sin((2 * Math.PI * k) / N)));
+  const vout = w.map((s) => s.vout), id = w.map((s) => s.id), vds = w.map((s) => s.vds), vgs = w.map((s) => s.vgs);
+  const harm = [];
+  for (let h = 1; h <= 9; h++) { let a = 0, b = 0; for (let k = 0; k < N; k++) { const th = (2 * Math.PI * h * k) / N; a += vout[k] * Math.sin(th); b += vout[k] * Math.cos(th); } harm.push({ a: (2 * a) / N, b: (2 * b) / N, mag: (2 * Math.hypot(a, b)) / N }); }
+  const f1 = harm[0], gain = (f1.mag / A) * (f1.a < 0 ? -1 : 1);
+  const thd = f1.mag > 0 ? Math.sqrt(harm.slice(1).reduce((s, x) => s + x.mag * x.mag, 0)) / f1.mag : 0;
+  const sm = csSmall(p, dc);
+  const dlt = 1e-3 * Math.max(dc.vov, 1e-3), slope = (csSolve(p, dc, dc.vgq + dlt).vout - csSolve(p, dc, dc.vgq - dlt).vout) / (2 * dlt);
+  const cut = csSolve(p, dc, dc.vgq - p.vdd - 2).vout;
+  // Edge of the triode region: VDS = VGS − Vth.
+  const triAt = (v) => { const s = csSolve(p, dc, dc.vgq + v); return s.vgs - p.vth - s.vds; };
+  let satV = NaN, satOut = NaN;
+  if (triAt(0) < 0) { let hi = 0.01; while (triAt(hi) < 0 && hi < 4 * p.vdd) hi *= 2; if (triAt(hi) >= 0) { satV = root(triAt, 0, hi); satOut = csSolve(p, dc, dc.vgq + satV).vout; } }
+  else { satV = 0; satOut = 0; }
+  const swing = Number.isFinite(satOut) ? Math.min(Math.abs(cut), Math.abs(satOut)) : Math.abs(cut);
+  const tri = w.map((s) => s.vgs - p.vth - s.vds);
+  const flags = { sat: Math.max(...tri) > 0, cut: Math.min(...id) < 0.1 * dc.id, qsat: dc.region === 'triode', qcut: dc.region === 'cutoff' || dc.id < 1e-9 };
+  const x = (Math.max(...vgs) - Math.min(...vgs)) / 2 / Math.max(dc.vov, 1e-12);
+  return { dc, sm, w, vout, id, vds, vgs, harm, gain, thd, x, slope, cut, satV, satOut, swing, flags, N };
+}
+export function csTransfer(p, dc, range, N = 120) {
+  const x = [], y = [];
+  for (let k = 0; k <= N; k++) { const v = -range + (2 * range * k) / N; x.push(v); y.push(csSolve(p, dc, dc.vgq + v).vout); }
+  return { x, y };
+}
+export function csRange(p, a) {
+  const av = Math.abs(a.sm.av) || 1;
+  return Math.min(niceUp(p.vdd), niceUp(Math.max((1.5 * p.vdd) / av, 0.25, 1.2 * p.vin)));
+}
+
+// ---------------------------------------------------------------- Power amplifier output stages
+// Split supply ±VCC, load RL to ground, ideal sine drive. Transistors are the Ebers-Moll model above; the PNP is its
+// mirror image with the same βF, VA and Is.
+//   Class A:  NPN emitter follower from +VCC with a constant current sink I to −VCC (0.2 V compliance).
+//   Class B:  complementary NPN and PNP emitter followers, both bases at the input voltage (no bias).
+//   Class AB: the same pair with a bias voltage VBB between the bases, set so each transistor idles at IQ.
+// The base of each transistor is driven by the ideal source (plus its bias), so the base current comes from the source.
+export const SINK_V = 0.2; // compliance voltage of the class A current sink, V
+export const sinkI = (p, vo) => p.ia * Math.min(1, Math.max(0, (vo + p.vcc) / SINK_V));
+const vbeForIe = (m, ie, vce) => root((v) => bjt(m, v, vce).ie - ie, -1, 1.6);
+export function paBias(p) {
+  const m = bjtModel(p);
+  if (p.cls === 'A') return { m, vb0: vbeForIe(m, p.ia, p.vcc), vbb: 0 };
+  if (p.cls === 'AB') return { m, vb0: 0, vbb: 2 * vbeForIe(m, p.iq, p.vcc) };
+  return { m, vb0: 0, vbb: 0 };
+}
+// Output voltage and every branch current for an input vin (the signal part of the drive).
+export function paSolve(p, b, vin) {
+  const m = b.m, V = p.vcc, RL = p.rlp;
+  if (p.cls === 'A') {
+    const vb = b.vb0 + vin;
+    const vo = root((x) => bjt(m, vb - x, V - x).ie - x / RL - sinkI(p, x), Math.min(-V, vb) - 2, Math.max(V, vb) + 2);
+    const d = bjt(m, vb - vo, V - vo), is = sinkI(p, vo);
+    return { vin, vo, vbn: vb, icn: d.ic, ibn: d.ib, ien: d.ie, icp: 0, ibp: 0, iep: 0, isk: is,
+      pn: (V - vo) * d.ic + (vb - vo) * d.ib, pp: 0, psk: (vo + V) * is, ps: V * d.ic + V * is, pdrv: vb * d.ib, pl: (vo * vo) / RL };
+  }
+  const vbn = vin + b.vbb / 2, vbp = vin - b.vbb / 2;
+  const f = (x) => bjt(m, vbn - x, V - x).ie - bjt(m, x - vbp, x + V).ie - x / RL;
+  const vo = root(f, Math.min(vbp, -V) - 2, Math.max(vbn, V) + 2);
+  const n = bjt(m, vbn - vo, V - vo), q = bjt(m, vo - vbp, vo + V);
+  // PNP: emitter current q.ie flows in at the emitter (from the output node), out at the collector (to −VCC) and the base.
+  return { vin, vo, vbn, vbp, icn: n.ic, ibn: n.ib, ien: n.ie, icp: q.ic, ibp: q.ib, iep: q.ie, isk: 0,
+    pn: (V - vo) * n.ic + (vbn - vo) * n.ib, pp: (vo + V) * q.ic + (vo - vbp) * q.ib, psk: 0,
+    ps: V * n.ic + V * q.ic, pdrv: vbn * n.ib - vbp * q.ib, pl: (vo * vo) / RL };
+}
+const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length;
+// One period of the stage at drive amplitude vpk: waveforms, average powers, efficiency, distortion, conduction.
+export function paRun(p, b, vpk, N = 128) {
+  const w = [];
+  for (let k = 0; k < N; k++) w.push(paSolve(p, b, vpk * Math.sin((2 * Math.PI * k) / N)));
+  const vo = w.map((s) => s.vo);
+  let a1 = 0, b1 = 0; const harm = [];
+  for (let h = 1; h <= 9; h++) { let a = 0, c = 0; for (let k = 0; k < N; k++) { const th = (2 * Math.PI * h * k) / N; a += vo[k] * Math.sin(th); c += vo[k] * Math.cos(th); } harm.push((2 * Math.hypot(a, c)) / N); if (h === 1) { a1 = (2 * a) / N; b1 = (2 * c) / N; } }
+  const v1 = harm[0], thd = v1 > 0 ? Math.sqrt(harm.slice(1).reduce((s, x) => s + x * x, 0)) / v1 : 0;
+  const P = { pl: mean(w.map((s) => s.pl)), ps: mean(w.map((s) => s.ps)), pn: mean(w.map((s) => s.pn)), pp: mean(w.map((s) => s.pp)), psk: mean(w.map((s) => s.psk)), pdrv: mean(w.map((s) => s.pdrv)) };
+  P.pq = P.pn + P.pp;
+  const eff = P.ps > 0 ? P.pl / P.ps : 0;
+  // Conduction angle: the part of the period where a transistor carries more than 1 % of its peak collector current
+  // or 1 mA, whichever is less (so an idling class AB pair counts as conducting).
+  const cond = (arr) => { const pk = Math.max(...arr); if (!(pk > 0)) return 0; const th = Math.min(0.01 * pk, 1e-3); return (360 * arr.filter((x) => x > th).length) / N; };
+  const icn = w.map((s) => s.icn), icp = w.map((s) => s.icp);
+  return { w, vo, v1, a1, b1, thd, harm, ...P, eff, condN: cond(icn), condP: p.cls === 'A' ? NaN : cond(icp), vmax: Math.max(...vo), vmin: Math.min(...vo), N };
+}
+export function paAmp(p, N = 128) {
+  const b = paBias(p), r = paRun(p, b, p.drv * p.vcc, N), q = paSolve(p, b, 0);
+  const dl = 1e-5, slope = (paSolve(p, b, dl).vo - paSolve(p, b, -dl).vo) / (2 * dl);
+  return { b, r, q, slope };
+}
+// Transfer curve: output against a slowly changing input.
+export function paTransfer(p, b, range, N = 160) {
+  const x = [], y = [];
+  for (let k = 0; k <= N; k++) { const v = -range + (2 * range * k) / N; x.push(v); y.push(paSolve(p, b, v).vo); }
+  return { x, y };
+}
+// Powers and efficiency against the drive amplitude, from 0 to VCC.
+export function paSweep(p, b, M = 40, N = 64) {
+  const amp = [], pl = [], ps = [], pq = [], eff = [], vo = [], pdrv = [];
+  for (let k = 0; k <= M; k++) { const a = (p.vcc * k) / M, r = paRun(p, b, a, N); amp.push(a); pl.push(r.pl); ps.push(r.ps); pq.push(r.pq + r.psk); eff.push(r.eff); vo.push(r.v1); pdrv.push(r.pdrv); }
+  return { amp, pl, ps, pq, eff, vo, pdrv };
+}
+
 // ---------------------------------------------------------------- Theory vs simulated
 function rowMaker(rows) {
   return (name, theory, sim, unit, tol, floor, note) => {
@@ -513,6 +669,59 @@ export function accuracy(p) {
       row('Drive power = Qg·Vdrive·f', qg * p.vdrv * p.fsw, r.pDrv, 'W', 0.5, 1e-15);
     } else row('Drive power = Qg·Vdrive·f', NaN, NaN, 'W', 0.5, 1, p.vdrv > 0 ? 'settle' : 'nodrive');
     return { rows, s, q };
+  }
+  if (mode === 'cs') {
+    const a = csAmp(p), dc = a.dc, sm = a.sm;
+    row('KVL: VDD = Id·(RD + RS) + VDS', p.vdd, dc.id * (p.rdc + p.rs) + dc.vds, 'V', 0.001, 1e-6);
+    if (dc.region === 'saturation') {
+      // Square law bias with RS: Id = a·(c − Id·RS)², a = (k/2)(1 + λVDS), c = VG − Vth; the smaller root, rationalised.
+      const aa = 0.5 * p.kn * (1 + p.lam * dc.vds), c = dc.vgq - p.vth, u = 2 * aa * c * p.rs;
+      row('Bias: Id = (k/2)(VG − Id·RS − Vth)²(1 + λVDS)', (2 * aa * c * c) / (1 + u + Math.sqrt(1 + 2 * u)), dc.id, 'A', 0.01, 1e-12);
+      row('Small signal gain, gm and ro model', sm.av, a.slope, '', 0.1, 1e-6);
+      if (a.flags.sat || a.flags.cut) row('Gain at your input (fundamental)', NaN, NaN, '', 3, 1, 'clip');
+      else if (a.x > 0.2) row('Gain at your input (fundamental)', NaN, NaN, '', 3, 1, 'large');
+      else row('Gain at your input (fundamental)', sm.av, a.gain, '', 3, 1e-6);
+    } else {
+      const why = dc.region === 'cutoff' ? 'cut' : 'tri';
+      row('Bias: Id = (k/2)(VG − Id·RS − Vth)²(1 + λVDS)', NaN, NaN, 'A', 0.01, 1, why);
+      row('Small signal gain, gm and ro model', NaN, NaN, '', 0.1, 1, why);
+    }
+    row('Cutoff clip level = Id·(RD‖RL)', dc.id * par(p.rdc, p.rl), a.cut, 'V', 0.01, 1e-4);
+    return { rows, a };
+  }
+  if (mode === 'pa') {
+    const a = paAmp(p), r = a.r, b = a.b, m = b.m, V = p.vcc, RL = p.rlp, w = r.w[r.N / 4], vpk = p.drv * V;
+    row('Power balance: PS + Pdrive = PL + losses', r.ps + r.pdrv, r.pl + r.pq + r.psk, 'W', 0.01, 1e-9);
+    if (p.cls === 'AB') {
+      const F = 1 + V / p.va;
+      row('Bias VBB = 2·VT·ln(IQ/(Is·(1 + VCC/VA + 1/βF)) + 1)', 2 * VT * Math.log1p(p.iq / (m.Is * (F + 1 / p.bf))), b.vbb, 'V', 0.01, 1e-6);
+    }
+    if (p.cls !== 'B') {
+      // Gain at rest of the conducting follower(s): every conducting transistor adds IE/VT and IC/(VA + VCE).
+      const q = a.q, gn = q.ien / VT + (p.cls === 'AB' ? q.iep / VT : 0), go = q.icn / (p.va + V) + (p.cls === 'AB' ? q.icp / (p.va + V) : 0);
+      row(p.cls === 'A' ? 'Gain = (IE/VT)/(IE/VT + IC/(VA + VCE) + 1/RL)' : 'Gain at rest = Σ(IE/VT)/(Σ(IE/VT) + Σ IC/(VA + VCE) + 1/RL)', gn / (gn + go + 1 / RL), a.slope, '', 0.1, 1e-6);
+    }
+    if (p.cls !== 'A') {
+      const F = 1 + (V - w.vo) / p.va, sat = V - w.vo < 0.3 || w.vbn - V > -0.2, tiny = w.ien < 1e-3;
+      if (sat) row('Peak: V̂o = V̂in + VBB/2 − VBE(îE)', NaN, NaN, 'V', 0.1, 1, 'sat');
+      else if (tiny) row('Peak: V̂o = V̂in + VBB/2 − VBE(îE)', NaN, NaN, 'V', 0.1, 1, 'small');
+      else row('Peak: V̂o = V̂in + VBB/2 − VBE(îE)', vpk + b.vbb / 2 - VT * Math.log1p(w.ien / (m.Is * (F + 1 / p.bf))), w.vo, 'V', 0.1, 1e-6);
+    } else {
+      const lim = p.ia * RL;
+      if (lim < V - SINK_V) row('Negative clip level = −I·RL', -lim, paSolve(p, b, -V - 2).vo, 'V', 0.1, 1e-6);
+      else row('Negative clip level = −I·RL', NaN, NaN, 'V', 0.1, 1, 'sink');
+    }
+    // Class A: the NPN collector carries α·I on average and the sink I, so PS = VCC·I·(1 + α); α = 1 gives the
+    // textbook V̂o²/(4·I·RL·VCC).
+    const alpha = p.cls === 'A' && a.q.ien > 0 ? a.q.icn / a.q.ien : 1;
+    const effT = p.cls === 'A' ? (r.v1 * r.v1) / (2 * RL * V * p.ia * (1 + alpha)) : (Math.PI * r.v1) / (4 * V), lim = p.cls === 'A' ? 0.01 : 0.02;
+    const name = p.cls === 'A' ? 'Efficiency η = V̂o²/(2·RL·VCC·I·(1 + α))' : 'Efficiency η = π·V̂o/(4·VCC)';
+    if (r.thd > lim) row(name, NaN, NaN, '%', 3, 1, 'dist');
+    else if (p.cls === 'A' && r.vmin < -V + 2 * SINK_V) row(name, NaN, NaN, '%', 3, 1, 'sink');
+    else if (r.pdrv > 0.01 * r.ps) row(name, NaN, NaN, '%', 3, 1, 'drive');
+    else if (p.cls === 'AB' && r.v1 / RL < 10 * p.iq) row(name, NaN, NaN, '%', 3, 1, 'idle');
+    else row(name, 100 * effT, 100 * r.eff, '%', 3, 1e-6);
+    return { rows, a };
   }
   // ce
   const a = ceAmp(p), dc = a.dc, hp = a.hp, m = dc.m;

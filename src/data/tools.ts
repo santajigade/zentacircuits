@@ -97,6 +97,12 @@ export const TOOLS: Tool[] = [
   { slug: 'awg-wire-gauge-chart', name: 'AWG Wire Gauge Chart', short: 'AWG wire gauge chart', sub: '0000 to 40, mm, mm², ohms', group: 'downloads', live: '2026-12-15T00:00:00+05:30', fmt: 'PDF',
     blurb: 'All 44 AWG sizes from the gauge formula: diameter, mm², kcmil, copper and aluminium ohms per km, a size finder and a PDF.',
     icon: 'M9 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M9 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M19 7a2 2 0 1 0 0 4a2 2 0 1 0 0-4M19 15v.01' },
+  { slug: 'mini-project-report-format', name: 'Mini Project Report Format', short: 'Mini project report format', sub: 'Team report, editable DOCX', group: 'downloads', live: '2026-12-16T00:00:00+05:30', fmt: 'DOCX',
+    blurb: 'An editable Word template for a 2 to 5 member mini project, six chapters, a parts cost and test results table, filled in your browser.',
+    icon: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h2v2H9zM13 12h3M9 16h2v2H9zM13 16h3' },
+  { slug: 'smd-package-sizes', name: 'SMD Package Sizes', short: 'SMD package sizes', sub: '01005 to 2512 chip resistors', group: 'downloads', live: '2026-12-16T00:00:00+05:30', fmt: 'PDF',
+    blurb: 'Chip resistor sizes 01005 to 2512 with imperial and metric codes, mm and inch dimensions, Vishay and Yageo ratings, a size finder and a PDF.',
+    icon: 'M3 12h3M18 12h3M6 8h12v8H6zM6 8h3v8H6zM15 8h3v8h-3z' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live

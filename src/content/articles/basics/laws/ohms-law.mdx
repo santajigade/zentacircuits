@@ -135,7 +135,7 @@ $$
 P = V \times I = I^2 R = \frac{V^2}{R}
 $$
 
-This is where Ohm's law meets real parts. Every resistor has a power rating. A typical through-hole resistor is rated 1/4 W, and small chip resistors are smaller: the [Vishay D/CRCW datasheet](https://www.vishay.com/docs/20008/dcrcw.pdf) rates the 0603 size at 0.10 W and the 1206 size at 0.25 W, at 70 °C. Above that temperature the allowed power falls.
+This is where Ohm's law meets real parts. Every resistor has a power rating. A typical through-hole resistor is rated 1/4 W, and small chip resistors are smaller: the [Vishay D/CRCW datasheet](https://www.vishay.com/docs/20008/dcrcw.pdf) rates the 0603 size at 0.10 W and the 1206 size at 0.25 W, at 70 °C. Above that temperature the allowed power falls. Our [SMD package sizes](/tools/smd-package-sizes/) chart puts every chip size and its rating on one page.
 
 <Callout type="warning">
 Do not run a resistor near its full rating. A part at 100% of its rating gets hot enough to discolour a board and drift in value. A common design rule is to stay below about 50% to 60% of the rating, which is why the simulator turns a resistor amber above 50% and red above 100%.

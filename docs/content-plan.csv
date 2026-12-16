@@ -53,9 +53,8 @@ date,focus_keyword,url,category,subcategory,simulator,lab,notes,status
 2026-12-15,relay,/components/relay/,components,electromechanical,RC / RL / RLC lab,Extend,Fills Electromechanical. Add relay coil mode with flyback diode clamp and pull-in time,published
 2026-12-15,mosfet,/components/mosfet/,components,transistors,Transistor lab,New,"Fills Transistors. Build the transistor lab (MOSFET and BJT output curves, load line, switch mode)",published
 2026-12-15,transistor amplifier,/analog/transistor-amplifier/,analog,bjt-amplifiers,Transistor lab,Extend,"Fills BJT amplifiers. Common emitter amplifier mode: bias, gain, clipping",published
-2026-12-16,mosfet amplifier,/analog/mosfet-amplifier/,analog,fet-amplifiers,Transistor lab,Extend,Fills FET amplifiers. Common source mode,planned
-2026-12-16,power amplifier,/analog/power-amplifier/,analog,power-amplifiers,Transistor lab,Extend,"Fills Power amplifiers. Class A, B and AB push pull modes, crossover distortion, efficiency",planned
-2026-12-16,water level indicator,/projects/water-level-indicator/,projects,beginner,Transistor lab,Ready,"Fills Beginner projects. Transistor switch per level, parts list, build and test",planned
+2026-12-16,mosfet amplifier,/analog/mosfet-amplifier/,analog,fet-amplifiers,Transistor lab,Extend,Fills FET amplifiers. Common source mode,published
+2026-12-16,power amplifier,/analog/power-amplifier/,analog,power-amplifiers,Transistor lab,Extend,"Fills Power amplifiers. Class A, B and AB push pull modes, crossover distortion, efficiency",published
 2026-12-17,temperature sensor,/components/temperature-sensor/,components,sensors,DC circuit lab,Extend,"Fills Sensors. Thermistor, RTD and LM35 divider modes; link rtd-pt100-table tool",planned
 2026-12-17,inverter,/power-electronics/inverter/,power-electronics,inverters,Inverter lab,New,"Fills Inverters. Build the inverter lab (H bridge, square, modified sine and SPWM, LC filter, THD)",planned
 2026-12-17,bldc motor,/power-electronics/bldc-motor/,power-electronics,motor-drives,Inverter lab,Extend,"Fills Motor drives. Six step commutation with Hall sensors, back EMF",planned
@@ -96,3 +95,4 @@ date,focus_keyword,url,category,subcategory,simulator,lab,notes,status
 2026-12-29,pn junction,/vlsi/pn-junction/,vlsi,device-physics,Diode I-V lab,Extend,"Fills Device physics. Depletion width, built in potential, junction capacitance mode",planned
 2026-12-29,verilog,/vlsi/verilog-tutorial/,vlsi,verilog,Logic lab,Extend,"Fills Verilog. Slug differs from the subcategory slug. Add HDL view: Verilog and testbench for each gate, matching timing",planned
 2026-12-30,photolithography,/vlsi/photolithography/,vlsi,fabrication,Lithography lab,New,"Fills Fabrication. Build the lithography lab (resolution and depth of focus vs wavelength and NA, process steps)",planned
+2026-12-30,water level indicator,/projects/water-level-indicator/,projects,beginner,Transistor lab,Ready,"Fills Beginner projects. Transistor switch per level, parts list, build and test",planned

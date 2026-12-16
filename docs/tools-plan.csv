@@ -22,8 +22,8 @@ date,slug,url,focus_keyword,group,in_volume,us_volume,kd,notes,status
 2026-12-14,thermocouple-table,/tools/thermocouple-table/,thermocouple chart,downloads,170,170,17,"PDF plus XLSX. Type K, J, T, E, N, R, S, B EMF tables in 1 C steps from the NIST ITS-90 polynomials, checked against NIST table points; XLSX has an mV to C lookup with cold junction compensation",published
 2026-12-15,bill-of-materials-template,/tools/bill-of-materials-template/,bill of materials template,downloads,210,1000,36,"XLSX plus PDF. Electronics BOM template: ref designators, MPN, package, quantity per board, build quantity, unit and extended cost with live formulas, a filled example board and a blank sheet",published
 2026-12-15,awg-wire-gauge-chart,/tools/awg-wire-gauge-chart/,awg wire gauge chart,downloads,20,1000,26,PDF. Values computed from the AWG formula; link zentacalculator wire resistance,published
-2026-12-16,smd-package-sizes,/tools/smd-package-sizes/,smd package sizes,downloads,170,90,18,"PDF. Imperial and metric codes, dimensions, power ratings",planned
-2026-12-16,mini-project-report-format,/tools/mini-project-report-format/,mini project report format,downloads,140,20,19,DOCX. Editable DOCX for a mini project; distinct from internship report,planned
+2026-12-16,smd-package-sizes,/tools/smd-package-sizes/,smd package sizes,downloads,170,90,18,"PDF. Imperial and metric codes, dimensions, power ratings",published
+2026-12-16,mini-project-report-format,/tools/mini-project-report-format/,mini project report format,downloads,140,20,19,DOCX. Editable DOCX for a mini project; distinct from internship report,published
 2026-12-17,boolean-algebra-cheat-sheet,/tools/boolean-algebra-cheat-sheet/,boolean algebra cheat sheet,downloads,70,90,9,PDF. One page laws with examples; link Boolean algebra calculator,planned
 2026-12-17,op-amp-cheat-sheet,/tools/op-amp-cheat-sheet/,op amp cheat sheet,downloads,0,70,18,PDF. Configurations with gain formulas; link zentacalculator op amp calculators,planned
 2026-12-18,k-map-template,/tools/k-map-template/,k map template,downloads,0,70,21,PDF. Printable blank maps with Gray code labels; link K map calculator,planned

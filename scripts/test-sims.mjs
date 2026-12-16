@@ -3545,11 +3545,42 @@ import * as TR from '../src/sim/transistor.js';
   { const a = TR.ceAmp(P({ mode: 'ce', byp: false, vin: 0.01 })); ok(!a.flags.sat && !a.flags.cut && a.thd < 0.01, `CE unbypassed at 10 mV: no clipping, THD ${(a.thd * 100).toFixed(3)} %`); }
   { const a = TR.ceAmp(P({ mode: 'ce' })); ok(Math.abs(a.cut - a.dc.ic * (2200 * 1e4) / 12200) < 1e-6 && a.swing > 4 && a.swing < 5, `CE max symmetric swing ${a.swing.toFixed(3)} V peak (cutoff level ${a.cut.toFixed(3)} V, saturation edge ${a.satOut.toFixed(3)} V)`); }
 
+  // Common source amplifier: bias against the λ = 0 quadratic written out by hand, gain against the textbook
+  // −gm·(RD‖RL) and −gm·(RD‖RL)/(1 + gm·RS), clipping at large inputs.
+  for (const [name, x] of [['textbook 12 V, 1M/470k, 4.7k, 1k', {}], ['small: k 0.01, Vth 1 V, 5 V, 1M/470k, 1k, 100 Ω', { kn: 0.01, vth: 1, vdd: 5, g1: 1e6, g2: 470e3, rdc: 1e3, rs: 100 }], ['large: k 2, 30 V, 2.2M/470k, 1k, 1k', { kn: 2, vdd: 30, g1: 2.2e6, g2: 470e3, rdc: 1e3, rs: 1e3 }]]) {
+    const p = P({ mode: 'cs', lam: 0, ...x }), dc = TR.csDC(p), vg = (p.vdd * p.g2) / (p.g1 + p.g2), c = vg - p.vth, a = p.kn / 2;
+    // a·RS²·Id² − (2·a·c·RS + 1)·Id + a·c² = 0, smaller root by the plain quadratic formula
+    const B = 2 * a * c * p.rs + 1, idH = (B - Math.sqrt(B * B - 4 * a * p.rs * p.rs * a * c * c)) / (2 * a * p.rs * p.rs);
+    ok(rel(dc.id, idH) < 1e-6 && Math.abs(dc.vs - idH * p.rs) < 1e-6 && dc.region === 'saturation', `CS bias ${name}: Id ${(dc.id * 1e3).toFixed(5)} mA, VS ${dc.vs.toFixed(5)} V, VD ${dc.vd.toFixed(5)} V match the quadratic (λ = 0)`);
+  }
+  for (const bys of [true, false]) {
+    const p = P({ mode: 'cs', bys, lam: 0, vin: 1e-4 }), a = TR.csAmp(p), gm = p.kn * a.dc.vov, RDL = (4700 * 1e4) / 14700, want = bys ? -gm * RDL : (-gm * RDL) / (1 + gm * 1000);
+    ok(rel(a.gain, want) < 1e-3 && rel(a.slope, want) < 1e-6, `CS ${bys ? 'bypassed' : 'unbypassed'}, λ = 0: gain ${a.gain.toFixed(4)} = textbook ${want.toFixed(4)}`);
+  }
+  { const a = TR.csAmp(P({ mode: 'cs', vin: 0.1 })); ok(a.flags.sat && a.flags.cut && a.thd > 0.1, `CS bypassed at 100 mV: clips into triode and cutoff, THD ${(a.thd * 100).toFixed(1)} %`); }
+  { const a = TR.csAmp(P({ mode: 'cs', vin: 1e-3, lam: 0 })); ok(rel(a.harm[1].mag / a.harm[0].mag, 1e-3 / (4 * a.dc.vov)) < 0.02, `CS (λ = 0) square law second harmonic ${(100 * a.harm[1].mag / a.harm[0].mag).toFixed(3)} % ≈ vin/(4·Vov) = ${(100 * 1e-3 / (4 * a.dc.vov)).toFixed(3)} %`); }
+  { const a = TR.csAmp(P({ mode: 'cs', bys: false, vin: 0.01 })); ok(!a.flags.sat && !a.flags.cut && a.thd < 1e-3, `CS unbypassed at 10 mV: THD ${(a.thd * 100).toFixed(4)} %`); }
+
+  // Power amplifier: class B and AB efficiency against π·V̂o/(4·VCC), the class A limits, crossover dead band, power balance.
+  const PA = (x) => P({ mode: 'pa', ...x });
+  { const p = PA({ cls: 'A', drv: 0.5 }), a = TR.paAmp(p), r = a.r; ok(rel(r.ps, 2 * 12 * 1) < 0.005, `class A supply power ${r.ps.toFixed(4)} W ≈ 2·VCC·I = 24 W (independent of the signal)`);
+    ok(rel(r.eff, (r.v1 * r.v1) / (4 * 1 * 8 * 12)) < 0.01 && r.condN === 360, `class A efficiency ${(100 * r.eff).toFixed(3)} % = V̂o²/(4·I·RL·VCC), conducts 360°`); }
+  { const p = PA({ cls: 'A', ia: 2, rlp: 8, drv: 1 }), r = TR.paAmp(p).r; ok(r.eff < 0.3 && r.vmin > -12, `class A full drive, I·RL above VCC: efficiency ${(100 * r.eff).toFixed(1)} % stays near the 25 % limit`); }
+  { const p = PA({ cls: 'B', drv: 0.05 }), r = TR.paAmp(p).r; ok(r.v1 < 0.01 && r.vmax < 0.05, `class B, 0.6 V peak input: inside the dead band, output peak ${(r.vmax * 1e3).toFixed(2)} mV`); }
+  { const p = PA({ cls: 'B', drv: 0.5 }), r = TR.paAmp(p).r; ok(r.thd > 0.03 && r.condN < 180 && r.condP < 180 && Math.abs(r.condN - r.condP) < 3, `class B crossover: THD ${(100 * r.thd).toFixed(2)} %, each transistor conducts ${r.condN.toFixed(1)}° (under 180°)`); }
+  { const p = PA({ cls: 'AB', drv: 0.5 }), r = TR.paAmp(p).r; ok(r.thd < 0.01 && r.condN > 180 && r.condN < 360, `class AB at IQ 20 mA: THD ${(100 * r.thd).toFixed(3)} %, conduction ${r.condN.toFixed(1)}°`); }
+  { const p = PA({ cls: 'AB', drv: 1, rlp: 100, iq: 1e-3 }), r = TR.paAmp(p).r; ok(r.eff > 0.7 && r.eff < Math.PI / 4, `class AB near full swing: efficiency ${(100 * r.eff).toFixed(2)} %, below π/4 = 78.54 %`); }
+  for (const cls of TR.PA_CLASSES) { const q = TR.paAmp(PA({ cls })).q; ok(Math.abs(q.vo) < 1e-9, `class ${cls}: output sits at 0 V with no signal`); }
+  { const p = PA({ cls: 'B' }), b = TR.paBias(p), s = TR.paSweep(p, b, 40, 64), mx = Math.max(...s.pq), th = (2 * 144) / (Math.PI ** 2 * 8);
+    ok(mx < th && mx > 0.9 * th, `class B peak transistor loss ${mx.toFixed(3)} W, just under the ideal 2·VCC²/(π²·RL) = ${th.toFixed(3)} W (the VBE drops take the rest)`); }
+
   // Theory vs simulated rows of every mode at typical, small and large values.
   const cases = [
     ['MOSFET default', {}], ['MOSFET triode', { vgs: 6 }], ['MOSFET small k, λ 0', { kn: 0.01, lam: 0, vgs: 4, rd: 1e4 }], ['MOSFET large k, 30 V, 1 Ω', { kn: 2, vdd: 30, rd: 1, vgs: 3 }], ['MOSFET cutoff', { vgs: 1 }],
     ['BJT default', { mode: 'bjt' }], ['BJT small Ib 1 µA', { mode: 'bjt', ib: 1e-6 }], ['BJT saturated', { mode: 'bjt', ib: 200e-6, rcb: 10e3 }], ['BJT no base current', { mode: 'bjt', ib: 0 }], ['BJT large: β 500, VA 10, 30 V', { mode: 'bjt', bf: 500, va: 10, vcc: 30, rcb: 100, ib: 150e-6 }],
     ['switch default', { mode: 'switch' }], ['switch no Miller', { mode: 'switch', miller: false }], ['switch 1 MHz, 10 Ω gate', { mode: 'switch', fsw: 1e6, rg: 10, cgs: 100e-12 }], ['switch large: 15 V drive, 1 nF Cgd, 30 V', { mode: 'switch', vdrv: 15, cgd: 1e-9, vdd: 30, fsw: 1e3 }], ['switch drive below Vth', { mode: 'switch', vdrv: 1 }],
+    ['CS default (bypassed)', { mode: 'cs' }], ['CS unbypassed', { mode: 'cs', bys: false }], ['CS small 0.1 mV', { mode: 'cs', vin: 1e-4 }], ['CS large 0.5 V', { mode: 'cs', vin: 0.5 }], ['CS triode bias (R1 10 kΩ)', { mode: 'cs', g1: 10e3 }], ['CS cutoff (R2 10 kΩ)', { mode: 'cs', g2: 10e3 }],
+    ['PA class A', { mode: 'pa', cls: 'A' }], ['PA class B', { mode: 'pa', cls: 'B' }], ['PA class AB', { mode: 'pa', cls: 'AB' }], ['PA class AB small 2 %', { mode: 'pa', cls: 'AB', drv: 0.02 }], ['PA class B full drive 4 Ω', { mode: 'pa', cls: 'B', drv: 1, rlp: 4 }], ['PA class A, sink limit', { mode: 'pa', cls: 'A', ia: 5 }],
     ['CE default (bypassed)', { mode: 'ce' }], ['CE unbypassed', { mode: 'ce', byp: false }], ['CE small 0.1 mV', { mode: 'ce', vin: 1e-4 }], ['CE large 0.5 V (clipping)', { mode: 'ce', vin: 0.5 }], ['CE saturated bias (R1 2.2 kΩ)', { mode: 'ce', r1: 2.2e3 }],
   ];
   for (const [name, x] of cases) for (const r of TR.accuracy(P(x)).rows) {
@@ -3559,13 +3590,15 @@ import * as TR from '../src/sim/transistor.js';
 
   // Corner sweep: every slider of every mode at both ends, every checkbox both ways. Every theory row must pass and
   // every output must stay finite and physically bounded.
-  const ends = (k) => (typeof TR.DEFAULTS[k] === 'boolean' ? [false, true] : TR.LISTS[k] ? [TR.LISTS[k][0], TR.LISTS[k].at(-1)] : TR.RANGES[k].slice(0, 2));
-  const SETS = { mosfet: ['vgs', 'vth', 'kn', 'lam', 'vdd', 'rd'], bjt: ['ib', 'bf', 'va', 'vcc', 'rcb'], switch: ['vdrv', 'fsw', 'rg', 'cgs', 'miller', 'cgd', 'vdd', 'rd', 'vth', 'kn', 'lam'], ce: ['vcc', 'r1', 'r2', 'rc', 're', 'byp', 'rl', 'vin', 'bf', 'va'] };
+  const ends = (k) => (k === 'cls' ? TR.PA_CLASSES : typeof TR.DEFAULTS[k] === 'boolean' ? [false, true] : TR.LISTS[k] ? [TR.LISTS[k][0], TR.LISTS[k].at(-1)] : TR.RANGES[k].slice(0, 2));
+  const SETS = { mosfet: ['vgs', 'vth', 'kn', 'lam', 'vdd', 'rd'], bjt: ['ib', 'bf', 'va', 'vcc', 'rcb'], switch: ['vdrv', 'fsw', 'rg', 'cgs', 'miller', 'cgd', 'vdd', 'rd', 'vth', 'kn', 'lam'], ce: ['vcc', 'r1', 'r2', 'rc', 're', 'byp', 'rl', 'vin', 'bf', 'va'],
+    cs: ['vdd', 'g1', 'g2', 'rdc', 'rs', 'bys', 'rl', 'vin', 'vth', 'kn', 'lam'], pa: ['vcc', 'rlp', 'drv', 'ia', 'iq', 'bf', 'va'] };
   const fin = (...a) => a.flat().every(Number.isFinite);
   for (const mode of TR.MODES) {
     const keys = SETS[mode]; let nc = 0, bc = 0;
-    for (let b = 0; b < 1 << keys.length; b++) {
+    for (let b = 0; b < (mode === 'pa' ? 3 : 1) << keys.length; b++) {
       const p = P({ mode }); keys.forEach((k, i) => (p[k] = ends(k)[(b >> i) & 1])); nc++;
+      if (mode === 'pa') p.cls = TR.PA_CLASSES[b >> keys.length];
       const a = TR.accuracy(p); let good = a.rows.every((r) => r.pass);
       if (mode === 'mosfet') {
         const q = a.q, ax = TR.mosAxes(p), c = TR.mosCurve(p, p.vgs, ax.vmax, 40), t = TR.mosTransfer(p, 10, 40);
@@ -3578,6 +3611,14 @@ import * as TR from '../src/sim/transistor.js';
         const idMax = (p.kn / 2) * Math.max(0, U - p.vth) ** 2 * (1 + p.lam * (p.vdd + kd * U)) * (1 + 1e-9);
         good &&= fin(r.vg, r.vd, r.id, r.p, m.pAvg, m.qg) && r.vg.every((v) => v >= -tolV && v <= U + tolV) && r.vd.every((v) => v >= -kd * U - tolV && v <= p.vdd + kd * U + tolV)
           && r.id.every((v) => v <= idMax + 1e-15) && r.p.every((v) => v >= 0) && m.pAvg >= 0 && m.pAvg <= idMax * (p.vdd + kd * U) + 1e-12;
+      } else if (mode === 'cs') {
+        const A = a.a, dc = A.dc, t = TR.csTransfer(p, dc, TR.csRange(p, A), 30), lo = (p.bys ? dc.vs : 0) - 1e-6;
+        good &&= fin(dc.vg, dc.vs, dc.vd, dc.id, A.vout, A.id, A.gain, A.thd, A.swing, t.y) && dc.vd <= p.vdd + 1e-9 && dc.vs >= -1e-12 && dc.vds >= -1e-9 && dc.id >= -1e-15
+          && A.w.every((s) => s.vd >= Math.min(lo, s.vs - 1e-6) && s.vd <= p.vdd + 1e-9) && t.y.every((v) => dc.vd + v <= p.vdd + 1e-9) && A.swing >= 0 && A.swing <= p.vdd;
+      } else if (mode === 'pa') {
+        const A = a.a, r = A.r, b2 = A.b, s = TR.paSweep(p, b2, 8, 32), t = TR.paTransfer(p, b2, p.vcc, 20), V = p.vcc;
+        good &&= fin(r.vo, r.pl, r.ps, r.pq, r.psk, r.eff, r.thd, s.pl, s.ps, s.pq, s.eff, t.y) && r.vo.every((v) => Math.abs(v) <= V + 1e-6)
+          && r.eff >= 0 && r.eff <= 1 && s.eff.every((e) => e >= 0 && e <= 1) && r.pl <= r.ps + r.pdrv + 1e-9 && s.pl.every((x, k) => x <= s.ps[k] + s.pdrv[k] + 1e-9) && r.pn >= -1e-9 && r.pp >= -1e-9 && r.ps >= -1e-9;
       } else {
         const A = a.a, dc = A.dc, t = TR.ceTransfer(p, dc, TR.ceRange(p, A), 30), lo = p.byp ? dc.ve - 0.05 : -0.05, hiC = dc.vc + A.cut + 1e-9;
         good &&= fin(dc.vb, dc.ve, dc.vc, dc.ic, A.vout, A.ic, A.gain, A.thd, A.swing, t.y) && dc.vc <= p.vcc && dc.ve >= 0 && dc.vce >= -1e-9
@@ -3670,4 +3711,263 @@ import * as AWG from '../src/sim/awg-wire-gauge-chart.js';
   ck(AWG.chart().length === 44 && AWG.chart().every((r) => Object.values(r).every((v) => typeof v === 'string' || Number.isFinite(v))), 'chart: 44 finite rows');
   console.log(`${bad ? 'FAIL' : 'PASS'}  AWG chart: ${n} checks (${WIKI.length} published rows × 6 columns (resistance on the page's 58.0 MS/m basis), definitions, 6 and 3 gauge rules, inverse and finder round trips for 44 gauges, 3000 random diameters, edges, hash)`);
   if (bad) { console.error('AWG chart tests failed.'); process.exit(1); }
+}
+// SMD package sizes (/tools/smd-package-sizes/): chip resistor sizes 01005 to 2512 typed from Vishay CRCW-SR e3
+// (document 20116, rev. 14-Oct-2026, https://www.vishay.com/docs/20116/crcw-sre3.pdf) and Yageo RC_L V.11
+// (https://www.mouser.com/datasheet/2/447/PYu_RC_Group_51_RoHS_L_11-1984063.pdf), both fetched 16 Dec 2026. Every row
+// against an independent copy of the printed values, code arithmetic (imperial in 0.01 in, metric in 0.1 mm), lookups
+// both ways, the finder against a brute force search (3000 random loads), edges, invalid input, hash, dashes and emoji.
+import * as SMD from '../src/sim/smd-package-sizes.js';
+import { readFileSync as smdRead } from 'node:fs';
+{
+  let n = 0, bad = 0;
+  const ck = (ok, msg) => { n++; if (!ok) { bad++; console.log('FAIL  SMD package sizes: ' + msg); } };
+  // [imperial, metric, P70 W, Umax V, L, W, H, T1, T2 as "n,+p,-m", mass mg, film °C]
+  const V = [
+    ['01005', 'RR0402M', 0.031, 15, '0.40,0.02,0.02', '0.20,0.02,0.02', '0.13,0.02,0.02', '0.10,0.03,0.03', '0.10,0.03,0.03', 0.038, 125],
+    ['0201', 'RR0603M', 0.05, 25, '0.60,0.03,0.03', '0.30,0.03,0.03', '0.23,0.03,0.03', '0.15,0.05,0.05', '0.10,0.05,0.05', 0.17, 125],
+    ['0402', 'RR1005M', 0.063, 50, '1.00,0.10,0.05', '0.50,0.05,0.05', '0.32,0.05,0.05', '0.25,0.10,0.10', '0.20,0.10,0.10', 0.52, 155],
+    ['0603', 'RR1608M', 0.1, 75, '1.60,0.10,0.10', '0.80,0.10,0.10', '0.45,0.10,0.10', '0.30,0.20,0.10', '0.30,0.20,0.20', 2, 155],
+    ['0805', 'RR2012M', 0.125, 150, '2.00,0.10,0.10', '1.25,0.15,0.15', '0.50,0.10,0.10', '0.40,0.20,0.20', '0.40,0.20,0.20', 4.5, 155],
+    ['1206', 'RR3216M', 0.25, 200, '3.10,0.10,0.10', '1.55,0.10,0.10', '0.55,0.10,0.10', '0.40,0.20,0.20', '0.50,0.30,0.30', 9, 155],
+    ['1210', 'RR3225M', 0.5, 200, '3.10,0.10,0.10', '2.55,0.10,0.10', '0.60,0.10,0.10', '0.40,0.20,0.20', '0.50,0.30,0.30', 15, 155],
+    ['2010', 'RR3246M', 0.75, 200, '5.00,0.15,0.15', '2.50,0.15,0.15', '0.60,0.10,0.10', '0.50,0.25,0.25', '0.60,0.30,0.30', 23, 155],
+    ['2512', 'RR6332M', 1.0, 200, '6.30,0.20,0.20', '3.20,0.20,0.20', '0.60,0.10,0.10', '0.50,0.25,0.25', '0.60,0.30,0.30', 38, 155],
+  ];
+  const tq = (x, s) => { const [a, p, m] = s.split(',').map(Number); return x && x.n === a && x.p === p && x.m === m; };
+  ck(SMD.VISHAY.length === V.length, 'Vishay has 9 sizes');
+  for (const [imp, met, P, U, L, W, H, T1, T2, mg, film] of V) {
+    const r = SMD.VISHAY.find((x) => x.imp === imp);
+    ck(!!r, `Vishay ${imp} present`); if (!r) continue;
+    ck(r.met === met && r.P === P && r.U === U && r.mg === mg && r.film === film, `Vishay ${imp} code, P70, Umax, mass, film`);
+    ck(tq(r.L, L) && tq(r.W, W) && tq(r.H, H) && tq(r.T1, T1) && tq(r.T2, T2), `Vishay ${imp} L W H T1 T2`);
+    ck(SMD.rating(imp, 'vishay').P === P && SMD.rating(imp, 'vishay').U === U, `rating(${imp}, vishay)`);
+  }
+  // [size, part, P, high power P, Umax, overload, L, W, H]
+  const Y = [
+    ['01005', 'RC0100', 1 / 32, null, 15, 30, '0.40,0.02,0.02', '0.20,0.02,0.02', '0.13,0.02,0.02'],
+    ['0201', 'RC0201', 1 / 20, null, 25, 50, '0.60,0.03,0.03', '0.30,0.03,0.03', '0.23,0.03,0.03'],
+    ['0402', 'RC0402', 1 / 16, 1 / 8, 50, 100, '1.00,0.05,0.05', '0.50,0.05,0.05', '0.35,0.05,0.05'],
+    ['0603', 'RC0603', 1 / 10, 1 / 5, 75, 150, '1.60,0.10,0.10', '0.80,0.10,0.10', '0.45,0.10,0.10'],
+    ['0805', 'RC0805', 1 / 8, 1 / 4, 150, 300, '2.00,0.10,0.10', '1.25,0.10,0.10', '0.50,0.10,0.10'],
+    ['1206', 'RC1206', 1 / 4, 1 / 2, 200, 400, '3.10,0.10,0.10', '1.60,0.10,0.10', '0.55,0.10,0.10'],
+    ['1210', 'RC1210', 1 / 2, null, 200, 500, '3.10,0.10,0.10', '2.60,0.15,0.15', '0.55,0.10,0.10'],
+    ['1218', 'RC1218', 1, null, 200, 500, '3.10,0.10,0.10', '4.60,0.10,0.10', '0.55,0.10,0.10'],
+    ['2010', 'RC2010', 3 / 4, null, 200, 500, '5.00,0.10,0.10', '2.50,0.15,0.15', '0.55,0.10,0.10'],
+    ['2512', 'RC2512', 1, 2, 200, 500, '6.35,0.10,0.10', '3.10,0.15,0.15', '0.55,0.10,0.10'],
+  ];
+  ck(SMD.YAGEO.length === Y.length, 'Yageo has 10 sizes');
+  for (const [imp, part, P, hp, U, ov, L, W, H] of Y) {
+    const r = SMD.YAGEO.find((x) => x.imp === imp);
+    ck(!!r, `Yageo ${imp} present`); if (!r) continue;
+    ck(r.part === part && Math.abs(SMD.frac(r.P) - P) < 1e-15 && (hp === null ? r.hp === null : Math.abs(SMD.frac(r.hp) - hp) < 1e-15) && r.U === U && r.ov === ov, `Yageo ${imp} part, power, Umax, overload`);
+    ck(tq(r.L, L) && tq(r.W, W) && tq(r.H, H), `Yageo ${imp} L W H`);
+  }
+  ck(SMD.YAGEO.find((x) => x.imp === '2512').hpOv === 400, 'Yageo 2512 2 W part overload 400 V');
+  ck(SMD.SIZES.length === 10 && SMD.SIZES.every((s, i) => i === 0 || s.area >= SMD.SIZES[i - 1].area), 'union of 10 sizes sorted by body area');
+  // Power never falls as the body grows (for each maker), so "smallest body" and "lowest rating" agree.
+  for (const mk of ['vishay', 'yageo']) { const ps = SMD.SIZES.map((s) => SMD.rating(s.imp, mk)).filter(Boolean).map((r) => r.P); ck(ps.every((p, i) => i === 0 || p >= ps[i - 1]), `${mk} power rises with size`); }
+  // Code arithmetic: imperial digits = L, W in hundredths of an inch (01005 read as 0.010 × 0.005 in); metric digits = L, W in 0.1 mm.
+  for (const r of [...SMD.VISHAY, ...SMD.YAGEO]) {
+    const d = SMD.codeDigits(r.imp), f = SMD.codeFromDims(r.L.n, r.W.n);
+    ck(Math.abs(d[0] - f.impL) <= 1 && Math.abs(d[1] - f.impW) <= 1, `${r.imp}: ${r.L.n} × ${r.W.n} mm is ${f.impL.toFixed(2)} × ${f.impW.toFixed(2)} hundredths of an inch`);
+  }
+  ck(Math.abs(SMD.mmToIn(1.6) * 100 - 6.299) < 0.001 && Math.abs(SMD.inToMm(0.06) - 1.524) < 1e-12, '0603: 1.60 mm = 0.063 in, 0.06 in = 1.524 mm');
+  for (const r of SMD.VISHAY) {
+    if (r.imp === '2010') { ck(!SMD.codeMatchesDims(r), '2010: printed RR3246M does not match 5.00 × 2.50 mm (flagged on the page)'); continue; }
+    ck(SMD.codeMatchesDims(r), `${r.met} matches ${r.L.n} × ${r.W.n} mm to 0.1 mm`);
+  }
+  ck(SMD.codeDigits('RR1608M')[0] === 16 && SMD.codeDigits('0603')[1] === 3 && SMD.codeDigits('01005')[1] === 0.5 && SMD.codeDigits('abc') === null, 'codeDigits');
+  // Lookups both ways and round trips
+  for (const r of SMD.VISHAY) {
+    ck(SMD.imperialToMetric(r.imp) === r.met && SMD.metricToImperial(r.met) === r.imp, `${r.imp} <-> ${r.met}`);
+    ck(SMD.metricToImperial(SMD.imperialToMetric(r.imp)) === r.imp, `${r.imp} round trip`);
+    ck(SMD.byMetric(r.met.slice(2, 6))?.imp === r.imp && SMD.byMetric(r.met.toLowerCase())?.imp === r.imp && SMD.byMetric(r.met.slice(2))?.imp === r.imp, `${r.met} accepted as digits, lower case, with M`);
+  }
+  ck(SMD.imperialToMetric('1218') === '' && SMD.byImperial('1218')?.y?.part === 'RC1218', '1218 is Yageo only, no metric code in the sources');
+  // The 0603 trap: imperial 0603 and metric 0603 are different parts.
+  const tr = SMD.readings('0603');
+  ck(tr.imperial.imp === '0603' && tr.metric.imp === '0201' && tr.imperial.L.n === 1.6 && tr.metric.L.n === 0.6, 'imperial 0603 is 1.6 mm long, metric 0603 is imperial 0201');
+  ck(SMD.readings('0402').metric.imp === '01005' && SMD.readings('1005').imperial === null, '0402 metric is 01005; 1005 is not imperial');
+  for (const bad0 of ['', null, undefined, '9999', 'RR9999M', '06O3', '06 03x', 'x']) ck(SMD.byImperial(bad0) === null && SMD.byMetric(bad0) === null, `invalid code ${JSON.stringify(bad0)}`);
+  ck(SMD.byImperial(' 0603 ')?.imp === '0603', 'imperial code trimmed');
+  // Load and fit helper
+  const near = (a, b, e = 1e-12) => Math.abs(a - b) <= e * Math.max(1, Math.abs(b));
+  let ld = SMD.load({ R: 1000, V: 12 });
+  ck(near(ld.P, 0.144) && near(ld.I, 0.012), '12 V across 1 kΩ: 0.144 W, 12 mA');
+  ld = SMD.load({ R: 10, I: 0.1 }); ck(near(ld.P, 0.1) && near(ld.V, 1), '100 mA in 10 Ω: 0.1 W, 1 V');
+  ld = SMD.load({ R: 100, P: 0.25 }); ck(near(ld.V, 5) && near(ld.I, 0.05), '0.25 W in 100 Ω: 5 V, 50 mA');
+  ck(SMD.fits('0603', 'vishay', SMD.load({ R: 10, I: 0.1 })).ok, '0.1 W in a 0.1 W part fits (float edge)');
+  ck(SMD.fits('1206', 'vishay', SMD.load({ R: 100, V: 5 })).ok, '5 V on 100 Ω 1206: at sqrt(P R) exactly, fits');
+  ck(!SMD.fits('1206', 'vishay', SMD.load({ R: 100, V: 5.01 })).ok, '5.01 V on 100 Ω 1206 fails');
+  const f1 = SMD.fits('0603', 'vishay', SMD.load({ R: 1e6, V: 100 }));
+  ck(f1.powerOk && !f1.voltOk && f1.vlim === 75, '100 V on 1 MΩ 0603: power fine, voltage over the 75 V limit');
+  ck(near(SMD.vLimit(0.25, 200, 1000), Math.sqrt(250)) && SMD.vLimit(0.1, 75, 1e6) === 75, 'vLimit is the lesser of sqrt(P R) and Umax');
+  // Worked examples on the page
+  ck(SMD.smallest('vishay', { R: 1000, V: 12 }).imp === '1206' && SMD.smallest('yageo', { R: 1000, V: 12 }).imp === '1206', '12 V on 1 kΩ needs 1206');
+  ck(SMD.smallest('vishay', { R: 1e6, V: 100 }).imp === '0805', '100 V on 1 MΩ needs 0805 (voltage, not power)');
+  ck(SMD.smallest('vishay', { R: 10, I: 0.1 }).imp === '0603', '100 mA in 10 Ω: 0603');
+  ck(SMD.smallest('yageo', { R: 1000, P: 0.8 }).imp === '1218', 'Yageo 0.8 W: 1218 (1 W) before 2512');
+  ck(SMD.smallest('vishay', { R: 1000, P: 1.5 }).none === true && SMD.smallest('yageo', { R: 1000, P: 1.5 }).none === true, 'over 1 W: none');
+  ck(SMD.smallest('vishay', { R: 1e9, V: 250 }).none === true, '250 V: above every Umax');
+  ck(SMD.smallest('vishay', { R: 1000, V: 0 }).imp === '01005', 'zero load: smallest size');
+  // Random finder check against brute force: the returned size fits, and no smaller size of that maker fits.
+  let seed = 20261216;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  for (let k = 0; k < 3000; k++) {
+    const R = 10 ** (rnd() * 8 - 1), mk = rnd() < 0.5 ? 'vishay' : 'yageo', mode = Math.floor(rnd() * 3);
+    const q = mode === 0 ? { R, V: rnd() * 260 } : mode === 1 ? { R, I: rnd() * 0.4 } : { R, P: rnd() * 1.2 };
+    const res = SMD.smallest(mk, q), L = SMD.load(q);
+    const ok = (imp) => { const r = SMD.rating(imp, mk); return r && L.P <= r.P * (1 + 1e-9) && L.V <= Math.min(Math.sqrt(r.P * R), r.U) * (1 + 1e-9); };
+    const brute = SMD.SIZES.find((s) => ok(s.imp));
+    if (!brute) { if (!res.none) ck(false, `random ${k}: expected none`); continue; }
+    if (res.none || res.imp !== brute.imp) ck(false, `random ${k}: ${mk} ${JSON.stringify(q)} gave ${res.imp}, brute force ${brute.imp}`);
+    else n++;
+  }
+  // Invalid inputs
+  for (const q of [{}, { R: 0, V: 1 }, { R: -5, V: 1 }, { R: NaN, V: 1 }, { R: 100 }, { R: 100, V: -1 }, { R: 100, I: NaN }, { R: Infinity, V: 1 }]) ck(SMD.load(q) === null && SMD.smallest('vishay', q) === null, `invalid load ${JSON.stringify(q)}`);
+  ck(SMD.rating('0603', 'acme') === null && SMD.rating('9999', 'vishay') === null && SMD.rating('1218', 'vishay') === null, 'rating of unknown size or maker');
+  ck(SMD.fits('0603', 'vishay', null) === null, 'fits with no load');
+  // Formatting
+  ck(SMD.tol(SMD.byImperial('0402').v.L) === '1.00 +0.10/−0.05' && SMD.tol(SMD.byImperial('0603').v.L) === '1.60 ± 0.10', 'tolerance text');
+  ck(SMD.tolIn(SMD.byImperial('0603').v.L) === '0.0630 ± 0.0039', 'tolerance in inches');
+  ck(SMD.ohms(1000) === '1 kΩ' && SMD.ohms(4.7e6) === '4.7 MΩ' && SMD.ohms(47) === '47 Ω', 'ohms text');
+  // Hash
+  const states = [{ s: '0603', c: '', u: 'mm', m: 'v', R: 0, x: 0, find: false }, { s: '1206', c: '0402', u: 'in', m: 'v', R: 1000, x: 12, find: true }, { s: '01005', c: '2512', u: 'mm', m: 'i', R: 10, x: 0.1, find: true }, { s: '1218', c: '', u: 'mm', m: 'p', R: 4700, x: 0.5, find: true }];
+  for (const st of states) ck(JSON.stringify(SMD.parseHash('#' + SMD.makeHash(st))) === JSON.stringify(st), `hash round trip ${SMD.makeHash(st)}`);
+  const d0 = SMD.parseHash('#s=9999&c=0603&u=ft&m=z&R=-1&x=abc');
+  ck(d0.s === '0603' && d0.c === '' && d0.u === 'mm' && d0.m === 'v' && !d0.find, 'bad hash falls back to defaults, compare equal to size dropped');
+  ck(SMD.parseHash('').s === '0603' && SMD.parseHash('#s=0805&R=100').find === false, 'empty hash and half filled finder');
+  // No en or em dash, no emoji in the page, component and engine
+  for (const f of ['src/tool-pages/smd-package-sizes.astro', 'src/components/tools/SmdPackageTool.astro', 'src/sim/smd-package-sizes.js']) {
+    const s = smdRead(new URL('../' + f, import.meta.url), 'utf8');
+    ck(!/[–—]/.test(s), `${f}: no en or em dash`);
+    ck(!/\p{Extended_Pictographic}/u.test(s), `${f}: no emoji`);
+  }
+  console.log(`${bad ? 'FAIL' : 'PASS'}  SMD package sizes: ${n} checks (9 Vishay and 10 Yageo rows × every column, code arithmetic, lookups both ways, 3000 random finder loads against brute force, edges, invalid input, hash, no dashes or emoji)`);
+  if (bad) { console.error('SMD package sizes tests failed.'); process.exit(1); }
+}
+// Mini project report format (/tools/mini-project-report-format/): semesters and academic years, rupee formatting,
+// team size validation (2 to 5 members), the page budget for each kind of project (always adds up, clamps bad
+// targets), filled front pages, hash round trips on random input with member, part and test lists, and filling the
+// real DOCX template, including dropping unused member, part and test rows.
+{
+  const MP = await import('../src/sim/mini-project-report-format.js');
+  const { readFileSync: mpRead } = await import('node:fs');
+  let bad = 0, n = 0;
+  const is = (c, msg) => { n++; if (!c) { bad++; console.error(`  FAIL mini project report format: ${msg}`); } };
+  // Semester, year of study, academic year.
+  is(MP.semRoman(1) === 'I' && MP.semRoman(5) === 'V' && MP.semRoman(8) === 'VIII' && MP.semRoman(0) === '' && MP.semRoman(9) === '' && MP.semRoman(2.5) === '', 'semester in Roman numerals');
+  is(MP.yearOfStudy(1) === 'First year' && MP.yearOfStudy(4) === 'Second year' && MP.yearOfStudy(5) === 'Third year' && MP.yearOfStudy(8) === 'Final year' && MP.yearOfStudy(0) === '', 'year of study from the semester');
+  is(MP.academicYear(2026) === '2026-27' && MP.academicYear(2099) === '2099-00' && MP.academicYear(1999) === '' && MP.academicYear('x') === '' && MP.academicYear(2026.5) === '', 'academic years');
+  // Rupees with Indian grouping.
+  is(MP.inr(0) === '₹0' && MP.inr(999) === '₹999' && MP.inr(1000) === '₹1,000' && MP.inr(123456.5) === '₹1,23,456.50' && MP.inr(12345678.05) === '₹1,23,45,678.05' && MP.inr(NaN) === '', 'Indian digit grouping');
+  // Examples, totals and validation.
+  const cnt = MP.parseHash('#ex=counter'), soil = MP.parseHash('#ex=soil'), log = MP.parseHash('#ex=logger');
+  is([cnt, soil, log].every((s) => MP.validate(s).ok && !MP.validate(s).errors.length), 'all three examples are complete and valid');
+  is(cnt.m.length === 3 && soil.m.length === 4 && log.m.length === 5 && cnt.k === 'hw' && soil.k === 'mix' && log.k === 'sw', 'team sizes 3, 4, 5 and the three project kinds');
+  is(MP.total(cnt.b) === 292 && MP.total(soil.b) === 1280 && MP.total(log.b) === 887, 'components totals: 292, 1280 and 887 rupees');
+  is(MP.validate(cnt).warnings.length === 0 && MP.validate({ ...cnt, x: [{ t: 'a', e: 'b', m: 'c', r: '' }] }).warnings.some((w) => /pass or fail/.test(w)), 'unmarked test warns');
+  const v0 = MP.validate({});
+  is(!v0.ok && !v0.errors.length && v0.missing.length === MP.FIELDS.length + 3, 'empty form: fields, semester, year and team missing, no errors');
+  const one = MP.validate({ ...cnt, m: [{ n: 'Solo', r: 'R1' }] });
+  is(!one.ok && one.errors.some((e) => /at least 2/.test(e)), 'one member is an error');
+  const two = MP.validate({ ...cnt, m: [{ n: 'A', r: '1' }, { n: 'B', r: '2' }] });
+  is(two.ok, 'two members is fine');
+  const six = MP.normalize({ m: Array.from({ length: 7 }, (_, i) => ({ n: `M${i}`, r: `R${i}` })) });
+  is(six.m.length === 5 && six.m[4].n === 'M4', 'more than 5 members are cut to 5');
+  is(MP.validate({ ...cnt, m: [{ n: 'A', r: 'X1' }, { n: 'B', r: 'x1' }] }).errors.some((e) => /share a roll/.test(e)), 'duplicate roll numbers are an error');
+  is(MP.validate({ ...cnt, m: [{ n: 'A', r: '1' }, { n: '', r: '2' }, { n: 'C', r: '3' }] }).errors.some((e) => /no name/.test(e)), 'roll number without a name is an error');
+  is(MP.validate({ ...cnt, m: [{ n: 'A', r: '' }, { n: 'B', r: '2' }] }).warnings.some((w) => /no roll/.test(w)), 'missing roll number warns');
+  is(MP.normalize({ m: [{ n: '', r: '' }, { n: 'A', r: '' }, null] }).m.length === 1, 'empty member rows are dropped');
+  const nb = MP.normalize({ b: [{ p: 'R', q: -4, c: -1 }, { p: '', q: 3, c: 5 }, { p: 'C', q: '2.6', c: '10.456' }, { p: 'D', q: 1e9, c: 2e6 }] }).b;
+  is(nb.length === 3 && nb[0].q === 1 && nb[0].c === 0 && nb[1].q === 3 && nb[1].c === 10.46 && nb[2].q === 1 && nb[2].c === 0, 'bad quantities and prices are cleaned');
+  is(MP.validate({ ...cnt, b: [{ p: 'X', q: 2, c: 0 }] }).warnings.some((w) => /zero price/.test(w)), 'all zero prices warn');
+  is(MP.normalize({ b: Array.from({ length: 12 }, (_, i) => ({ p: `P${i}`, q: 1, c: 1 })), x: Array.from({ length: 9 }, (_, i) => ({ t: `T${i}` })) }).b.length === MP.MAX_BOM
+    && MP.normalize({ x: Array.from({ length: 9 }, (_, i) => ({ t: `T${i}` })) }).x.length === MP.MAX_TESTS, 'parts cut to 8, tests to 6');
+  const long = MP.normalize({ t: 'x\u0000y\n\tz~w  ' + 'q'.repeat(300), m: [{ n: 'N'.repeat(99), r: 'r~1' }] });
+  is(long.t.startsWith('x y z w') && long.t.length <= 140 && long.m[0].n.length === 60 && long.m[0].r === 'r 1', 'control characters and separators removed, long text cut');
+  is(MP.normalize({ k: 'bogus', p: 'abc', sem: 9, y: 1990, ck: -3 }).k === 'mix' && MP.normalize({ p: 'abc' }).p === MP.DEFAULT_PAGES && MP.normalize({ sem: 9 }).sem === 0 && MP.normalize({ y: 1990 }).y === 0 && MP.normalize({ ck: -3 }).ck === 0, 'bad kind, pages, semester, year and checklist');
+  // Page budget: front + chapters + back always equals the (clamped) target, for every kind.
+  for (let t = MP.MIN_PAGES; t <= MP.MAX_PAGES; t++) for (const k of ['hw', 'mix', 'sw']) {
+    const b = MP.budget(t, k), sum = b.frontPages + b.bodyPages + b.backPages;
+    const ch = b.body.map((c) => c.pages);
+    if (sum !== t || ch.some((p) => p < 1) || b.bodyPages < 11 || b.warnings.length || b.body.some((c) => c.words < 0)) is(false, `budget ${t} pages ${k} adds up (${sum})`);
+    else n++;
+    if (t >= 40 && k === 'hw' && !(ch[2] >= ch[3])) is(false, `hardware projects give design at least as much as implementation at ${t}`);
+    if (t >= 40 && k === 'sw' && !(ch[3] >= ch[2])) is(false, `software projects give implementation at least as much as design at ${t}`);
+  }
+  const bc = MP.budget(30, 'hw'), bs = MP.budget(40, 'mix'), bl = MP.budget(50, 'sw');
+  is(bc.frontPages === 7 && bc.bodyPages === 21 && bc.backPages === 2 && bc.body.map((c) => c.pages).join() === '2,2,6,5,4,2' && bc.body[2].words === 1200, '30 page counter: 7 + 21 + 2, Chapter 3 6 pages, 1200 words');
+  is(bs.body.map((c) => c.pages).join() === '3,4,8,7,6,2' && bs.back.map((x) => x.id).join() === 'refs,code,data', '40 page Arduino project with a code appendix');
+  is(bl.frontPages === 8 && bl.back.find((x) => x.id === 'code').pages === 2 && bl.body[3].pages === 11, '50 page ESP32 project: 2 contents pages, 2 code pages, Chapter 4 11 pages');
+  is(!bc.back.some((x) => x.id === 'code') && MP.budget(25, 'mix').back.every((x) => x.id !== 'data'), 'no code appendix for hardware, no datasheet appendix under 30 pages');
+  for (const [t, want] of [[0, 35], [-5, 35], [NaN, 35], ['abc', 35], [10, 20], [1e6, 80], [Infinity, 35]]) {
+    const b = MP.budget(t, 'mix');
+    is(b.total === want && b.warnings.length === 1 && b.frontPages + b.bodyPages + b.backPages === want, `bad target ${t} clamps to ${want}`);
+  }
+  is(MP.budget(35, 'nope').kind === 'mix', 'unknown kind falls back to hardware and code');
+  is(MP.CHAPTERS.every((c) => ['hw', 'mix', 'sw'].every((k) => typeof c.pct[k] === 'number')) && ['hw', 'mix', 'sw'].every((k) => MP.CHAPTERS.reduce((a, c) => a + c.pct[k], 0) === 100), 'chapter shares add to 100% for each kind');
+  // Front pages.
+  const blankTxt = MP.frontText(MP.blank()), cntTxt = MP.frontText(cnt);
+  is(MP.FIELDS.every((f) => blankTxt.includes(f.ph)) && Object.values(MP.DERIVED).filter((p) => p !== '[TOTAL COST]').every((p) => blankTxt.includes(p)) && blankTxt.includes('[MEMBER 2 ROLL]'), 'empty form shows every placeholder');
+  is(!/\[[A-Z0-9 ]+\]/.test(cntTxt) && !/undefined|NaN|null|\[object/.test(cntTxt), 'filled counter front pages have no placeholders left');
+  is(cntTxt.includes('bonafide work of Aditya Joshi (T2301), Meera Shinde (T2317) and Kunal Patil (T2324)') && cntTxt.includes('semester V (Third year)') && cntTxt.includes('Academic year 2026-27'), 'certificate wording with the team, semester and year');
+  is(MP.teamNames([{ n: 'A', r: '' }, { n: 'B', r: '2' }]) === 'A and B (2)' && MP.teamNames([{ n: 'A', r: '1' }]) === 'A (1)' && MP.teamNames([]) === '', 'team name lists');
+  is(MP.frontPages(log).length === 3 && MP.teamLines(log).length === 5 && MP.teamLines(MP.blank()).length === 2, 'three front pages, five members, two placeholder lines when empty');
+  // Hash round trips on random input, including the list separator and characters that need escaping.
+  const pool = 'abcXYZ 019&=#%+?/\\"\'<>[]~|éअ€ .,-:;';
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const rstr = (k) => Array.from({ length: Math.floor(rnd() * k) }, () => pool[Math.floor(rnd() * pool.length)]).join('');
+  let rt = 0;
+  for (let i = 0; i < 400; i++) {
+    const raw = { p: Math.floor(rnd() * 200) - 20, ck: Math.floor(rnd() * 20000), k: ['hw', 'mix', 'sw', 'x'][Math.floor(rnd() * 4)], sem: Math.floor(rnd() * 11) - 1, y: 1995 + Math.floor(rnd() * 110) };
+    for (const f of MP.FIELDS) raw[f.k] = rstr(f.max + 20);
+    raw.m = Array.from({ length: Math.floor(rnd() * 8) }, () => ({ n: rnd() < 0.2 ? '' : rstr(70), r: rnd() < 0.2 ? '' : rstr(30) }));
+    raw.b = Array.from({ length: Math.floor(rnd() * 11) }, () => ({ p: rstr(70), q: Math.floor(rnd() * 12000) - 5, c: Math.round(rnd() * 2e6) / 100 - 50 }));
+    raw.x = Array.from({ length: Math.floor(rnd() * 9) }, () => ({ t: rstr(70), e: rstr(50), m: rstr(50), r: ['p', 'f', '', 'z'][Math.floor(rnd() * 4)] }));
+    const want = MP.normalize(raw), got = MP.parseHash('#' + MP.makeHash(raw));
+    if (JSON.stringify(want) === JSON.stringify(got)) rt++; else is(false, `hash round trip ${JSON.stringify(raw).slice(0, 80)}`);
+  }
+  is(rt === 400, '400 random hash round trips');
+  is([cnt, soil, log].every((s) => JSON.stringify(MP.parseHash('#' + MP.makeHash(s))) === JSON.stringify(s)), 'examples round trip through the hash');
+  is(MP.makeHash(MP.blank()) === '' && MP.parseHash('').t === '' && MP.parseHash('#ex=nope').m.length === 0, 'empty hash and unknown example');
+  is(MP.parseHash('#ex=counter&p=45').p === 45 && MP.parseHash('#ex=counter&p=45').m.length === 3 && MP.parseHash('#ex=soil&m1=Ravi&r1=9').m.length === 1 && MP.parseHash('#ex=soil&m1=Ravi&r1=9').m[0].n === 'Ravi', 'hash keys override an example, a member key replaces the team');
+  let ck = 0; ck = MP.toggleCheck(ck, 0); ck = MP.toggleCheck(ck, 12); ck = MP.toggleCheck(ck, 0);
+  is(ck === 4096 && MP.isChecked(ck, 12) && !MP.isChecked(ck, 0) && MP.parseHash('#' + MP.makeHash({ ck })).ck === 4096 && MP.parseHash('#ck=zzzzzz').ck < 8192, 'checklist bits and hash');
+  // DOCX template and filling.
+  const tpl = new Uint8Array(mpRead('public/downloads/mini-project-report-format.docx'));
+  const parts = await MP.readZip(tpl), doc = new TextDecoder().decode(parts.find((e) => e.name === 'word/document.xml').data);
+  const allPh = Object.keys(MP.values(MP.blank()));
+  is(allPh.length > 60 && allPh.every((p) => doc.includes(p)), 'template holds every placeholder, each inside one run');
+  is((doc.match(/<w:sectPr/g) || []).length === 3 && /w:fmt="lowerRoman"/.test(doc) && /w:fmt="decimal"/.test(doc) && /TOC \\h \\o/.test(doc), 'template has cover, roman and arabic sections and a TOC field');
+  is(/w:left="1701"/.test(doc) && /w:right="1417"/.test(doc), 'template margins: left 3 cm, right 2.5 cm');
+  is(!parts.some((e) => e.name.endsWith('/')) && parts.some((e) => e.name === '[Content_Types].xml'), 'template has no folder entries');
+  is(MP.CHAPTERS.every((c) => doc.includes(`Chapter ${c.n}: ${c.title}`)) && doc.includes('Table 4.1 Components and cost') && doc.includes('Table 5.1 Test results'), 'template has every chapter, the components table and the test table');
+  const rows = (x) => (x.match(/<w:tr[ >]/g) || []).length, paras = (x) => (x.match(/<w:p[ >]/g) || []).length;
+  const odd = { ...cnt, t: 'Counter <IR> & "555" [X]', m: [{ n: 'A&B', r: '1' }, { n: 'C', r: '2' }] };
+  const { bytes, replaced, dropped } = await MP.fillDocx(tpl, odd);
+  const fparts = await MP.readZip(bytes), fdoc = new TextDecoder().decode(fparts.find((e) => e.name === 'word/document.xml').data);
+  const left = allPh.filter((p) => fdoc.includes(p));
+  is(replaced > 40 && left.length === 0, `filled template keeps no field placeholder (left: ${left.join(' ')})`);
+  // 3 members dropped from the cover and the declaration (6), no parts dropped (8 used), 2 test rows dropped.
+  is(dropped === 3 * 2 + 0 + 2 && rows(doc) - rows(fdoc) === 3 + 2 && paras(doc) - paras(fdoc) === 3 + 3 * 3 + 2 * 5, `unused rows dropped (${dropped})`);
+  is(fdoc.includes('Counter &lt;IR&gt; &amp; &quot;555&quot; [X]') && fdoc.includes('A&amp;B') && !fdoc.includes('<IR>') && fdoc.includes('₹292') && fdoc.includes('2 missed in 20'), 'filled values are XML escaped, total and tests written');
+  is(/<w:document[\s\S]*<\/w:document>\s*$/.test(fdoc) && (fdoc.match(/<w:tbl>/g) || []).length === (fdoc.match(/<\/w:tbl>/g) || []).length && (fdoc.match(/<w:tr[ >]/g) || []).length === (fdoc.match(/<\/w:tr>/g) || []).length, 'filled XML stays balanced');
+  const empty = await MP.fillDocx(tpl, MP.blank());
+  is(empty.replaced === 0 && empty.dropped === 0, 'empty form changes nothing');
+  const d = MP.dropRows('<w:tbl><w:tr><w:trPr/><w:tc><w:p><w:r><w:t>[A]</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:pPr/><w:r><w:t>[A]</w:t></w:r></w:p><w:p/>', '[A]');
+  is(d.n === 2 && d.xml === '<w:tbl></w:tbl><w:p/>', 'dropRows removes the table row or the paragraph, not w:trPr or w:pPr');
+  is(MP.fileName(cnt) === 't2301-mini-project-report.docx' && MP.fileName({ m: [{ n: 'A', r: '../x y' }] }) === 'x-y-mini-project-report.docx' && MP.fileName({}) === 'mini-project-report.docx', 'safe file names');
+  // Page, component, engine, generator and tools.ts.
+  const page = mpRead('src/tool-pages/mini-project-report-format.astro', 'utf8'), comp = mpRead('src/components/tools/MiniProjectReportTool.astro', 'utf8');
+  const eng = mpRead('src/sim/mini-project-report-format.js', 'utf8'), gen = mpRead('scripts/make-mini-project-docx.mjs', 'utf8');
+  const tries = [...page.matchAll(/data-try href="#([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, '&'));
+  is(tries.length >= 3 && tries.every((h) => MP.validate(MP.parseHash('#' + h)).ok), `${tries.length} Try it links load complete examples`);
+  is(![page, comp, eng, gen].some((s) => /[–—]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(s)), 'no en or em dash or emoji');
+  const tl = mpRead('src/data/tools.ts', 'utf8');
+  is(/slug: 'mini-project-report-format', name: 'Mini Project Report Format'[^\n]*live: '2026-12-16T00:00:00\+05:30', fmt: 'DOCX'/.test(tl), 'registered in tools.ts as a live DOCX download');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  mini project report format: budget for every target from ${MP.MIN_PAGES} to ${MP.MAX_PAGES} pages and 3 project kinds, team of ${MP.MIN_TEAM} to ${MP.MAX_TEAM}, ${rt} hash round trips, DOCX fill with row dropping, ${n} checks`);
+  if (bad) { console.error('Mini project report format tests failed.'); process.exit(1); }
 }

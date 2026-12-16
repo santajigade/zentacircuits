@@ -1,0 +1,163 @@
+---
+title: 'Power Amplifier: Class A, B and AB Efficiency and Distortion'
+seoTitle: 'Power Amplifier Classes: A vs B vs AB, Efficiency, Crossover'
+description: 'Power amplifier classes A, B and AB compared on one 8 Ω load: efficiency, transistor heat, crossover distortion, the 78.5 % limit and how diode bias fixes it.'
+focusKeyword: 'power amplifier'
+category: analog
+subcategory: power-amplifiers
+level: Intermediate
+author: santaji-gadepatil
+pubDate: '2026-12-16T00:00:00+05:30'
+readMinutes: 11
+shape: comparison
+ending: decision-table
+simulator: crossover-distortion-and-the-two-diodes-that-fix-it
+shortAnswer: 'A power amplifier is the output stage that delivers watts into a low resistance load such as a speaker. Class A conducts all cycle and wastes most of its supply power (25 % ideal limit for an emitter follower). Class B splits the cycle between an NPN and a PNP and can reach 78.5 %, but distorts near zero. Class AB adds a small bias current to remove that crossover distortion.'
+featured:
+  kicker: 'Analog Electronics'
+  line1: 'Power Amplifier'
+  line2: 'Class A, B and AB compared'
+  art: pushpull
+image:
+  alt: 'Power amplifier featured image with a complementary push pull output stage and a pink sine wave with flat steps at zero, the crossover distortion of class B'
+prerequisites:
+  - name: 'Transistor amplifier'
+    href: '/analog/transistor-amplifier/'
+  - name: 'MOSFET amplifier'
+    href: '/analog/mosfet-amplifier/'
+learn:
+  - How class A, B and AB output stages differ in conduction angle, efficiency and distortion
+  - How to derive the class B efficiency π·V̂o/(4·VCC) and the 78.5 % limit
+  - Why the transistors in a class B stage run hottest at a medium volume, not at full volume
+  - What crossover distortion looks like and why it is worst for small signals
+  - How two diodes between the bases give class AB, and why they also stop thermal runaway
+interview:
+  - q: 'What is a power amplifier?'
+    a: 'An amplifier stage designed to deliver significant power into a low resistance load such as a speaker or a motor. Its main concerns are efficiency, heat in the output transistors and distortion, rather than voltage gain.'
+  - q: 'What is the maximum efficiency of a class B amplifier?'
+    a: 'π/4, about 78.5 %, reached when the output peak equals the supply voltage. The efficiency is π·V̂o/(4·VCC), so it falls in proportion to the output level.'
+  - q: 'What is crossover distortion?'
+    a: 'In a class B push pull stage, neither transistor conducts while the input is within about one base-emitter voltage of zero. The output stays at zero there, which leaves a notch in the waveform every time the signal crosses zero.'
+  - q: 'How does class AB remove crossover distortion?'
+    a: 'A bias voltage VBB between the two bases, usually from two diodes, keeps both transistors slightly on at rest. One transistor then takes over before the other turns off, so there is no dead zone.'
+  - q: 'What is thermal runaway in an output stage?'
+    a: 'VBE falls by about 2 mV per kelvin at constant current. With a fixed bias voltage, a hot transistor draws more current, heats further and can destroy itself. Diode bias that tracks the transistor temperature prevents it.'
+  - q: 'What does conduction angle mean?'
+    a: 'The part of each signal cycle, in degrees, during which an output transistor carries current: 360 degrees for class A, 180 degrees for class B and a little more than 180 for class AB.'
+references:
+  - text: 'Texas A&M University, ECEN 326 Lecture 8: Output Stages and Power Amplifiers (S. Palermo)'
+    url: 'https://people.engr.tamu.edu/spalermo/ecen326/lecture08_ee326_output_stages.pdf'
+  - text: 'Georgia Tech, ECE 6412 Lecture 060: Push-Pull Output Stages (P. E. Allen)'
+    url: 'https://pallen.ece.gatech.edu/Academic/ECE_6412/Spring_2003/L060-Push-Pull(2UP).pdf'
+  - text: 'Analog Devices, MT-207 Mini Tutorial: Amplifier Classes'
+    url: 'https://www.analog.com/media/en/training-seminars/tutorials/MT-207.pdf'
+  - text: 'onsemi, BD135, BD137, BD139 NPN epitaxial silicon transistor datasheet'
+    url: 'https://www.onsemi.com/download/data-sheet/pdf/bd139-d.pdf'
+prev:
+  name: 'MOSFET amplifier'
+  href: '/analog/mosfet-amplifier/'
+---
+
+import TransistorSim from '../../../../components/sims/TransistorSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+A power amplifier is the last stage of an amplifier chain, the one that pushes real current into a low resistance load such as an 8 Ω speaker. What matters here is delivering watts without wasting too many of them as heat.
+
+Engineers sort these stages into classes. As the Analog Devices tutorial [MT-207](https://www.analog.com/media/en/training-seminars/tutorials/MT-207.pdf) puts it, the class depends on how much of the output cycle the output device conducts, and the basic tradeoff is distortion against power. This page puts class A, class B and class AB side by side on the same ±12 V supply and the same 8 Ω load, using the power amplifier mode of the Transistor lab.
+
+## Three output stages, measured on the same load
+
+All three stages use bipolar transistors with a current gain of 150. Class A here is an NPN emitter follower with a 1 A current sink to the negative rail. Class B is a complementary NPN and PNP pair with both bases tied to the input. Class AB is the same pair with a bias voltage between the bases, set for an idle current of 20 mA.
+
+| At a 6 V peak input | Class A | Class B | Class AB |
+|---|---|---|---|
+| Conduction angle per transistor | 360° | 166° | 245° |
+| Load power PL | 2.232 W | 1.554 W | 2.168 W |
+| Supply power PS | 23.93 W | 4.549 W | 5.620 W |
+| Efficiency PL/PS | 9.32 % | 34.17 % | 38.58 % |
+| Distortion (THD) | 0.09 % | 7.80 % | 0.41 % |
+| Supply power with no signal | 23.93 W | 0 W | 0.477 W |
+
+Class A is the cleanest but burns nearly 24 W from the supplies whether music plays or not. Class B wastes nothing at rest, yet its output peaks at 5.18 V instead of 6 V and carries 7.8 % distortion. Class AB gets close to class A on distortion and close to class B on supply power.
+
+Turn the input up to 10.8 V and the gaps grow. Class AB reaches 70.20 % efficiency with 0.30 % distortion. Class B reaches 65.68 %, still with 4.26 % distortion. Class A hits its −8 V floor, where the 1 A sink cannot pull the 8 Ω load any lower, and the output flattens to 9.24 % distortion. Its efficiency reads 25.53 %, slightly above the sine wave formula below, only because a clipped wave carries more power than a sine of the same peak.
+
+The conduction angles match the textbook definitions. The [Texas A&M ECEN 326 lecture on output stages](https://people.engr.tamu.edu/spalermo/ecen326/lecture08_ee326_output_stages.pdf) describes class A as each transistor on for the entire cycle and class B as each transistor conducting for half of it. Class B measures a little under 180° here because of the dead zone covered below.
+
+<figure>
+  <img src="/images/figures/power-amplifier-circuit.webp" alt="Class AB push pull output stage: NPN Q1 from plus 12 V and PNP Q2 to minus 12 V with emitters joined at the output, an 8 ohm load to ground, and a bias string of resistor, diodes D1 and D2 and resistor between the rails, with the input coupled to the midpoint of the diodes." width="1320" height="964" loading="lazy" />
+  <figcaption>Figure 1. A class AB push pull stage. Remove D1 and D2 and tie the bases together and you have class B.</figcaption>
+</figure>
+
+## Where the supply power goes
+
+Take a class B stage with a sine output of peak V̂o. Each transistor carries a half sine of peak V̂o/RL, so each supply delivers an average current of V̂o/(π·RL). P. E. Allen's [push-pull lecture notes](https://pallen.ece.gatech.edu/Academic/ECE_6412/Spring_2003/L060-Push-Pull(2UP).pdf) work this through to an efficiency of (π/4)·V̂o/VCC, with a maximum of π/4 when the output peak reaches the supply.
+
+The transistors take whatever the load does not: PQ = PS − PL. Set the slope of that expression to zero and the worst case appears at V̂o = 2VCC/π, not at full output. There the total transistor loss is 2VCC²/(π²RL).
+
+<WorkedExample
+  given={[['Supplies', '±12 V'], ['Load RL', '8 Ω'], ['Output peak V̂o', '10 V'], ['Stage', 'ideal class B']]}
+  find={['Load and supply power', 'Efficiency', 'Transistor loss now and at worst']}
+  steps={[
+    { t: 'Load power', math: 'P_L = \\frac{10^2}{2 \\times 8} = 6.25\\,\\text{W}' },
+    { t: 'Supply power', d: 'Two supplies, each giving the average of a half sine.', math: 'P_S = \\frac{2 \\times 12 \\times 10}{\\pi \\times 8} = 9.549\\,\\text{W}' },
+    { t: 'Efficiency', math: ['\\eta = 6.25 / 9.549 = 65.45\\,\\%', '\\eta = \\frac{\\pi}{4} \\cdot \\frac{10}{12} = 65.45\\,\\%'] },
+    { t: 'Transistor loss now', math: ['P_Q = 9.549 - 6.25 = 3.299\\,\\text{W}', 'per transistor 1.650 W'] },
+    { t: 'Worst case output level', math: 'V_o = 2 \\times 12 / \\pi = 7.639\\,\\text{V}' },
+    { t: 'Worst case loss', math: 'P_{Q,max} = \\frac{2 \\times 12^2}{\\pi^2 \\times 8} = 3.648\\,\\text{W}' },
+  ]}
+  answer={[['PL / PS', '6.25 W / 9.549 W'], ['Efficiency', '65.45 %'], ['Transistor loss', '3.299 W total'], ['Worst case loss', '3.648 W at 7.639 V peak']]}
+  note="The lab, with real base-emitter drops, gives 65.68 % at a 10.8 V input and a peak loss of 3.43 W at an 8.75 V input."
+/>
+
+Real transistors cannot pull the output all the way to the rail. Allen's notes include the saturation voltage: the maximum becomes (π/4)·(VCC − VCE(sat))/VCC. With the 0.5 V maximum VCE(sat) that the BD139 datasheet gives at 500 mA, a ±12 V stage can reach at most 75.27 %.
+
+For class A the bookkeeping is simpler. The supplies deliver a steady 2·VCC·I, so the efficiency is V̂o²/(4·I·RL·VCC). That reaches 25 % only when I·RL and V̂o both equal VCC, which matches the 25 % peak the Texas A&M lecture gives for the emitter follower stage. With the lab's 1 A sink and 8 Ω, the output cannot go below −8 V, so class A here tops out well short of that.
+
+<figure>
+  <img src="/images/figures/power-amplifier-power-sweep.webp" alt="Chart for a class B stage on plus and minus 12 V into 8 ohms. Supply power rises almost linearly to 10.19 W at a 12 V input peak, load power rises as a square to 7.49 W, and transistor loss peaks at 3.43 W near an 8.75 V input, under the ideal 3.65 W line." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 2. Class B transistor loss peaks at a medium level. Size the heatsink for this point, not for full volume.</figcaption>
+</figure>
+
+<Callout type="warning">
+Heatsink sizing catches students out. Turning the volume up from medium to full lowers the transistor heat in class B, because a larger share of the supply power now reaches the load.
+</Callout>
+
+## Crossover distortion and the two diodes that fix it
+
+A transistor only conducts once its base-emitter voltage builds up. In class B both bases sit at the input voltage, so for small inputs neither transistor is on. In the lab model the output stays under 10 mV until the input passes about 0.67 V, so a 1.2 V peak input leaves only a 0.44 V peak at the output. The Texas A&M lecture calls this the dead zone, and MT-207 notes that the point of maximum distortion occurs at the point of minimum signal.
+
+<TransistorSim mode="pa" modes={['pa', 'ce', 'cs']} />
+
+Pick Class B and open the Transfer curve view. You will see a flat step around 0 V. Now set the input peak to 0.1 × VCC and watch THD jump past 40 % on the Scope view. Switch to Class AB and move the idle current slider from 0.1 mA to 200 mA while you watch THD and supply power. Finally, open the Power sweep view and find where the amber loss curve peaks.
+
+<figure>
+  <img src="/images/figures/power-amplifier-transfer.webp" alt="Output against input from minus 2 to plus 2 volts. Class B output is flat from about minus 0.67 to plus 0.67 volts and then follows the input minus about 0.7 volts. Class AB at 20 mA idle current follows the input closely with no flat step." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 3. The class B dead band runs from about −0.67 V to +0.67 V in the lab model, measured where the output reaches 10 mV.</figcaption>
+</figure>
+
+The fix is a small voltage VBB between the two bases, so each transistor is already conducting a little at rest. The Texas A&M lecture suggests two series diodes as a natural choice. In the lab, 20 mA of idle current needs VBB = 1.458 V, and at a 1.2 V input it cuts the distortion from 44.3 % to 0.55 %.
+
+<figure>
+  <img src="/images/figures/power-amplifier-crossover.webp" alt="One period of a 1 kHz signal with a 1.2 volt peak input. The class B output is a small hump of 0.44 volt peak with flat zero sections around each zero crossing, THD 44.3 percent. The class AB output follows the input closely at 1.15 volt peak, THD 0.55 percent." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 4. At low volume, crossover distortion dominates the class B output.</figcaption>
+</figure>
+
+More idle current buys lower distortion, and you pay for it in heat at rest. At the same 1.2 V input, the lab gives 3.63 % distortion with 1 mA of idle current, 1.78 % with 5 mA, 0.55 % with 20 mA, 0.13 % with 50 mA and 0.028 % with 100 mA. The idle supply power is 2·VCC·IQ, so 100 mA costs 2.4 W before any music plays. MT-207 states the same tradeoff: bias reduces the crossover notch, and the dissipation of the output stage increases.
+
+The diodes do a second job. The same lecture gives the temperature coefficient of VBE as about −2 mV per kelvin at constant current. With a fixed bias voltage, a warm transistor draws more current, warms further and can run away. The lecture's answer is diode biasing: the output currents track the diode currents, so the idle current stays put.
+
+On the bench, a common complementary pair is the BD139 and BD140. The [onsemi BD139 datasheet](https://www.onsemi.com/download/data-sheet/pdf/bd139-d.pdf) lists 80 V VCEO, 1.5 A continuous collector current, and 12.5 W dissipation at a 25 °C case but only 1.25 W in free air. The worked example needs a 1.25 A peak and up to 1.82 W per transistor, so a heatsink is required. The datasheet's minimum hFE of 25 at 0.5 A also tells you the driver must supply tens of milliamps of base current.
+
+For the transistor theory behind these followers, see the [transistor amplifier](/analog/transistor-amplifier/) page. The [MOSFET amplifier](/analog/mosfet-amplifier/) page covers the voltage gain stage that usually drives an output stage like this.
+
+## Choosing a class
+
+| If your design needs | Choose | Because |
+|---|---|---|
+| The lowest distortion, and heat is not a problem | Class A | Conducts 360°, 0.09 % THD in the lab, but draws full supply power at idle |
+| A battery powered speaker driver | Class AB | 0.41 % THD with only 0.477 W drawn at idle |
+| A simple driver for a motor or relay coil | Class B | Crossover notches do not matter, and idle power is zero |
+| Audio at low volume | Not class B | Distortion is worst at the smallest signals |
+| A cool heatsink | Class B or AB, sized for 2VCC²/(π²RL) | The worst loss falls at a medium output, not at full output |

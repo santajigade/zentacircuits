@@ -1,0 +1,531 @@
+---
+// Mini project report format: a dark form (project, guide, semester, the team of 2 to 5, the components and cost list,
+// the test results, kind of project and page target) with a live preview of the title page, bonafide certificate,
+// team declaration and the two tables, the page and word budget per chapter, the submission checklist, a share link,
+// copy to clipboard and a "Download filled DOCX" that fills public/downloads/mini-project-report-format.docx in the
+// browser. Below it, the light printable template with every section. All content comes from
+// src/sim/mini-project-report-format.js.
+import '../../styles/tool.css';
+import { FIELDS, EXAMPLES, SECTIONS, FORMAT, CHECKS, CHAPTERS, KINDS, MAP, SOURCES, MAX_TEAM, MAX_BOM, MAX_TESTS, RESULTS, blank, frontPages, budget, total, inr, semRoman, DEFAULT_PAGES, MIN_PAGES, MAX_PAGES } from '../../sim/mini-project-report-format.js';
+const groups = [
+  { name: 'The project', keys: ['t', 'cc', 'deg', 'd', 'c', 'u'] },
+  { name: 'Guide and department', keys: ['g', 'gd', 'hod'] },
+];
+const f = (k: string) => FIELDS.find((x) => x.k === k)!;
+const pages0 = frontPages(blank());
+const b0 = budget(DEFAULT_PAGES, 'mix');
+const ex = EXAMPLES[0].st, exB = budget(ex.p, ex.k);
+const front = SECTIONS.filter((s) => s.part === 'front'), backS = SECTIONS.filter((s) => s.part === 'back');
+const roman = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'];
+const marks = (t: string) => t.split(/(\[[A-Z0-9 ]+\])/).filter(Boolean);
+const isPh = (m: string) => /^\[[A-Z0-9 ]+\]$/.test(m);
+const thisYear = 2026;
+const tabs = [...pages0.map((p) => ({ id: p.id, name: p.name })), { id: 'bom', name: 'Components table' }, { id: 'tests', name: 'Test results' }];
+---
+<section class="tool" data-mp-tool data-pagefind-ignore aria-label="Mini project report filler">
+  <div class="t-top"><div><p class="t-kick">Free DOCX template</p><p class="t-ttl">Fill your team's report pages</p></div><span class="pill">Saved in the link, not on a server</span></div>
+  <div class="ex"><span>Load an example:</span>{EXAMPLES.map((x) => <button type="button" data-mp-ex={x.id}>{x.name}</button>)}<button type="button" data-mp-clear>Clear all</button></div>
+
+  <div class="mp-form">
+    {groups.map((g) => (
+      <fieldset class="mp-fs">
+        <legend class="grp">{g.name}</legend>
+        <div class="mp-grid">
+          {g.keys.map((k) => (
+            <label class={`mp-f${k === 't' ? ' wide' : ''}`}>
+              <span>{f(k).label}</span>
+              <input class="inp sm" data-k={k} type="text" maxlength={f(k).max} placeholder={f(k).hint} autocomplete="off" />
+            </label>
+          ))}
+          {g.name === 'Guide and department' && (
+            <>
+              <label class="mp-f"><span>Semester</span><select class="inp sm" data-mp-sem><option value="0">Pick one</option>{[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option value={n}>Semester {semRoman(n)}</option>)}</select></label>
+              <label class="mp-f"><span>Academic year starts in</span><input class="inp sm" data-mp-y type="number" min="2000" max="2099" step="1" placeholder={String(thisYear)} /></label>
+            </>
+          )}
+        </div>
+      </fieldset>
+    ))}
+
+    <fieldset class="mp-fs">
+      <legend class="grp">Team members ({MAX_TEAM} at most)</legend>
+      <div class="mp-team">
+        {Array.from({ length: MAX_TEAM }, (_, i) => (
+          <div class="mp-mem">
+            <span class="mp-no">{i + 1}</span>
+            <input class="inp sm" data-mp-mn={i} type="text" maxlength="60" placeholder={i < 2 ? 'Member name' : 'Optional member'} aria-label={`Member ${i + 1} name`} autocomplete="off" />
+            <input class="inp sm" data-mp-mr={i} type="text" maxlength="24" placeholder="Roll No." aria-label={`Member ${i + 1} roll number`} autocomplete="off" />
+          </div>
+        ))}
+      </div>
+    </fieldset>
+
+    <fieldset class="mp-fs">
+      <legend class="grp">Components and cost (up to {MAX_BOM} rows)</legend>
+      <div class="mp-list" data-mp-blist></div>
+      <div class="mp-lfoot"><button type="button" class="tb" data-mp-badd>Add a component</button><span class="mp-tot" data-mp-btot aria-live="polite">Total ₹0</span></div>
+    </fieldset>
+
+    <fieldset class="mp-fs">
+      <legend class="grp">Test results (up to {MAX_TESTS} rows)</legend>
+      <div class="mp-list" data-mp-xlist></div>
+      <div class="mp-lfoot"><button type="button" class="tb" data-mp-xadd>Add a test</button><span class="mp-tot" data-mp-xtot aria-live="polite">No tests yet</span></div>
+    </fieldset>
+
+    <div class="mp-row">
+      <label class="mp-f mp-p"><span>Kind of project</span><select class="inp sm" data-mp-kind>{KINDS.map((k) => <option value={k.id} selected={k.id === 'mix'}>{k.name}</option>)}</select></label>
+      <label class="mp-f mp-p"><span>Target length (pages)</span><input class="inp sm" data-mp-pages type="number" min={MIN_PAGES} max={MAX_PAGES} step="1" value={DEFAULT_PAGES} /></label>
+      <p class="mp-sum" data-mp-sum aria-live="polite">Add your team to see the semester line.</p>
+    </div>
+    <div class="err" data-mp-err aria-live="polite"></div>
+  </div>
+
+  <div class="mp-tabs" role="tablist" aria-label="Report page preview">
+    {tabs.map((p, i) => <button type="button" role="tab" class={`tb${i === 0 ? ' on' : ''}`} data-mp-tab={p.id} aria-selected={i === 0 ? 'true' : 'false'}>{p.name}</button>)}
+  </div>
+  <div class="mp-sheetw">
+    <div class="mp-sheet" data-mp-sheet>
+      {pages0.map((p, i) => (
+        <div class="mp-pg" data-pg={p.id} hidden={i !== 0}>
+          {p.lines.map(({ k, t }) => k === 'sign'
+            ? <div class="mp-sign">{t.split('||').map((bk) => <div>{bk.split('|').map((x) => <span>{marks(x).map((m) => (isPh(m) ? <mark>{m}</mark> : m))}</span>)}</div>)}</div>
+            : k === 'gap' ? <div class="mp-gap" aria-hidden="true"></div>
+            : k === 'logo' ? <span class="mp-logo">College logo</span>
+            : k === 'team' ? <div class="mp-teaml">{p.team.map((m) => <p><b><mark>{m.n}</mark></b> Roll No. <mark>{m.r}</mark></p>)}</div>
+            : k === 'team-sign' ? <table class="mp-st"><thead><tr><th>Name</th><th>Roll No.</th><th>Signature</th></tr></thead><tbody>{p.team.map((m) => <tr><td><mark>{m.n}</mark></td><td><mark>{m.r}</mark></td><td>Sign here</td></tr>)}</tbody></table>
+            : <p class={`l-${k}`}>{marks(t).map((m) => (isPh(m) ? <mark>{m}</mark> : m))}</p>)}
+        </div>
+      ))}
+      <div class="mp-pg" data-pg="bom" hidden>
+        <p class="l-cap">Table 4.1 Components and cost</p>
+        <table class="mp-st"><thead><tr><th>No.</th><th>Component</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody data-mp-pbom><tr><td>1</td><td><mark>[PART 1 NAME]</mark></td><td><mark>[PART 1 QTY]</mark></td><td><mark>[PART 1 RATE]</mark></td><td><mark>[PART 1 AMOUNT]</mark></td></tr></tbody></table>
+      </div>
+      <div class="mp-pg" data-pg="tests" hidden>
+        <p class="l-cap">Table 5.1 Test results against the objectives</p>
+        <table class="mp-st"><thead><tr><th>No.</th><th>Test</th><th>Target</th><th>Measured</th><th>Result</th></tr></thead><tbody data-mp-ptest><tr><td>1</td><td><mark>[TEST 1 NAME]</mark></td><td><mark>[TEST 1 TARGET]</mark></td><td><mark>[TEST 1 MEASURED]</mark></td><td><mark>[TEST 1 RESULT]</mark></td></tr></tbody></table>
+      </div>
+    </div>
+  </div>
+  <p class="meta">Yellow text is still a placeholder. The DOCX keeps a placeholder wherever a field is empty, and drops the member, component and test rows you did not use.</p>
+
+  <div class="btns">
+    <button type="button" class="tb go" data-mp-docx>Download filled DOCX</button>
+    <button type="button" class="tb" data-mp-copy>Copy front pages as text</button>
+    <button type="button" class="tb" data-mp-share>Copy link to this form</button>
+    <a class="tb" href="/downloads/mini-project-report-format.docx" download>Blank template</a>
+  </div>
+  <div class="err" data-mp-msg aria-live="polite"></div>
+
+  <div class="cards mp-cards">
+    <div class="card2">
+      <p class="grp">Page and word budget</p>
+      <p class="res sm" data-mp-bres>{b0.total} pages: {b0.frontPages} front, {b0.bodyPages} chapters, {b0.backPages} back</p>
+      <div class="tblw mp-bw">
+        <table class="mp-bt">
+          <thead><tr><th scope="col">Part</th><th scope="col">Pages</th><th scope="col">Words</th><th scope="col">Figures</th></tr></thead>
+          <tbody data-mp-btab>
+            <tr><td>Front pages (i, ii, iii)</td><td>{b0.frontPages}</td><td>fixed</td><td>none</td></tr>
+            {b0.body.map((c) => <tr><td>{c.title}</td><td>{c.pages}</td><td>{c.words}</td><td>{c.figs || 'none'}</td></tr>)}
+            {b0.back.map((c) => <tr><td>{c.title}</td><td>{c.pages}</td><td>not counted</td><td>none</td></tr>)}
+          </tbody>
+        </table>
+      </div>
+      <p class="meta">About 360 words fill a page of 12 pt text at 1.5 spacing. The word counts leave room for figures and tables.</p>
+    </div>
+    <div class="card2">
+      <p class="grp">Before you submit</p>
+      <p class="res sm" data-mp-ckn>0 of {CHECKS.length} done</p>
+      <ul class="mp-ck">
+        {CHECKS.map((c, i) => <li><label class="chk"><input type="checkbox" data-ck={i} /><span>{c}</span></label></li>)}
+      </ul>
+    </div>
+  </div>
+  <p class="note">Sample names, colleges and prices in the examples are made up. Your details stay in your browser and in the page link; nothing is uploaded. Your department's format sheet wins over any template.</p>
+</section>
+
+<div class="mpc" data-print>
+  <div class="mpc-head">
+    <p class="mpc-brand">ZentaCircuits · Mini project report format</p>
+    <p class="mpc-sub">A chapter by chapter template for an electronics mini project report written by a team of 2 to 5, with the layout rules, front page wording, a components and cost table, a test results table, a page budget and a checklist.</p>
+  </div>
+
+  <section class="mpc-sec">
+    <h2 class="mpc-h"><span>1</span>Layout used in the template</h2>
+    <table class="mpc-t">
+      <thead><tr><th scope="col">Item</th><th scope="col">Rule</th></tr></thead>
+      <tbody>{FORMAT.map(([a, b]) => <tr><th scope="row">{a}</th><td>{b}</td></tr>)}</tbody>
+    </table>
+  </section>
+
+  <section class="mpc-sec">
+    <h2 class="mpc-h"><span>2</span>How three published formats differ</h2>
+    <div class="mpc-src">
+      {SOURCES.map((s) => (
+        <div class="mpc-item">
+          <p class="mpc-it"><b>{s.name}</b></p>
+          <ul>{s.rules.map(([a, b]) => <li><b>{a}:</b> {b}</li>)}</ul>
+        </div>
+      ))}
+    </div>
+    <p class="mpc-cap">Where each chapter of this template sits in two other chapter lists</p>
+    <div class="mpc-tw">
+      <table class="mpc-t mpc-map">
+        <thead><tr><th scope="col">This template</th><th scope="col">Sathyabama 2024</th><th scope="col">MESCOE template</th></tr></thead>
+        <tbody>{MAP.map((r) => <tr><th scope="row">{r[0]}</th><td>{r[1]}</td><td>{r[2]}</td></tr>)}</tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="mpc-sec">
+    <h2 class="mpc-h"><span>3</span>Front pages (numbered i, ii, iii)</h2>
+    <div class="mpc-list">
+      {front.map((s, i) => (
+        <div class="mpc-item">
+          <p class="mpc-it"><b>{s.title}</b><i>{i === 0 ? 'no number' : `page ${roman[i - 1]}`}</i></p>
+          <p>{s.what}</p>
+          <p class="mpc-ex"><b>Example:</b> {s.sample}</p>
+          <ul>{s.tips.map((t) => <li>{t}</li>)}</ul>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="mpc-sec">
+    <h2 class="mpc-h"><span>4</span>Six chapters (numbered 1, 2, 3)</h2>
+    <div class="mpc-list">
+      {CHAPTERS.map((c) => (
+        <div class="mpc-item">
+          <p class="mpc-it"><b>Chapter {c.n}: {c.title}</b><i>{c.pct.hw === c.pct.sw ? `about ${c.pct.mix}% of chapter pages` : `${c.pct.hw}% hardware, ${c.pct.sw}% software`}</i></p>
+          <p class="mpc-subs">{c.subs.map((s, j) => <span>{c.n}.{j + 1} {s}</span>)}</p>
+          <p>{c.what}</p>
+          <p class="mpc-ex"><b>Example:</b> {c.sample}</p>
+          <ul>{c.tips.map((t) => <li>{t}</li>)}</ul>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="mpc-sec">
+    <h2 class="mpc-h"><span>5</span>The two tables examiners check</h2>
+    <p class="mpc-cap">Table 4.1 Components and cost (sample prices, 555 object counter)</p>
+    <div class="mpc-tw">
+      <table class="mpc-t mpc-num">
+        <thead><tr><th scope="col">No.</th><th scope="col">Component</th><th scope="col">Qty</th><th scope="col">Rate</th><th scope="col">Amount</th></tr></thead>
+        <tbody>
+          {ex.b.map((b, i) => <tr><td>{i + 1}</td><td>{b.p}</td><td>{b.q}</td><td>{inr(b.c)}</td><td>{inr(b.q * b.c)}</td></tr>)}
+          <tr class="tot"><th scope="row" colspan="4">Total</th><td>{inr(total(ex.b))}</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="mpc-cap">Table 5.1 Test results against the objectives</p>
+    <div class="mpc-tw">
+      <table class="mpc-t mpc-num">
+        <thead><tr><th scope="col">No.</th><th scope="col">Test</th><th scope="col">Target</th><th scope="col">Measured</th><th scope="col">Result</th></tr></thead>
+        <tbody>{ex.x.map((x, i) => <tr><td>{i + 1}</td><td>{x.t}</td><td>{x.e}</td><td>{x.m}</td><td class={x.r === 'f' ? 'mpc-fail' : undefined}>{RESULTS[x.r as 'p' | 'f']}</td></tr>)}</tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="mpc-sec">
+    <h2 class="mpc-h"><span>6</span>References and appendices</h2>
+    <div class="mpc-list">
+      {backS.map((s) => (
+        <div class="mpc-item">
+          <p class="mpc-it"><b>{s.title}</b></p>
+          <p>{s.what}</p>
+          <p class="mpc-ex"><b>Example:</b> {s.sample}</p>
+          <ul>{s.tips.map((t) => <li>{t}</li>)}</ul>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="mpc-sec">
+    <h2 class="mpc-h"><span>7</span>Page budget for a {ex.p} page hardware project</h2>
+    <table class="mpc-t">
+      <thead><tr><th scope="col">Part</th><th scope="col">Pages</th><th scope="col">Words</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Front pages</th><td>{exB.frontPages}</td><td>fixed</td></tr>
+        {exB.body.map((c) => <tr><th scope="row">{c.title}</th><td>{c.pages}</td><td>{c.words}</td></tr>)}
+        <tr><th scope="row">References and appendices</th><td>{exB.backPages}</td><td>not counted</td></tr>
+        <tr class="tot"><th scope="row">Total</th><td>{exB.total}</td><td>{exB.words}</td></tr>
+      </tbody>
+    </table>
+    <p class="mpc-fn">The tool above redoes this split for any length and for hardware, mixed or software projects.</p>
+  </section>
+
+  <section class="mpc-sec">
+    <h2 class="mpc-h"><span>8</span>Checklist before you submit</h2>
+    <ul class="mpc-ck">{CHECKS.map((c) => <li>{c}</li>)}</ul>
+  </section>
+
+  <p class="mpc-foot">ZentaCircuits.com · Free to print and share</p>
+</div>
+
+<script>
+  import { FIELDS, CHECKS, MAX_TEAM, MAX_BOM, MAX_TESTS, RESULTS, parseHash, makeHash, normalize, validate, frontPages, frontText, teamLines, budget, total, inr, semRoman, yearOfStudy, academicYear, isChecked, toggleCheck, fillDocx, fileName, blank, bomPh, testPh } from '../../sim/mini-project-report-format.js';
+  document.querySelectorAll<HTMLElement>('[data-mp-tool]').forEach((root) => {
+    const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const inputs = [...root.querySelectorAll<HTMLInputElement>('input[data-k]')];
+    const mn = [...root.querySelectorAll<HTMLInputElement>('[data-mp-mn]')], mr = [...root.querySelectorAll<HTMLInputElement>('[data-mp-mr]')];
+    const semIn = $<HTMLSelectElement>('[data-mp-sem]'), yIn = $<HTMLInputElement>('[data-mp-y]'), kindIn = $<HTMLSelectElement>('[data-mp-kind]'), pagesIn = $<HTMLInputElement>('[data-mp-pages]');
+    const blist = $('[data-mp-blist]'), xlist = $('[data-mp-xlist]'), btot = $('[data-mp-btot]'), xtot = $('[data-mp-xtot]');
+    const badd = $<HTMLButtonElement>('[data-mp-badd]'), xadd = $<HTMLButtonElement>('[data-mp-xadd]');
+    const err = $('[data-mp-err]'), msg = $('[data-mp-msg]'), sum = $('[data-mp-sum]');
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-mp-tab]')], pgs = [...root.querySelectorAll<HTMLElement>('.mp-pg')];
+    const btab = $('[data-mp-btab]'), bres = $('[data-mp-bres]'), pbom = $('[data-mp-pbom]'), ptest = $('[data-mp-ptest]');
+    const cks = [...root.querySelectorAll<HTMLInputElement>('[data-ck]')], ckn = $('[data-mp-ckn]');
+    type Bom = { p: string; q: string; c: string }; type Test = { t: string; e: string; m: string; r: string };
+    let st = parseHash(location.hash);
+    // Raw rows as typed, so a half filled row is not dropped while the user is still typing it.
+    let rb: Bom[] = [], rx: Test[] = [];
+    const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const mark = (s: string) => esc(s).replace(/\[[A-Z0-9 ]+\]/g, (m) => `<mark>${m}</mark>`);
+    const ph = (v: string, p: string) => (v ? esc(v) : `<mark>${p}</mark>`);
+
+    function fromState() {
+      rb = st.b.map((b) => ({ p: b.p, q: String(b.q), c: String(b.c) }));
+      rx = st.x.map((x) => ({ ...x }));
+      if (!rb.length) rb.push({ p: '', q: '1', c: '' });
+      if (!rx.length) rx.push({ t: '', e: '', m: '', r: '' });
+    }
+    function lists() {
+      blist.innerHTML = rb.map((b, i) => `<div class="mp-li mp-bi"><input class="inp sm" data-bi="${i}" data-f="p" maxlength="60" placeholder="Component, e.g. NE555 timer IC" aria-label="Component ${i + 1}" value="${esc(b.p)}" autocomplete="off"><input class="inp sm" data-bi="${i}" data-f="q" type="number" min="1" max="9999" step="1" aria-label="Quantity ${i + 1}" placeholder="Qty" value="${esc(b.q)}"><input class="inp sm" data-bi="${i}" data-f="c" type="number" min="0" step="0.01" aria-label="Rate in rupees ${i + 1}" placeholder="Rate ₹" value="${esc(b.c)}"><span class="mp-amt" data-amt="${i}"></span><button type="button" class="tb mp-x" data-bx="${i}" aria-label="Remove component ${i + 1}">×</button></div>`).join('');
+      xlist.innerHTML = rx.map((x, i) => `<div class="mp-li mp-xi"><input class="inp sm" data-xi="${i}" data-f="t" maxlength="60" placeholder="Test, e.g. Supply current at 9 V" aria-label="Test ${i + 1}" value="${esc(x.t)}" autocomplete="off"><input class="inp sm" data-xi="${i}" data-f="e" maxlength="40" placeholder="Target" aria-label="Target ${i + 1}" value="${esc(x.e)}" autocomplete="off"><input class="inp sm" data-xi="${i}" data-f="m" maxlength="40" placeholder="Measured" aria-label="Measured ${i + 1}" value="${esc(x.m)}" autocomplete="off"><select class="inp sm" data-xi="${i}" data-f="r" aria-label="Result ${i + 1}"><option value="">Result</option><option value="p"${x.r === 'p' ? ' selected' : ''}>Pass</option><option value="f"${x.r === 'f' ? ' selected' : ''}>Fail</option></select><button type="button" class="tb mp-x" data-xx="${i}" aria-label="Remove test ${i + 1}">×</button></div>`).join('');
+      badd.disabled = rb.length >= MAX_BOM; xadd.disabled = rx.length >= MAX_TESTS;
+    }
+    function preview() {
+      const pages = frontPages(st), team = teamLines(st);
+      pages.forEach((p) => {
+        const el = pgs.find((x) => x.dataset.pg === p.id)!;
+        el.innerHTML = p.lines.map(({ k, t }) => k === 'sign'
+          ? `<div class="mp-sign">${t.split('||').map((b) => `<div>${b.split('|').map((x) => `<span>${mark(x)}</span>`).join('')}</div>`).join('')}</div>`
+          : k === 'gap' ? '<div class="mp-gap" aria-hidden="true"></div>'
+          : k === 'logo' ? '<span class="mp-logo">College logo</span>'
+          : k === 'team' ? `<div class="mp-teaml">${team.map((m) => `<p><b>${mark(m.n)}</b> Roll No. ${mark(m.r)}</p>`).join('')}</div>`
+          : k === 'team-sign' ? `<table class="mp-st"><thead><tr><th>Name</th><th>Roll No.</th><th>Signature</th></tr></thead><tbody>${team.map((m) => `<tr><td>${mark(m.n)}</td><td>${mark(m.r)}</td><td>Sign here</td></tr>`).join('')}</tbody></table>`
+          : `<p class="l-${k}">${mark(t)}</p>`).join('');
+      });
+      pbom.innerHTML = st.b.length
+        ? st.b.map((b, i) => `<tr><td>${i + 1}</td><td>${esc(b.p)}</td><td>${b.q}</td><td>${inr(b.c)}</td><td>${inr(b.q * b.c)}</td></tr>`).join('') + `<tr class="tot"><td colspan="4"><b>Total</b></td><td><b>${inr(total(st.b))}</b></td></tr>`
+        : `<tr><td>1</td><td>${ph('', bomPh(1, 'NAME'))}</td><td>${ph('', bomPh(1, 'QTY'))}</td><td>${ph('', bomPh(1, 'RATE'))}</td><td>${ph('', bomPh(1, 'AMOUNT'))}</td></tr>`;
+      ptest.innerHTML = st.x.length
+        ? st.x.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.t)}</td><td>${esc(x.e || 'Not set')}</td><td>${esc(x.m || 'Not measured')}</td><td class="${x.r === 'f' ? 'mp-fail' : ''}">${(RESULTS as any)[x.r] || 'Not marked'}</td></tr>`).join('')
+        : `<tr><td>1</td><td>${ph('', testPh(1, 'NAME'))}</td><td>${ph('', testPh(1, 'TARGET'))}</td><td>${ph('', testPh(1, 'MEASURED'))}</td><td>${ph('', testPh(1, 'RESULT'))}</td></tr>`;
+    }
+    function plan() {
+      const b = budget(st.p, st.k);
+      bres.textContent = `${b.total} pages: ${b.frontPages} front, ${b.bodyPages} chapters, ${b.backPages} back`;
+      btab.innerHTML = `<tr><td>Front pages (i, ii, iii)</td><td>${b.frontPages}</td><td>fixed</td><td>none</td></tr>`
+        + b.body.map((c) => `<tr><td>${esc(c.title)}</td><td>${c.pages}</td><td>${c.words}</td><td>${c.figs || 'none'}</td></tr>`).join('')
+        + b.back.map((c) => `<tr><td>${esc(c.title)}</td><td>${c.pages}</td><td>not counted</td><td>none</td></tr>`).join('');
+      return b.warnings;
+    }
+    function totals() {
+      rb.forEach((b, i) => {
+        const el = root.querySelector<HTMLElement>(`[data-amt="${i}"]`); if (!el) return;
+        const q = Math.round(Number(b.q)), c = Number(b.c);
+        el.textContent = b.p && q >= 1 && c >= 0 && b.c !== '' ? inr(q * c) : '';
+      });
+      btot.textContent = `Total ${inr(total(st.b))} for ${st.b.length} component${st.b.length === 1 ? '' : 's'}`;
+      const pass = st.x.filter((x) => x.r === 'p').length, fail = st.x.filter((x) => x.r === 'f').length;
+      xtot.textContent = st.x.length ? `${pass} passed, ${fail} failed, ${st.x.length - pass - fail} not marked` : 'No tests yet';
+    }
+    function render() {
+      const v = validate(st), warn = plan();
+      const named = st.m.filter((m) => m.n).length;
+      sum.textContent = st.sem || st.y || named
+        ? [named ? `Team of ${named}` : '', st.sem ? `semester ${semRoman(st.sem)} (${yearOfStudy(st.sem)})` : '', st.y ? `academic year ${academicYear(st.y)}` : ''].filter(Boolean).join(', ')
+        : 'Add your team to see the semester line.';
+      const lines = [...v.errors, ...v.warnings, ...warn];
+      const total0 = FIELDS.length + 3;
+      if (v.missing.length && v.missing.length < total0) lines.push(`Still empty: ${v.missing.join(', ')}.`);
+      err.textContent = lines.join(' ');
+      totals(); preview();
+      cks.forEach((c, i) => (c.checked = isChecked(st.ck, i)));
+      ckn.textContent = `${cks.filter((c) => c.checked).length} of ${CHECKS.length} done`;
+    }
+    function fillForm() {
+      inputs.forEach((i) => (i.value = (st as any)[i.dataset.k!] || ''));
+      mn.forEach((el, i) => (el.value = st.m[i]?.n || '')); mr.forEach((el, i) => (el.value = st.m[i]?.r || ''));
+      semIn.value = String(st.sem); yIn.value = st.y ? String(st.y) : ''; kindIn.value = st.k; pagesIn.value = String(st.p);
+      fromState(); lists();
+    }
+    function save() {
+      const h = makeHash(st);
+      history.replaceState(null, '', h ? '#' + h : location.pathname + location.search);
+    }
+    const update = (patch: Record<string, unknown>) => { st = normalize({ ...st, ...patch }); render(); save(); };
+    const team = () => mn.map((el, i) => ({ n: el.value, r: mr[i].value }));
+    inputs.forEach((i) => i.addEventListener('input', () => update({ [i.dataset.k!]: i.value })));
+    [...mn, ...mr].forEach((el) => el.addEventListener('input', () => update({ m: team() })));
+    semIn.addEventListener('change', () => update({ sem: semIn.value }));
+    yIn.addEventListener('input', () => update({ y: yIn.value }));
+    kindIn.addEventListener('change', () => update({ k: kindIn.value }));
+    pagesIn.addEventListener('change', () => update({ p: pagesIn.value }));
+    pagesIn.addEventListener('input', () => { if (Number(pagesIn.value) >= 1) update({ p: pagesIn.value }); });
+    blist.addEventListener('input', (e) => { const t = e.target as HTMLInputElement; if (!t.dataset.bi) return; (rb[+t.dataset.bi] as any)[t.dataset.f!] = t.value; update({ b: rb }); });
+    const onX = (e: Event) => { const t = e.target as HTMLInputElement; if (!t.dataset.xi) return; (rx[+t.dataset.xi] as any)[t.dataset.f!] = t.value; update({ x: rx }); };
+    xlist.addEventListener('input', onX); xlist.addEventListener('change', onX);
+    blist.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-bx]'); if (!b) return; rb.splice(+b.dataset.bx!, 1); if (!rb.length) rb.push({ p: '', q: '1', c: '' }); lists(); update({ b: rb }); });
+    xlist.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-xx]'); if (!b) return; rx.splice(+b.dataset.xx!, 1); if (!rx.length) rx.push({ t: '', e: '', m: '', r: '' }); lists(); update({ x: rx }); });
+    badd.addEventListener('click', () => { if (rb.length < MAX_BOM) { rb.push({ p: '', q: '1', c: '' }); lists(); totals(); blist.querySelector<HTMLInputElement>(`[data-bi="${rb.length - 1}"]`)?.focus(); } });
+    xadd.addEventListener('click', () => { if (rx.length < MAX_TESTS) { rx.push({ t: '', e: '', m: '', r: '' }); lists(); xlist.querySelector<HTMLInputElement>(`[data-xi="${rx.length - 1}"]`)?.focus(); } });
+    cks.forEach((c, i) => c.addEventListener('change', () => { st = { ...st, ck: toggleCheck(st.ck, i) }; render(); save(); }));
+    tabs.forEach((t) => t.addEventListener('click', () => {
+      tabs.forEach((x) => { const on = x === t; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); });
+      pgs.forEach((p) => (p.hidden = p.dataset.pg !== t.dataset.mpTab));
+    }));
+    root.querySelectorAll<HTMLButtonElement>('[data-mp-ex]').forEach((b) => b.addEventListener('click', () => {
+      st = parseHash('#ex=' + b.dataset.mpEx); fillForm(); render(); save();
+    }));
+    $('[data-mp-clear]').addEventListener('click', () => { st = blank(); fillForm(); render(); save(); });
+    const flash = (btn: HTMLElement, text: string) => { const old = btn.textContent; btn.textContent = text; setTimeout(() => (btn.textContent = old), 1400); };
+    $('[data-mp-copy]').addEventListener('click', async (e) => {
+      try { await navigator.clipboard.writeText(frontText(st)); flash(e.currentTarget as HTMLElement, 'Copied'); } catch { flash(e.currentTarget as HTMLElement, 'Copy failed'); }
+    });
+    $('[data-mp-share]').addEventListener('click', async (e) => {
+      const h = makeHash(st);
+      try { await navigator.clipboard.writeText(location.origin + location.pathname + (h ? '#' + h : '')); flash(e.currentTarget as HTMLElement, 'Copied'); } catch { flash(e.currentTarget as HTMLElement, 'Copy failed'); }
+    });
+    $('[data-mp-docx]').addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLButtonElement;
+      btn.disabled = true; msg.textContent = '';
+      try {
+        const res = await fetch('/downloads/mini-project-report-format.docx');
+        if (!res.ok) throw new Error('fetch');
+        const { bytes } = await fillDocx(new Uint8Array(await res.arrayBuffer()), st);
+        const url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
+        const a = document.createElement('a'); a.href = url; a.download = fileName(st); document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        flash(btn, 'Downloaded');
+      } catch {
+        msg.textContent = 'This browser could not build the file. Download the blank template and use "Copy front pages as text" instead.';
+      }
+      btn.disabled = false;
+    });
+    window.addEventListener('hashchange', () => { st = parseHash(location.hash); fillForm(); render(); });
+    fillForm(); render();
+    if (/(^|[#&])ex=/.test(location.hash)) save();
+  });
+</script>
+
+<style>
+  .mp-form { margin-top: 10px; }
+  .mp-fs { border: 0; padding: 0; margin: 0 0 10px; min-width: 0; }
+  .mp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+  .mp-f { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 13px; color: #cbd5e1; }
+  .mp-f.wide { grid-column: 1 / -1; }
+  .mp-f .inp, .mp-list :global(.inp), .mp-mem .inp { flex: none; width: 100%; min-width: 0; box-sizing: border-box; }
+  .mp-form select.inp, .mp-list :global(select.inp) { color-scheme: dark; padding: 0 10px; }
+  .mp-team { display: grid; gap: 6px; }
+  .mp-mem { display: grid; grid-template-columns: 26px minmax(0, 2fr) minmax(0, 1fr); gap: 8px; align-items: center; }
+  .mp-no { font: 600 13px var(--mono); color: #94a3b8; text-align: center; }
+  .mp-list { display: grid; gap: 6px; }
+  .mp-list :global(.mp-li) { display: grid; gap: 6px; align-items: center; }
+  .mp-list :global(.mp-bi) { grid-template-columns: minmax(0, 3fr) 76px 100px 96px 40px; }
+  .mp-list :global(.mp-xi) { grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.3fr) minmax(0, 1.3fr) 96px 40px; }
+  .mp-list :global(.mp-amt) { font: 500 14px var(--mono); color: #6ee7b7; text-align: right; overflow-wrap: anywhere; }
+  .mp-list :global(.mp-x) { padding: 0; font-size: 18px; line-height: 1; }
+  .mp-lfoot { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 8px; }
+  .mp-lfoot .tb:disabled { opacity: .45; cursor: not-allowed; }
+  .mp-tot { font: 500 14px var(--mono); color: #6ee7b7; }
+  .mp-row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-top: 4px; }
+  .mp-p { width: 190px; }
+  .mp-sum { margin: 0 0 10px; font: 500 14px var(--mono); color: #6ee7b7; flex: 1 1 220px; }
+  .mp-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 16px; }
+  .mp-sheetw { margin-top: 10px; background: #0e1828; border-radius: 12px; padding: 16px; }
+  .mp-sheet { max-width: 580px; margin: 0 auto; background: #fff; color: #0f172a; border-radius: 4px; box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.6); padding: 32px 30px 32px 40px; min-height: 520px; font-family: 'Times New Roman', Times, serif; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+  .mp-sheet :global(p) { margin: 0 0 6px; }
+  .mp-sheet :global(mark) { background: #fef3c7; color: #92400e; padding: 0 2px; border-radius: 2px; }
+  .mp-pg :global(.l-small) { text-align: center; font-style: italic; font-size: 13px; color: #334155; }
+  .mp-pg :global(.l-title) { text-align: center; font-weight: 700; font-size: 19px; text-transform: uppercase; margin: 4px 0 10px; line-height: 1.3; }
+  .mp-pg :global(.l-big) { text-align: center; font-weight: 700; font-size: 15px; }
+  .mp-pg :global(.l-text) { text-align: justify; }
+  .mp-pg :global(.l-cap) { text-align: center; font-weight: 700; margin-bottom: 8px; }
+  .mp-pg[data-pg='cover'] :global(.l-text), .mp-pg :global(.mp-teaml) { text-align: center; }
+  .mp-pg :global(.mp-teaml p) { margin: 0 0 2px; }
+  .mp-pg :global(.mp-gap) { height: 12px; }
+  .mp-pg :global(.mp-logo) { width: 74px; height: 74px; margin: 4px auto 8px; border: 1.5px dashed #94a3b8; border-radius: 50%; font: 11px var(--sans); color: #64748b; display: flex; align-items: center; justify-content: center; text-align: center; }
+  .mp-pg :global(.mp-sign) { display: flex; justify-content: space-between; gap: 16px; margin: 24px 0 10px; }
+  .mp-pg :global(.mp-sign > div) { display: flex; flex-direction: column; min-width: 0; }
+  .mp-pg :global(.mp-sign > div:last-child:not(:first-child)) { text-align: right; margin-left: auto; }
+  .mp-pg :global(.mp-sign span:first-child) { font-weight: 700; }
+  .mp-sheet :global(.mp-st) { width: 100%; border-collapse: collapse; font-family: inherit; font-size: 13px; margin: 10px 0 14px; }
+  .mp-sheet :global(.mp-st th), .mp-sheet :global(.mp-st td) { position: static; border: 1px solid #94a3b8; padding: 4px 6px; color: #0f172a; text-align: left; white-space: normal; background: none; font-weight: 400; }
+  .mp-sheet :global(.mp-st th) { background: #f1f5f9; font-weight: 700; }
+  .mp-sheet :global(.mp-st thead th) { overflow-wrap: normal; word-break: normal; }
+  .mp-sheet :global(.mp-st tr.tot td) { border-top: 2px solid #0f172a; }
+  .mp-sheet :global(.mp-fail) { color: #b91c1c; font-weight: 700; }
+  .mp-pg[hidden] { display: none; }
+  .mp-cards { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .mp-bw { max-height: none; overflow: visible; }
+  .mp-bt :global(td), .mp-bt th { white-space: normal; padding: 6px 8px; }
+  .mp-bt :global(td:first-child), .mp-bt th:first-child { text-align: left; }
+  .mp-bt :global(td:not(:first-child)) { width: 15%; }
+  .mp-ck { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+  .mp-ck .chk { align-items: flex-start; }
+  .mp-ck .chk input { flex: none; margin-top: 2px; }
+  @media (max-width: 700px) {
+    .mp-grid { grid-template-columns: 1fr; }
+    .mp-mem { grid-template-columns: 22px minmax(0, 1fr) minmax(0, 0.8fr); }
+    .mp-list :global(.mp-li) { padding-bottom: 8px; border-bottom: 1px solid #1e293b; }
+    .mp-list :global(.mp-bi) { grid-template-columns: 64px 84px minmax(0, 1fr) 40px; }
+    .mp-list :global(.mp-bi .inp:first-child) { grid-column: 1 / -1; }
+    .mp-list :global(.mp-xi) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px; }
+    .mp-list :global(.mp-xi .inp:first-child) { grid-column: 1 / -1; }
+    .mp-list :global(.mp-xi .inp:nth-child(3)) { grid-column: 2 / 4; }
+    .mp-list :global(.mp-xi select) { grid-column: 1 / 3; }
+    .mp-sheetw { padding: 8px; }
+    .mp-sheet { padding: 20px 14px; min-height: 0; font-size: 13px; }
+    .mp-sheet :global(.mp-st) { font-size: 11px; }
+    .mp-sheet :global(.mp-st th), .mp-sheet :global(.mp-st td) { padding: 3px 3px; }
+    .mp-p { width: 100%; }
+    .mp-cards { grid-template-columns: 1fr; }
+    .mp-bt { font-size: 12.5px; }
+    .mp-bt :global(td), .mp-bt th { padding: 5px 4px; }
+  }
+
+  /* Printable template. */
+  .mpc { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin: 0 0 30px; color: var(--ink); }
+  .mpc-head { border-bottom: 2px solid #0f766e; padding-bottom: 10px; margin-bottom: 8px; }
+  .mpc-brand { margin: 0; font: 700 18px var(--sans); color: #0f766e; }
+  .mpc-sub { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+  .mpc-sec { margin-top: 18px; min-width: 0; }
+  .mpc-h { display: flex; align-items: center; gap: 10px; font-size: 21px; margin: 0 0 8px; }
+  .mpc-h span { width: 28px; height: 28px; border-radius: 8px; background: #ccfbf1; color: #0f766e; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .mpc-tw { overflow-x: auto; }
+  .mpc-t { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  .mpc-t th, .mpc-t td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  .mpc-t thead th { font: 600 11.5px var(--mono); color: var(--muted); text-transform: uppercase; background: var(--paper); }
+  .mpc-t tbody th { font-weight: 600; width: 34%; }
+  .mpc-t tr.tot th, .mpc-t tr.tot td { font-weight: 700; border-top: 2px solid var(--ink); }
+  .mpc-num tbody th { width: auto; }
+  .mpc-num td:first-child { width: 36px; }
+  .mpc-fail { color: #b91c1c; font-weight: 700; }
+  .mpc-src { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .mpc-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .mpc-item { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 14.5px; line-height: 1.5; break-inside: avoid; min-width: 0; }
+  .mpc-item p { margin: 0 0 6px; }
+  .mpc-item ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13.5px; }
+  .mpc-src .mpc-item ul { color: var(--ink); }
+  .mpc-it { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .mpc-it b { color: var(--ink); font-size: 15.5px; }
+  .mpc-it i { font: 500 12px var(--mono); color: #0f766e; font-style: normal; }
+  .mpc-ex { background: #f0fdfa; border-left: 3px solid #5eead4; padding: 6px 10px; border-radius: 0 8px 8px 0; font-size: 13.5px; }
+  .mpc-subs { display: flex; flex-wrap: wrap; gap: 4px; }
+  .mpc-subs span { font: 500 12.5px var(--mono); background: var(--paper); border-radius: 6px; padding: 1px 7px; }
+  .mpc-cap { margin: 14px 0 4px; font-weight: 700; font-size: 14px; text-align: center; }
+  .mpc-fn { margin: 6px 0 0; font-size: 13.5px; color: var(--muted); }
+  .mpc-ck { columns: 2; column-gap: 24px; margin: 0; padding-left: 20px; font-size: 14.5px; }
+  .mpc-ck li { margin-bottom: 4px; break-inside: avoid; }
+  .mpc-foot { margin: 18px 0 0; text-align: center; font-size: 12px; color: var(--faint); }
+  @media (max-width: 760px) {
+    .mpc { padding: 14px; }
+    .mpc-list, .mpc-src { grid-template-columns: 1fr; }
+    .mpc-ck { columns: 1; }
+    .mpc-t { font-size: 13.5px; }
+    .mpc-num { font-size: 12.5px; }
+    .mpc-num th, .mpc-num td { padding: 5px 4px; }
+  }
+</style>

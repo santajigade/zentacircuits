@@ -1,11 +1,11 @@
 ---
 // Live transistor lab: MOSFET and BJT output curves with a load line and Q point, a MOSFET switching stage and a
 // common emitter amplifier. Runs in the browser (src/sim/transistor.js), no server.
-// Props: mode ('mosfet' | 'bjt' | 'switch' | 'ce') is the starting mode, modes lists the mode tabs to show, view
+// Props: mode ('mosfet' | 'bjt' | 'switch' | 'ce' | 'cs' | 'pa') is the starting mode, modes lists the mode tabs to show, view
 // ('a' | 'b' | 'c') the starting view, and any key of DEFAULTS in src/sim/transistor.js sets a starting value
 // (for example vgs={4} or byp={false}).
-import { DEFAULTS, LISTS, RANGES, MODES } from '../../sim/transistor.js';
-type Mode = 'mosfet' | 'bjt' | 'switch' | 'ce';
+import { DEFAULTS, LISTS, RANGES, MODES, PA_CLASSES } from '../../sim/transistor.js';
+type Mode = 'mosfet' | 'bjt' | 'switch' | 'ce' | 'cs' | 'pa';
 const props = Astro.props as Record<string, any> & { mode?: Mode; modes?: Mode[]; view?: 'a' | 'b' | 'c' };
 const modes = (props.modes ?? MODES).filter((m: string) => MODES.includes(m)) as Mode[];
 const mode0 = modes.includes(props.mode as Mode) ? (props.mode as Mode) : modes[0];
@@ -17,20 +17,24 @@ const L = LISTS as Record<string, number[]>, R = RANGES as Record<string, number
 const ctls: [string, string, string, string, string][] = [
   ['vgs', 'Gate voltage Vgs', 'V', 'mosfet', 'drive'], ['ib', 'Base current Ib', 'A', 'bjt', 'drive'],
   ['vdrv', 'Gate drive amplitude', 'V', 'switch', 'drive'], ['fsw', 'Switching frequency f', 'Hz', 'switch', 'drive'], ['rg', 'Gate resistor Rg', 'Ω', 'switch', 'drive'],
-  ['vin', 'Input amplitude (peak)', 'V', 'ce', 'drive'], ['fin', 'Signal frequency f', 'Hz', 'ce', 'drive'],
-  ['vdd', 'Supply VDD', 'V', 'mosfet switch', 'circ'], ['rd', 'Drain resistor RD', 'Ω', 'mosfet switch', 'circ'],
-  ['vcc', 'Supply VCC', 'V', 'bjt ce', 'circ'], ['rcb', 'Collector resistor RC', 'Ω', 'bjt', 'circ'],
+  ['vin', 'Input amplitude (peak)', 'V', 'ce cs', 'drive'], ['drv', 'Input peak (fraction of VCC)', '', 'pa', 'drive'], ['fin', 'Signal frequency f', 'Hz', 'ce cs pa', 'drive'],
+  ['vdd', 'Supply VDD', 'V', 'mosfet switch cs', 'circ'], ['rd', 'Drain resistor RD', 'Ω', 'mosfet switch', 'circ'],
+  ['vcc', 'Supply VCC', 'V', 'bjt ce pa', 'circ'], ['rcb', 'Collector resistor RC', 'Ω', 'bjt', 'circ'],
+  ['g1', 'Gate divider R1 (to VDD)', 'Ω', 'cs', 'circ'], ['g2', 'Gate divider R2 (to ground)', 'Ω', 'cs', 'circ'], ['rdc', 'Drain resistor RD', 'Ω', 'cs', 'circ'],
+  ['rs', 'Source resistor RS', 'Ω', 'cs', 'circ'], ['bys', 'Bypass capacitor CS across RS', '', 'cs', 'circ'],
+  ['rlp', 'Load (speaker) RL', 'Ω', 'pa', 'circ'], ['ia', 'Class A bias current I', 'A', 'pa', 'circ'], ['iq', 'Class AB idle current IQ', 'A', 'pa', 'circ'],
   ['r1', 'Divider R1 (to VCC)', 'Ω', 'ce', 'circ'], ['r2', 'Divider R2 (to ground)', 'Ω', 'ce', 'circ'], ['rc', 'Collector resistor RC', 'Ω', 'ce', 'circ'],
-  ['re', 'Emitter resistor RE', 'Ω', 'ce', 'circ'], ['byp', 'Bypass capacitor CE across RE', '', 'ce', 'circ'], ['rl', 'Load resistor RL', 'Ω', 'ce', 'circ'],
+  ['re', 'Emitter resistor RE', 'Ω', 'ce', 'circ'], ['byp', 'Bypass capacitor CE across RE', '', 'ce', 'circ'], ['rl', 'Load resistor RL', 'Ω', 'ce cs', 'circ'],
   ['cgs', 'Gate-source capacitance Cgs', 'F', 'switch', 'cap'], ['miller', 'Include the Miller capacitance Cgd', '', 'switch', 'cap'], ['cgd', 'Gate-drain capacitance Cgd', 'F', 'switch', 'cap'],
-  ['vth', 'Threshold voltage Vth', 'V', 'mosfet switch', 'model'], ['kn', 'Transconductance parameter k', 'A/V²', 'mosfet switch', 'model'], ['lam', 'Channel length modulation λ', '/V', 'mosfet switch', 'model'],
-  ['bf', 'Current gain βF', '', 'bjt ce', 'model'], ['va', 'Early voltage VA', 'V', 'bjt ce', 'model'],
+  ['vth', 'Threshold voltage Vth', 'V', 'mosfet switch cs', 'model'], ['kn', 'Transconductance parameter k', 'A/V²', 'mosfet switch cs', 'model'], ['lam', 'Channel length modulation λ', '/V', 'mosfet switch cs', 'model'],
+  ['bf', 'Current gain βF', '', 'bjt ce pa', 'model'], ['va', 'Early voltage VA', 'V', 'bjt ce pa', 'model'],
   ['load', 'Load line and Q point', '', 'mosfet bjt', 'model'],
 ];
-const groups: [string, string, string][] = [['drive', 'Drive', 'mosfet bjt switch ce'], ['circ', 'Circuit', 'mosfet bjt switch ce'], ['cap', 'Gate capacitance', 'switch'], ['model', 'Model parameters', 'mosfet bjt switch ce']];
-const MODE_NAMES: Record<string, string> = { mosfet: 'MOSFET curves', bjt: 'BJT curves', switch: 'MOSFET switch', ce: 'CE amplifier' };
+const groups: [string, string, string][] = [['drive', 'Drive', 'mosfet bjt switch ce cs pa'], ['circ', 'Circuit', 'mosfet bjt switch ce cs pa'], ['cap', 'Gate capacitance', 'switch'], ['model', 'Model parameters', 'mosfet bjt switch ce cs pa']];
+const MODE_NAMES: Record<string, string> = { mosfet: 'MOSFET curves', bjt: 'BJT curves', switch: 'MOSFET switch', ce: 'CE amplifier', cs: 'CS amplifier', pa: 'Power amplifier' };
+const cls0 = (PA_CLASSES as string[]).includes(props.cls) ? props.cls : (DEFAULTS as any).cls;
 ---
-<section class="sim" data-tr-sim data-mode0={mode0} data-view0={view0} data-pagefind-ignore aria-label="Transistor lab simulator">
+<section class="sim" data-tr-sim data-mode0={mode0} data-view0={view0} data-cls0={cls0} data-pagefind-ignore aria-label="Transistor lab simulator">
   <div class="top">
     <div><p class="kick">Simulator</p><p class="ttl">Transistor lab</p></div>
     <div class="topr"><span class="badge" data-badge>Saturation</span><button type="button" class="tb" data-fs>Full screen</button></div>
@@ -45,6 +49,10 @@ const MODE_NAMES: Record<string, string> = { mosfet: 'MOSFET curves', bjt: 'BJT 
   </div>
   <div class="body">
     <div class="panel">
+      <p class="grp" data-modes="pa">Output stage</p>
+      <div class="opts" data-modes="pa" role="group" aria-label="Output stage class">
+        {(PA_CLASSES as string[]).map((c) => <button type="button" class="tb" data-cls={c} aria-pressed="false">Class {c}</button>)}
+      </div>
       {groups.map(([g, name, gm]) => (
         <Fragment>
           <p class="grp" data-grp={g} data-modes={gm}>{name}</p>
@@ -106,6 +114,40 @@ const MODE_NAMES: Record<string, string> = { mosfet: 'MOSFET curves', bjt: 'BJT 
             <path d="M196 54H224M224 46V62M230 46V62M230 54H252V96M252 122V158" /><rect x="245" y="96" width="14" height="26" rx="2" fill="#16233A" />
             <g data-bypass><path d="M196 116H226V128M216 128H236M216 134H236M226 134V152H196" /></g>
           </g>
+          <g data-show="cs">
+            <path d="M20 12H280M120 12V20M120 46V92M120 118V158M196 12V20M196 46V68H186M186 102H196V122M196 148V158M20 158H280" />
+            <rect x="113" y="20" width="14" height="26" rx="2" fill="#16233A" /><rect x="113" y="92" width="14" height="26" rx="2" fill="#16233A" />
+            <rect x="189" y="20" width="14" height="26" rx="2" fill="#16233A" /><rect x="189" y="122" width="14" height="26" rx="2" fill="#16233A" />
+            <path d="M186 62v12M186 79v12M186 96v12" stroke="#E2E8F0" stroke-width="2.5" />
+            <path d="M179 66V104" stroke="#E2E8F0" stroke-width="2.5" />
+            <path d="M187 85H196V102" /><path d="M188 85l7 -4v8z" fill="#94A3B8" stroke="none" />
+            <path d="M120 85H179M86 85H98M98 77V93M104 77V93M104 85H120" />
+            <circle cx="30" cy="108" r="13" fill="#16233A" /><path d="M30 95V85H86M30 121V158" />
+            <path d="M23 108q3.5 -8 7 0t7 0" stroke="#FBBF24" stroke-width="1.6" />
+            <path d="M196 54H224M224 46V62M230 46V62M230 54H252V96M252 122V158" /><rect x="245" y="96" width="14" height="26" rx="2" fill="#16233A" />
+            <g data-bypass-s><path d="M196 116H226V128M216 128H236M216 134H236M226 134V152H196" /></g>
+          </g>
+          <g data-show="pa">
+            <path d="M20 10H280M20 162H280M190 10V24M190 148V162M190 68V104M190 86H240V100M240 128V146M228 146H252M232 151H248" />
+            <g data-pa="A">
+              <path d="M190 24V44L174 56M174 32V56M174 44H60" />
+              <path d="M190 68L174 56" /><path d="M190 68l-9 -1 5 -6z" fill="#94A3B8" stroke="none" />
+              <circle cx="190" cy="126" r="13" fill="#16233A" /><path d="M190 104V113M190 139V148M190 120V132M185 127l5 5 5 -5" stroke-width="1.6" />
+              <circle cx="60" cy="100" r="13" fill="#16233A" /><path d="M60 44V87M60 113V162" />
+              <path d="M53 100q3.5 -8 7 0t7 0" stroke="#FBBF24" stroke-width="1.6" />
+            </g>
+            <g data-pa="B AB">
+              <path d="M190 24V36L174 48M174 24V48M174 36H120M190 68V60L174 48" />
+              <path d="M190 104V112L174 124M174 112V136M174 124H120M190 148V136L174 124" />
+              <path d="M190 60l-9 -1 5 -6z" fill="#94A3B8" stroke="none" />
+              <path d="M178 127l9 2 -3 -7z" fill="#94A3B8" stroke="none" />
+              <path d="M120 36V124" />
+              <circle cx="60" cy="100" r="13" fill="#16233A" /><path d="M60 87V80H120M60 113V162" />
+              <path d="M53 100q3.5 -8 7 0t7 0" stroke="#FBBF24" stroke-width="1.6" />
+            </g>
+            <g data-pa="AB"><rect x="106" y="66" width="28" height="28" rx="3" fill="#16233A" /></g>
+            <rect x="233" y="100" width="14" height="28" rx="2" fill="#16233A" />
+          </g>
         </g>
         <g font-size="11" fill="#E2E8F0">
           <g data-show="mosfet switch">
@@ -125,6 +167,27 @@ const MODE_NAMES: Record<string, string> = { mosfet: 'MOSFET curves', bjt: 'BJT 
             <text x="214" y="88" fill="#22D3EE" data-s="ic">Ic</text>
             <text x="214" y="118" fill="#F472B6" data-s="vce">Vce</text>
             <text x="96" y="78" text-anchor="middle" fill="#FBBF24" data-s="ib">Ib</text>
+          </g>
+          <g data-show="cs" font-size="10">
+            <text x="280" y="9" text-anchor="end" data-s="vddc">VDD</text>
+            <text x="108" y="36" text-anchor="end" data-s="g1">R1</text><text x="108" y="108" text-anchor="end" data-s="g2">R2</text>
+            <text x="186" y="36" text-anchor="end" data-s="rdc">RD</text><text x="184" y="140" text-anchor="end" data-s="rs">RS</text>
+            <text x="252" y="90" text-anchor="middle" data-s="rlc">RL</text>
+            <text x="240" y="138" data-bypass-s>CS</text>
+            <text x="30" y="140" text-anchor="middle" fill="#FBBF24" data-s="vinc">vin</text>
+            <text x="246" y="44" fill="#22D3EE" text-anchor="middle">vout</text>
+          </g>
+          <g data-show="pa" font-size="10">
+            <text x="280" y="22" text-anchor="end" data-s="vccp">+VCC</text>
+            <text x="280" y="158" text-anchor="end" data-s="vccn">−VCC</text>
+            <text x="252" y="118" data-s="rlp">RL</text>
+            <text x="246" y="80" fill="#22D3EE" text-anchor="middle">vout</text>
+            <text x="60" y="130" text-anchor="middle" fill="#FBBF24" data-s="drvp">vin</text>
+            <text x="166" y="22" text-anchor="end" data-pa="A">NPN</text>
+            <text x="200" y="130" data-pa="A" data-s="iap">I</text>
+            <text x="166" y="28" text-anchor="end" data-pa="B AB">NPN</text>
+            <text x="166" y="148" text-anchor="end" data-pa="B AB">PNP</text>
+            <text x="120" y="84" text-anchor="middle" data-pa="AB">VBB</text>
           </g>
           <g data-show="ce" font-size="10">
             <text x="280" y="9" text-anchor="end" data-s="vccc">VCC</text>
@@ -166,21 +229,24 @@ const MODE_NAMES: Record<string, string> = { mosfet: 'MOSFET curves', bjt: 'BJT 
   const fmt = (v: number, u = '') => fmtSI(v, u, 1e-15);
   const dec = (v: number, u: string) => fmtSI(v, u).replace(/(\.\d*?)0+( |$)/, '$1$2').replace(/\.( |$)/, '$1').replace(/^-/, '−');
   const sgn = (s: string) => s.replace(/^-/, '−');
+  const pct = (x: number) => `${(100 * x).toFixed(x < 0.1 ? 2 : 1)} %`;
   const fmtR = (v: number) => (Number.isFinite(v) && v < 1e12 ? fmt(v, 'Ω') : 'no limit');
   const NOTE: Record<string, [string, string]> = {
     cut: ['device is off', 'nothing to compare'], edge: ['at the region edge', 'slope not defined'], lam0: ['λ = 0: ro has no limit', 'flat curve'],
     satq: ['not in active region', 'Q point saturated'], settle: ['not settled', 'half period too short'], noon: ['drive below Vth', 'never turns on'],
     miller: ['Miller on', 'not one exponential'], nodrive: ['no gate drive', 'nothing to compare'], clip: ['output clips', 'needs a linear output'],
-    large: ['large signal', 'input too big'],
+    large: ['large signal', 'input too big'], tri: ['Q point in triode', 'not an amplifier'], sat: ['transistor saturates', 'at the peak'],
+    small: ['peak current too small', 'below 1 mA'], sink: ['current sink at its limit', 'I·RL near VCC'], dist: ['output distorted', 'needs a clean sine'],
+    idle: ['mostly idle current', 'peak below 10 × IQ'], drive: ['drive supplies power', 'β too low'],
   };
   const VIEWS: Record<string, [string, string, string]> = {
     mosfet: ['Output curves', 'Transfer curve', 'Gate sweep'], bjt: ['Output curves', 'Gummel plot', 'Base current sweep'],
-    switch: ['One period', 'Turn-on edge', 'Turn-off edge'], ce: ['Scope', 'Transfer curve', 'Load lines'],
+    switch: ['One period', 'Turn-on edge', 'Turn-off edge'], ce: ['Scope', 'Transfer curve', 'Load lines'], cs: ['Scope', 'Transfer curve', 'Load lines'], pa: ['Scope', 'Transfer curve', 'Power sweep'],
   };
-  const DRIVE: Record<string, string> = { mosfet: 'Gate drive', bjt: 'Base drive', switch: 'Gate drive', ce: 'Input signal' };
+  const DRIVE: Record<string, string> = { mosfet: 'Gate drive', bjt: 'Base drive', switch: 'Gate drive', ce: 'Input signal', cs: 'Input signal', pa: 'Input signal' };
   const EQ: Record<string, string> = {
     mosfet: 'Id = (k/2)(Vgs − Vth)²(1 + λVds) in saturation', bjt: 'Ic = βF·Ib·(1 + Vce/VA) in the active region',
-    switch: 'Gate charges through Rg into Cgs and Cgd', ce: 'Av ≈ −(RC‖RL)/(re + RE unbypassed)',
+    switch: 'Gate charges through Rg into Cgs and Cgd', ce: 'Av ≈ −(RC‖RL)/(re + RE unbypassed)', cs: 'Av ≈ −gm(RD‖RL)/(1 + gm·RS unbypassed)', pa: 'η = PL/PS, ideal class B limit π/4',
   };
   const C = { cyan: '#22D3EE', amber: '#FBBF24', pink: '#F472B6', green: '#34D399', violet: '#A78BFA', grey: '#94A3B8', dim: '#64748B', red: '#F87171', cur: '#FB923C' };
 
@@ -191,11 +257,12 @@ const MODE_NAMES: Record<string, string> = { mosfet: 'MOSFET curves', bjt: 'BJT 
     const canvas = $<HTMLCanvasElement>('canvas'), ctx = canvas.getContext('2d')!;
     const modeBtns = $$<HTMLButtonElement>('[data-mode]');
     const allowed = modeBtns.length ? modeBtns.map((b) => b.dataset.mode!) : [root.dataset.mode0!];
-    let mode = root.dataset.mode0!, view = root.dataset.view0!, cur = 0.6;
+    let mode = root.dataset.mode0!, view = root.dataset.view0!, cur = 0.6, cls = root.dataset.cls0!;
+    const clsBtns = $$<HTMLButtonElement>('[data-cls]');
     let P: any = null, A: any = null, D: any = {};
 
     const valOf = (el: HTMLInputElement) => (el.type === 'checkbox' ? el.checked : el.dataset.list ? JSON.parse(el.dataset.list)[+el.value] : +el.value);
-    const params = () => { const p: any = { mode }; inputs.forEach((el) => (p[el.dataset.k!] = valOf(el))); return p; };
+    const params = () => { const p: any = { mode, cls }; inputs.forEach((el) => (p[el.dataset.k!] = valOf(el))); return p; };
     const inMode = (el: HTMLElement) => (el.dataset.modes || '').split(' ').includes(mode);
 
     function modeControls(p: any) {
@@ -207,18 +274,26 @@ const MODE_NAMES: Record<string, string> = { mosfet: 'MOSFET curves', bjt: 'BJT 
       $$<HTMLButtonElement>('[data-view]').forEach((b, i) => { const on = b.dataset.view === view; b.textContent = VIEWS[mode][i]; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
       $$<SVGElement>('[data-show]').forEach((g) => (g.style.display = g.dataset.show!.split(' ').includes(mode) ? '' : 'none'));
       $$<SVGElement>('[data-bypass]').forEach((g) => (g.style.display = p.byp ? '' : 'none'));
+      $$<SVGElement>('[data-bypass-s]').forEach((g) => (g.style.display = p.bys ? '' : 'none'));
+      $$<SVGElement>('[data-pa]').forEach((g) => (g.style.display = g.dataset.pa!.split(' ').includes(p.cls) ? '' : 'none'));
+      clsBtns.forEach((b) => { const on = b.dataset.cls === p.cls; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      for (const [k, c, msg] of [['ia', 'A', 'Choose Class A to use this slider'], ['iq', 'AB', 'Choose Class AB to use this slider']]) {
+        const w = $<HTMLElement>(`[data-wrap="${k}"]`), inp = w.querySelector('input')!, act = p.cls === c;
+        inp.disabled = !act; w.classList.toggle('off', !act); w.title = act ? '' : msg;
+      }
       const showCgd = mode === 'switch' && p.miller; ($('[data-cgd]') as SVGElement).style.display = showCgd ? '' : 'none'; ($('[data-cgdl]') as SVGElement).style.display = showCgd ? '' : 'none';
     }
     const showVals = (p: any) => inputs.forEach((el) => {
       const o = root.querySelector(`[data-out="${el.dataset.k}"]`); if (!o) return;
       const k = el.dataset.k!, v = p[k];
-      o.textContent = k === 'lam' ? (v === 0 ? '0 (off)' : `${v} /V`) : k === 'bf' ? String(v) : k === 'kn' ? `${v} A/V²` : k === 'ib' && v === 0 ? '0 A' : k === 'vdrv' && v === 0 ? '0 V (off)' : dec(v, el.dataset.unit!);
+      o.textContent = k === 'drv' ? `${v} × VCC = ${dec(v * p.vcc, 'V')}` : k === 'vcc' && mode === 'pa' ? `±${dec(v, 'V')}` : k === 'lam' ? (v === 0 ? '0 (off)' : `${v} /V`) : k === 'bf' ? String(v) : k === 'kn' ? `${v} A/V²` : k === 'ib' && v === 0 ? '0 A' : k === 'vdrv' && v === 0 ? '0 V (off)' : dec(v, el.dataset.unit!);
     });
     const fromHash = () => {
       const m = location.hash.match(/transistor=([^&]+)/); if (!m) return;
       const q = new URLSearchParams(decodeURIComponent(m[1]));
       if (allowed.includes(q.get('mode') || '')) mode = q.get('mode')!;
       if (['a', 'b', 'c'].includes(q.get('view') || '')) view = q.get('view')!;
+      if ((TR.PA_CLASSES as string[]).includes(q.get('cls') || '')) cls = q.get('cls')!;
       inputs.forEach((el) => { const v = q.get(el.dataset.k!); if (v == null) return; if (el.type === 'checkbox') el.checked = v === '1'; else el.value = v; });
     };
 
@@ -368,6 +443,102 @@ const MODE_NAMES: Record<string, string> = { mosfet: 'MOSFET curves', bjt: 'BJT 
         const tc = t0 + cur * (t1 - t0); let k = idx[0]; for (const i of idx) { if (r.t[i] <= tc) k = i; else break; }
         extra = [['Cursor t', fmt(r.t[k] - (view === 'c' ? s.half : 0), 's')], ['Vgs / Vds at cursor', `${fmt(r.vg[k], 'V')} / ${fmt(r.vd[k], 'V')}`], ['Id / power at cursor', `${fmt(r.id[k], 'A')} / ${fmt(r.p[k], 'W')}`]];
         cursorLine(g, X(tc));
+      } else if (mode === 'cs' && view === 'a') {
+        const a = A.a, N = a.N, T = 1 / p.fin, div1 = TR.step125(p.vin / 3.5), vmx = Math.max(a.vout.reduce((x: number, y: number) => Math.max(x, Math.abs(y)), 0), 1e-6), div2 = TR.step125(vmx / 3.5);
+        const X = (t: number) => g.left + (t / (2 * T)) * g.pw, Y1 = (v: number) => g.top + g.ph / 2 - (v / div1) * (g.ph / 8), Y2 = (v: number) => g.top + g.ph / 2 - (v / div2) * (g.ph / 8);
+        ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1; ctx.strokeRect(g.left, g.top, g.pw, g.ph); ctx.beginPath();
+        for (let k = 1; k < 10; k++) { ctx.moveTo(g.left + (k * g.pw) / 10, g.top); ctx.lineTo(g.left + (k * g.pw) / 10, yb); } for (let k = 1; k < 8; k++) { ctx.moveTo(g.left, g.top + (k * g.ph) / 8); ctx.lineTo(xr, g.top + (k * g.ph) / 8); } ctx.stroke();
+        ctx.strokeStyle = '#475569'; ctx.beginPath(); ctx.moveTo(g.left, g.top + g.ph / 2); ctx.lineTo(xr, g.top + g.ph / 2); ctx.stroke();
+        const ts: number[] = [], vi: number[] = [], vo: number[] = [];
+        for (let k = 0; k <= 2 * N; k++) { ts.push((k / N) * T); vi.push(p.vin * Math.sin((2 * Math.PI * k) / N)); vo.push(a.vout[k % N]); }
+        [[a.cut, 'cutoff'], [a.satOut, 'triode']].forEach(([v, n]: any) => { if (Number.isFinite(v) && Math.abs(v) / div2 < 3.9) { line([[g.left, Y2(v)], [xr, Y2(v)]], C.red, 1.2, [3, 4]); label(`${n} limit`, xr - 6, Y2(v) + (v > 0 ? -5 : 13), C.red, 'right'); } });
+        line(ts.map((t, k) => [X(t), Y1(vi[k])]), C.amber, 2);
+        line(ts.map((t, k) => [X(t), Y2(vo[k])]), C.cyan, 2.4);
+        label(`CH1 vin ${dec(div1, 'V')}/div`, g.left + 8, g.top + 14, C.amber); label(`CH2 vout ${dec(div2, 'V')}/div`, g.left + 8, g.top + 28, C.cyan);
+        label(`${dec(T / 5, 's')}/div`, xr, g.H - 10, C.grey, 'right'); label('0', g.left, g.H - 10, C.grey, 'left');
+        const k = Math.min(2 * N, Math.round(cur * 2 * N)); extra = [['Cursor t', fmt(ts[k], 's')], ['vin / vout at cursor', `${sgn(fmt(vi[k], 'V'))} / ${sgn(fmt(vo[k], 'V'))}`]];
+        cursorLine(g, X(ts[k]));
+      } else if (mode === 'cs' && view === 'b') {
+        const t = D.tf, rg = D.range, ymax = TR.niceUp(Math.max(1.1 * t.y.reduce((x: number, y: number) => Math.max(x, Math.abs(y)), 0), 1e-3));
+        const X = (v: number) => g.left + ((v + rg) / (2 * rg)) * g.pw, Y = (v: number) => g.top + ((ymax - v) / (2 * ymax)) * g.ph;
+        ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1; ctx.strokeRect(g.left, g.top, g.pw, g.ph); ctx.beginPath();
+        for (let k = 1; k < 8; k++) { ctx.moveTo(g.left + (k * g.pw) / 8, g.top); ctx.lineTo(g.left + (k * g.pw) / 8, yb); ctx.moveTo(g.left, g.top + (k * g.ph) / 8); ctx.lineTo(xr, g.top + (k * g.ph) / 8); } ctx.stroke();
+        ctx.strokeStyle = '#475569'; ctx.beginPath(); ctx.moveTo(g.left, Y(0)); ctx.lineTo(xr, Y(0)); ctx.moveTo(X(0), g.top); ctx.lineTo(X(0), yb); ctx.stroke();
+        [-1, -0.5, 0.5, 1].forEach((f) => { if (g.pw < 420 && Math.abs(f) === 0.5) return; label(dec(f * rg, 'V'), X(f * rg), g.H - 10, C.grey, f === -1 ? 'left' : f === 1 ? 'right' : 'center'); });
+        [-1, -0.5, 0.5, 1].forEach((f) => label(dec(f * ymax, 'V'), g.left - 6, Y(f * ymax) + 4, C.grey, 'right'));
+        ctx.fillStyle = 'rgba(251,191,36,0.10)'; const sx0 = Math.max(g.left, X(-p.vin)), sx1 = Math.min(xr, X(p.vin)); ctx.fillRect(sx0, g.top, Math.max(1, sx1 - sx0), g.ph);
+        [A.a.cut, A.a.satOut].forEach((v: number) => { if (Number.isFinite(v) && Math.abs(v) < ymax) line([[g.left, Y(v)], [xr, Y(v)]], C.red, 1.2, [3, 4]); });
+        line(t.x.map((x: number, k: number) => [X(x), Y(t.y[k])]), C.cyan, 2.4);
+        dot(X(0), Y(0), C.amber); label('Q', X(0) + 8, Y(0) - 7, C.amber);
+        label('vout against a slowly changing vin', g.left + 8, g.top + 14, C.dim); label(nar('shaded: your input swing; red: clip levels', 'shaded: input; red: clip'), g.left + 8, g.top + 28, C.amber);
+        const xc = -rg + cur * 2 * rg, yc = TR.csSolve(p, A.a.dc, A.a.dc.vgq + xc).vout; extra = [['Cursor vin', sgn(fmt(xc, 'V'))], ['vout at cursor', sgn(fmt(yc, 'V'))]];
+        cursorLine(g, X(xc));
+      } else if (mode === 'cs') {
+        const ax = D.ll, X = (v: number) => g.left + (v / ax.vmax) * g.pw, Y = (i: number) => yb - (i / ax.imax) * g.ph, a = A.a, dc = a.dc;
+        frameXY(g, X, Y, ax.vmax, ax.imax, 'V', 'A');
+        D.llfam.forEach((c: any) => { line(c.v.map((v: number, k: number) => [X(v), Y(c.i[k])]), '#475569', 1.4); const ye = Y(c.i[c.i.length - 1]); if (ye > g.top + 12 && ye < yb - 4) label(dec(c.vgs, 'V'), xr - 4, ye - 4, C.dim, 'right'); });
+        const rdc = p.rdc + p.rs, rac = a.sm.RDL + a.sm.RSu;
+        line([[X(0), Y(p.vdd / rdc)], [X(p.vdd), Y(0)]], C.pink, 1.6, [6, 4]);
+        line([[X(dc.vds + dc.id * rac), Y(0)], [X(Math.max(0, dc.vds - (ax.imax - dc.id) * rac)), Y(Math.min(ax.imax, dc.id + dc.vds / rac))]], C.green, 1.6, [6, 4]);
+        line(a.vds.concat([a.vds[0]]).map((v: number, k: number) => [X(v), Y(a.id.concat([a.id[0]])[k])]), C.amber, 3.2);
+        dot(X(dc.vds), Y(dc.id), C.amber); label('Q', X(dc.vds) + 8, Y(dc.id) - 7, C.amber);
+        label(nar('pink: DC load line, slope −1/(RD + RS)', 'pink: DC load line'), g.left + 8, g.top + 14, C.pink); label(nar('green: AC load line, slope −1/(RD‖RL + RS unbypassed)', 'green: AC load line'), g.left + 8, g.top + 28, C.green);
+        label(nar('amber: the path your signal takes', 'amber: signal path'), g.left + 8, g.top + 42, C.amber);
+        const v = cur * ax.vmax; extra = [['Cursor Vds', fmt(v, 'V')], ['Id at VGS of Q', fmt(TR.mosfet(dc.m, dc.vgs, v).id, 'A')]];
+        cursorLine(g, X(v));
+      } else if (mode === 'pa' && view === 'a') {
+        const r = A.a.r, N = r.N, T = 1 / p.fin, ts: number[] = [], idx: number[] = [];
+        for (let k = 0; k <= N; k++) { ts.push((k / N) * T); idx.push(k % N); }
+        const w = r.w, X = (t: number) => g.left + (t / T) * g.pw, V = TR.niceUp(1.04 * Math.max(...w.map((x: any) => Math.max(Math.abs(x.vo), Math.abs(x.vin))), 1e-3));
+        const ipk = Math.max(...w.map((s: any) => Math.max(s.icn, s.icp, s.isk)), 1e-9), I = TR.niceUp(1.08 * ipk);
+        const pw = w.map((s: any) => s.pn + s.pp + s.psk), P2 = TR.niceUp(1.08 * Math.max(...pw, 1e-9));
+        bands(g, ts, [
+          { ys: idx.map((k) => w[k].vo), ref: idx.map((k) => w[k].vin), col: C.cyan, name: nar('Output vout (dashed: input vin)', 'vout (dashed: vin)'), unit: 'V', hi: V },
+          { ys: idx.map((k) => w[k].icn), col: C.pink, name: 'NPN collector current', unit: 'A', hi: I },
+          { ys: idx.map((k) => (p.cls === 'A' ? w[k].isk : w[k].icp)), col: C.violet, name: p.cls === 'A' ? 'Current sink I' : 'PNP collector current', unit: 'A', hi: I },
+          { ys: idx.map((k) => pw[k]), col: C.amber, name: nar('Power in the transistors', 'Transistor power'), unit: 'W', hi: P2 },
+        ], X);
+        xTicks(g, X, 0, T, 's');
+        const k = Math.min(N, Math.round(cur * N)), s = w[k % N];
+        extra = [['Cursor t', fmt(ts[k], 's')], ['vin / vout at cursor', `${sgn(fmt(s.vin, 'V'))} / ${sgn(fmt(s.vo, 'V'))}`], [p.cls === 'A' ? 'NPN / sink current' : 'NPN / PNP current', `${s.icn < 1e-9 ? '0 A' : fmt(s.icn, 'A')} / ${(p.cls === 'A' ? s.isk : s.icp) < 1e-9 ? '0 A' : fmt(p.cls === 'A' ? s.isk : s.icp, 'A')}`]];
+        cursorLine(g, X(ts[k]));
+      } else if (mode === 'pa' && view === 'b') {
+        const t = D.tf, rg = D.range, ymax = TR.niceUp(Math.max(1.1 * t.y.reduce((x: number, y: number) => Math.max(x, Math.abs(y)), 0), 1.1 * rg, 1e-3));
+        const X = (v: number) => g.left + ((v + rg) / (2 * rg)) * g.pw, Y = (v: number) => g.top + ((ymax - v) / (2 * ymax)) * g.ph;
+        ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1; ctx.strokeRect(g.left, g.top, g.pw, g.ph); ctx.beginPath();
+        for (let k = 1; k < 8; k++) { ctx.moveTo(g.left + (k * g.pw) / 8, g.top); ctx.lineTo(g.left + (k * g.pw) / 8, yb); ctx.moveTo(g.left, g.top + (k * g.ph) / 8); ctx.lineTo(xr, g.top + (k * g.ph) / 8); } ctx.stroke();
+        ctx.strokeStyle = '#475569'; ctx.beginPath(); ctx.moveTo(g.left, Y(0)); ctx.lineTo(xr, Y(0)); ctx.moveTo(X(0), g.top); ctx.lineTo(X(0), yb); ctx.stroke();
+        [-1, -0.5, 0.5, 1].forEach((f) => { if (g.pw < 420 && Math.abs(f) === 0.5) return; label(dec(f * rg, 'V'), X(f * rg), g.H - 10, C.grey, f === -1 ? 'left' : f === 1 ? 'right' : 'center'); });
+        [-1, -0.5, 0.5, 1].forEach((f) => label(dec(f * ymax, 'V'), g.left - 6, Y(f * ymax) + 4, C.grey, 'right'));
+        ctx.fillStyle = 'rgba(251,191,36,0.10)'; const a0 = p.drv * p.vcc, sx0 = Math.max(g.left, X(-a0)), sx1 = Math.min(xr, X(a0)); ctx.fillRect(sx0, g.top, Math.max(1, sx1 - sx0), g.ph);
+        line([[X(-rg), Y(-rg)], [X(rg), Y(rg)]], C.grey, 1.2, [6, 5]);
+        line(t.x.map((x: number, k: number) => [X(x), Y(t.y[k])]), C.cyan, 2.4);
+        label(nar('vout against a slowly changing vin; dashed: vout = vin', 'vout against vin; dashed: vout = vin'), g.left + 8, g.top + 14, C.dim);
+        label(nar('shaded: your input swing; a flat step at 0 is the dead band', 'shaded: input; flat step = dead band'), g.left + 8, g.top + 28, C.amber);
+        const xc = -rg + cur * 2 * rg, yc = TR.paSolve(p, A.a.b, xc).vo; extra = [['Cursor vin', sgn(fmt(xc, 'V'))], ['vout at cursor', sgn(fmt(yc, 'V'))], ['Gap vin − vout', sgn(fmt(xc - yc, 'V'))]];
+        cursorLine(g, X(xc));
+      } else if (mode === 'pa') {
+        const s = D.sw, xm = p.vcc, X = (v: number) => g.left + (v / xm) * g.pw, h2 = g.ph * 0.58, top2 = g.top + h2 + 6, h3 = g.ph - h2 - 6;
+        const pmax = TR.niceUp(1.05 * Math.max(...s.ps, ...s.pl, ...s.pq, D.pqT, 1e-9)), Yp = (v: number) => g.top + h2 - (v / pmax) * (h2 - 16), Ye = (e: number) => top2 + h3 - e * (h3 - 14);
+        ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1; ctx.strokeRect(g.left, g.top, g.pw, h2); ctx.strokeRect(g.left, top2, g.pw, h3);
+        ctx.beginPath(); [0.25, 0.5, 0.75].forEach((f) => { ctx.moveTo(g.left, Yp(f * pmax)); ctx.lineTo(xr, Yp(f * pmax)); ctx.moveTo(g.left, Ye(f)); ctx.lineTo(xr, Ye(f)); }); ctx.stroke();
+        label(dec(pmax, 'W'), g.left - 6, Yp(pmax) + 4, C.grey, 'right'); label(dec(pmax / 2, 'W'), g.left - 6, Yp(pmax / 2) + 4, C.grey, 'right'); label('0', g.left - 6, Yp(0) + 4, C.grey, 'right');
+        label('100 %', g.left - 6, Ye(1) + 4, C.grey, 'right'); label('50 %', g.left - 6, Ye(0.5) + 4, C.grey, 'right'); label('0', g.left - 6, Ye(0) + 4, C.grey, 'right');
+        const c1: [number, number, number, number] = [g.left, g.top, g.pw, h2], c2: [number, number, number, number] = [g.left, top2, g.pw, h3];
+        if (p.cls !== 'A') line([[g.left, Yp(D.pqT)], [xr, Yp(D.pqT)]], C.red, 1.2, [3, 4], c1);
+        line(s.amp.map((x: number, k: number) => [X(x), Yp(s.ps[k])]), C.grey, 2, [], c1);
+        line(s.amp.map((x: number, k: number) => [X(x), Yp(s.pl[k])]), C.green, 2.4, [], c1);
+        line(s.amp.map((x: number, k: number) => [X(x), Yp(s.pq[k])]), C.amber, 2.4, [], c1);
+        const ref = p.cls === 'A' ? 0.25 : Math.PI / 4; line([[g.left, Ye(ref)], [xr, Ye(ref)]], C.dim, 1.2, [6, 5], c2);
+        line(s.amp.map((x: number, k: number) => [X(x), Ye(s.eff[k])]), C.cyan, 2.4, [], c2);
+        const ux = X(p.drv * p.vcc); dot(ux, Yp(A.a.r.pl), C.green, 4.5); dot(ux, Yp(A.a.r.pq + A.a.r.psk), C.amber, 4.5); dot(ux, Ye(A.a.r.eff), C.cyan, 4.5);
+        xTicks(g, X, 0, xm, 'V');
+        label(nar('grey: supply power PS; green: load PL; amber: transistor loss', 'grey PS, green PL, amber loss'), g.left + 8, g.top + 14, C.dim);
+        if (p.cls !== 'A') label(nar('red dashed: ideal class B peak loss 2VCC²/(π²RL)', 'red: ideal peak loss'), g.left + 8, g.top + 28, C.red);
+        label(nar(`efficiency (dashed: ${p.cls === 'A' ? '25 % class A' : '78.5 % class B'} limit)`, 'efficiency'), g.left + 8, top2 + 14, C.cyan);
+        const v = cur * xm, k = Math.min(s.amp.length - 1, Math.round(cur * (s.amp.length - 1)));
+        extra = [['Cursor input peak', fmt(s.amp[k], 'V')], ['PL / loss at cursor', `${fmt(s.pl[k], 'W')} / ${fmt(s.pq[k], 'W')}`], ['Efficiency at cursor', pct(s.eff[k])]];
+        cursorLine(g, X(s.amp[k] ?? v));
       } else if (mode === 'ce' && view === 'a') {
         const a = A.a, N = a.N, T = 1 / p.fin, div1 = TR.step125(p.vin / 3.5), vmx = Math.max(a.vout.reduce((x: number, y: number) => Math.max(x, Math.abs(y)), 0), 1e-6), div2 = TR.step125(vmx / 3.5);
         const X = (t: number) => g.left + (t / (2 * T)) * g.pw, Y1 = (v: number) => g.top + g.ph / 2 - (v / div1) * (g.ph / 8), Y2 = (v: number) => g.top + g.ph / 2 - (v / div2) * (g.ph / 8);
@@ -434,6 +605,22 @@ const MODE_NAMES: Record<string, string> = { mosfet: 'MOSFET curves', bjt: 'BJT 
           ['Average loss', fmt(m.pAvg, 'W'), C.green], ['Conduction / switching', `${fmt(m.pCond, 'W')} / ${fmt(m.pSw, 'W')}`], ['Energy per on / off edge', `${fmt(m.eOn, 'J')} / ${fmt(m.eOff, 'J')}`],
           ['Peak power', fmt(m.pPeak, 'W')], ['Gate charge Qg', fmt(m.qg, 'C')], ['Gate drive power', fmt(m.pDrv, 'W')],
           ['Quick delay Rg·Ciss·ln(V/(V − Vth))', p.vdrv > p.vth ? fmt(simple, 's') : 'drive below Vth']);
+      } else if (mode === 'cs') {
+        const a = A.a, dc = a.dc, sm = a.sm, act = dc.region === 'saturation', f = a.flags;
+        const clip = f.sat && f.cut ? 'both ends' : f.sat ? 'triode' : f.cut ? 'cutoff' : 'none';
+        items.push(['VG / VS', `${fmt(dc.vg, 'V')} / ${fmt(dc.vs, 'V')}`], ['VD / VDS', `${fmt(dc.vd, 'V')} / ${fmt(dc.vds, 'V')}`, C.pink], ['Id', fmt(dc.id, 'A'), C.cyan], ['Region', dc.region, C.amber],
+          ['Overdrive VGS − Vth', sgn(fmt(dc.vov, 'V'))], ['gm / ro', act ? `${fmt(sm.gm, 'S')} / ${fmtR(sm.ro)}` : 'saturation only'],
+          ['Measured gain (fundamental)', `${sgn(fmtSI(a.gain, ''))} (${(20 * Math.log10(Math.max(Math.abs(a.gain), 1e-9))).toFixed(1)} dB)`, C.cyan],
+          ['Textbook −gm(RD‖RL)/(1 + gm·RS)', act ? sgn(fmtSI(sm.avSimple, '')) : 'saturation only'], ['Output peak to peak', fmt(Math.max(...a.vout) - Math.min(...a.vout), 'V')],
+          ['Distortion THD', `${(a.thd * 100).toFixed(2)} %`, a.thd > 0.05 ? C.red : undefined], ['Clipping', clip, clip === 'none' ? C.green : C.red], ['Max symmetric swing', fmt(a.swing, 'V') + ' peak']);
+      } else if (mode === 'pa') {
+        const a = A.a, r = a.r, q = a.q, b = a.b;
+        const iq = p.cls === 'A' ? fmt(p.ia, 'A') : q.icn < 1e-9 ? '0 (both off)' : fmt(q.icn, 'A');
+        items.push(['Output peak + / −', `${sgn(fmt(r.vmax, 'V'))} / ${sgn(fmt(r.vmin, 'V'))}`, C.cyan], ['Load power PL', fmt(r.pl, 'W'), C.green], ['Supply power PS', fmt(r.ps, 'W')],
+          ['Efficiency PL/PS', pct(r.eff), C.cyan], [p.cls === 'A' ? 'NPN / sink loss' : 'NPN / PNP loss', `${fmt(r.pn, 'W')} / ${fmt(p.cls === 'A' ? r.psk : r.pp, 'W')}`, C.amber],
+          ['Distortion THD', `${(r.thd * 100).toFixed(2)} %`, r.thd > 0.05 ? C.red : undefined], ['Conduction angle', p.cls === 'A' ? `${r.condN.toFixed(0)}°` : `${r.condN.toFixed(0)}° each`],
+          ['Idle current', iq], [p.cls === 'A' ? 'Base bias VB' : 'Bias VBB between bases', fmt(p.cls === 'A' ? b.vb0 : b.vbb, 'V')],
+          ['Small signal gain at rest', Math.abs(a.slope) < 1e-6 ? '0 (dead band)' : fmtSI(a.slope, '')], ['Drive power from source', fmt(r.pdrv, 'W')]);
       } else {
         const a = A.a, dc = a.dc, hp = a.hp, act = dc.ic > 1e-6 && dc.sat <= 1e-6, f = a.flags;
         const clip = f.sat && f.cut ? 'both ends' : f.sat ? 'saturation' : f.cut ? 'cutoff' : 'none';
@@ -461,6 +648,19 @@ const MODE_NAMES: Record<string, string> = { mosfet: 'MOSFET curves', bjt: 'BJT 
         if (view === 'a') { D.fam = D.ax.ibList.map((v: number) => TR.bjtCurve(p, v, D.ax.vmax, 120)); D.user = TR.bjtCurve(p, p.ib, D.ax.vmax, 200); }
         else if (view === 'b') D.gum = TR.bjtGummel(p, A.q.vce, 0.3, 0.9, 200);
         else D.sw = TR.bjtSweep(p, 200e-6, 100);
+      } else if (mode === 'cs') {
+        const a = A.a, dc = a.dc;
+        if (view === 'b') { D.range = TR.csRange(p, a); D.tf = TR.csTransfer(p, dc, D.range, 160); }
+        if (view === 'c') {
+          const rac = a.sm.RDL + a.sm.RSu, iDC = p.vdd / (p.rdc + p.rs), iAC = dc.id + Math.max(0, dc.vds) / rac;
+          const imax = TR.niceUp(1.15 * Math.max(iDC, Math.min(iAC, 3 * iDC), ...a.id, 1e-9)), vmax = TR.niceUp(1.05 * p.vdd);
+          const vov = Math.max(dc.vov, 0.05);
+          D.ll = { imax, vmax }; D.llfam = [0.6, 0.8, 1, 1.2, 1.4].map((f) => TR.mosCurve(p, p.vth + f * vov, vmax, 100));
+        }
+      } else if (mode === 'pa') {
+        const b = A.a.b;
+        if (view === 'b') { D.range = TR.niceUp(Math.max(p.drv * p.vcc, Math.min(1.5, p.vcc))); D.tf = TR.paTransfer(p, b, D.range, 200); }
+        if (view === 'c') { D.sw = TR.paSweep(p, b, 40, 64); D.pqT = (2 * p.vcc * p.vcc) / (Math.PI * Math.PI * p.rlp); }
       } else if (mode === 'ce') {
         const a = A.a, dc = a.dc;
         if (view === 'b') { D.range = TR.ceRange(p, a); D.tf = TR.ceTransfer(p, dc, D.range, 160); }
@@ -476,6 +676,8 @@ const MODE_NAMES: Record<string, string> = { mosfet: 'MOSFET curves', bjt: 'BJT 
       if (mode === 'mosfet') { txt = `MOSFET · ${A.q.region}`; warn = A.q.region === 'cutoff'; }
       else if (mode === 'bjt') { txt = `NPN · ${A.q.region}`; warn = A.q.region !== 'active'; }
       else if (mode === 'switch') { const m = A.s.meas; txt = !m.switches ? 'Switch · does not turn on' : !(m.settledOn && m.settledOff) ? 'Switch · edges do not settle' : 'Switch · clean switching'; warn = !m.switches || !(m.settledOn && m.settledOff); }
+      else if (mode === 'cs') { const a = A.a, f = a.flags; txt = a.dc.region === 'cutoff' ? 'CS · MOSFET off' : a.dc.region === 'triode' ? 'CS · Q point in triode' : f.sat || f.cut ? 'CS · clipping' : 'CS · linear'; warn = txt !== 'CS · linear'; }
+      else if (mode === 'pa') { const r = A.a.r, clip = r.vmax > p.vcc - 0.3 || (p.cls === 'A' && r.vmin < -0.999 * p.ia * p.rlp); txt = `Class ${p.cls} · ${clip ? 'clipping' : p.cls === 'B' && r.thd > 0.01 ? 'crossover distortion' : r.thd > 0.05 ? 'distorted' : 'clean'}`; warn = clip || r.thd > 0.01; }
       else { const a = A.a, f = a.flags; txt = a.dc.ic <= 1e-6 ? 'CE · transistor off' : a.dc.sat > 1e-6 ? 'CE · Q point saturated' : f.sat || f.cut ? 'CE · clipping' : 'CE · linear'; warn = txt !== 'CE · linear'; }
       badge.textContent = txt; badge.classList.toggle('warn', warn);
       // Schematic labels
@@ -486,20 +688,28 @@ const MODE_NAMES: Record<string, string> = { mosfet: 'MOSFET curves', bjt: 'BJT 
       S('vcc', `VCC ${dec(p.vcc, 'V')}`); S('rcb', `RC ${dec(p.rcb, 'Ω')}`); S('ib', `Ib ${dec(p.ib, 'A')}`);
       if (mode === 'bjt') { S('ic', `Ic ${fmt(A.q.ic, 'A')}`); S('vce', `Vce ${fmt(A.q.vce, 'V')}`); }
       S('vccc', `VCC ${dec(p.vcc, 'V')}`); S('r1', `R1 ${dec(p.r1, 'Ω')}`); S('r2', `R2 ${dec(p.r2, 'Ω')}`); S('rc', `RC ${dec(p.rc, 'Ω')}`); S('re', `RE ${dec(p.re, 'Ω')}`); S('rl', `RL ${dec(p.rl, 'Ω')}`); S('vin', `${dec(p.vin, 'V')} pk`);
+      S('vddc', `VDD ${dec(p.vdd, 'V')}`); S('g1', `R1 ${dec(p.g1, 'Ω')}`); S('g2', `R2 ${dec(p.g2, 'Ω')}`); S('rdc', `RD ${dec(p.rdc, 'Ω')}`); S('rs', `RS ${dec(p.rs, 'Ω')}`); S('rlc', `RL ${dec(p.rl, 'Ω')}`); S('vinc', `${dec(p.vin, 'V')} pk`);
+      S('vccp', `+${dec(p.vcc, 'V')}`); S('vccn', `−${dec(p.vcc, 'V')}`); S('rlp', `RL ${dec(p.rlp, 'Ω')}`); S('drvp', `${dec(p.drv * p.vcc, 'V')} pk`); S('iap', `I ${dec(p.ia, 'A')}`);
       S('eq', EQ[mode]);
       // Theory table
-      $('[data-acct]').textContent = mode === 'switch' ? 'Theory vs simulated · steady states, gate RC network and gate charge' : mode === 'ce' ? 'Theory vs simulated · bias, small signal gain and clip level' : 'Theory vs simulated · exact equations at the Q point';
+      $('[data-acct]').textContent = mode === 'switch' ? 'Theory vs simulated · steady states, gate RC network and gate charge' : mode === 'ce' || mode === 'cs' ? 'Theory vs simulated · bias, small signal gain and clip level' : mode === 'pa' ? 'Theory vs simulated · power balance, bias, gain and efficiency' : 'Theory vs simulated · exact equations at the Q point';
       $('[data-acc]').innerHTML = A.rows.map((r: any) => r.note
         ? `<tr><td>${r.name}</td><td>${NOTE[r.note][0]}</td><td>${NOTE[r.note][1]}</td><td>·</td><td class="sim-warn">Outside formula range</td></tr>`
         : `<tr><td>${r.name}</td><td>${r.unit === 'Ω' ? fmtR(r.theory) : sgn(fmt(r.theory, r.unit))}</td><td>${r.unit === 'Ω' ? fmtR(r.sim) : sgn(fmt(r.sim, r.unit))}</td><td>${r.err < 0.0005 ? '0.000' : r.err.toFixed(3)}%</td><td class="${r.pass ? 'sim-ok' : 'sim-bad'}">${r.pass ? '✓ Pass' : '✗ Fail'}</td></tr>`).join('');
       // Model card
       let rows: [string, string][] = [];
-      if (mode === 'mosfet' || mode === 'switch') rows = [['Device', 'N-channel enhancement MOSFET'], ['Threshold Vth', fmt(p.vth, 'V')], ['k = µn·Cox·W/L', `${p.kn} A/V²`], ['λ', p.lam ? `${p.lam} /V` : '0 (off)']];
+      if (mode === 'mosfet' || mode === 'switch' || mode === 'cs') rows = [['Device', 'N-channel enhancement MOSFET'], ['Threshold Vth', fmt(p.vth, 'V')], ['k = µn·Cox·W/L', `${p.kn} A/V²`], ['λ', p.lam ? `${p.lam} /V` : '0 (off)']];
       if (mode === 'switch') rows.push(['Cgs / Cgd', `${fmt(p.cgs, 'F')} / ${p.miller ? fmt(p.cgd, 'F') : 'left out'}`], ['Cds (fixed)', fmt(TR.CDS, 'F')], ['Time steps in one period', String(A.s.rec.t.length)], ['Periods run to settle', String(A.s.cycles)]);
+      if (mode === 'cs') rows.push(['VG = VDD·R2/(R1 + R2)', fmt(A.a.dc.vgq, 'V')], ['Gate input resistance R1‖R2', fmt(A.a.dc.rg, 'Ω')], ['RS in the signal path', p.bys ? '0 (bypassed)' : fmt(p.rs, 'Ω')]);
+      if (mode === 'pa') rows = [['Devices', p.cls === 'A' ? 'NPN follower + current sink' : 'NPN and PNP, Ebers-Moll'], ['βF / VA', `${p.bf} / ${fmt(p.va, 'V')}`], ['Is', fmt(TR.BJT_IS, 'A')], ['Supplies', `±${fmt(p.vcc, 'V')}`], ['Ideal max efficiency', p.cls === 'A' ? '25 %' : '78.54 % (π/4)']];
       if (mode === 'bjt' || mode === 'ce') rows = [['Device', 'NPN, Ebers-Moll with Early effect'], ['βF / βR', `${p.bf} / ${TR.BJT_BR}`], ['Is', fmt(TR.BJT_IS, 'A')], ['Early voltage VA', fmt(p.va, 'V')], ['VT = kT/q at 300 K', fmt(TR.VT, 'V')]];
       if (mode === 'ce') rows.push(['VTH = VCC·R2/(R1 + R2)', fmt(A.a.dc.vth, 'V')], ['RTH = R1‖R2', fmt(A.a.dc.rth, 'Ω')], ['RE in the signal path', p.byp ? '0 (bypassed)' : fmt(p.re, 'Ω')]);
       $('[data-model]').innerHTML = rows.map(([x, y]) => `<span>${x}</span><b>${y}</b>`).join('');
-      $('[data-note]').textContent = mode === 'mosfet' || mode === 'switch'
+      $('[data-note]').textContent = mode === 'cs'
+        ? 'Model: the same square law N-channel MOSFET (three terminals, no body effect). The coupling capacitors and CS are large: they keep their DC voltages and act as short circuits at the signal frequency (mid-band), so the frequency only sets the time scale. Every sample solves the full nonlinear circuit, so clipping and distortion appear by themselves. The source is ideal.'
+        : mode === 'pa'
+        ? 'Model: Ebers-Moll NPN and a mirror image PNP with the same βF, VA and Is, at 300 K. Supplies are ±VCC, the drive is an ideal sine source on the bases (plus VBB/2 in class AB), and RL is a resistor. The class A sink is an ideal current source with 0.2 V of headroom. Real stages add emitter resistors and thermal tracking of VBB; those are not modelled.'
+        : mode === 'mosfet' || mode === 'switch'
         ? 'Model: square law N-channel MOSFET with channel length modulation, k = µn·Cox·W/L in A/V². Values are model parameters in the range of a small logic level MOSFET, not datasheet figures. The Q point comes from a bracketed root finder, so it always converges. The switch is integrated with an L-stable two stage SDIRK method; Cgs and Cgd are constant, and the body diode, gate leakage and package inductance are not modelled.'
         : mode === 'bjt'
         ? 'Model: Ebers-Moll transport model of an NPN transistor with the Early effect (as in the SPICE Gummel-Poon model without high injection), at 300 K. Is, βR and the other values are model parameters, not datasheet figures. Each point is found with a bracketed root finder, so it always converges. Base and collector series resistance and high current roll-off are not modelled.'
@@ -509,9 +719,11 @@ const MODE_NAMES: Record<string, string> = { mosfet: 'MOSFET curves', bjt: 'BJT 
         bjt: ['The cyan curve is your base current. The pink load line meets it at the Q point. Drag the cursor C1.', 'Both currents grow by 10 times for every 60 mV or so of Vbe. Drag the cursor C1.', 'The base current is swept from 0 to 200 µA with RC in place. Drag the cursor C1.'],
         switch: ['One full period: gate, drain voltage, drain current and the power the MOSFET burns. Drag the cursor C1.', 'Zoom on the turn-on edge. Violet marks: Vds at 90 % and 10 % of its swing (the rise time tr). Drag the cursor C1.', 'Zoom on the turn-off edge. Violet marks: Vds at 10 % and 90 % of its swing (the fall time tf). Drag the cursor C1.'],
         ce: ['Two periods on a two channel scope with its own volts per division on each channel. Red lines: the clip levels. Drag the cursor C1.', 'The output against a slowly changing input. The flat ends are the clip levels. Drag the cursor C1.', 'Output curves with the DC and AC load lines. The amber path is your signal moving along the AC load line. Drag the cursor C1.'],
+        cs: ['Two periods on a two channel scope with its own volts per division on each channel. Red lines: the clip levels. Drag the cursor C1.', 'The output against a slowly changing input. The flat ends are the clip levels. Drag the cursor C1.', 'MOSFET output curves with the DC and AC load lines. The amber path is your signal moving along the AC load line. Drag the cursor C1.'],
+        pa: ['One period: output and input, the two transistor currents and the power the transistors burn. Drag the cursor C1.', 'The output against a slowly changing input over your input swing. Class B shows a flat step around 0 V. Drag the cursor C1.', 'Powers and efficiency as the input peak grows from 0 to VCC. The dots mark your setting. Drag the cursor C1.'],
       } as any)[mode]['abc'.indexOf(view)];
       draw();
-      const qs = new URLSearchParams({ mode, view, ...Object.fromEntries(inputs.map((el) => [el.dataset.k!, el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value])) });
+      const qs = new URLSearchParams({ mode, view, cls, ...Object.fromEntries(inputs.map((el) => [el.dataset.k!, el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value])) });
       history.replaceState(null, '', `#transistor=${encodeURIComponent(qs.toString())}`);
     }
 
@@ -520,7 +732,8 @@ const MODE_NAMES: Record<string, string> = { mosfet: 'MOSFET curves', bjt: 'BJT 
     inputs.forEach((el) => el.addEventListener('input', schedule));
     modeBtns.forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode!; cur = 0.6; schedule(); }));
     $$<HTMLButtonElement>('[data-view]').forEach((b) => b.addEventListener('click', () => { view = b.dataset.view!; cur = 0.6; schedule(); }));
-    $('[data-reset]').addEventListener('click', () => { inputs.forEach((el) => { if (el.type === 'checkbox') el.checked = el.dataset.def === '1'; else el.value = el.dataset.def!; }); schedule(); });
+    clsBtns.forEach((b) => b.addEventListener('click', () => { cls = b.dataset.cls!; schedule(); }));
+    $('[data-reset]').addEventListener('click', () => { cls = root.dataset.cls0!; inputs.forEach((el) => { if (el.type === 'checkbox') el.checked = el.dataset.def === '1'; else el.value = el.dataset.def!; }); schedule(); });
     $('[data-share]').addEventListener('click', async (e) => { const b = e.currentTarget as HTMLButtonElement; try { await navigator.clipboard.writeText(location.href); b.textContent = 'Link copied'; } catch { b.textContent = 'Copy failed'; } setTimeout(() => (b.textContent = 'Copy link'), 2000); });
     $('[data-csv]').addEventListener('click', () => {
       const p = P, f = (x: number) => x.toPrecision(6); let rows: string[] = [];
@@ -530,6 +743,9 @@ const MODE_NAMES: Record<string, string> = { mosfet: 'MOSFET curves', bjt: 'BJT 
       else if (mode === 'bjt' && view === 'b') rows = ['vbe_V,ic_A,ib_A', ...D.gum.vb.map((v: number, k: number) => [v, D.gum.ic[k], D.gum.ib[k]].map(f).join(','))];
       else if (mode === 'bjt') rows = ['ib_A,vce_V,ic_A,power_W', ...D.sw.ib.map((v: number, k: number) => [v, D.sw.vce[k], D.sw.ic[k], D.sw.pw[k]].map(f).join(','))];
       else if (mode === 'switch') { const r = A.s.rec; rows = ['time_s,drive_V,vgs_V,vds_V,id_A,power_W', ...r.t.map((t: number, k: number) => [t, r.u[k], r.vg[k], r.vd[k], r.id[k], r.p[k]].map(f).join(','))]; }
+      else if (mode === 'cs' && view !== 'b') { const a = A.a; rows = ['time_s,vin_V,vout_V,id_A,vds_V', ...a.vout.map((v: number, k: number) => [k / a.N / p.fin, p.vin * Math.sin((2 * Math.PI * k) / a.N), v, a.id[k], a.vds[k]].map(f).join(','))]; }
+      else if (mode === 'pa' && view === 'a') { const r = A.a.r; rows = ['time_s,vin_V,vout_V,ic_npn_A,ic_pnp_or_sink_A,power_transistors_W', ...r.w.map((s: any, k: number) => [k / r.N / p.fin, s.vin, s.vo, s.icn, p.cls === 'A' ? s.isk : s.icp, s.pn + s.pp + s.psk].map(f).join(','))]; }
+      else if (mode === 'pa' && view === 'c') rows = ['input_peak_V,load_power_W,supply_power_W,transistor_loss_W,efficiency', ...D.sw.amp.map((x: number, k: number) => [x, D.sw.pl[k], D.sw.ps[k], D.sw.pq[k], D.sw.eff[k]].map(f).join(','))];
       else if (view === 'b') rows = ['vin_V,vout_V', ...D.tf.x.map((x: number, k: number) => [x, D.tf.y[k]].map(f).join(','))];
       else { const a = A.a; rows = ['time_s,vin_V,vout_V,ic_A,vce_V', ...a.vout.map((v: number, k: number) => [k / a.N / p.fin, p.vin * Math.sin((2 * Math.PI * k) / a.N), v, a.ic[k], a.vce[k]].map(f).join(','))]; }
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })); a.download = `transistor-${mode}-${VIEWS[mode]['abc'.indexOf(view)].toLowerCase().replace(/ /g, '-')}.csv`; a.click();
@@ -577,6 +793,7 @@ const MODE_NAMES: Record<string, string> = { mosfet: 'MOSFET curves', bjt: 'BJT 
   input[type='range']:disabled { cursor: not-allowed; }
   .chk { display: flex; gap: 8px; align-items: center; font-size: 14px; }
   .chk input { width: 18px; height: 18px; accent-color: var(--red); flex: none; }
+  .opts { display: flex; gap: 6px; flex-wrap: wrap; }
   .off { opacity: 0.45; }
   .sch { width: 100%; max-width: 320px; height: auto; font-family: var(--mono); }
   .btns { display: flex; gap: 6px; flex-wrap: wrap; }
