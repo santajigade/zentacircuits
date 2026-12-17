@@ -234,7 +234,7 @@ const adcs = [
       ctx.strokeStyle = '#475569'; ctx.beginPath(); ctx.moveTo(g.left, Y(0)); ctx.lineTo(g.left + g.pw, Y(0)); ctx.stroke();
       path(s.t, s.err, X, Y, '#F472B6', g, 1.8);
       tag('reported T − true T', g.left + 8, g.top + 16, '#F472B6');
-      if (s.err.some((e: number) => !Number.isFinite(e))) tag('gaps: no valid reading (ADC full scale or below 0 °C)', g.left + 8, g.top + 32, '#94A3B8');
+      if (s.err.some((e: number) => !Number.isFinite(e))) tag('gaps: no valid reading', g.left + 8, g.top + 34, '#94A3B8');
       taxis(g);
       const a = at(cur[0]), b = at(cur[1]), e = (i: number) => (Number.isFinite(s.err[i]) ? degC(s.err[i], 3) : 'no reading');
       return [['Error at C1', `${degC(s.t[a], 1)}: ${e(a)}`], ['Error at C2', `${degC(s.t[b], 1)}: ${e(b)}`]] as [string, string][];

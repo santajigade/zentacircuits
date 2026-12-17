@@ -234,6 +234,10 @@ const ART = {
 <g stroke="#1E293B" stroke-width="2"><path d="M720 360H1110M720 440H1110M720 520H1110M817 330V540M915 330V540M1012 330V540"/></g>
 <path d="M730 360L920 372C960 376 980 400 1000 440S1050 520 1100 530" fill="none" stroke="#22D3EE" stroke-width="5"/>
 <path d="M730 520C790 420 830 395 900 388S1040 384 1100 384" fill="none" stroke="#FBBF24" stroke-width="4"/>`,
+  tempsensor: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><path d="M760 140V170M760 250V280M760 360V390H840M760 280H840"/><rect x="745" y="170" width="30" height="80" rx="5"/><rect x="745" y="280" width="30" height="80" rx="5" stroke="#FB7185"/><path d="M730 370L790 270" stroke="#FB7185"/><rect x="900" y="160" width="40" height="190" rx="20"/><circle cx="920" cy="370" r="30"/><path d="M920 340V220" stroke="#FB7185" stroke-width="10"/><rect x="990" y="190" width="100" height="90" rx="10"/><path d="M1040 150V190M1090 235H1120M1040 280V320"/></g>
+<text x="1040" y="244" font-family="DejaVu Sans Mono, monospace" font-size="22" font-weight="700" fill="#FBBF24" text-anchor="middle">LM35</text>
+<g stroke="#1E293B" stroke-width="2"><path d="M720 440H1110M720 500H1110M720 560H1110M817 420V570M915 420V570M1012 420V570"/></g>
+<path d="M730 430C800 440 850 520 920 545S1050 560 1100 562" fill="none" stroke="#22D3EE" stroke-width="5"/><path d="M730 560L1100 450" fill="none" stroke="#FBBF24" stroke-width="4"/>`,
   relay: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><path d="M740 150H800M740 290H800M800 130V310"/><rect x="800" y="150" width="70" height="140" rx="6"/><path d="M800 290L870 150"/><path d="M870 220H950" stroke-dasharray="10 8"/><path d="M960 250L1060 190M1060 190H1100M1060 280H1100M920 250H960"/></g>
 <g fill="#FFFFFF"><circle cx="960" cy="250" r="8"/><circle cx="1066" cy="190" r="8"/><circle cx="1066" cy="280" r="8"/></g>
 <g stroke="#1E293B" stroke-width="2"><path d="M720 380H1110M720 460H1110M720 540H1110M817 350V560M915 350V560M1012 350V560"/></g>

@@ -3987,6 +3987,9 @@ import { readFileSync as smdRead } from 'node:fs';
     is(near(B, Bv, 1e-12), `B25/85 recovered from R25 and R85 (${B})`);
     for (const t of [-50, 0, 37, 150]) is(near(TS.ntcT(TS.ntcR(t, R25, Bv), R25, Bv), t, 1e-9), `NTC inverse round trip at ${t} °C`);
   }
+  // Vishay NTCLE201E3 / NTCLE300E3 10 kΩ table (B25/85 = 3977 K): the Beta model is exact at 25 and 85 °C and drifts between.
+  for (const [t, r, tol] of [[0, 32560, 0.05], [25, 10000, 1e-9], [50, 3606, 0.015], [85, 1070, 0.001], [100, 677.3, 0.015]]) is(Math.abs(TS.ntcR(t, 10000, 3977) / r - 1) <= tol, `Beta model within ${tol * 100} % of the Vishay table at ${t} °C`);
+  is(Math.abs(TS.ntcT(32560, 10000, 3977) - 0.759) < 0.001 && Math.abs(TS.ntcT(3606, 10000, 3977) - 50 + 0.314) < 0.001, 'Beta reading of the Vishay table: +0.759 °C at 0 °C, −0.314 °C at 50 °C');
   // Divider: with Rfix = R25 the output at 25 °C is Vs/2, and Vout falls as T rises (NTC on the low side).
   { const a = TS.analyse({ mode: 'ntc', T: 25, Vs: 3.3, R25: 10000, Rf: 10000 }); is(near(a.v, 1.65), `NTC divider at 25 °C gives Vs/2 (${a.v})`); is(a.s < 0, 'NTC slope is negative'); }
   { const a = TS.analyse({ mode: 'ntc', T: 25, Vs: 5, R25: 10000, Rf: 10000, Bv: 3977 }); is(near(a.s, (-5 * 10000 * 3977 * 10000) / (298.15 ** 2 * 20000 ** 2), 1e-9), `NTC slope at the matched point = −Vs·B/(4T²) (${a.s})`); }
