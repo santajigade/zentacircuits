@@ -1,0 +1,164 @@
+---
+title: 'Temperature Sensor: NTC Thermistor, Pt100 RTD and LM35 Compared'
+seoTitle: 'Temperature Sensor: NTC vs Pt100 RTD vs LM35, Circuits and Errors'
+description: 'Temperature sensor comparison of an NTC thermistor, a Pt100 RTD and an LM35 on one 3.3 V ADC: circuits, datasheet accuracy, self heating and lead error.'
+focusKeyword: 'temperature sensor'
+category: components
+subcategory: sensors
+level: Beginner
+author: santaji-gadepatil
+pubDate: '2026-12-17T00:00:00+05:30'
+readMinutes: 11
+shape: comparison
+ending: advice
+simulator: three-sensors-on-one-adc-in-the-lab
+shortAnswer: 'A temperature sensor is a part whose electrical output changes in a known way with temperature. An NTC thermistor drops steeply in resistance as it warms, a Pt100 RTD rises by about 0.39 Ω per °C, and an LM35 gives 10 mV per °C as a voltage. The circuit that reads it, and the ADC behind that circuit, decide most of the final error.'
+featured:
+  kicker: 'Components'
+  line1: 'Temperature Sensor'
+  line2: 'NTC, Pt100 RTD and LM35 compared'
+  art: tempsensor
+image:
+  alt: 'Temperature sensor featured image with an NTC divider, a thermometer and an LM35 block above a falling NTC curve and a straight LM35 line'
+prerequisites:
+  - name: 'Voltage divider'
+    href: '/basics/voltage-divider/'
+learn:
+  - How an NTC thermistor, a Pt100 RTD and an LM35 turn temperature into a signal
+  - How far the Beta equation drifts from a real Vishay 10 kΩ thermistor table
+  - How many degrees one step of a 10 bit, 3.3 V ADC is worth for each sensor
+  - How self heating and lead resistance move the reading, with datasheet numbers
+  - Which sensor to pick for a project, and how to wire it so the reading holds
+interview:
+  - q: 'What is the difference between an NTC thermistor and an RTD?'
+    a: 'Both are resistors that change with temperature. An NTC thermistor falls in resistance as it warms, very steeply and very nonlinearly. A platinum RTD rises in resistance, slowly and almost in a straight line, so it suits wide ranges and precise work.'
+  - q: 'What does Pt100 mean?'
+    a: 'A platinum RTD with a resistance of 100 Ω at 0 °C. Its resistance follows the Callendar-Van Dusen equation and rises by about 0.39 Ω per °C. A Pt1000 is the same metal with 1000 Ω at 0 °C.'
+  - q: 'What is the output of an LM35?'
+    a: 'A voltage of 10 mV per °C, so 250 mV at 25 °C. The basic single supply circuit covers 2 °C to 150 °C. To read down to −55 °C you add a resistor from the output to a negative supply.'
+  - q: 'Why does a 2 wire RTD read high?'
+    a: 'The meter sees the RTD plus the resistance of both leads. With 0.5 Ω in each lead, a Pt100 reads about 2.56 °C high at 0 °C. A 3 wire connection cuts that error by roughly half, and a 4 wire connection removes it.'
+  - q: 'What is self heating in a temperature sensor?'
+    a: 'The measuring current makes the sensor warmer than what it measures. The rise is the power in the sensor times a thermal coefficient in °C per mW, so less current or less power means less error, at the cost of a smaller signal.'
+  - q: 'What is the B value of a thermistor?'
+    a: 'A constant in kelvin that says how steeply the resistance changes. B25/85 is worked out from the resistance at 25 °C and at 85 °C, so the Beta equation is exact at those two points and only close in between and outside.'
+references:
+  - text: 'Texas Instruments, LM35 Precision Centigrade Temperature Sensors datasheet (SNIS159)'
+    url: 'https://www.ti.com/lit/ds/symlink/lm35.pdf'
+  - text: 'Vishay, NTCLE201E3 and NTCLE300E3 NTC thermistors datasheet, document 29051'
+    url: 'https://www.farnell.com/datasheets/1303276.pdf'
+  - text: 'Analog Devices, RTD Measurement System Design Essentials'
+    url: 'https://www.analog.com/en/resources/technical-articles/rtd-measurement-system-design-essentials.html'
+  - text: 'Texas Instruments, Measurement error caused by self-heating in NTC and PTC thermistors, Analog Design Journal 3Q 2019'
+    url: 'https://ti.com/lit/pdf/slyt774'
+  - text: 'NI, Measuring Temperature with Thermocouples, RTDs, and Thermistors'
+    url: 'https://www.ni.com/en/shop/data-acquisition/sensor-fundamentals/measuring-temperature-with-thermocouples-rtds-and-thermistors.html'
+prev:
+  name: 'Photodiode'
+  href: '/components/photodiode/'
+next:
+  name: 'Op amp'
+  href: '/analog/op-amp/'
+---
+
+import TempSensorSim from '../../../../components/sims/TempSensorSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+A temperature sensor is a part whose electrical output changes in a known, repeatable way with temperature. Three kinds cover most bench and student work. An NTC thermistor is a resistor that drops in value as it warms. A platinum RTD is a resistor that rises in value. An LM35 is a small chip that gives you a voltage instead.
+
+All three end up at an ADC pin on a microcontroller, so they are compared here through a circuit and a 10 bit converter, with numbers from real datasheets and from the lab below.
+
+## Three ways to turn heat into a signal
+
+NTC means negative temperature coefficient. The part used here is from the Vishay NTCLE201E3 and NTCLE300E3 series: 10 kΩ at 25 °C, a B25/85 value of 3977 K and an accuracy of ±0.5 °C between 0 °C and 50 °C. B is a constant that says how steeply the resistance changes. TI's [note on self heating in NTC and PTC thermistors](https://ti.com/lit/pdf/slyt774) puts the catch plainly: the resistance falls exponentially, the curve is very nonlinear, and the sensitivity becomes very small at high temperature.
+
+You usually put the thermistor on the low side of a [voltage divider](/basics/voltage-divider/), with a fixed resistor to the supply. As the thermistor warms, its resistance falls and the output voltage falls with it. Near 25 °C the change is about −4.47 % per °C, which is B divided by the absolute temperature squared.
+
+RTD means resistance temperature detector. A Pt100 is platinum wire or film with 100 Ω at 0 °C. Analog Devices gives its curve as the Callendar-Van Dusen equation, R(t) = R0(1 + At + Bt² + (t − 100)Ct³), with C used only below 0 °C. The slope is small, about 0.39 Ω per °C. So you drive the RTD with a steady current and read the voltage across it. Every value from −200 °C to 850 °C is in our [RTD Pt100 table](/tools/rtd-pt100-table/).
+
+The [TI LM35 datasheet](https://www.ti.com/lit/ds/symlink/lm35.pdf) calls it a linear sensor with a 10 mV/°C scale factor. It runs from 4 V to 30 V and draws less than 60 µA. At 25 °C it puts out 250 mV. The basic circuit covers 2 °C to 150 °C. For the full −55 °C to 150 °C range you add R1 = −VS / 50 µA from the output to a negative supply, and the output reaches −550 mV at −55 °C.
+
+<figure>
+  <img src="/images/figures/temperature-sensor-circuits.webp" alt="Three temperature sensor circuits. An NTC thermistor of 10 kilohms with B 3977 K under a 10 kilohm fixed resistor from 3.3 V, with Vout at the junction. A Pt100 RTD fed from a 1 mA current source, with separate green sense leads for a 4 wire reading. An LM35 powered from 4 V to 30 V with Vout giving 250 mV at 25 °C." width="1496" height="700" loading="lazy" />
+  <figcaption>Figure 1. The three circuits compared on this page: an NTC divider, a Pt100 on a current source with 4 wire sensing, and an LM35.</figcaption>
+</figure>
+
+## The Vishay table against the Beta equation
+
+Most hobby code turns thermistor resistance into temperature with the Beta equation, R = R25 · exp(B(1/T − 1/T25)), with T in kelvin. B25/85 is worked out from the resistance at 25 °C and at 85 °C, so the equation is exact at those two points. The Vishay datasheet lists the real resistance of the 10 kΩ part, so we compared the two in code to see how far the equation wanders elsewhere.
+
+| Temperature | Vishay table | Beta equation, B = 3977 K | Difference | Reading error from the table R |
+| --- | --- | --- | --- | --- |
+| 0 °C | 32.56 kΩ | 33.90 kΩ | +4.12 % | +0.76 °C |
+| 25 °C | 10.00 kΩ | 10.00 kΩ | 0.00 % | 0.00 °C |
+| 50 °C | 3.606 kΩ | 3.563 kΩ | −1.19 % | −0.31 °C |
+| 85 °C | 1.070 kΩ | 1.070 kΩ | +0.03 % | +0.01 °C |
+| 100 °C | 677.3 Ω | 684.9 Ω | +1.13 % | +0.39 °C |
+
+The last column is what your firmware would report if the thermistor had exactly the table resistance and you decoded it with the Beta equation. At 0 °C the equation alone costs 0.76 °C. That is more than the ±0.5 °C the part itself promises in that range.
+
+<figure>
+  <img src="/images/figures/temperature-sensor-beta-error.webp" alt="Chart of the Beta equation reading minus the true temperature for the Vishay 10 kilohm NTC table points: plus 0.76 °C at 0 °C, zero at 25 °C, minus 0.31 °C at 50 °C, plus 0.01 °C at 85 °C and plus 0.39 °C at 100 °C, with grey lines at plus and minus 0.5 °C." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 2. The Beta equation is exact at 25 °C and 85 °C and drifts outside them. Only the 0 °C point breaks the ±0.5 °C part accuracy.</figcaption>
+</figure>
+
+<Callout type="insight">
+Pick B for the range you actually measure. Worked out from the 0 °C and 50 °C table points, B comes to 3885 K. The equation is then exact at 0 °C and 50 °C, and the error at 25 °C is −0.27 °C. Better still, store a few table points in firmware and interpolate between them.
+</Callout>
+
+## Three sensors on one ADC, in the lab
+
+Now feed all three into the same 10 bit ADC with a 3.3 V reference. One step of that ADC is 3.223 mV. Figure 3 shows what the pin sees. The NTC divider swings across most of the range. The LM35 climbs in a straight line. The Pt100 at 1 mA barely moves, from 0.08 V to 0.16 V.
+
+<figure>
+  <img src="/images/figures/temperature-sensor-outputs.webp" alt="Voltage at the ADC input from minus 40 to 150 °C. The NTC divider falls from about 3.2 V to under 0.1 V in an S curve. The LM35 is 0 V below 0 °C and rises in a straight line to 1.5 V at 150 °C. The Pt100 at 1 mA is an almost flat line between 0.08 and 0.16 V." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 3. Output of each sensor into a 3.3 V ADC, from the lab engine.</figcaption>
+</figure>
+
+Divide the step size by each slope and you get the temperature one ADC step is worth (Figure 4). The NTC divider is finest at about 18 °C, at 0.087 °C per step near 25 °C, but coarsens to 0.57 °C per step at 100 °C. The LM35 holds 0.322 °C per step everywhere. The Pt100 sits near 8.3 °C per step, so it needs a gain stage such as a [non inverting amplifier](/analog/non-inverting-amplifier/) or a finer ADC.
+
+<figure>
+  <img src="/images/figures/temperature-sensor-resolution.webp" alt="Log scale chart of temperature per ADC step for a 10 bit 3.3 V converter. Pt100 at 1 mA stays near 8 °C per step. The LM35 is flat at 0.32 °C per step above 0 °C. The NTC divider has a minimum of about 0.087 °C per step near 18 °C and rises to above 2 °C per step at 150 °C." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 4. Degrees per ADC step. Lower is finer. The NTC wins near room temperature and loses at the hot end.</figcaption>
+</figure>
+
+<TempSensorSim mode="ntc" />
+
+The lab opens on the Vishay style 10 kΩ NTC with 10 kΩ from 3.3 V. Open the Reading error tab and tick self heating, then set δ to 2 mW/K, which is TI's 0.5 °C/mW. The reading at 25 °C climbs by 0.136 °C. Now switch to RTD with 2 wire and 500 mΩ per lead. The lead error row of the table shows 2.58 °C. Press 4 wire and that row drops to zero, leaving the coarse 10 bit steps.
+
+<WorkedExample
+  given={[['NTC R25 (Vishay part)', '10 kΩ'], ['B25/85', '3977 K'], ['Fixed resistor Rfix', '10 kΩ'], ['Supply and ADC reference', '3.3 V'], ['ADC resolution', '10 bit'], ['Self heating (TI note)', '0.5 °C/mW'], ['Temperature', '50 °C']]}
+  find={['Thermistor R and Vout', 'ADC code and °C per step', 'Self heating rise', 'Error from the Beta equation']}
+  steps={[
+    { t: 'Thermistor resistance', d: 'Beta equation with T = 323.15 K.', math: ['R = 10\\text{k} \\cdot e^{3977(1/323.15 - 1/298.15)}', 'R = 3.563\\,\\text{k}\\Omega'] },
+    { t: 'Divider output', math: ['V_{out} = 3.3 \\times \\frac{3.563}{13.563}', 'V_{out} = 0.8669\\,\\text{V}'] },
+    { t: 'ADC code', math: ['N = \\lfloor 0.8669 / 3.3 \\times 1024 \\rfloor', 'N = 269'] },
+    { t: 'Degrees per step', d: 'The slope at 50 °C is −24.34 mV/°C.', math: ['\\Delta V = 3.3 / 1024 = 3.223\\,\\text{mV}', '3.223 / 24.34 = 0.132\\,^\\circ\\text{C}'] },
+    { t: 'Self heating', math: ['P = (3.3 / 13.563\\text{k})^2 \\times 3.563\\text{k}', 'P = 210.9\\,\\mu\\text{W}', '\\Delta T = 0.2109 \\times 0.5 = 0.105\\,^\\circ\\text{C}'] },
+    { t: 'Beta against the table', d: 'The real part has 3.606 kΩ at 50 °C.', math: ['V = 0.8746\\,\\text{V}', 'T_{Beta} = 49.69\\,^\\circ\\text{C}'] },
+  ]}
+  answer={[['R at 50 °C (Beta)', '3.563 kΩ'], ['Vout', '0.8669 V'], ['ADC code', '269'], ['One step', '0.132 °C'], ['Self heating rise', '0.105 °C'], ['Beta error at 50 °C', '−0.31 °C']]}
+  note="Here the Beta equation, not the ADC or self heating, is the largest error."
+/>
+
+## Advice for picking and wiring one
+
+The table puts NI's ratings of the common types next to the datasheet numbers. The instrumentationblog [RTD vs thermistor comparison with a slope calculator](https://www.instrumentationblog.in/rtd-vs-thermistor/) goes further into the two resistive types.
+
+| Property | NTC thermistor | Pt100 RTD | LM35 |
+| --- | --- | --- | --- |
+| Typical range | about −40 to 250 °C | about −240 to 650 °C | −55 to 150 °C |
+| Linearity | Poor | Good | ±¼ °C nonlinearity, typical |
+| Sensitivity | Very high, about −4.5 %/°C at 25 °C | Medium, about 0.39 Ω/°C | 10 mV/°C |
+| Self heating | Yes, highly | Yes, minimal | 0.08 °C in still air |
+| Accuracy example | ±0.5 °C from 0 to 50 °C (Vishay) | High (NI rating) | ±0.5 °C at 25 °C, tested (LM35A) |
+| What it needs | Fixed resistor and ADC | Steady current, gain or a fine ADC | Supply of 4 V to 30 V |
+
+**Choose an NTC** for cheap, sensitive readings near room temperature. Make the fixed resistor about equal to the thermistor's resistance in the middle of your range. The divider is finest close to where the two match: about 18 °C for 10 kΩ on this part (Figure 4). Decode with table points, or with a B fitted to your span. Keep the power low. TI's note says sensitivity gain and self heating compete, and its study used a 2 kΩ series resistor with a 0.5 °C per mW error coefficient. The [NTC thermistor calculator](https://zentacalculator.com/electronics/ntc-thermistor/) is handy for checking a resistance by hand.
+
+**Choose a Pt100** for wide ranges and stable, near linear readings. Mind the leads. A 2 wire hookup measures the RTD plus two lead resistances. With 0.5 Ω per lead the lab reads 2.56 °C high at 0 °C, in line with the blog's 2.6 °C for 1 Ω of total lead. Analog Devices says 3 wire cuts the lead error by roughly half and 4 wire gives the best accuracy. The [RTD lead wire error calculator](https://zentacalculator.com/engineering/rtd-lead-wire-error/) works out your own cable. A Pt1000 on the same leads errs ten times less, 0.256 °C at 0 °C. Keep the current modest too. Analog Devices shows 10 mA in 100 Ω heating the element by 0.5 °C, and 1 mA by only 0.005 °C.
+
+**Choose an LM35** for a quick, linear reading straight into a microcontroller from 2 °C to 150 °C. Buy the grade you need: tested accuracy at 25 °C is ±0.5 °C for the LM35A, ±1 °C for the LM35 and ±1.5 °C for the LM35D, which only covers 0 to 100 °C. A 1.1 V ADC reference gives 0.107 °C per step instead of 0.322 °C. The LM35 drives only 50 pF directly, so on a long cable add 75 Ω in series with a 0.2 µF or 1 µF damping network, and put 0.1 µF from V+ to ground in noisy places.
+
+For anything past these ranges, such as a furnace or an exhaust, thermocouples reach about 1760 °C; our [thermocouple chart](/tools/thermocouple-table/) has the tables.

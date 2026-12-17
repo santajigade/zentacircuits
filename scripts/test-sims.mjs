@@ -4059,3 +4059,57 @@ import * as INV from '../src/sim/inverter.js';
   bad += cb; n += cn;
   console.log(`${bad ? 'FAIL' : 'PASS'}  BLDC six step drive: ${n} checks, corner sweep ${cn} combinations, ${cb} bad`); if (bad) process.exit(1);
 }
+
+// Temperature sensor lab (src/sim/tempsensor.js): NTC Beta model in a divider, Pt100 and Pt1000 RTD to IEC 60751 on a
+// constant current (2 and 4 wire), LM35 style 10 mV/°C output, ideal ADC and self heating. Typical, small and large
+// values, then a corner sweep over every control's extremes.
+{
+  const TS = await import('../src/sim/tempsensor.js');
+  let bad = 0, n = 0;
+  const is = (ok, msg) => { n++; if (!ok) { bad++; console.error(`  FAIL temperature sensor: ${msg}`); } };
+  const near = (a, b, rel = 1e-9) => Math.abs(a - b) <= rel * Math.max(1, Math.abs(b));
+  // NTC: R25 at 25 °C, and the B25/85 definition B = ln(R25/R85) / (1/298.15 − 1/358.15).
+  for (const [R25, Bv] of [[10000, 3977], [1000, 3000], [100000, 4600]]) {
+    is(near(TS.ntcR(25, R25, Bv), R25), `NTC R(25 °C) = R25 for ${R25} Ω`);
+    const B = Math.log(R25 / TS.ntcR(85, R25, Bv)) / (1 / 298.15 - 1 / 358.15);
+    is(near(B, Bv, 1e-12), `B25/85 recovered from R25 and R85 (${B})`);
+    for (const t of [-50, 0, 37, 150]) is(near(TS.ntcT(TS.ntcR(t, R25, Bv), R25, Bv), t, 1e-9), `NTC inverse round trip at ${t} °C`);
+  }
+  // Vishay NTCLE201E3 / NTCLE300E3 10 kΩ table (B25/85 = 3977 K): the Beta model is exact at 25 and 85 °C and drifts between.
+  for (const [t, r, tol] of [[0, 32560, 0.05], [25, 10000, 1e-9], [50, 3606, 0.015], [85, 1070, 0.001], [100, 677.3, 0.015]]) is(Math.abs(TS.ntcR(t, 10000, 3977) / r - 1) <= tol, `Beta model within ${tol * 100} % of the Vishay table at ${t} °C`);
+  is(Math.abs(TS.ntcT(32560, 10000, 3977) - 0.759) < 0.001 && Math.abs(TS.ntcT(3606, 10000, 3977) - 50 + 0.314) < 0.001, 'Beta reading of the Vishay table: +0.759 °C at 0 °C, −0.314 °C at 50 °C');
+  // Divider: with Rfix = R25 the output at 25 °C is Vs/2, and Vout falls as T rises (NTC on the low side).
+  { const a = TS.analyse({ mode: 'ntc', T: 25, Vs: 3.3, R25: 10000, Rf: 10000 }); is(near(a.v, 1.65), `NTC divider at 25 °C gives Vs/2 (${a.v})`); is(a.s < 0, 'NTC slope is negative'); }
+  { const a = TS.analyse({ mode: 'ntc', T: 25, Vs: 5, R25: 10000, Rf: 10000, Bv: 3977 }); is(near(a.s, (-5 * 10000 * 3977 * 10000) / (298.15 ** 2 * 20000 ** 2), 1e-9), `NTC slope at the matched point = −Vs·B/(4T²) (${a.s})`); }
+  // RTD: IEC 60751 points 100.00 Ω at 0 °C and 138.51 Ω at 100 °C (Pt100), 1385.1 Ω for Pt1000.
+  is(Math.abs(TS.sensorR({ mode: 'rtd', r0: 100 }, 0) - 100) < 1e-9, 'Pt100 is 100 Ω at 0 °C');
+  is(Math.abs(TS.sensorR({ mode: 'rtd', r0: 100 }, 100) - 138.51) < 0.005, 'Pt100 is 138.51 Ω at 100 °C');
+  is(Math.abs(TS.sensorR({ mode: 'rtd', r0: 1000 }, 100) - 1385.1) < 0.05, 'Pt1000 is 1385.1 Ω at 100 °C');
+  { const a = TS.analyse({ mode: 'rtd', T: 100, r0: 100, I: 0.001, wire: 4, Rl: 10, bits: 16, Vref: 2.5 }); is(near(a.v, 0.001 * TS.sensorR({ mode: 'rtd', r0: 100 }, 100)), '4 wire: V = I × R, leads ignored'); is(Math.abs(a.tRaw - 100) < 1e-9, '4 wire reading has no lead error'); }
+  { const a = TS.analyse({ mode: 'rtd', T: 0, r0: 100, I: 0.001, wire: 2, Rl: 0.5 }); is(Math.abs(a.tRaw - 1 / 0.39083) < 0.01, `2 wire Pt100 with 2 × 0.5 Ω leads reads about 2.56 °C high (${a.tRaw})`); }
+  { const a = TS.analyse({ mode: 'rtd', T: 0, r0: 1000, I: 0.0001, wire: 2, Rl: 0.5 }); is(Math.abs(a.tRaw - 1 / 3.9083) < 0.001, `the same leads on a Pt1000 cost ten times less (${a.tRaw})`); }
+  // LM35: 10 mV/°C, 0 V below 0 °C in the single supply circuit.
+  for (const [t, v] of [[25, 0.25], [150, 1.5], [1, 0.01], [-20, 0]]) is(near(TS.analyse({ mode: 'lm35', T: t }).v, v), `LM35 at ${t} °C gives ${v} V`);
+  // ADC: floor(V/Vref × 2^n), reading at the centre of the code.
+  { const q = TS.adc(1.65, 10, 3.3); is(q.code === 512 && near(q.lsb, 3.3 / 1024) && !q.sat, 'ADC 10 bit, 3.3 V: 1.65 V is code 512'); }
+  { const q = TS.adc(5, 12, 4.096); is(q.code === 4095 && q.sat, 'ADC clamps at full scale'); }
+  { const a = TS.analyse({ mode: 'lm35', T: 25, bits: 10, Vref: 1.1 }); is(Math.abs(a.tAdc - 25) <= 0.5 * 1.1 / 1024 / 0.01 + 1e-12, `LM35 on a 1.1 V reference reads within half a step (${a.tAdc})`); }
+  // Self heating: Ts = T + P(Ts)/δ.
+  { const p = { mode: 'rtd', T: 25, r0: 100, I: 0.001, sh: true, d: 0.0015 }, ts = TS.sensorT(p, 25); is(near(ts - 25, (1e-6 * TS.sensorR(p, ts)) / 0.0015, 1e-9) && ts - 25 > 0.07 && ts - 25 < 0.075, `Pt100 at 1 mA and 1.5 mW/K heats by ${(ts - 25).toFixed(4)} °C`); }
+  { const p = { mode: 'ntc', T: 25, Vs: 3.3, R25: 10000, Rf: 10000, Bv: 3977, sh: true, d: 0.0015 }, ts = TS.sensorT(p, 25); is(near(ts - 25, TS.power(p, ts) / 0.0015, 1e-9) && ts - 25 < 3.3 ** 2 / 40000 / 0.0015, `NTC self heating stays below Vs²/(4 Rfix δ) (${(ts - 25).toFixed(4)} °C)`); }
+  // Corner sweep: every theory row passes or is marked outside the formula range, and every output stays finite.
+  const ends = (l) => [l[0], l[l.length - 1]];
+  let corners = 0;
+  for (const mode of ['ntc', 'rtd', 'lm35']) for (const T of [-50, -1, 0, 1, 25, 150]) for (const Vs of ends(TS.VSS)) for (const R25 of ends(TS.R25S)) for (const Bv of [TS.BMIN, TS.BMAX]) for (const Rf of ends(TS.RFS))
+    for (const r0 of [100, 1000]) for (const wire of [2, 4]) for (const I of ends(TS.IEXS)) for (const Rl of ends(TS.RLEADS)) for (const bits of ends(TS.BITS)) for (const Vref of ends(TS.VREFS)) for (const sh of [false, true]) for (const d of ends(TS.DELTAS)) {
+      if (mode !== 'ntc' && (Vs !== TS.VSS[0] || R25 !== TS.R25S[0] || Bv !== TS.BMIN || Rf !== TS.RFS[0])) continue;
+      if (mode !== 'rtd' && (r0 !== 100 || wire !== 2 || I !== TS.IEXS[0] || Rl !== 0)) continue;
+      const a = TS.analyse({ mode, T, Vs, R25, Bv, Rf, r0, wire, I, Rl, bits, Vref, sh, d }); corners++;
+      const fin = [a.ts, a.v, a.s, a.P].every(Number.isFinite) && a.sw.v.every(Number.isFinite) && a.sw.s.every(Number.isFinite);
+      const lim = a.ts >= T && a.ts - T < 100 && a.v >= 0 && (mode !== 'ntc' || a.v < Vs) && a.a.code >= 0 && a.a.code < 2 ** bits;
+      const fails = a.rows.filter((r) => !r.note && !r.pass);
+      if (!fin || !lim || fails.length) is(false, `corner ${JSON.stringify({ mode, T, Vs, R25, Bv, Rf, r0, wire, I, Rl, bits, Vref, sh, d })}: ${fails.map((r) => r.name).join(', ') || 'out of bounds'}`);
+    }
+  console.log(`${bad ? 'FAIL' : 'PASS'}  temperature sensor lab: NTC, RTD and LM35 against IEC 60751 points and the B25/85 definition, ADC and self heating, ${corners} corners, ${n} checks`);
+  if (bad) { console.error('Temperature sensor lab tests failed.'); process.exit(1); }
+}
