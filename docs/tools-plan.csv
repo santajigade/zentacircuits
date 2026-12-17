@@ -24,8 +24,8 @@ date,slug,url,focus_keyword,group,in_volume,us_volume,kd,notes,status
 2026-12-15,awg-wire-gauge-chart,/tools/awg-wire-gauge-chart/,awg wire gauge chart,downloads,20,1000,26,PDF. Values computed from the AWG formula; link zentacalculator wire resistance,published
 2026-12-16,smd-package-sizes,/tools/smd-package-sizes/,smd package sizes,downloads,170,90,18,"PDF. Imperial and metric codes, dimensions, power ratings",published
 2026-12-16,mini-project-report-format,/tools/mini-project-report-format/,mini project report format,downloads,140,20,19,DOCX. Editable DOCX for a mini project; distinct from internship report,published
-2026-12-17,boolean-algebra-cheat-sheet,/tools/boolean-algebra-cheat-sheet/,boolean algebra cheat sheet,downloads,70,90,9,PDF. One page laws with examples; link Boolean algebra calculator,planned
-2026-12-17,op-amp-cheat-sheet,/tools/op-amp-cheat-sheet/,op amp cheat sheet,downloads,0,70,18,PDF. Configurations with gain formulas; link zentacalculator op amp calculators,planned
+2026-12-17,boolean-algebra-cheat-sheet,/tools/boolean-algebra-cheat-sheet/,boolean algebra cheat sheet,downloads,70,90,9,PDF. One page laws with examples; link Boolean algebra calculator,published
+2026-12-17,op-amp-cheat-sheet,/tools/op-amp-cheat-sheet/,op amp cheat sheet,downloads,0,70,18,PDF. Configurations with gain formulas; link zentacalculator op amp calculators,published
 2026-12-18,k-map-template,/tools/k-map-template/,k map template,downloads,0,70,21,PDF. Printable blank maps with Gray code labels; link K map calculator,planned
 2026-12-18,digital-electronics-mcq,/tools/digital-electronics-mcq/,digital electronics mcq,practice,480,20,23,"30+ questions, reuse quiz component",planned
 2026-12-19,vlsi-interview-questions,/tools/vlsi-interview-questions/,vlsi interview questions,practice,480,50,23,40+ questions with answers,planned
