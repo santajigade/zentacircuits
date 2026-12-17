@@ -1,0 +1,169 @@
+---
+title: 'Inverter: H Bridge, Modified Sine and Sine PWM Explained'
+seoTitle: 'Inverter: H Bridge, Square, Modified Sine and Sine PWM Compared'
+description: 'How an inverter turns DC into AC with an H bridge: square wave, modified sine and sine PWM compared on one load, with harmonics, THD and a live lab.'
+focusKeyword: 'inverter'
+category: power-electronics
+subcategory: inverters
+level: Intermediate
+author: santaji-gadepatil
+pubDate: '2026-12-17T00:00:00+05:30'
+readMinutes: 11
+shape: explainer
+ending: checklist
+simulator: the-h-bridge-lab-drives-one-load-three-ways
+shortAnswer: 'An inverter is a power circuit that turns direct current (DC) from a battery or a DC link into alternating current (AC). Four switches in an H bridge connect the load first one way and then the other way across the DC supply. A square wave, a modified sine with a zero step, or sine PWM (pulse width modulation) set how close the output comes to a clean sine wave.'
+featured:
+  kicker: 'Power Electronics'
+  line1: 'Inverter'
+  line2: 'H bridge, modified sine and sine PWM'
+  art: inverter
+image:
+  alt: 'Inverter featured image with a four switch H bridge, a yellow stepped modified sine wave and a pink sine wave'
+prerequisites:
+  - name: 'Pulse width modulation'
+    href: '/power-electronics/pulse-width-modulation/'
+learn:
+  - How four switches in an H bridge make +Vdc, −Vdc and 0 V across a load
+  - Why a square wave has a fundamental of 4Vdc/π and a voltage THD of 48.34 %
+  - How the zero step of a modified sine removes the 3rd harmonic at 120 degrees
+  - How sine PWM moves the harmonics up near the carrier, where an inductor can block them
+  - How to work out the load current harmonic by harmonic with the load impedance
+interview:
+  - q: 'What is an inverter?'
+    a: 'A circuit that converts DC into AC. In its simplest single phase form, four switches in an H bridge connect the load to the DC supply in one direction and then in the other, so the load sees an alternating voltage.'
+  - q: 'What is the fundamental of a square wave inverter output?'
+    a: 'The Fourier series of a ±Vdc square wave gives a fundamental peak of 4Vdc/π, about 1.273 Vdc, and odd harmonics of 4Vdc/(nπ). Its RMS value is Vdc and its voltage THD is 48.34 %.'
+  - q: 'Why is a pulse width of 120 degrees used in a modified sine inverter?'
+    a: 'The harmonic of order n has an amplitude proportional to sin(nδ/2). With δ = 120 degrees the 3rd harmonic term is sin 180°, which is zero, so the lowest harmonic left is the 5th.'
+  - q: 'What are ma and mf in sine PWM?'
+    a: 'The amplitude modulation index ma is the peak of the sine reference divided by the peak of the triangle carrier. The frequency ratio mf is the carrier frequency divided by the output frequency. For ma up to 1 the fundamental peak equals ma times Vdc.'
+  - q: 'Why does the load current look cleaner than the inverter voltage?'
+    a: 'An inductive load has an impedance that rises with frequency, R + jnωL. Each voltage harmonic is divided by a larger impedance than the fundamental, so the current harmonics shrink much more than the voltage harmonics.'
+  - q: 'What is the difference between bipolar and unipolar PWM?'
+    a: 'In bipolar PWM the output only switches between +Vdc and −Vdc. In unipolar PWM each leg follows its own comparison, so the output steps between 0 and +Vdc or 0 and −Vdc. The harmonics near the carrier frequency cancel and the first cluster moves to about twice the carrier frequency.'
+references:
+  - text: 'Wikipedia, Power inverter'
+    url: 'https://en.wikipedia.org/wiki/Power_inverter'
+  - text: 'Wikipedia, Total harmonic distortion'
+    url: 'https://en.wikipedia.org/wiki/Total_harmonic_distortion'
+  - text: 'IEEE 519, Standard for Harmonic Control in Electric Power Systems'
+    url: 'https://standards.ieee.org/ieee/519/10677/'
+prev:
+  name: 'Flyback converter'
+  href: '/power-electronics/flyback-converter/'
+next:
+  name: 'BLDC motor'
+  href: '/power-electronics/bldc-motor/'
+---
+
+import InverterSim from '../../../../components/sims/InverterSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+An inverter is a power circuit that turns direct current (DC) into alternating current (AC). A [power inverter](https://en.wikipedia.org/wiki/Power_inverter) takes the steady voltage of a battery or a DC link and flips it back and forth, so a load sees a voltage that changes sign every half cycle.
+
+Everything below runs on one bench setup: a 48 V DC link, a 50 Hz output, and a load of 10 Ω in series with 20 mH. The lab engine on this page computes every number.
+
+## Four switches turn a battery into alternating current
+
+Look at the H bridge in Figure 1. It has two legs, and each leg has a high side switch and a low side switch. The load sits between the two leg midpoints, A and B.
+
+Turn on S1 and S4 and point A goes to +Vdc while B goes to 0 V. The load sees +Vdc. Turn those off and turn on S2 and S3, and the load sees −Vdc. Do that 50 times a second and you have 50 Hz AC.
+
+There is a third choice. Turn on both high side switches, or both low side switches, and A and B sit at the same voltage. The load sees 0 V. That zero state is what makes a modified sine wave possible.
+
+<figure>
+  <img src="/images/figures/inverter-h-bridge.webp" alt="H bridge inverter: a DC source feeds two legs of two MOSFETs each, S1 over S2 and S3 over S4, each with a body diode. A series R and L load connects the leg midpoints A and B. S1 and S4 on gives plus Vdc across the load, S2 and S3 on gives minus Vdc, both high or both low gives zero." width="1280" height="976" loading="lazy" />
+  <figcaption>Figure 1. The single phase H bridge. Never turn on both switches of one leg together: that shorts the DC link.</figcaption>
+</figure>
+
+Each switch has a diode across it. With an inductive load, the current cannot stop when a switch opens. It keeps flowing through the diodes of the opposite switches until it reverses. You can see this in the lab, where the current lags the voltage after each edge.
+
+The simplest output is a square wave of ±Vdc. Its Fourier series has only odd harmonics, each with a peak of 4Vdc/(nπ). So the fundamental is 4Vdc/π, about 1.273 times Vdc. For 48 V that is 61.12 V peak, or 43.22 V RMS.
+
+## The H bridge lab drives one load three ways
+
+<InverterSim mode="square" />
+
+Start on Square wave and look at the current: it rises along a curve and never settles into a sine. Now click Modified sine and set the pulse width to 120 degrees, then open Spectrum. The 3rd harmonic bar is gone. Finally pick Sine PWM, switch to Unipolar, and watch the current THD drop to 2.85 %.
+
+The badge above the scope turns green only when the load current THD is under 5 %. Try ticking the LC output filter at a high carrier ratio to see what that takes.
+
+<figure>
+  <img src="/images/figures/inverter-waveforms.webp" alt="Three stacked oscilloscope style plots over one 20 millisecond cycle. Square wave: voltage plus and minus 48 volts, current an exponential curve, current THD 20.41 percent. Modified sine at 120 degrees: voltage with zero steps, current THD 8.37 percent. Unipolar sine PWM with ma 0.8 and mf 21: pulses of 48 volts, current close to a sine, THD 2.85 percent." width="1440" height="1140" loading="lazy" />
+  <figcaption>Figure 2. The same load fed three ways. Only the shape of the voltage changes, and the current follows.</figcaption>
+</figure>
+
+## Square, modified sine and sine PWM on one load
+
+The table compares the three outputs on the same 48 V bridge and the same 10 Ω plus 20 mH load. THD means total harmonic distortion: the RMS of all harmonics divided by the RMS of the fundamental, the definition used for [total harmonic distortion](https://en.wikipedia.org/wiki/Total_harmonic_distortion).
+
+| Output | Fundamental peak | Voltage THD | Current THD | Lowest harmonic above 1 % |
+|---|---|---|---|---|
+| Square wave | 61.12 V | 48.34 % | 20.41 % | 3rd, 33.3 % of V1 |
+| Modified sine, δ = 120° | 52.93 V | 31.08 % | 8.37 % | 5th, 20.0 % of V1 |
+| Modified sine, δ = 134° | 56.26 V | 28.97 % | 9.18 % | 3rd, 13.0 % of V1 |
+| Sine PWM bipolar, ma 0.8, mf 21 | 38.33 V | 146.2 % | 10.31 % | 19th, 27.6 % of V1 |
+| Sine PWM unipolar, ma 0.8, mf 21 | 38.33 V | 77.10 % | 2.85 % | 37th, 1.4 % of V1 |
+
+Voltage THD and current THD tell different stories. Bipolar sine PWM has the worst voltage THD in the table but a cleaner current than the square wave. Its harmonics sit near the 21st, where the 20 mH coil has about 21 times its 50 Hz reactance.
+
+A modified sine also has a best pulse width. The voltage of harmonic n follows sin(nδ/2), where δ is the width of each pulse. At 120 degrees the 3rd harmonic is exactly zero. A fine search over the formula puts the lowest voltage THD at 28.96 % near 133.6 degrees, as Figure 4 shows. That is only about 2 points better, and it brings the 3rd harmonic back.
+
+Sine PWM needs two numbers. The modulation index ma is the peak of the sine reference divided by the peak of the triangle carrier. The frequency ratio mf is the carrier frequency divided by the output frequency. Up to ma = 1 the fundamental peak is simply ma × Vdc, so 0.8 gives 38.4 V in theory and 38.33 V in the lab.
+
+Push ma past 1 and the sine starts to poke above the carrier. The lab shows the cost: at ma = 1.5 the fundamental only reaches 56.27 V, or 1.172 Vdc, and the 3rd harmonic comes back at 8.50 V. This is called over modulation, and it slowly turns the output back into a square wave.
+
+An LC filter cleans up the rest. With mf = 81 the carrier sits at 4.05 kHz. Add Lf = 2 mH and Cf = 20 µF, a corner of 795.8 Hz, and feed a plain 10 Ω load. The voltage THD falls from 77.47 % at the bridge to 1.07 % across the load.
+
+<figure>
+  <img src="/images/figures/inverter-spectrum.webp" alt="Bar chart of voltage harmonics up to the 49th as a percentage of the 48 volt DC link. Square wave bars fall as one over n from 127 percent. Modified sine at 120 degrees has no 3rd, 9th or 15th harmonic. Unipolar sine PWM has an 80 percent fundamental and almost nothing until a cluster around the 40th to 46th harmonic." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 3. Where each wave puts its harmonics. Sine PWM pushes them up near twice the carrier ratio.</figcaption>
+</figure>
+
+<Callout type="insight">
+The load is a filter too. A series R and L has an impedance of R + jnωL at harmonic n, so a harmonic at a high order meets a much larger impedance than the fundamental. That is why moving the harmonics up in frequency cleans up the current so well.
+</Callout>
+
+<figure>
+  <img src="/images/figures/inverter-thd-pulse-width.webp" alt="Line chart of modified sine voltage THD against pulse width from 30 to 180 degrees. THD falls from above 100 percent, passes 31.08 percent at 120 degrees with no 3rd harmonic, reaches a minimum of 28.96 percent at 133.6 degrees, and rises to 48.34 percent for the square wave at 180 degrees." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 4. Voltage THD of a modified sine against its pulse width, from the lab engine and the closed form.</figcaption>
+</figure>
+
+## Working out a 120 degree modified sine by hand
+
+This is the calculation the lab runs in Modified sine mode, done by hand for the first few harmonics.
+
+<WorkedExample
+  given={[['DC link Vdc', '48 V'], ['Pulse width δ', '120°'], ['Output frequency f', '50 Hz'], ['Load R', '10 Ω'], ['Load L', '20 mH']]}
+  find={['Fundamental, 5th and 7th harmonic voltages', 'Load current harmonics', 'Voltage THD']}
+  steps={[
+    { t: 'Fundamental voltage', math: ['V_1 = \\frac{4 \\times 48}{\\pi} \\sin 60^\\circ', 'V_1 = 52.93\\,\\text{V peak}'] },
+    { t: '5th and 7th harmonics', d: 'The 3rd is zero, since sin 180° is zero.', math: ['V_5 = \\frac{4 \\times 48}{5\\pi} \\left|\\sin 300^\\circ\\right| = 10.59\\,\\text{V}', 'V_7 = \\frac{4 \\times 48}{7\\pi} \\left|\\sin 420^\\circ\\right| = 7.561\\,\\text{V}'] },
+    { t: 'Load impedance at each order', d: 'Use the magnitude of R + jnωL, in ohms.', math: ['|Z_1| = 11.81', '|Z_5| = 32.97', '|Z_7| = 45.10'] },
+    { t: 'Current harmonics', math: ['I_1 = 52.93 / 11.81 = 4.482\\,\\text{A}', 'I_5 = 0.3211\\,\\text{A}', 'I_7 = 0.1676\\,\\text{A}'] },
+    { t: 'RMS of the output', math: ['V_{rms} = 48\\sqrt{120/180}', 'V_{rms} = 39.19\\,\\text{V}'] },
+    { t: 'Voltage THD', d: 'V1 RMS is 52.93 divided by the square root of 2, 37.43 V.', math: ['THD = \\sqrt{(39.19/37.43)^2 - 1}', 'THD = 31.08\\,\\%'] },
+  ]}
+  answer={[['V1, V5, V7 (peak)', '52.93 V, 10.59 V, 7.561 V'], ['I1, I5, I7 (peak)', '4.482 A, 0.3211 A, 0.1676 A'], ['Voltage THD', '31.08 %'], ['Load power (lab)', '101.1 W']]}
+  note="The 5th harmonic voltage is 20 % of the fundamental, but its current is only 7.2 % of I1, because the load impedance at 250 Hz is almost three times larger."
+/>
+
+The DC side is just as useful to check. The lab reports a mean DC link current of 2.106 A. Multiply by 48 V and you get 101.1 W, the same as the load power, because the ideal switches lose nothing. On a real bench, the battery current tells you the input power and the efficiency at once.
+
+There is also a hard limit on output voltage. In the linear range of sine PWM, the fundamental peak can only reach Vdc. A 48 V link gives at most 33.94 V RMS, and a 230 V RMS output needs a link of at least 230 × √2, about 325.3 V. That is why a 12 V or 48 V battery inverter needs a step up stage, a boost converter or a transformer, before or after the bridge. The [buck converter](/power-electronics/buck-converter/) article covers the same switch and inductor ideas from the DC to DC side, and the [inverter battery backup calculator](https://zentacalculator.com/everyday-life/inverter-battery-backup/) estimates run time once you know the input power.
+
+## A checklist before you pick or build an inverter
+
+[IEEE 519](https://standards.ieee.org/ieee/519/10677/) is the IEEE standard for harmonic control in electric power systems. For a quick estimate from a spectrum you measured, the [THD calculator](https://zentacalculator.com/electrical/thd/) takes the harmonic amplitudes directly. The [pulse width modulation](/power-electronics/pulse-width-modulation/) article explains the duty cycle idea that sine PWM builds on.
+
+Use this list before you choose an output stage:
+
+1. Decide what the load needs. A resistor only cares about the RMS voltage, while an inductive load sees the current THD the lab shows.
+2. Check the fundamental you can reach: 4Vdc/π for a square wave, (4Vdc/π) sin(δ/2) for a modified sine, ma·Vdc for sine PWM up to ma = 1.
+3. Pick a modified sine pulse width of 120 degrees if the 3rd harmonic matters to your load.
+4. For sine PWM, prefer unipolar switching: the harmonics near the carrier cancel and the first cluster sits near twice the carrier frequency.
+5. Put the LC filter corner well below the carrier frequency, and check in the lab that it does not resonate with a harmonic.
+6. Read the peak load current in the lab, since the switches must carry it.
+7. Measure the battery current as well as the output, so you know the input power and the efficiency.

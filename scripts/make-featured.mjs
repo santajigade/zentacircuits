@@ -254,6 +254,10 @@ const ART = {
 <path d="M730 520C760 520 775 470 800 470C825 470 840 540 870 546H920C950 540 965 470 990 470C1015 470 1030 540 1060 546H1100" fill="none" stroke="#22D3EE" stroke-width="5"/>`,
   pushpull: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><path d="M760 130H1090M760 470H1090M960 130V215L920 240M920 360L960 385V470M920 220V260M920 340V380M960 265L920 240M960 335L920 360M960 265V335M960 300H1060V330M1060 390V420M1040 420H1080M840 240H920M840 360H920M840 240V360"/><rect x="1045" y="330" width="30" height="60" rx="5"/></g>
 <path d="M740 520H860C880 520 885 480 905 480H940C960 480 965 560 985 560H1020C1040 560 1045 520 1065 520H1100" fill="none" stroke="#F472B6" stroke-width="5"/>`,
+  inverter: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><path d="M760 120H1090M760 330H1090M840 120V330M1010 120V330M840 225H880M970 225H1010"/><rect x="822" y="145" width="36" height="46" rx="6"/><rect x="822" y="260" width="36" height="46" rx="6"/><rect x="992" y="145" width="36" height="46" rx="6"/><rect x="992" y="260" width="36" height="46" rx="6"/><rect x="880" y="210" width="90" height="30" rx="5"/></g>
+<g stroke="#1E293B" stroke-width="2"><path d="M720 470H1110M817 380V560M915 380V560M1012 380V560"/></g>
+<path d="M720 470H760V410H880V470H915V470H950V530H1070V470H1110" fill="none" stroke="#FBBF24" stroke-width="4"/>
+<path d="M720 470C760 470 780 400 817 400S880 470 915 470S980 540 1012 540S1080 470 1110 470" fill="none" stroke="#F472B6" stroke-width="5"/>`,
   generic: `<g stroke="#1E293B" stroke-width="2"><path d="M720 200H1110M720 300H1110M720 400H1110M720 500H1110M817 150V540M915 150V540M1012 150V540"/></g>
 <path d="M720 340C760 200 800 200 840 340S920 480 960 340S1040 200 1080 340L1110 380" fill="none" stroke="#22D3EE" stroke-width="5"/>
 <path d="M720 470H790V420H880V470H960V420H1040V470H1110" fill="none" stroke="#FBBF24" stroke-width="4"/>`,
