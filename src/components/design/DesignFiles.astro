@@ -6,7 +6,7 @@ const COL: Record<string, string> = { CSV: '#047857', CIR: '#1D4ED8', PDF: '#BE1
 ---
 <div class="files">
   {files.map((f) => (
-    <a class="file" href={f.href} download>
+    <a class="file" href={f.href} download={f.href.split('/').pop()} type={f.fmt === 'CSV' ? 'text/csv' : f.fmt === 'PDF' ? 'application/pdf' : 'application/octet-stream'}>
       <span class="ic" style={`background:${COL[f.fmt] ?? '#334155'}`}>{f.fmt}</span>
       <b>{f.label}</b><span class="s">{f.sub}</span><span class="dl">Download</span>
     </a>

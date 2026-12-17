@@ -68,7 +68,7 @@ const schema = [
       <Toc items={toc} />
       <div class="card sbox">
         <p class="sh">Design files</p>
-        {d.files.map((f) => <a class="sfile" href={f.href} download><span>{f.label} ({f.fmt})</span><b aria-hidden="true">↓</b></a>)}
+        {d.files.map((f) => <a class="sfile" href={f.href} download={f.href.split('/').pop()}><span>{f.label} ({f.fmt})</span><b aria-hidden="true">↓</b></a>)}
       </div>
       {related.length > 0 && (
         <div class="card sbox">

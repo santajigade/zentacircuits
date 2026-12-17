@@ -26,6 +26,15 @@ RedirectMatch 301 ^/digital/nor-gate/?$ https://zentacircuits.com/digital/nor-ga
 RedirectMatch 301 ^/power-electronics/smps-working/?$ https://zentacircuits.com/power-electronics/switched-mode-power-supply/
 RedirectMatch 301 ^/power-electronics/dc-dc-converters/buck-converter/?$ https://zentacircuits.com/power-electronics/buck-converter/
 
+# Download file types (17 Dec 2026): served with their real type and as attachments, so a BOM saves as .csv
+# and a SPICE netlist as .cir instead of opening as plain text or saving as .txt.
+<IfModule mod_mime.c>
+  AddType text/csv .csv
+  AddType application/octet-stream .cir
+  AddType application/vnd.openxmlformats-officedocument.spreadsheetml.sheet .xlsx
+  AddType application/vnd.openxmlformats-officedocument.wordprocessingml.document .docx
+</IfModule>
+
 <IfModule mod_headers.c>
   Header always set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
@@ -43,6 +52,9 @@ RedirectMatch 301 ^/power-electronics/dc-dc-converters/buck-converter/?$ https:/
   </FilesMatch>
   <FilesMatch "\.(html|xml|txt)$">
     Header set Cache-Control "public, max-age=0, must-revalidate"
+  </FilesMatch>
+  <FilesMatch "\.(csv|cir)$">
+    Header set Content-Disposition "attachment"
   </FilesMatch>
   <FilesMatch "\.php$">
     Header set Cache-Control "no-store"
