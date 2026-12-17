@@ -6,6 +6,7 @@ import Newsletter from '../components/Newsletter.astro';
 import AdSlot from '../components/AdSlot.astro';
 import ShareBar from '../components/ShareBar.astro';
 import Toc from '../components/Toc.astro';
+import VideoEmbed from '../components/VideoEmbed.astro';
 import AuthorBox from '../components/AuthorBox.astro';
 import SideRelated from '../components/SideRelated.astro';
 import { articleUrl, featuredSrc, liveArticles, type Article } from '../lib/content';
@@ -38,6 +39,8 @@ const schema = [
     { '@type': 'ListItem', position: 2, name: cat.name, item: abs(`/${cat.slug}/`) },
     { '@type': 'ListItem', position: 3, name: subName(d.category, d.subcategory), item: abs(`/${cat.slug}/${d.subcategory}/`) },
     { '@type': 'ListItem', position: 4, name: d.title, item: abs(url) } ] },
+  ...(d.video ? [{ '@context': 'https://schema.org', '@type': 'VideoObject', name: d.video.title, description: d.video.description, thumbnailUrl: [abs(d.video.thumb)],
+    uploadDate: d.video.uploadDate.toISOString(), duration: d.video.duration, contentUrl: `https://www.youtube.com/watch?v=${d.video.id}`, embedUrl: `https://www.youtube-nocookie.com/embed/${d.video.id}` }] : []),
   ...(d.faq.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: d.faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) }] : []),
 ];
 ---
@@ -78,6 +81,7 @@ const schema = [
         <Content />
         {d.interview.length > 0 && (<><h2 id="interview-questions">Interview and viva questions</h2><p>Tap a question to see a model answer.</p><div class="iv">{d.interview.map((x, i) => <details class="ivq"><summary><span class="ivn">Q{i + 1}</span>{x.q}</summary><p>{x.a}</p></details>)}</div></>)}
         <AdSlot label="Ad slot 3" />
+        {d.video && (<><h2 id="video">Video: how to use the simulator</h2><VideoEmbed {...d.video} /></>)}
         {d.faq.length > 0 && (<><h2 id="faq">FAQ</h2>{d.faq.map((f, i) => <details class="faq" open={i === 0}><summary>{f.q}</summary><p>{f.a}</p></details>)}</>)}
         <h2 id="references">References</h2>
         <ol class="refs">{d.references.map((r) => <li>{r.url ? <a href={r.url} target="_blank" rel="noopener nofollow">{r.text}</a> : r.text}</li>)}</ol>
@@ -93,7 +97,7 @@ const schema = [
       {more.length > 0 && (<><h2 class="more-h">More in {subName(d.category, d.subcategory)}</h2><ul class="more">{more.map((m) => <li><a href={articleUrl(m)}>{m.data.title}</a></li>)}</ul></>)}
     </article>
     <aside class="side" aria-label="Sidebar">
-      <Toc items={(d.learn.length ? [{ slug: 'what-you-will-learn', text: 'What you will learn' }] : []).concat(toc).concat(d.interview.length ? [{ slug: 'interview-questions', text: 'Interview questions' }] : []).concat(d.faq.length ? [{ slug: 'faq', text: 'FAQ' }] : [])} />
+      <Toc items={(d.learn.length ? [{ slug: 'what-you-will-learn', text: 'What you will learn' }] : []).concat(toc).concat(d.interview.length ? [{ slug: 'interview-questions', text: 'Interview questions' }] : []).concat(d.video ? [{ slug: 'video', text: 'Video walkthrough' }] : []).concat(d.faq.length ? [{ slug: 'faq', text: 'FAQ' }] : [])} />
       <SideRelated a={a} />
       <Newsletter compact />
       <AdSlot label="Sidebar ad" height={250} />

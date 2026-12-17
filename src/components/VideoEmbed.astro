@@ -1,0 +1,40 @@
+---
+// Lightweight YouTube embed: shows a local thumbnail and only loads the YouTube player
+// (privacy enhanced, youtube-nocookie.com) when the reader clicks play. Keeps page speed and AdSense layout clean.
+const { id, title, description, thumb } = Astro.props as { id: string; title: string; description: string; thumb: string };
+---
+<figure class="yt">
+  <div class="yt-box" data-yt={id}>
+    <button type="button" class="yt-play" aria-label={`Play video: ${title}`}>
+      <img src={thumb} alt={title} width="1280" height="720" loading="lazy" decoding="async" />
+      <span class="yt-btn" aria-hidden="true"><svg viewBox="0 0 68 48" width="68" height="48"><path d="M66.5 7.7A8.5 8.5 0 0 0 60.5 1.7C55.2.3 34 .3 34 .3S12.8.3 7.5 1.7a8.5 8.5 0 0 0-6 6C.1 13 .1 24 .1 24s0 11 1.4 16.3a8.5 8.5 0 0 0 6 6C12.8 47.7 34 47.7 34 47.7s21.2 0 26.5-1.4a8.5 8.5 0 0 0 6-6C67.9 35 67.9 24 67.9 24s0-11-1.4-16.3z" fill="#E11D48"/><path d="M45 24 27 14v20z" fill="#fff"/></svg></span>
+    </button>
+  </div>
+  <figcaption>{description} <a href={`https://www.youtube.com/watch?v=${id}`} target="_blank" rel="noopener">Watch on YouTube</a></figcaption>
+</figure>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-yt]').forEach((box) => {
+    box.querySelector('button')!.addEventListener('click', () => {
+      const f = document.createElement('iframe');
+      f.src = `https://www.youtube-nocookie.com/embed/${box.dataset.yt}?autoplay=1&rel=0`;
+      f.title = box.querySelector('img')!.alt;
+      f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+      f.allowFullscreen = true;
+      f.referrerPolicy = 'strict-origin-when-cross-origin';
+      box.replaceChildren(f);
+    });
+  });
+</script>
+
+<style>
+  .yt { margin: 8px 0 28px; }
+  .yt-box { position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #0b1320; border: 1px solid var(--line, #e2e8f0); }
+  .yt-box :global(iframe) { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .yt-play { all: unset; position: absolute; inset: 0; cursor: pointer; display: block; }
+  .yt-play img { width: 100%; height: 100%; object-fit: cover; display: block; margin: 0; }
+  .yt-btn { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); transition: transform .15s; filter: drop-shadow(0 4px 12px rgba(0,0,0,.45)); }
+  .yt-play:hover .yt-btn, .yt-play:focus-visible .yt-btn { transform: translate(-50%, -50%) scale(1.1); }
+  .yt-play:focus-visible { outline: 3px solid #E11D48; outline-offset: -3px; }
+  .yt figcaption { font-size: 14px; color: #64748b; margin-top: 8px; }
+</style>

@@ -24,6 +24,8 @@ const articles = defineCollection({
     simulator: z.string().optional(),
     faq: z.array(z.object({ q: z.string(), a: z.string() })).default([]),
     interview: z.array(z.object({ q: z.string(), a: z.string() })).default([]),
+    // YouTube walkthrough of the article's simulator, shown just before the FAQ (from 17 Dec 2026).
+    video: z.object({ id: z.string(), title: z.string(), description: z.string(), uploadDate: z.coerce.date(), duration: z.string(), thumb: z.string() }).optional(),
     references: z.array(z.object({ text: z.string(), url: z.string().url().optional() })).min(3),
     prev: z.object({ name: z.string(), href: z.string() }).optional(),
     next: z.object({ name: z.string(), href: z.string() }).optional(),
