@@ -3971,3 +3971,91 @@ import { readFileSync as smdRead } from 'node:fs';
   console.log(`${bad ? 'FAIL' : 'PASS'}  mini project report format: budget for every target from ${MP.MIN_PAGES} to ${MP.MAX_PAGES} pages and 3 project kinds, team of ${MP.MIN_TEAM} to ${MP.MAX_TEAM}, ${rt} hash round trips, DOCX fill with row dropping, ${n} checks`);
   if (bad) { console.error('Mini project report format tests failed.'); process.exit(1); }
 }
+
+// Inverter lab (src/sim/inverter.js): H bridge square, modified sine and sine PWM into R-L (and LC filter), and the BLDC
+// six step drive. Accuracy cases at typical, small and large values against the Fourier series, phasor impedances and
+// the DC motor equations, then corner sweeps over every slider extreme.
+import * as INV from '../src/sim/inverter.js';
+{
+  let bad = 0, n = 0;
+  const ok = (c, msg) => { n++; if (!c) { bad++; console.log(`FAIL  inverter: ${msg}`); } };
+  const close = (a, b, tol, msg) => ok(Math.abs(a - b) <= tol * Math.max(Math.abs(b), 1e-12), `${msg}: ${a} vs ${b}`);
+  // Power out of the bridge over one cycle: v is held over each step, the inductor current taken as the step mean.
+  const pBridge = (a) => { const s = a.sim, N = s.v.length; let e = 0; const res = !a.p.filter && !a.p.L; for (let k = 0; k < N; k++) e += res ? s.v[k] * s.iLf[k] : (s.v[k] * (s.iLf[k] + s.iLf[(k + 1) % N])) / 2; return e / N; };
+  const sRef = (a) => { const s = a.sim; return Math.sqrt(s.iLf.reduce((x, y) => x + y * y, 0) / s.iLf.length) * a.meas.vrms; };
+  // Square wave: V1 = 4Vdc/π, V3 = V1/3, rms Vdc, THD = sqrt(π²/8 − 1) = 48.34 %, I1 from |R + jωL|.
+  for (const [Vdc, f, R, L] of [[48, 50, 10, 20e-3], [12, 25, 1, 1e-3], [400, 400, 100, 100e-3]]) {
+    const a = INV.analyse({ mode: 'square', Vdc, f, R, L });
+    close(a.hv[1], (4 * Vdc) / Math.PI, 2e-4, `square V1 at ${Vdc} V`); close(a.hv[3], (4 * Vdc) / (3 * Math.PI), 2e-3, 'square V3');
+    close(a.meas.vrms, Vdc, 1e-9, 'square rms'); close(a.meas.thdV, Math.sqrt((Math.PI ** 2) / 8 - 1), 1e-3, 'square THD 48.34 %');
+    close(a.hi[1], (4 * Vdc) / Math.PI / Math.hypot(R, 2 * Math.PI * f * L), 1e-3, `square I1 at R ${R}, L ${L}`);
+    close(pBridge(a), a.meas.pLoad, 5e-3, 'square: bridge power equals load I²R');
+    ok(a.rows.every((r) => r.note || r.pass), 'square rows pass');
+  }
+  // R-L current, closed form: the settled square wave current peaks at (Vdc/R)·tanh(RT/4L).
+  { const Vdc = 48, R = 10, L = 20e-3, f = 50, a = INV.analyse({ mode: 'square', Vdc, R, L, f }); close(a.meas.ipk, (Vdc / R) * Math.tanh((R / (4 * L * f))), 2e-3, 'square R-L peak current tanh formula'); }
+  // Modified sine: Vn = (4Vdc/nπ) sin(nδ/2); δ = 120° removes the 3rd harmonic; rms Vdc·sqrt(δ/180).
+  for (const [Vdc, delta] of [[48, 120], [12, 30], [400, 170], [100, 90]]) {
+    const a = INV.analyse({ mode: 'quasi', Vdc, delta, R: 10, L: 20e-3 });
+    for (const k of [1, 3, 5, 7]) close(a.hv[k] + 1e-9 * Vdc, Math.abs(((4 * Vdc) / (k * Math.PI)) * Math.sin((k * delta * Math.PI) / 360)) + 1e-9 * Vdc, 3e-3, `quasi V${k} at δ ${delta}`);
+    close(a.meas.vrms, Vdc * Math.sqrt(delta / 180), 1e-9, `quasi rms at δ ${delta}`);
+    close(pBridge(a), a.meas.pLoad, 5e-3, 'quasi: bridge power equals load I²R');
+    ok(a.rows.every((r) => r.note || r.pass), `quasi rows pass at δ ${delta}`);
+  }
+  ok(INV.analyse({ mode: 'quasi', delta: 120 }).hv[3] < 1e-3 * 48, 'δ 120° leaves no 3rd harmonic');
+  { const b = INV.bestDelta(); ok(b.d > 125 && b.d < 140 && b.thd > 0.28 && b.thd < 0.3, `lowest quasi square THD near 130° (${b.d}°, ${(b.thd * 100).toFixed(2)} %)`); }
+  // Sine PWM: V1 = ma·Vdc for ma up to 1 (mf 7 or more), bipolar rms = Vdc, unipolar cancels the harmonics at mf.
+  for (const [ma, mf, sch, Vdc] of [[0.8, 21, 'bipolar', 48], [0.3, 9, 'bipolar', 12], [1, 81, 'bipolar', 400], [0.8, 21, 'unipolar', 48], [0.5, 61, 'unipolar', 325]]) {
+    const a = INV.analyse({ mode: 'spwm', ma, mf, scheme: sch, Vdc, R: 10, L: 20e-3 });
+    close(a.hv[1], ma * Vdc, 1e-2, `spwm ${sch} V1 at ma ${ma}, mf ${mf}`);
+    if (sch === 'bipolar') close(a.meas.vrms, Vdc, 1e-9, 'bipolar rms = Vdc'); else ok(a.hv[mf] < 0.01 * Vdc && a.hv[2 * mf - 1] > 0.05 * Vdc * ma, `unipolar: no line at mf, first lines near 2mf (${a.hv[mf]}, ${a.hv[2 * mf - 1]})`);
+    close(pBridge(a), a.meas.pLoad, 1e-2, 'spwm: bridge power equals load I²R');
+    ok(a.rows.every((r) => r.note || r.pass), `spwm ${sch} rows pass at ma ${ma}`);
+  }
+  ok(INV.analyse({ mode: 'spwm', ma: 1.5 }).hv[1] > 48 && INV.analyse({ mode: 'spwm', ma: 1.5 }).hv[1] < (4 * 48) / Math.PI, 'over modulation: V1 between Vdc and 4Vdc/π');
+  // LC filter: the output fundamental follows the phasor divider; harmonics above the corner shrink.
+  { const p = { ...INV.DEFAULTS, mode: 'spwm', ma: 0.8, mf: 81, filter: true, Lf: 2e-3, Cf: 20e-6, R: 10, L: 0 }, a = INV.analyse(p), g = INV.gains(p, 1);
+    close(a.ho[1], a.hv[1] * g.gv, 2e-3, 'filter output fundamental'); ok(a.meas.thdO < 0.1 * a.meas.thdV, `filter cuts the THD (${a.meas.thdO} vs ${a.meas.thdV})`); }
+  // Corner sweep: every slider at both ends in every mode, filter on and off.
+  let cn = 0, cb = 0;
+  for (const mode of ['square', 'quasi', 'spwm']) for (const Vdc of [12, 400]) for (const f of [25, 400]) for (const R of [1, 100]) for (const L of [0, 100e-3]) for (const flt of [[false, 2e-3, 20e-6], [true, 0.5e-3, 2e-6], [true, 10e-3, 100e-6]])
+    for (const ex of mode === 'quasi' ? [{ delta: 10 }, { delta: 180 }] : mode === 'spwm' ? [{ ma: 0.1, mf: 3, scheme: 'bipolar' }, { ma: 1.5, mf: 81, scheme: 'unipolar' }, { ma: 1, mf: 81, scheme: 'bipolar' }, { ma: 0.1, mf: 7, scheme: 'unipolar' }] : [{}]) {
+      const p = { mode, Vdc, f, R, L, filter: flt[0], Lf: flt[1], Cf: flt[2], ...ex }, a = INV.analyse(p); cn++;
+      const vals = [...a.sim.v, ...a.sim.io, ...a.sim.vo, ...a.hv, ...a.hi, a.meas.thdV, a.meas.thdI, a.meas.thdO];
+      const good = vals.every(Number.isFinite) && a.meas.vrms <= Vdc * (1 + 1e-9) && a.rows.every((r) => r.note || r.pass) && Math.abs(pBridge(a) - a.meas.pLoad) <= 0.002 * Math.max(a.meas.pLoad, sRef(a));
+      if (!good) { cb++; if (cb < 8) console.log(`FAIL  inverter corner ${JSON.stringify(p)} ${a.rows.filter((r) => !r.note && !r.pass).map((r) => r.name).join(', ')} P ${pBridge(a)} vs ${a.meas.pLoad}`); }
+    }
+  bad += cb; n += cn;
+  console.log(`${bad ? 'FAIL' : 'PASS'}  inverter lab (square, modified sine, SPWM, LC filter): ${n} checks, corner sweep ${cn} combinations, ${cb} bad`); if (bad) process.exit(1);
+}
+{
+  let bad = 0, n = 0;
+  const ok = (c, msg) => { n++; if (!c) { bad++; console.log(`FAIL  BLDC: ${msg}`); } };
+  // Hall table: six distinct codes, each sector drives the phase whose back EMF is flat positive high and the flat negative one low.
+  ok(new Set(INV.HALL_TABLE.map((h) => h.hall)).size === 6 && !INV.HALL_TABLE.some((h) => h.hall === '000' || h.hall === '111'), 'six valid Hall codes');
+  ok(INV.HALL_TABLE.every((h) => { const mid = h.from + 30, i = 'ABC'.indexOf(h.high), j = 'ABC'.indexOf(h.low); return INV.trap(mid - 120 * i) === 1 && INV.trap(mid - 120 * j) === -1; }), 'each Hall sector drives the flat top phases');
+  // Accuracy: typical, small and large motors with L/R short next to a sector: speed from the DC motor formula,
+  // torque constant 2ke, Hall frequency p·ω/2π and the power balance.
+  for (const q of [{}, { Vdc: 12, duty: 0.5, ke: 0.01, R: 0.5, L: 0.05e-3, TL: 0.02 }, { Vdc: 48, duty: 1, ke: 0.05, R: 2, L: 0.1e-3, TL: 0.2 }, { Vdc: 24, duty: 0.8, ke: 0.02, R: 0.5, L: 0.05e-3, TL: 0 }]) {
+    const a = INV.bldcAnalyse(q, { start: true, curve: true });
+    ok(a.ratio >= 4 && a.rows.length === 4 && a.rows.every((r) => !r.note && r.pass), `rows pass for ${JSON.stringify(q)}: ${a.rows.map((r) => `${r.name} ${r.err?.toFixed(3)}`).join('; ')}`);
+    ok(Math.abs(a.win.run.avg.te / a.win.run.avg.iph - 2 * a.q.ke) < 0.03 * 2 * a.q.ke, 'kt = 2ke');
+    const last = a.start.w[a.start.w.length - 1];
+    ok(a.start.w.every(Number.isFinite) && last > 0.9 * a.win.ws && last < 1.1 * a.win.ws, `start up settles near the steady speed (${last} vs ${a.win.ws})`);
+    ok(a.curve.every((p, i) => i === 0 || p.T <= a.curve[i - 1].T + 1e-9), 'speed torque curve falls with load');
+  }
+  // Stall: load above the stall torque keeps the rotor still with current D·Vdc / 2R.
+  { const a = INV.bldcAnalyse({ TL: 0.5, duty: 0.3 }, { start: false, curve: false }); ok(a.win.stalled && a.rows[0].pass, 'stall current D·Vdc / 2R'); }
+  // Advance shifts the commutation earlier by the set angle.
+  { const s0 = INV.halls(100, 0).join(''), s1 = INV.halls(70, 30).join(''); ok(s0 === s1, 'advance of 30° moves every Hall edge 30° earlier'); }
+  // Corner sweep over every slider extreme.
+  let cn = 0, cb = 0;
+  for (const Vdc of [12, 48]) for (const duty of [0.1, 1]) for (const ke of [0.005, 0.05]) for (const R of [0.1, 2]) for (const L of [0.05e-3, 2e-3]) for (const TL of [0, 0.5]) for (const adv of [0, 30]) {
+    const q = { Vdc, duty, ke, R, L, TL, adv }, a = INV.bldcAnalyse(q, { start: true, curve: false }); cn++;
+    const r = a.win.run, vals = [...r.ia, ...r.ib, ...r.ic, ...r.w, ...a.start.w, ...a.start.ia];
+    const good = vals.every(Number.isFinite) && a.rows.every((x) => x.note || x.pass) && Math.max(...a.start.ia.map(Math.abs)) <= (1.0001 * Vdc) / (2 * R) && Math.max(...a.start.w) <= 1.6 ** 6 * Vdc / (2 * ke);
+    if (!good) { cb++; if (cb < 8) console.log(`FAIL  BLDC corner ${JSON.stringify(q)} ${a.rows.filter((x) => !x.note && !x.pass).map((x) => `${x.name} ${x.err}`).join(', ')}`); }
+  }
+  bad += cb; n += cn;
+  console.log(`${bad ? 'FAIL' : 'PASS'}  BLDC six step drive: ${n} checks, corner sweep ${cn} combinations, ${cb} bad`); if (bad) process.exit(1);
+}

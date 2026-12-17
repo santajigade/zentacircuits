@@ -1,0 +1,512 @@
+---
+// Inverter lab: a single phase H bridge (square wave, modified sine and sine PWM) into an R-L load with an optional LC
+// filter, and a BLDC motor on a three phase bridge with six step Hall commutation. Runs in the browser (src/sim/inverter.js).
+import { DEFAULTS, VDCS, FS, RS, LS, MFS, LFS, CFS, BDEF, BVDCS, KES, BRS, BLS, TLS } from '../../sim/inverter.js';
+type Mode = 'square' | 'quasi' | 'spwm' | 'bldc';
+const props = Astro.props as { mode?: Mode; tab?: string; Vdc?: number; delta?: number; ma?: number; mf?: number; scheme?: 'bipolar' | 'unipolar'; filter?: boolean; duty?: number; TL?: number; adv?: number };
+const mode: Mode = props.mode ?? 'square';
+const bldc = mode === 'bldc';
+const tab = props.tab ?? (bldc ? 'scope' : 'scope');
+const near = (list: number[], v: number) => list.reduce((b, x, i) => (Math.abs(x - v) < Math.abs(list[b] - v) ? i : b), 0);
+const d = { ...DEFAULTS, ...Object.fromEntries(Object.entries(props).filter(([k, v]) => v !== undefined && ['Vdc', 'delta', 'ma', 'mf', 'scheme', 'filter'].includes(k))) } as any;
+const b = { ...BDEF, ...Object.fromEntries(Object.entries(props).filter(([k, v]) => v !== undefined && ['Vdc', 'duty', 'TL', 'adv'].includes(k))) } as any;
+// Sliders: list sliders step through an index; plain sliders carry min, max and step. grp: shown only in some modes.
+const inv = [
+  { k: 'Vdc', name: 'DC link voltage Vdc', list: VDCS, unit: 'V', i: near(VDCS, d.Vdc) },
+  { k: 'f', name: 'Output frequency f', list: FS, unit: 'Hz', i: near(FS, d.f) },
+  { k: 'R', name: 'Load resistance R', list: RS, unit: 'Ω', i: near(RS, d.R) },
+  { k: 'L', name: 'Load inductance L', list: LS, unit: 'H', i: near(LS, d.L) },
+  { k: 'delta', name: 'Pulse width δ', min: 10, max: 180, step: 5, v: d.delta, unit: '°', only: 'quasi', why: 'Pulse width applies to the modified sine mode' },
+  { k: 'ma', name: 'Modulation index ma', min: 0.1, max: 1.5, step: 0.05, v: d.ma, unit: '', only: 'spwm', why: 'Modulation index applies to the sine PWM mode' },
+  { k: 'mf', name: 'Frequency ratio mf (carrier / output)', list: MFS, unit: '', i: near(MFS, d.mf), only: 'spwm', why: 'The carrier ratio applies to the sine PWM mode' },
+  { k: 'Lf', name: 'Filter inductor Lf', list: LFS, unit: 'H', i: near(LFS, d.Lf), only: 'filter', why: 'Tick "LC output filter" to use this slider' },
+  { k: 'Cf', name: 'Filter capacitor Cf', list: CFS, unit: 'F', i: near(CFS, d.Cf), only: 'filter', why: 'Tick "LC output filter" to use this slider' },
+];
+const mot = [
+  { k: 'Vdc', name: 'DC bus voltage Vdc', list: BVDCS, unit: 'V', i: near(BVDCS, b.Vdc) },
+  { k: 'duty', name: 'PWM duty D', min: 0.1, max: 1, step: 0.05, v: b.duty, unit: '' },
+  { k: 'TL', name: 'Load torque TL', list: TLS, unit: 'N·m', i: near(TLS, b.TL) },
+  { k: 'ke', name: 'Back EMF constant ke (per phase)', list: KES, unit: 'V·s/rad', i: near(KES, b.ke) },
+  { k: 'R', name: 'Phase resistance R', list: BRS, unit: 'Ω', i: near(BRS, b.R) },
+  { k: 'L', name: 'Phase inductance L', list: BLS, unit: 'H', i: near(BLS, b.L) },
+  { k: 'adv', name: 'Commutation advance', min: 0, max: 30, step: 5, v: b.adv, unit: '°' },
+];
+const sl = bldc ? mot : inv;
+const title = bldc ? 'Inverter lab · BLDC six step drive' : 'Inverter lab · H bridge';
+---
+<section class="sim" data-inv-sim data-kind={bldc ? 'bldc' : 'inv'} data-mode0={bldc ? 'bldc' : mode} data-tab0={tab} data-scheme0={d.scheme} data-filter0={d.filter ? '1' : '0'} data-pagefind-ignore aria-label={`${title} simulator`}>
+  <div class="top">
+    <div><p class="kick">Simulator</p><p class="ttl">{title}</p></div>
+    <div class="topr"><span class="badge" data-badge>Running</span><button type="button" class="tb" data-fs>Full screen</button></div>
+  </div>
+  {!bldc && (
+    <div class="tabs modes">
+      <button type="button" class="tb" data-m="square">Square wave</button>
+      <button type="button" class="tb" data-m="quasi">Modified sine</button>
+      <button type="button" class="tb" data-m="spwm">Sine PWM</button>
+    </div>
+  )}
+  <div class="tabs" role="tablist">
+    {bldc ? (
+      <>
+        <button type="button" role="tab" class="tb vt" data-tab="scope" aria-selected="false">Hall, EMF and current</button>
+        <button type="button" role="tab" class="tb vt" data-tab="start" aria-selected="false">Start up</button>
+        <button type="button" role="tab" class="tb vt" data-tab="curve" aria-selected="false">Speed vs torque</button>
+      </>
+    ) : (
+      <>
+        <button type="button" role="tab" class="tb vt" data-tab="scope" aria-selected="false">Scope</button>
+        <button type="button" role="tab" class="tb vt" data-tab="spec" aria-selected="false">Spectrum</button>
+        <button type="button" role="tab" class="tb vt" data-tab="sweep" aria-selected="false">Sweep</button>
+      </>
+    )}
+  </div>
+  <div class="body">
+    <div class="panel">
+      {!bldc && (
+        <>
+          <p class="grp">PWM scheme</p>
+          <div class="opts" data-wrapk="scheme" title="">
+            <button type="button" class="tb" data-sch="bipolar">Bipolar</button>
+            <button type="button" class="tb" data-sch="unipolar">Unipolar</button>
+          </div>
+        </>
+      )}
+      <p class="grp">{bldc ? 'Drive and motor' : 'Bridge and load'}</p>
+      {sl.map((s: any) => (
+        <label class="ctl" data-wrap={s.k}>
+          <span class="row"><span>{s.name}</span><output data-out={s.k}></output></span>
+          {s.list
+            ? <input type="range" data-k={s.k} data-list={JSON.stringify(s.list)} data-unit={s.unit} data-only={s.only ?? ''} data-why={s.why ?? ''} data-def={s.i} min="0" max={s.list.length - 1} step="1" value={s.i} />
+            : <input type="range" data-k={s.k} data-unit={s.unit} data-only={s.only ?? ''} data-why={s.why ?? ''} data-def={s.v} min={s.min} max={s.max} step={s.step} value={s.v} />}
+        </label>
+      ))}
+      {!bldc && <label class="chk"><input type="checkbox" data-k="filter" checked={!!d.filter} data-def={d.filter ? '1' : '0'} /> LC output filter</label>}
+      {bldc ? (
+        <svg class="sch" viewBox="0 0 300 130" role="img" aria-label="Three phase bridge: six switches feed motor phases A, B and C; three Hall sensors tell the controller which pair to switch">
+          <g fill="none" stroke="#94A3B8" stroke-width="2">
+            <path d="M20 14H200M20 116H200M50 14V116M110 14V116M170 14V116" />
+            <path d="M50 65H230M110 65H230M170 65H230" stroke-opacity="0" />
+            <circle cx="250" cy="65" r="30" fill="#16233A" />
+          </g>
+          <g fill="#16233A" stroke="#E2E8F0" stroke-width="1.6">
+            {[50, 110, 170].map((x) => <g><rect x={x - 9} y="26" width="18" height="22" rx="3" /><rect x={x - 9} y="82" width="18" height="22" rx="3" /></g>)}
+          </g>
+          <g stroke-width="2.2" fill="none">
+            <path d="M50 65C120 65 190 40 228 52" stroke="#FBBF24" data-ph="0" />
+            <path d="M110 65C160 65 200 65 220 65" stroke="#22D3EE" data-ph="1" />
+            <path d="M170 65C200 72 210 80 228 78" stroke="#F472B6" data-ph="2" />
+          </g>
+          <g font-family="IBM Plex Mono, monospace" font-size="11">
+            <text x="8" y="12" fill="#E2E8F0">+Vdc</text><text x="8" y="128" fill="#E2E8F0">0 V</text>
+            <text x="58" y="62" fill="#FBBF24">A</text><text x="118" y="62" fill="#22D3EE">B</text><text x="178" y="62" fill="#F472B6">C</text>
+            <text x="250" y="69" text-anchor="middle" fill="#E2E8F0">M</text>
+            <text x="250" y="114" text-anchor="middle" fill="#94A3B8" data-s="hall">Hall 101</text>
+          </g>
+        </svg>
+      ) : (
+        <svg class="sch" viewBox="0 0 300 130" role="img" aria-label="H bridge: four switches from the DC link drive the load between the two leg midpoints">
+          <g fill="none" stroke="#94A3B8" stroke-width="2">
+            <path d="M20 14H220M20 116H220M70 14V116M200 14V116M70 65H105M165 65H200" />
+          </g>
+          <g fill="#16233A" stroke="#E2E8F0" stroke-width="1.6">
+            <rect x="61" y="24" width="18" height="24" rx="3" data-sw="0" /><rect x="61" y="82" width="18" height="24" rx="3" data-sw="1" />
+            <rect x="191" y="24" width="18" height="24" rx="3" data-sw="2" /><rect x="191" y="82" width="18" height="24" rx="3" data-sw="3" />
+            <rect x="105" y="56" width="60" height="18" rx="3" />
+          </g>
+          <g font-family="IBM Plex Mono, monospace" font-size="11">
+            <text x="8" y="12" fill="#E2E8F0">+Vdc</text><text x="8" y="128" fill="#E2E8F0">0 V</text>
+            <text x="135" y="69" text-anchor="middle" fill="#22D3EE" data-s="load">R-L</text>
+            <text x="135" y="94" text-anchor="middle" fill="#94A3B8" data-s="lf"></text>
+            <text x="230" y="69" fill="#FBBF24">v</text>
+          </g>
+        </svg>
+      )}
+      <div class="btns"><button type="button" class="tb" data-reset>Reset</button><button type="button" class="tb" data-share>Copy link</button><button type="button" class="tb" data-csv>Export CSV</button></div>
+    </div>
+    <div class="scopewrap">
+      <canvas class="scope" aria-label={bldc ? 'Plot of the Hall signals, back EMF and phase currents, the start up or the speed torque curve' : 'Plot of the bridge voltage and load current, their spectrum, or a sweep'} role="img"></canvas>
+      <p class="hint" data-hint></p>
+      <div class="reads" data-reads></div>
+    </div>
+  </div>
+  <div class="lower">
+    <div class="card2">
+      <p class="grp">Theory vs simulated</p>
+      <p class="note2" data-tnote></p>
+      <div class="tblw"><table><thead><tr><th>Quantity</th><th>Theory</th><th>Simulated</th><th>Error</th><th>Test</th></tr></thead><tbody data-acc></tbody></table></div>
+    </div>
+    {bldc && (
+      <div class="card2">
+        <p class="grp">Hall code and the switches it turns on</p>
+        <div class="tblw"><table><thead><tr><th>Hall A B C</th><th>High side</th><th>Low side</th><th>Open</th><th>Electrical angle</th></tr></thead><tbody data-halltab></tbody></table></div>
+      </div>
+    )}
+  </div>
+  <p class="note">{bldc
+    ? 'Model: a Y connected motor with 4 pole pairs, phase R and L, and a trapezoidal back EMF ke·ω with a 120 degree flat top. Three Hall sensors pick which pair of phases the bridge drives. PWM is taken as its average, D·Vdc on the high side. After each commutation the outgoing phase freewheels through a bridge diode until its current reaches zero. Each current step uses the exact exponential solution. In steady state the speed is held while the currents settle (a heavy rotor), and the speed is the one where mean torque equals load plus friction (10⁻⁵ N·m·s/rad); the start up run uses the real inertia, 2 × 10⁻⁵ kg·m².'
+    : 'Model: ideal switches, an R-L load and, with the filter ticked, Lf in series and Cf across the load. 7200 samples per output cycle; each step uses the exact matrix exponential solution, and the periodic steady state is solved directly, so the plots show the settled wave. Sine PWM uses natural sampling of a sine against a triangle carrier. THD counts every harmonic, from the RMS value.'}</p>
+</section>
+
+<script>
+  import { fmtSI } from '../../sim/format.js';
+  import { analyse, sweep, NH, bldcAnalyse, HALL_TABLE, BL } from '../../sim/inverter.js';
+
+  const fmt = (v: number, u = '') => fmtSI(v, u, 1e-12).replace(/^-/, '−');
+  const dec = (v: number, u: string) => fmtSI(v, u).replace(/(\.\d*?)0+( |$)/, '$1$2').replace(/\.( |$)/, '$1').replace(/^-/, '−');
+  const pct = (v: number) => (Math.abs(v) < 0.005 ? '0.00 %' : `${v.toFixed(Math.abs(v) < 10 ? 3 : Math.abs(v) < 100 ? 2 : 1)} %`);
+  const val = (v: number, u: string) => (u === '%' ? pct(v) : fmt(v, u));
+  const STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
+  const nice = (x: number) => STEPS.find((s) => s >= x) ?? 1000;
+  // Axis top: a whole number of 1, 2 or 5 steps (about 5 divisions) just above x.
+  const niceMax = (x: number) => { const e = 10 ** Math.floor(Math.log10(Math.max(x, 1e-12) / 5)), st = [1, 2, 5, 10].map((m) => m * e).find((v) => x / v <= 6)!; return Math.ceil(x / st) * st; };
+  const COL = { v: '#FBBF24', i: '#22D3EE', o: '#F472B6', a: '#FBBF24', b: '#22D3EE', c: '#F472B6', th: '#CBD5E1', cur: '#FB923C' };
+
+  document.querySelectorAll<HTMLElement>('[data-inv-sim]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const $$ = <T extends Element>(s: string) => [...root.querySelectorAll<T>(s)];
+    const BLDC = root.dataset.kind === 'bldc';
+    const inputs = $$<HTMLInputElement>('input[data-k]');
+    const canvas = $<HTMLCanvasElement>('canvas'), ctx = canvas.getContext('2d')!;
+    const D = { mode: root.dataset.mode0!, tab: root.dataset.tab0!, scheme: root.dataset.scheme0! };
+    let mode = D.mode, tab = D.tab, scheme = D.scheme, cur = [0.25, 0.75], A: any = null, P: any = null, SW: any = null, SWkey = '', CV: any = null, CVkey = '', ST: any = null, STkey = '';
+    const TABS = BLDC ? ['scope', 'start', 'curve'] : ['scope', 'spec', 'sweep'];
+
+    const valOf = (el: HTMLInputElement) => (el.type === 'checkbox' ? el.checked : el.dataset.list ? JSON.parse(el.dataset.list)[+el.value] : +el.value);
+    const params = () => { const p: any = BLDC ? {} : { mode, scheme }; inputs.forEach((el) => (p[el.dataset.k!] = valOf(el))); return p; };
+    const outText = (k: string, v: number, unit: string) => {
+      if (k === 'L' && v === 0) return '0 (resistive)';
+      if (k === 'ma') return v.toFixed(2);
+      if (k === 'duty') return `${Math.round(v * 100)} %`;
+      if (k === 'mf') return String(v);
+      if (unit === '°') return `${v}°`;
+      return dec(v, unit);
+    };
+    const showVals = (p: any) => inputs.forEach((el) => { if (el.type === 'checkbox') return; const k = el.dataset.k!; root.querySelector(`[data-out="${k}"]`)!.textContent = outText(k, p[k], el.dataset.unit!); });
+    const fromHash = () => {
+      const mm = location.hash.match(/inv=([^&]+)/); if (!mm) return;
+      const q = new URLSearchParams(decodeURIComponent(mm[1]));
+      if (TABS.includes(q.get('tab') || '')) tab = q.get('tab')!;
+      if (!BLDC && ['square', 'quasi', 'spwm'].includes(q.get('mode') || '')) mode = q.get('mode')!;
+      if (!BLDC && ['bipolar', 'unipolar'].includes(q.get('scheme') || '')) scheme = q.get('scheme')!;
+      inputs.forEach((el) => { const v = q.get(el.dataset.k!); if (v == null) return; if (el.type === 'checkbox') el.checked = v === '1'; else if (Number.isFinite(+v)) el.value = v; });
+    };
+
+    // ---------- drawing helpers ----------
+    const G = () => { const W = canvas.clientWidth, H = canvas.clientHeight, left = 58, right = 14, top = 14, bottom = 30; return { W, H, left, right, top, bottom, pw: W - left - right, ph: H - top - bottom }; };
+    const sub = (g: any, k: number, n: number, gap = 14) => { const h = (g.ph - gap * (n - 1)) / n; return { ...g, top: g.top + k * (h + gap), ph: h }; };
+    function line(pts: [number, number][], col: string, w = 2, dash: number[] = [], g = G()) {
+      ctx.save(); ctx.beginPath(); ctx.rect(g.left, g.top - 1, g.pw, g.ph + 2); ctx.clip();
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash); ctx.beginPath();
+      pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); ctx.restore();
+    }
+    const label = (s: string, x: number, y: number, col = '#94A3B8', al: CanvasTextAlign = 'left') => { ctx.fillStyle = col; ctx.textAlign = al; ctx.fillText(s, x, y); };
+    const tag = (s: string, x: number, y: number, col: string, al: CanvasTextAlign = 'left') => {
+      const w = ctx.measureText(s).width, W = canvas.clientWidth;
+      const x0 = Math.max(4, Math.min(W - w - 6, al === 'right' ? x - w : al === 'center' ? x - w / 2 : x));
+      ctx.fillStyle = 'rgba(14,24,40,0.85)'; ctx.fillRect(x0 - 3, y - 11, w + 6, 15); label(s, x0, y, col, 'left');
+    };
+    const dot = (x: number, y: number, c: string, r = 4.5) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); };
+    function grid(g: any, nx = 10, ny = 4) {
+      ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1; ctx.setLineDash([]); ctx.strokeRect(g.left, g.top, g.pw, g.ph);
+      ctx.beginPath(); for (let k = 1; k < nx; k++) { ctx.moveTo(g.left + (k * g.pw) / nx, g.top); ctx.lineTo(g.left + (k * g.pw) / nx, g.top + g.ph); } for (let k = 1; k < ny; k++) { ctx.moveTo(g.left, g.top + (k * g.ph) / ny); ctx.lineTo(g.left + g.pw, g.top + (k * g.ph) / ny); } ctx.stroke();
+    }
+    function cursors(g: any, y0 = g.top, y1 = g.top + g.ph) {
+      ctx.strokeStyle = COL.cur; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
+      cur.forEach((c, i) => { const x = g.left + c * g.pw; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke(); label(`C${i + 1}`, x + (c > 0.9 ? -8 : 8), y1 - 8, '#FDBA74', c > 0.9 ? 'right' : 'left'); });
+      ctx.setLineDash([]);
+    }
+    // Symmetric axis from a 1, 2, 5 step so a change moves the curve, not just the labels.
+    const symAxis = (g: any, peak: number, unit: string) => {
+      const div = nice(Math.max(peak, 1e-9) / 2), ymax = 2 * div, Y = (v: number) => g.top + g.ph / 2 - (v / ymax) * (g.ph / 2);
+      [-ymax, 0, ymax].forEach((v) => label(dec(v, unit), g.left - 6, Y(v) + 4, '#94A3B8', 'right'));
+      ctx.strokeStyle = '#475569'; ctx.beginPath(); ctx.moveTo(g.left, Y(0)); ctx.lineTo(g.left + g.pw, Y(0)); ctx.stroke();
+      return Y;
+    };
+    const series = (n: number, X: (k: number) => number, Y: (v: number) => number, f: (k: number) => number) => { const o: [number, number][] = [], st = Math.max(1, Math.floor(n / 2400)); for (let k = 0; k < n; k += st) o.push([X(k), Y(f(k))]); o.push([X(n - 1), Y(f(n - 1))]); return o; };
+
+    // ---------- inverter tabs ----------
+    function drawInvScope(g0: any) {
+      const p = P, s = A.sim, n = s.t.length, M = 2 * n, g1 = sub(g0, 0, 2, 22), g2 = sub(g0, 1, 2, 22);
+      const X = (k: number) => g0.left + (k / (M - 1)) * g0.pw, at = (arr: any, k: number) => arr[k % n];
+      grid(g1); grid(g2);
+      const Yv = symAxis(g1, p.Vdc * 1.05, 'V');
+      line(series(M, X, Yv, (k) => at(s.v, k)), 'rgba(251,191,36,0.85)', 1.4, [], g1);
+      if (p.filter) line(series(M, X, Yv, (k) => at(s.vo, k)), COL.o, 2.4, [], g1);
+      const ipk = Math.max(...s.io.map(Math.abs), ...(p.filter ? s.iLf.map(Math.abs) : [0])) * 1.05;
+      const Yi = symAxis(g2, ipk, 'A');
+      if (p.filter) line(series(M, X, Yi, (k) => at(s.iLf, k)), 'rgba(167,139,250,0.7)', 1.2, [], g2);
+      line(series(M, X, Yi, (k) => at(s.io, k)), COL.i, 2.4, [], g2);
+      // Fundamental of the load current, from its measured amplitude and phase.
+      const T = 2 * s.T;
+      label(`${dec(T / 10, 's')}/div`, g0.left + g0.pw, g0.H - 10, '#94A3B8', 'right'); label('0', g0.left, g0.H - 10, '#94A3B8', 'left');
+      tag('bridge voltage v', g1.left + 8, g1.top + 16, COL.v); if (p.filter) tag('filtered output vo', g1.left + 8, g1.top + 32, COL.o);
+      tag('load current', g2.left + 8, g2.top + 16, COL.i); if (p.filter) tag('filter inductor current', g2.left + 8, g2.top + 32, '#A78BFA');
+      cursors(g0);
+      const k1 = Math.min(M - 1, Math.round(cur[0] * (M - 1))), k2 = Math.min(M - 1, Math.round(cur[1] * (M - 1))), dt = (Math.abs(k2 - k1) / n) * s.T;
+      return [['C1 v / i', `${fmt(at(s.v, k1), 'V')} / ${fmt(at(s.io, k1), 'A')}`], ['C2 v / i', `${fmt(at(s.v, k2), 'V')} / ${fmt(at(s.io, k2), 'A')}`], ['C1 → C2 Δt', fmt(dt, 's')]] as [string, string][];
+    }
+    function drawInvSpec(g0: any) {
+      const p = P, nmax = p.mode === 'spwm' ? Math.min(NH, Math.max(40, Math.ceil((2.4 * p.mf) / 10) * 10 + 10)) : 40;
+      const g1 = sub(g0, 0, 2), g2 = sub(g0, 1, 2), bw = Math.max(1.5, Math.min(12, (g0.pw / nmax) * 0.6));
+      const X = (n: number) => g0.left + ((n - 0.5) / nmax) * g0.pw;
+      const bars = (g: any, h: any, ref: number, col: string) => {
+        grid(g, 10, 4); const Y = (v: number) => g.top + g.ph - (Math.min(100, v) / 100) * g.ph;
+        [0, 50, 100].forEach((v) => label(`${v} %`, g.left - 6, Y(v) + 4, '#94A3B8', 'right'));
+        ctx.fillStyle = col;
+        for (let n = 1; n <= nmax; n++) { const v = (h[n] / Math.max(ref, 1e-12)) * 100; if (v < 0.05) continue; ctx.fillRect(X(n) - bw / 2, Y(v), bw, g.top + g.ph - Y(v)); }
+      };
+      bars(g1, A.hv, A.hv[1], COL.v); bars(g2, A.hi, A.hi[1], COL.i);
+      [1, Math.round(nmax / 4), Math.round(nmax / 2), Math.round((3 * nmax) / 4), nmax].forEach((n, j) => label(String(n), X(n), g0.H - 10, '#94A3B8', j === 0 ? 'left' : j === 4 ? 'right' : 'center'));
+      tag(`voltage harmonics, % of V1 = ${dec(A.hv[1], 'V')}`, g1.left + 8, g1.top + 16, COL.v);
+      tag(`load current harmonics, % of I1 = ${dec(A.hi[1], 'A')}`, g2.left + 8, g2.top + 16, COL.i);
+      tag('harmonic number n', g0.left + g0.pw - 8, g2.top + 16, '#94A3B8', 'right');
+      cursors(g0);
+      const pick = (c: number) => Math.max(1, Math.min(nmax, Math.round(0.5 + c * nmax)));
+      const n1 = pick(cur[0]), n2 = pick(cur[1]);
+      const at = (n: number) => `n = ${n} (${dec(n * p.f, 'Hz')}): ${fmt(A.hv[n], 'V')}, ${fmt(A.hi[n], 'A')}`;
+      return [['C1', at(n1)], ['C2', at(n2)]] as [string, string][];
+    }
+    function drawInvSweep(g0: any) {
+      const p = P, key = JSON.stringify([p.mode, p.Vdc, p.mf, p.scheme]);
+      if (key !== SWkey) { SW = sweep(p, 61); SWkey = key; }
+      const g1 = sub(g0, 0, 2), g2 = sub(g0, 1, 2), spwm = p.mode === 'spwm', xmax = spwm ? 1.5 : 180, tmax = spwm ? 400 : 200;
+      const X = (x: number) => g0.left + (x / xmax) * g0.pw;
+      grid(g1, 6, 4); grid(g2, 6, 4);
+      const Y1 = (v: number) => g1.top + g1.ph - (v / 1.4) * g1.ph, Y2 = (v: number) => g2.top + g2.ph - (Math.min(v, tmax) / tmax) * g2.ph;
+      [0, 0.7, 1.4].forEach((v) => label(v.toFixed(1), g0.left - 6, Y1(v) + 4, '#94A3B8', 'right'));
+      [0, tmax / 2, tmax].forEach((v) => label(`${v} %`, g0.left - 6, Y2(v) + 4, '#94A3B8', 'right'));
+      const th = (ys: number[], Y: any, g: any) => { const o: [number, number][] = []; SW.xs.forEach((x: number, i: number) => { if (Number.isFinite(ys[i])) o.push([X(x), Y(ys[i])]); }); line(o, COL.th, 1.4, [6, 5], g); };
+      th(SW.v1t, Y1, g1); th(SW.thdt, Y2, g2);
+      line(SW.xs.map((x: number, i: number) => [X(x), Y1(SW.v1[i])] as [number, number]), COL.v, 2.4, [], g1);
+      line(SW.xs.map((x: number, i: number) => [X(x), Y2(SW.thd[i])] as [number, number]), COL.i, 2.4, [], g2);
+      const xNow = spwm ? p.ma : p.mode === 'square' ? 180 : p.delta;
+      dot(X(xNow), Y1(A.hv[1] / p.Vdc), COL.o); dot(X(xNow), Y2(A.meas.thdV * 100), COL.o);
+      (spwm ? [0, 0.5, 1, 1.5] : [0, 60, 120, 180]).forEach((x, j) => label(spwm ? `ma ${x}` : `δ ${x}°`, X(x), g0.H - 10, '#94A3B8', j === 0 ? 'left' : j === 3 ? 'right' : 'center'));
+      if (spwm) line([[X(1), g1.top], [X(1), g2.top + g2.ph]], '#475569', 1.2, [3, 4], g0);
+      tag('fundamental V1 / Vdc', g1.left + 8, g1.top + 16, COL.v); tag('voltage THD', g2.left + 8, g2.top + 16, COL.i);
+      tag(g0.pw < 420 ? 'dashed: formula' : 'dashed: formula · pink: this setting', g0.left + g0.pw - 8, g1.top + g1.ph - 8, COL.th, 'right');
+      cursors(g0);
+      const at = (c: number) => { const i = Math.round(c * (SW.xs.length - 1)); return `${spwm ? 'ma ' + SW.xs[i].toFixed(2) : 'δ ' + SW.xs[i].toFixed(0) + '°'}: V1 ${(SW.v1[i]).toFixed(3)} Vdc, THD ${pct(SW.thd[i])}`; };
+      return [['C1', at(cur[0])], ['C2', at(cur[1])]] as [string, string][];
+    }
+
+    // ---------- BLDC tabs ----------
+    function drawBlScope(g0: any) {
+      const r = A.win.run, n = r.t.length;
+      if (A.win.stalled) { label('Rotor stalled: the load torque is above what the motor can give at this voltage.', g0.left + 8, g0.top + 24, '#FCD34D'); return [] as [string, string][]; }
+      const gh = { ...g0, ph: g0.ph * 0.2 }, ge = { ...g0, top: g0.top + g0.ph * 0.24, ph: g0.ph * 0.34 }, gi = { ...g0, top: g0.top + g0.ph * 0.62, ph: g0.ph * 0.38 };
+      const T = r.t[n - 1], X = (k: number) => g0.left + (r.t[k] / T) * g0.pw;
+      grid(gh, 12, 3); grid(ge, 12, 4); grid(gi, 12, 4);
+      const hs = [r.ha, r.hb, r.hc], cols = [COL.a, COL.b, COL.c];
+      hs.forEach((h: number[], j: number) => { const y0 = gh.top + (j + 0.85) * (gh.ph / 3), Y = (v: number) => y0 - v * (gh.ph / 3) * 0.6; line(series(n, X, Y, (k) => h[k]), cols[j], 1.8, [], gh); label('ABC'[j], g0.left - 8, y0 - 2, cols[j], 'right'); });
+      const epk = Math.max(...r.ea.map(Math.abs), A.q.Vdc * A.q.duty / 2) * 1.05, Ye = symAxis(ge, epk, 'V');
+      // Phases B and C thin and dimmed, phase A on top, so the trapezoid of one phase stays readable.
+      [r.eb, r.ec, r.ea].forEach((e: number[], j: number) => line(series(n, X, Ye, (k) => e[k]), j < 2 ? (j ? 'rgba(244,114,182,0.55)' : 'rgba(34,211,238,0.55)') : COL.a, j < 2 ? 1.2 : 2.6, [], ge));
+      const ipk = Math.max(...r.ia.map(Math.abs), ...r.ib.map(Math.abs), 1e-6) * 1.05, Yi = symAxis(gi, ipk, 'A');
+      [r.ib, r.ic, r.ia].forEach((e: number[], j: number) => line(series(n, X, Yi, (k) => e[k]), j < 2 ? (j ? 'rgba(244,114,182,0.55)' : 'rgba(34,211,238,0.55)') : COL.a, j < 2 ? 1.2 : 2.6, [], gi));
+      label(`${dec(T / 12, 's')}/div · 2 electrical cycles`, g0.left + g0.pw, g0.H - 10, '#94A3B8', 'right');
+      tag('Hall sensors', g0.left + g0.pw - 8, gh.top + 14, '#94A3B8', 'right'); tag('back EMF: ea bold, eb and ec thin', ge.left + 8, ge.top + 16, '#E2E8F0'); tag('phase currents: ia bold, ib and ic thin', gi.left + 8, gi.top + 16, '#E2E8F0');
+      cursors(g0);
+      const kk = (c: number) => Math.min(n - 1, Math.round(c * (n - 1)));
+      const k1 = kk(cur[0]), k2 = kk(cur[1]), hc = (k: number) => `${r.ha[k]}${r.hb[k]}${r.hc[k]}`, row = HALL_TABLE.find((h: any) => h.hall === hc(k1));
+      return [['C1 Hall code', `${hc(k1)}: ${row.high} high, ${row.low} low`], ['C1 ia ib ic', `${fmt(r.ia[k1], 'A')}, ${fmt(r.ib[k1], 'A')}, ${fmt(r.ic[k1], 'A')}`], ['C1 → C2 Δt', fmt(Math.abs(r.t[k2] - r.t[k1]), 's')]] as [string, string][];
+    }
+    function drawBlStart(g0: any) {
+      const r = ST, n = r.t.length, T = r.t[n - 1], X = (k: number) => g0.left + (r.t[k] / T) * g0.pw;
+      const g1 = sub(g0, 0, 2), g2 = sub(g0, 1, 2); grid(g1, 10, 4); grid(g2, 10, 4);
+      const wmax = niceMax(Math.max(A.th.w0, A.win.ws, 1) * 1.1), Yw = (v: number) => g1.top + g1.ph - (v / wmax) * g1.ph;
+      [0, wmax / 2, wmax].forEach((v) => label(dec(v, ''), g0.left - 6, Yw(v) + 4, '#94A3B8', 'right'));
+      line([[g0.left, Yw(A.win.ws)], [g0.left + g0.pw, Yw(A.win.ws)]], COL.th, 1.2, [6, 5], g1);
+      line(series(n, X, Yw, (k) => r.w[k]), COL.v, 2.4, [], g1);
+      const ipk = Math.max(...r.ia.map(Math.abs), 1e-6) * 1.05, Yi = symAxis(g2, ipk, 'A');
+      line(series(n, X, Yi, (k) => r.ia[k]), COL.a, 1.6, [], g2);
+      label(`${dec(T / 10, 's')}/div`, g0.left + g0.pw, g0.H - 10, '#94A3B8', 'right'); label('0', g0.left, g0.H - 10, '#94A3B8', 'left');
+      tag('speed ω in rad/s from rest', g1.left + 8, g1.top + 16, COL.v); tag('dashed: steady speed', g1.left + g1.pw - 8, g1.top + g1.ph - 8, COL.th, 'right'); tag('phase A current', g2.left + 8, g2.top + 16, COL.a);
+      cursors(g0);
+      const kk = (c: number) => Math.min(n - 1, Math.round(c * (n - 1))), k1 = kk(cur[0]), k2 = kk(cur[1]);
+      return [['C1 t, ω', `${fmt(r.t[k1], 's')}, ${fmt(r.w[k1], 'rad/s')}`], ['C2 t, ω', `${fmt(r.t[k2], 's')}, ${fmt(r.w[k2], 'rad/s')}`]] as [string, string][];
+    }
+    function drawBlCurve(g0: any) {
+      const th = A.th, tmax = niceMax(th.stall * 1.05), wmax = niceMax(th.w0 * 1.1);
+      const g = g0; grid(g, 10, 5);
+      const X = (T: number) => g.left + (T / tmax) * g.pw, Y = (w: number) => g.top + g.ph - (w / wmax) * g.ph;
+      [0, wmax / 2, wmax].forEach((v) => label(dec(v, ''), g.left - 6, Y(v) + 4, '#94A3B8', 'right'));
+      [0, tmax / 2, tmax].forEach((v, j) => label(dec(v, 'N·m'), X(v), g.H - 10, '#94A3B8', j === 0 ? 'left' : j === 2 ? 'right' : 'center'));
+      line([[X(0), Y(th.w0)], [X(th.stall), Y(0)]], COL.th, 1.4, [6, 5], g);
+      const pts = CV.filter((p: any) => p.T >= 0).map((p: any) => [X(p.T), Y(p.w)] as [number, number]);
+      line(pts, COL.v, 2.4, [], g); pts.forEach(([x, y]: [number, number]) => dot(x, y, COL.v, 3));
+      if (!A.win.stalled) dot(X(A.q.TL + BL.B * A.win.ws), Y(A.win.ws), COL.o, 6);
+      tag('speed ω (rad/s) against shaft torque', g.left + 8, g.top + 16, COL.v); tag('dashed: DC motor line', g.left + 8, g.top + 32, COL.th); tag('pink: this load', g.left + 8, g.top + 48, COL.o);
+      cursors(g);
+      const atT = (c: number) => { const T = c * tmax; let best = CV[0]; CV.forEach((p: any) => { if (Math.abs(p.T - T) < Math.abs(best.T - T)) best = p; }); return `${fmt(best.T, 'N·m')}: ${fmt(best.w, 'rad/s')}, ${fmt(best.i, 'A')}`; };
+      return [['C1 nearest point', atT(cur[0])], ['C2 nearest point', atT(cur[1])]] as [string, string][];
+    }
+
+    function draw() {
+      const dpr = Math.min(2, devicePixelRatio || 1), g = G();
+      canvas.width = g.W * dpr; canvas.height = g.H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = '#0E1828'; ctx.fillRect(0, 0, g.W, g.H);
+      if (!A) return;
+      ctx.font = '11px "IBM Plex Mono", monospace';
+      const extra = BLDC ? (tab === 'scope' ? drawBlScope(g) : tab === 'start' ? drawBlStart(g) : drawBlCurve(g)) : tab === 'scope' ? drawInvScope(g) : tab === 'spec' ? drawInvSpec(g) : drawInvSweep(g);
+      reads(extra);
+    }
+
+    function reads(extra: [string, string][]) {
+      const items: [string, string, string?][] = [];
+      if (BLDC) {
+        const a = A.win.run.avg, th = A.th, st = A.win.stalled;
+        items.push(['Speed', st ? 'stalled' : `${fmt(A.win.ws, 'rad/s')} (${Math.round((A.win.ws * 60) / (2 * Math.PI))} rpm)`, COL.v], ['Electrical frequency', st ? '0 Hz' : fmt((BL.p * A.win.ws) / (2 * Math.PI), 'Hz')]);
+        items.push(['No load speed D·Vdc / 2ke', fmt(th.w0, 'rad/s')], ['Stall torque', fmt(th.stall, 'N·m')]);
+        items.push(['Mean phase current', fmt(st ? th.V / (2 * A.q.R) : a.iph, 'A'), COL.i], ['Mean torque', fmt(st ? th.stall : a.te, 'N·m')]);
+        if (!st) items.push(['DC input power', fmt(a.pin, 'W')], ['Shaft power', fmt(a.pm - BL.B * A.win.ws * A.win.ws, 'W')], ['Copper loss', fmt(a.pcu, 'W')], ['Efficiency', pct(Math.max(0, ((a.pm - BL.B * A.win.ws * A.win.ws) / Math.max(a.pin, 1e-12)) * 100))]);
+        items.push(['Sector time / (L/R)', Number.isFinite(A.ratio) ? A.ratio.toFixed(2) : 'stalled', A.ratio < 4 ? '#FCD34D' : '#34D399']);
+      } else {
+        const M = A.meas, p = P;
+        items.push(['Fundamental V1 (peak)', fmt(M.v1, 'V'), COL.v], ['V1 RMS', fmt(M.v1 / Math.SQRT2, 'V')], ['Bridge RMS', fmt(M.vrms, 'V')], ['Voltage THD', pct(M.thdV * 100)]);
+        items.push(['Load current I1 (peak)', fmt(M.i1, 'A'), COL.i], ['Current THD', pct(M.thdI * 100), M.thdI > 0.05 ? '#FCD34D' : '#34D399'], ['Peak load current', fmt(M.ipk, 'A')], ['Load power', fmt(M.pLoad, 'W')]);
+        if (p.filter) items.push(['Output V1 (peak)', fmt(M.vo1, 'V'), COL.o], ['Output THD', pct(M.thdO * 100), M.thdO > 0.05 ? '#FCD34D' : '#34D399'], ['LC corner', fmt(1 / (2 * Math.PI * Math.sqrt(p.Lf * p.Cf)), 'Hz')]);
+        if (p.mode === 'spwm') items.push(['Carrier frequency', fmt(p.mf * p.f, 'Hz')]);
+        items.push(['DC link current (mean)', fmt(M.idc, 'A')]);
+      }
+      extra.forEach(([a, b]) => items.push([a, b, '#FDBA74']));
+      $('[data-reads]').innerHTML = items.map(([a, b, c]) => `<div><span>${a}</span><b style="color:${c ?? '#fff'}">${b}</b></div>`).join('');
+    }
+
+    function setTab(t: string) { tab = t; $$<HTMLButtonElement>('[data-tab]').forEach((x) => { const on = x.dataset.tab === t; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); }); }
+    const errCell = (r: any) => `${r.err < 0.0005 ? '0.000' : r.err.toFixed(3)} %`;
+    const NOTES: Record<string, [string, string]> = {
+      over: ['ma·Vdc holds for ma up to 1', 'over modulation: V1 grows slower than ma'],
+      lowmf: ['needs mf of 7 or more', 'carrier sidebands fall on the fundamental'],
+      adv: ['formula assumes no advance', 'advance changes the speed'],
+      lr: ['L/R must be under 1/4 of a sector', 'commutation eats torque'],
+      stall: ['motor cannot turn this load', 'stalled'],
+    };
+
+    function run() {
+      setTab(tab);
+      const p = params(); P = p; showVals(p);
+      // Enable only the controls that act in this mode.
+      inputs.forEach((el) => {
+        const only = el.dataset.only; if (!only) return;
+        const act = only === 'filter' ? p.filter : p.mode === only;
+        el.disabled = !act; const w = el.closest('label')!; w.classList.toggle('off', !act); w.title = act ? '' : el.dataset.why!;
+      });
+      const badge = $('[data-badge]');
+      if (BLDC) {
+        A = bldcAnalyse(p, { start: false, curve: false });
+        if (tab === 'start') { const k = JSON.stringify(p); if (k !== STkey) { ST = bldcAnalyse(p, { start: true, curve: false }).start; STkey = k; } }
+        if (tab === 'curve') { const k = JSON.stringify({ ...p, TL: 0 }); if (k !== CVkey) { CV = bldcAnalyse(p, { start: false, curve: true }).curve; CVkey = k; } }
+        const st = A.win.stalled, state = st ? 'Stalled' : A.ratio < 4 ? 'Inductance limits torque' : p.adv > 0 ? `Advanced ${p.adv}°` : 'Running';
+        badge.textContent = state; badge.classList.toggle('warn', st || A.ratio < 4);
+        const code = A.win.stalled ? '' : `${A.win.run.ha[0]}${A.win.run.hb[0]}${A.win.run.hc[0]}`;
+        $('[data-s="hall"]').textContent = `Hall ${code || '·'}`;
+        $('[data-halltab]').innerHTML = HALL_TABLE.map((h: any) => `<tr${h.hall === code ? ' class="sim-ok"' : ''}><td>${h.hall.split('').join(' ')}</td><td>${h.high}</td><td>${h.low}</td><td>${'ABC'.replace(h.high, '').replace(h.low, '')}</td><td>${(h.from - p.adv + 360) % 360}° to ${(h.from + 60 - p.adv + 360) % 360}°</td></tr>`).join('');
+        $('[data-tnote]').textContent = 'The DC motor formula treats the drive as a brushed motor: two phases in series (2R), a line back EMF of 2·ke·ω and a torque constant of 2·ke. It holds while one 60 degree sector lasts at least 4 L/R. The power row checks the simulation itself: electrical power in must equal copper loss plus mechanical power over whole cycles.';
+        $('[data-hint]').textContent = tab === 'scope' ? 'Top: the three Hall sensors. Middle: the trapezoidal back EMF of each phase. Bottom: phase currents; only two phases conduct between commutations. Drag C1 to read the Hall code.' : tab === 'start' ? 'The motor starts from rest at this load: the current is near D·Vdc / 2R at first and falls as the back EMF builds. Drag C1 and C2.' : 'Each dot is a simulated operating point with the speed held; the dashed line is the DC motor formula. Drag C1 and C2 along the torque axis.';
+      } else {
+        A = analyse(p);
+        $$<HTMLButtonElement>('[data-m]').forEach((x) => x.classList.toggle('on', x.dataset.m === mode));
+        $$<HTMLButtonElement>('[data-sch]').forEach((x) => { x.classList.toggle('on', x.dataset.sch === scheme); x.disabled = mode !== 'spwm'; x.title = mode === 'spwm' ? '' : 'The PWM scheme applies to the sine PWM mode'; });
+        const M = A.meas, state = mode === 'spwm' && p.ma > 1 ? 'Over modulation' : M.thdI > 0.05 ? 'Current THD above 5 %' : 'Clean current';
+        badge.textContent = state; badge.classList.toggle('warn', state !== 'Clean current');
+        $('[data-s="load"]').textContent = p.L ? 'R-L' : 'R';
+        $('[data-s="lf"]').textContent = p.filter ? `LC ${dec(p.Lf, 'H')}, ${dec(p.Cf, 'F')}` : '';
+        $('[data-tnote]').textContent = 'Theory uses the Fourier series of each wave and the phasor impedance of the load (and filter) at the fundamental. Rows that need ma up to 1 or a carrier ratio of 7 or more say so when they do not apply.';
+        $('[data-hint]').textContent = tab === 'scope' ? 'Top: bridge voltage (yellow) and, with the filter, the output across the load (pink). Bottom: load current. Two output cycles. Drag C1 and C2.' : tab === 'spec' ? 'Each bar is one harmonic, as a percentage of the fundamental. Watch the current bars shrink where the load inductance blocks the higher harmonics.' : mode === 'spwm' ? 'Fundamental and THD as ma sweeps from 0 to 1.5. Past ma = 1 the line bends away from ma·Vdc.' : 'Fundamental and THD as the pulse width δ sweeps from 0 to 180 degrees (180 is the square wave).';
+      }
+      $('[data-acc]').innerHTML = A.rows.map((r: any) => r.note
+        ? `<tr><td>${r.name}</td><td>${NOTES[r.note][0]}</td><td>${val(r.sim, r.unit)} · ${NOTES[r.note][1]}</td><td>·</td><td class="sim-warn">Outside formula range</td></tr>`
+        : `<tr><td>${r.name}</td><td>${val(r.theory, r.unit)}</td><td>${val(r.sim, r.unit)}</td><td>${errCell(r)}</td><td class="${r.pass ? 'sim-ok' : 'sim-bad'}">${r.pass ? '✓ Pass' : '✗ Fail'}</td></tr>`).join('');
+      draw();
+      const qs = new URLSearchParams({ tab, ...(BLDC ? {} : { mode, scheme }), ...Object.fromEntries(inputs.map((el) => [el.dataset.k!, el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value])) });
+      history.replaceState(null, '', `#inv=${encodeURIComponent(qs.toString())}`);
+    }
+
+    let pending = 0;
+    const schedule = () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(run); };
+    inputs.forEach((el) => el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', schedule));
+    $$<HTMLButtonElement>('[data-tab]').forEach((x) => x.addEventListener('click', () => { tab = x.dataset.tab!; schedule(); }));
+    $$<HTMLButtonElement>('[data-m]').forEach((x) => x.addEventListener('click', () => { mode = x.dataset.m!; schedule(); }));
+    $$<HTMLButtonElement>('[data-sch]').forEach((x) => x.addEventListener('click', () => { scheme = x.dataset.sch!; schedule(); }));
+    $('[data-reset]').addEventListener('click', () => { mode = D.mode; scheme = D.scheme; inputs.forEach((el) => { if (el.type === 'checkbox') el.checked = el.dataset.def === '1'; else el.value = el.dataset.def!; }); cur = [0.25, 0.75]; schedule(); });
+    $('[data-share]').addEventListener('click', async (e) => { const bt = e.currentTarget as HTMLButtonElement; try { await navigator.clipboard.writeText(location.href); bt.textContent = 'Link copied'; } catch { bt.textContent = 'Copy failed'; } setTimeout(() => (bt.textContent = 'Copy link'), 2000); });
+    $('[data-csv]').addEventListener('click', () => {
+      let rows: string[] = [];
+      if (BLDC) {
+        if (tab === 'curve' && CV) { rows = ['torque_Nm,speed_rad_s,phase_current_A', ...CV.map((p: any) => [p.T, p.w, p.i].map((x: number) => x.toPrecision(6)).join(','))]; }
+        else { const r = tab === 'start' && ST ? ST : A.win.run; rows = ['time_s,speed_rad_s,ia_A,ib_A,ic_A,ea_V,eb_V,ec_V,hall_a,hall_b,hall_c']; r.t.forEach((t: number, k: number) => rows.push([t, r.w[k], r.ia[k], r.ib[k], r.ic[k], r.ea[k], r.eb[k], r.ec[k]].map((x: number) => x.toPrecision(6)).join(',') + `,${r.ha[k]},${r.hb[k]},${r.hc[k]}`)); }
+      } else if (tab === 'spec') { rows = ['harmonic,frequency_Hz,bridge_V_peak,load_A_peak,output_V_peak']; for (let n = 1; n <= NH; n++) rows.push([n, n * P.f, A.hv[n], A.hi[n], A.ho[n]].map((x: number) => +x.toPrecision(6)).join(',')); }
+      else if (tab === 'sweep' && SW) { rows = [`${P.mode === 'spwm' ? 'ma' : 'pulse_width_deg'},V1_over_Vdc,THD_percent,V1_formula,THD_formula`]; SW.xs.forEach((x: number, i: number) => rows.push([x, SW.v1[i], SW.thd[i], SW.v1t[i], SW.thdt[i]].map((y: number) => (Number.isFinite(y) ? y.toPrecision(6) : '')).join(','))); }
+      else { const s = A.sim; rows = ['time_s,bridge_V,load_A,output_V,filter_inductor_A']; for (let k = 0; k < s.t.length; k += 2) rows.push([s.t[k], s.v[k], s.io[k], s.vo[k], s.iLf[k]].map((x: number) => x.toPrecision(6)).join(',')); }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })); a.download = `${BLDC ? 'bldc' : 'inverter-' + mode}-${tab}.csv`; a.click();
+    });
+    $('[data-fs]').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.()));
+    root.addEventListener('fullscreenchange', () => setTimeout(draw, 50));
+
+    let drag = -1;
+    const posOf = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left - 58) / (r.width - 72))); };
+    canvas.addEventListener('pointerdown', (e) => { const x = posOf(e); drag = Math.abs(x - cur[0]) < Math.abs(x - cur[1]) ? 0 : 1; cur[drag] = x; canvas.setPointerCapture(e.pointerId); draw(); });
+    canvas.addEventListener('pointermove', (e) => { if (drag < 0) return; cur[drag] = posOf(e); draw(); });
+    canvas.addEventListener('pointerup', () => (drag = -1));
+
+    new ResizeObserver(() => draw()).observe(canvas);
+    fromHash(); setTab(tab);
+    const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); run(); } }, { rootMargin: '200px' });
+    io.observe(root);
+  });
+</script>
+
+<style>
+  .sim { background: var(--bench); color: #e2e8f0; border-radius: 20px; padding: 22px; margin: 24px 0 16px; font-size: 15px; line-height: 1.5; }
+  .sim:fullscreen { overflow-y: auto; border-radius: 0; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kick { margin: 0; font-family: var(--mono); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: #fda4af; }
+  .ttl { margin: 2px 0 0; font-size: 22px; font-weight: 600; color: #fff; }
+  .topr { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .badge { background: #064e3b; color: #6ee7b7; padding: 6px 10px; border-radius: 999px; font-family: var(--mono); font-size: 12px; }
+  .badge.warn { background: #78350f; color: #fcd34d; }
+  .tb { min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334155; background: var(--bench-2); color: #e2e8f0; font: 500 13px var(--sans); cursor: pointer; }
+  .tb.on { background: var(--red); border-color: var(--red); color: #fff; }
+  .tb:disabled { cursor: not-allowed; opacity: 0.45; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tabs.modes { margin-bottom: 8px; }
+  .tabs.modes .tb { font-weight: 600; }
+  .tabs .vt.on { background: #1e3a5f; border-color: #38bdf8; }
+  .body { display: flex; flex-wrap: wrap; gap: 16px; }
+  .panel { flex: 1 1 250px; min-width: 0; background: var(--bench-2); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .grp { margin: 4px 0 0; font-family: var(--mono); font-size: 12px; color: #94a3b8; text-transform: uppercase; }
+  .ctl { display: flex; flex-direction: column; gap: 2px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+  output { font-family: var(--mono); color: #fff; white-space: nowrap; }
+  input[type='range'] { width: 100%; accent-color: var(--red); height: 24px; }
+  input[type='range']:disabled { cursor: not-allowed; }
+  .chk { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+  .chk input { width: 18px; height: 18px; accent-color: var(--red); flex: none; }
+  .opts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .off { opacity: 0.45; }
+  .sch { width: 100%; max-width: 320px; height: auto; }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .scopewrap { flex: 3 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .scope { width: 100%; height: 460px; border-radius: 12px; touch-action: none; cursor: ew-resize; display: block; }
+  .hint { margin: 0; font-size: 12px; color: #64748b; }
+  .reads { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; font-family: var(--mono); font-size: 13px; }
+  .reads :global(div) { background: var(--bench-2); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; min-width: 0; }
+  .reads :global(span) { color: #94a3b8; font-size: 12px; }
+  .reads :global(b) { overflow-wrap: anywhere; }
+  .lower { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
+  .card2 { flex: 1 1 300px; min-width: 0; background: var(--bench-2); border-radius: 12px; padding: 14px 16px; }
+  .card2:first-child { flex: 1 1 100%; }
+  .tblw { overflow-x: auto; }
+  .sim :global(table) { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 13px; margin-top: 8px; }
+  .sim :global(th) { text-align: left; color: #94a3b8; font-weight: 400; padding: 6px 8px; background: none; }
+  .sim :global(td) { padding: 6px 8px; border-top: 1px solid var(--bench-line); color: #e2e8f0; white-space: nowrap; }
+  .sim :global(.sim-ok) { color: #34d399; }
+  .sim :global(tr.sim-ok td) { color: #34d399; }
+  .sim :global(.sim-bad) { color: #f87171; }
+  .sim :global(.sim-warn) { color: #fbbf24; }
+  .note { margin: 12px 0 0; font-size: 12px; color: #64748b; }
+  .note2 { margin: 6px 0 0; font-size: 12px; color: #94a3b8; }
+  @media (max-width: 700px) { .scopewrap { order: -1; } .scope { height: 400px; } .sim { padding: 14px; margin-left: -8px; margin-right: -8px; } }
+</style>
