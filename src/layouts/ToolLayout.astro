@@ -16,6 +16,7 @@ const au = AUTHORS['santaji-gadepatil'];
 const tool = TOOLS.find((t) => t.slug === slug)!;
 // Share image built by scripts/make-featured.mjs (1200 x 630 PNG per tool).
 const shareImg = `/images/tools/${slug}.png`;
+const shareAlt = `${tool.name}: ${tool.sub}. Free on ZentaCircuits.`;
 const rest = liveTools().filter((t) => t.slug !== slug);
 const others = [...rest.filter((t) => t.group === tool.group), ...rest.filter((t) => t.group !== tool.group)].slice(0, 2);
 // The guide's H2s get ids here so the sidebar "On this page" list can link to them, as on article pages.
@@ -46,7 +47,7 @@ const schema = [
   { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) },
 ];
 ---
-<Base title={title} description={description} schema={schema} image={shareImg} imageAlt={`${tool.name}: ${tool.sub}. Free on ZentaCircuits.`}>
+<Base title={title} description={description} schema={schema} image={shareImg} imageAlt={shareAlt}>
   <div class={`wrap tl${wide ? ' wide' : ''}`}>
     <nav aria-label="Breadcrumb" class="crumbs"><a href="/">Home</a><span>›</span><a href="/tools/">Free Tools</a><span>›</span><span>{tool.name}</span></nav>
     <div class={wide ? 'head' : 'layout'}>
@@ -56,6 +57,7 @@ const schema = [
         <p class="lead">{lead}</p>
         <p class="by">By <a href={`/author/${au.slug}/`}>{au.name}</a> · Updated {fmt}</p>
         <ShareBar url={abs(url)} title={h1} image={abs(shareImg)} />
+        <figure class="feat"><img src={shareImg} alt={shareAlt} width="1200" height="630" fetchpriority="high" /></figure>
         <div class="prose intro" set:html={introHtml} />
         {!wide && <div id="use-the-tool" class="toolslot"><slot name="tool" /></div>}
         {!wide && <div class="prose" data-tool-body><Fragment set:html={bodyHtml} /><h2 id="faq">Frequently asked questions</h2><div class="g-acc">{faq.map((f, i) => (<details open={i === 0}><summary>{f.q}</summary><p>{f.a}</p></details>))}</div><span data-tool-body-end hidden></span></div>}
@@ -110,6 +112,9 @@ const schema = [
   }));
 </script>
 <style>
+  .feat { margin: 4px 0 24px; }
+  .feat img { display: block; width: 100%; height: auto; border-radius: 16px; }
+  .head .feat img { max-width: 860px; }
   .tl { padding-top: 22px; padding-bottom: 40px; }
   .layout { display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start; }
   .main { flex: 999 1 640px; min-width: 0; }
