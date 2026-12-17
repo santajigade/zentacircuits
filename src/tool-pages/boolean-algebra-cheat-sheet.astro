@@ -1,0 +1,90 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import DownloadCard from '../components/tools/DownloadCard.astro';
+import BooleanCheatSheetTool from '../components/tools/BooleanCheatSheetTool.astro';
+import katex from 'katex';
+import { LAWS, GROUPS, EXAMPLE, EXAMPLE2, checkExample, texOf, count } from '../sim/boolean-algebra-cheat-sheet.js';
+const tex = (s: string) => katex.renderToString(s, { displayMode: false, throwOnError: true, output: 'html' });
+const NAME = Object.fromEntries(LAWS.map((l) => [l.id, l.name]));
+// Both worked examples are checked step by step by the engine (and again in scripts/test-sims.mjs).
+const e1 = checkExample(EXAMPLE), e2 = checkExample(EXAMPLE2);
+const n = count();
+const faq = [
+  { q: 'How many laws of Boolean algebra are there?', a: `There is no fixed count, because books group them differently. This sheet lists ${LAWS.length} laws in ${GROUPS.length} groups, ${n} identities once each dual is counted. Every one of them follows from a few basic axioms, and every one is checked here with a full truth table.` },
+  { q: 'What is the difference between absorption and the redundant literal law?', a: 'Absorption removes a whole term: A + AB = A, because AB is already inside A. The redundant literal law removes one literal from a term: A + A′B = A + B. The difference is the bar on A inside the second term.' },
+  { q: 'Can I use these laws instead of a K map?', a: 'Yes, and for two or three variables the laws are often quicker. Past four variables it gets easy to miss a step, so a K map or the Quine McCluskey method is safer. Use the laws to explain or check the result.' },
+  { q: 'Is the PDF free to print and share?', a: 'Yes. Print it, pin it above your desk or share it with your class. Please keep the ZentaCircuits line at the bottom so others can find the latest version.' },
+];
+---
+<ToolLayout
+  slug="boolean-algebra-cheat-sheet"
+  title="Boolean Algebra Cheat Sheet: Laws, Duals, Free PDF"
+  description="Boolean algebra cheat sheet with every law and its dual, examples, a truth table proof for each law, an identity checker and a free one page PDF."
+  h1="Boolean Algebra Cheat Sheet"
+  lead={`All ${LAWS.length} laws for simplifying logic, each with its dual and an example. Click any law to see a full truth table proof, or type your own identity and check it, then download the sheet as a PDF.`}
+  updated="2026-12-17"
+  faq={faq}
+>
+  <Fragment slot="tool">
+    <DownloadCard file="/downloads/boolean-algebra-cheat-sheet.pdf" title="Boolean algebra cheat sheet" paper="A4" note="Every law with its dual and an example, the duality rule and a worked simplification, sized for one sheet." includes={GROUPS.map((g) => g.name)} />
+    <BooleanCheatSheetTool />
+  </Fragment>
+
+  <h2>Three ways to use it</h2>
+  <ol class="g-steps">
+    <li><b>Revise from the sheet.</b> Each card gives the law, its dual right under it, and one example with real terms instead of plain A and B.</li>
+    <li><b>Prove a law you doubt.</b> Press Prove it on any card. The tool lists every input combination and shows both sides agree in every row.</li>
+    <li><b>Check your own step.</b> Type a line from your homework, such as A + A′B = A + B, into the checker. It tells you whether the step is true and gives you its dual for free.</li>
+  </ol>
+
+  <h2>Which law to reach for</h2>
+  <p>Simplifying is mostly spotting patterns. These four come up most.</p>
+  <div class="g-cards">
+    <div class="g-card c-blue"><b class="h">Two terms differ in one variable</b><p>Use combining: AB + AB′ = A. It is the same move as a pair on a K map.</p></div>
+    <div class="g-card c-green"><b class="h">One term sits inside another</b><p>Use absorption: A + AB = A. The bigger term goes away.</p></div>
+    <div class="g-card c-amber"><b class="h">A bar sits over a group</b><p>Use De Morgan first. Break the longest bar, change the sign under it, then carry on.</p></div>
+    <div class="g-card c-violet"><b class="h">A and A′ in two terms</b><p>Look for a consensus term. In AB + A′C + BC, the BC is extra.</p></div>
+  </div>
+
+  <h2>Two simplifications, law by law</h2>
+  <p>The tool checks each line below against the starting expression, for every input.</p>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">Three minterms</button><button type="button" role="tab">Two NOR terms</button></div>
+    <div class="g-panel" role="tabpanel">
+      <p>Simplify the sum of three minterms, Σm({e1.minterms.join(', ')}) over {e1.vars.join(', ')}.</p>
+      <p class="g-math" set:html={tex(`F = ${texOf(EXAMPLE.start)}`)} />
+      {e1.steps.map((s) => <p class="g-math"><span set:html={tex(`= ${s.tex}`)} /> <small>{NAME[s.law]}</small></p>)}
+      <p>The result has {e1.endLits} literals instead of {e1.startLits}. The <a href="/tools/boolean-algebra-calculator/">Boolean algebra calculator</a> gives the same minimal SOP, {e1.minimal.text}, by Quine McCluskey.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>Simplify the OR of two NOR terms.</p>
+      <p class="g-math" set:html={tex(`F = ${texOf(EXAMPLE2.start)}`)} />
+      {e2.steps.map((s) => <p class="g-math"><span set:html={tex(`= ${s.tex}`)} /> <small>{NAME[s.law]}</small></p>)}
+      <p>Four literals become one. Draw it on the <a href="/tools/k-map-calculator/">K map calculator</a> and the two 1s form a single pair in the B = 0 column.</p>
+    </div>
+  </div>
+  <div class="g-try"><span>Load a check into the tool above.</span><a class="g-trybtn" data-try href="#chk=A'B'C%20%2B%20A'BC%20%2B%20AB'C%20%3D%20A'C%20%2B%20B'C">Example 1 ↑</a><a class="g-trybtn" data-try href="#chk=(A%20%2B%20B)'%20%2B%20(A'%20%2B%20B)'%20%3D%20B'">Example 2 ↑</a><a class="g-trybtn" data-try href="#law=consensus">Consensus proof ↑</a></div>
+
+  <h2>How to type an identity</h2>
+  <div class="g-ops">
+    <div class="g-op"><b>NOT</b><code>A'</code><code>~A</code><code>(A+B)'</code></div>
+    <div class="g-op"><b>AND</b><code>AB</code><code>A*B</code><code>A·B</code></div>
+    <div class="g-op"><b>OR and XOR</b><code>A+B</code><code>A^B</code></div>
+    <div class="g-op"><b>Whole identity</b><code>A+AB = A</code></div>
+  </div>
+
+  <h2>Traps that cost marks</h2>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h">Breaking a bar wrongly</b><p>(AB)′ is A′ + B′, not A′B′. When the bar breaks, the AND turns into an OR.</p></div>
+    <div class="g-card c-red"><b class="h">Forgetting the second distributive law</b><p>A + BC = (A + B)(A + C) is true in Boolean algebra, even though it is false for ordinary numbers.</p></div>
+    <div class="g-card c-red"><b class="h">Cancelling like in normal algebra</b><p>A + B = A + C does not mean B = C. Try A = 1 and you will see why.</p></div>
+  </div>
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>Is XY + X′Z + YZ equal to XY + X′Z?</p>
+    <details><summary>Show answer</summary><p>Yes, by the consensus theorem. YZ is built from the partners of X and X′, so it adds nothing. Type it into the checker and all 8 rows match.</p></details>
+  </div>
+
+  <h2>Where the laws come from</h2>
+  <p>The list follows the law summary from <a href="https://cs.wellesley.edu/~cs240/f23/assignments/gates/boolean-laws.pdf">Wellesley College's CS 240 course</a> and the <a href="https://cscie93.dce.harvard.edu/fall2024/slides/Laws%20and%20Theorems%20of%20Boolean%20Logic.pdf">laws and theorems slides from Harvard's CSCI E-93</a>. For grouping by hand after the laws, the <a href="https://www.instrumentationblog.in/karnaugh-map-explained/">Karnaugh map grouping rules guide</a> walks through the four rules for pairs, quads and octets. You can also see why De Morgan's theorems matter in hardware in our <a href="/digital/de-morgans-law/">De Morgan's law lesson</a>, and test any full expression in the <a href="/tools/truth-table-generator/">truth table generator</a>.</p>
+</ToolLayout>

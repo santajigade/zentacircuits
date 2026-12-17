@@ -103,6 +103,12 @@ export const TOOLS: Tool[] = [
   { slug: 'smd-package-sizes', name: 'SMD Package Sizes', short: 'SMD package sizes', sub: '01005 to 2512 chip resistors', group: 'downloads', live: '2026-12-16T00:00:00+05:30', fmt: 'PDF',
     blurb: 'Chip resistor sizes 01005 to 2512 with imperial and metric codes, mm and inch dimensions, Vishay and Yageo ratings, a size finder and a PDF.',
     icon: 'M3 12h3M18 12h3M6 8h12v8H6zM6 8h3v8H6zM15 8h3v8h-3z' },
+  { slug: 'boolean-algebra-cheat-sheet', name: 'Boolean Algebra Cheat Sheet', short: 'Boolean algebra cheat sheet', sub: 'Every law with its dual', group: 'downloads', live: '2026-12-17T00:00:00+05:30', fmt: 'PDF',
+    blurb: 'All 18 Boolean laws with their duals and examples, a truth table proof for each, an identity checker and a one page PDF.',
+    icon: 'M4 4h16v16H4zM7 9h4M7 7.5h4M13 8h4M7 15h4M13 13h4M13 17h4M15 11v4' },
+  { slug: 'op-amp-cheat-sheet', name: 'Op Amp Cheat Sheet', short: 'Op amp cheat sheet', sub: '11 circuits, formulas, limits', group: 'downloads', live: '2026-12-17T00:00:00+05:30', fmt: 'PDF',
+    blurb: 'Eleven op amp circuits with schematics and formulas, real op amp limits and a calculator that shows the working, plus a PDF.',
+    icon: 'M6 4v16l13-8zM2 8h4M2 16h4M19 12h3M8 8h2M8 16h2M9 15v2' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live

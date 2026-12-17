@@ -1,0 +1,202 @@
+---
+// Op amp cheat sheet: a dark calculator (pick a configuration, type its parts, pick a real op amp, read the gain,
+// bandwidth, slew and offset limits with the working typeset, share link) over the light printable sheet (eleven
+// configurations with schematic, formula and note, the four real part limits and the two golden rules).
+// Data and maths: src/sim/op-amp-cheat-sheet.js.
+import '../../styles/tool.css';
+import 'katex/dist/katex.min.css';
+import katex from 'katex';
+import { CONFIGS, LIMITS, PARTS, schematic } from '../../sim/op-amp-cheat-sheet.js';
+const tex = (s: string) => katex.renderToString(s, { displayMode: false, throwOnError: true, output: 'html' });
+const ZC = 'https://zentacalculator.com/';
+---
+<section class="tool" data-oa-tool data-pagefind-ignore aria-label="Op amp configuration calculator">
+  <div class="t-top"><div><p class="t-kick">Free download</p><p class="t-ttl">Op amp calculator with working</p></div><span class="pill">{CONFIGS.length} configurations</span></div>
+  <p class="grp">Configuration</p>
+  <div class="seg">{CONFIGS.map((c) => <button type="button" class="tb" data-oa-c={c.id}>{c.name.replace(' (3 op amp)', '').replace(', unity gain', '').replace(' (inverting)', '').replace(', first order', '')}</button>)}</div>
+  <div class="oa-row">
+    <div class="oa-sch" data-oa-sch></div>
+    <div class="oa-in">
+      <p class="grp">Parts (type 10k, 4.7k, 100n, 2.2u)</p>
+      <div class="oa-grid" data-oa-params></div>
+      <p class="grp">Op amp</p>
+      <div class="seg"><button type="button" class="tb" data-oa-p="741">{PARTS['741'].name}</button><button type="button" class="tb" data-oa-p="tl071">{PARTS.tl071.name}</button></div>
+      <div class="oa-grid" style="margin-top:8px">
+        <label><span class="grp">GBW (Hz)</span><input class="inp sm" data-oa-x="gbw" type="text" autocomplete="off" spellcheck="false" /></label>
+        <label><span class="grp">Open loop gain (V/V)</span><input class="inp sm" data-oa-x="A0" type="text" autocomplete="off" spellcheck="false" /></label>
+        <label><span class="grp">Slew rate (V/µs)</span><input class="inp sm" data-oa-x="sr" type="text" autocomplete="off" spellcheck="false" /></label>
+        <label><span class="grp">Input offset Vos (V)</span><input class="inp sm" data-oa-x="vos" type="text" autocomplete="off" spellcheck="false" /></label>
+      </div>
+      <p class="meta" data-oa-pnote>Part values</p>
+    </div>
+  </div>
+  <div class="err" data-oa-err></div>
+  <div class="cards" data-oa-cards><div class="card2"><p class="grp">Result</p><p class="res">0</p></div></div>
+  <div class="card2 oa-work"><p class="grp">Working</p><ol class="oa-steps" data-oa-steps><li>Working</li></ol><div data-oa-warn></div></div>
+  <div class="btns">
+    <button type="button" class="tb" data-oa-share>Copy link to this design</button>
+    <button type="button" class="tb" data-oa-reset>Reset values</button>
+    <a class="tb" href="/downloads/op-amp-cheat-sheet.pdf" download>Download PDF</a>
+  </div>
+  <p class="note">The bandwidth uses a single pole op amp model, so it is exact for that model and close for most voltage feedback op amps. Vos defaults to 1 mV as an example; type the value from your datasheet.</p>
+</section>
+
+<div class="oas" data-print>
+  <div class="oas-head">
+    <p class="oas-brand">ZentaCircuits · Op amp cheat sheet</p>
+    <p class="oas-sub">{CONFIGS.length} configurations with their formulas, then the four limits of a real op amp. Ideal op amp, negative feedback, unless a note says otherwise.</p>
+  </div>
+  <div class="oas-rules">
+    <div><b>Golden rule 1</b> No current flows into either input.</div>
+    <div><b>Golden rule 2</b> With negative feedback the output moves until the two inputs are at the same voltage.</div>
+  </div>
+  <div class="oas-grid">
+    {CONFIGS.map((c, i) => (
+      <article class="oas-c" id={`cfg-${c.id}`}>
+        <b class="oas-n"><span>{i + 1}</span>{c.name}</b>
+        <div class="oas-s" set:html={schematic(c.id)} />
+        <div class="oas-m" set:html={tex(c.tex)} />
+        <p class="oas-w">{c.note}</p>
+        <p class="oas-l">
+          {c.learn && <a href={c.learn}>Lesson</a>}
+          {c.calc && <a href={ZC + c.calc} rel="noopener">Calculator</a>}
+          <button type="button" data-oa-open={c.id}>Open in calculator</button>
+        </p>
+      </article>
+    ))}
+  </div>
+  <section class="oas-lim">
+    <h2 class="oas-h">Limits of a real op amp</h2>
+    <div class="oas-lgrid">
+      {LIMITS.map((l) => <div class="oas-li"><b>{l.name}</b><div class="oas-m" set:html={tex(l.tex)} /><p class="oas-w">{l.note}</p></div>)}
+    </div>
+  </section>
+  <p class="oas-foot">ZentaCircuits.com · Free to print and share</p>
+</div>
+
+<script>
+  import katex from 'katex';
+  import { CONFIGS, PARTS, VOS_DEFAULT, analyse, configById, parseSI, parseHash, makeHash, schematic, inputText, short } from '../../sim/op-amp-cheat-sheet.js';
+  document.querySelectorAll<HTMLElement>('[data-oa-tool]').forEach((root) => {
+    const sheet = root.nextElementSibling as HTMLElement;
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const tex = (s: string) => katex.renderToString(s, { displayMode: false, throwOnError: false, output: 'html' });
+    const xin = [...root.querySelectorAll<HTMLInputElement>('[data-oa-x]')];
+    const partText = (k: string) => { const pt = (PARTS as any)[k]; return { gbw: inputText(pt.gbw), A0: inputText(pt.A0), sr: String(pt.sr / 1e6), vos: String(VOS_DEFAULT) }; };
+    let st: any = null;
+    const read = () => {
+      const h = parseHash(location.hash), q = new URLSearchParams(location.hash.replace(/^#/, ''));
+      const px = partText(h.part);
+      return { ...h, x: { gbw: q.get('gbw') ?? px.gbw, A0: q.get('A0') ?? px.A0, sr: q.get('sr') ?? px.sr, vos: q.get('vos') ?? px.vos } };
+    };
+    function build() {
+      const cfg = configById(st.c)!;
+      $('[data-oa-sch]').innerHTML = schematic(st.c);
+      $('[data-oa-params]').innerHTML = cfg.params.map((p: any) => `<label><span class="grp">${p.label} (${p.unit})</span><input class="inp sm" data-oa-k="${p.k}" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${st.vals[p.k]}" /></label>`).join('');
+      root.querySelectorAll<HTMLInputElement>('[data-oa-k]').forEach((el) => el.addEventListener('input', () => { st.vals[el.dataset.oaK!] = el.value.trim().slice(0, 20); calc(); save(); }));
+      root.querySelectorAll<HTMLButtonElement>('[data-oa-c]').forEach((b) => b.classList.toggle('on', b.dataset.oaC === st.c));
+      root.querySelectorAll<HTMLButtonElement>('[data-oa-p]').forEach((b) => b.classList.toggle('on', b.dataset.oaP === st.part && Object.entries(partText(st.part)).every(([k, v]) => k === 'vos' || st.x[k] === v)));
+      xin.forEach((el) => (el.value = st.x[el.dataset.oaX!]));
+      $('[data-oa-pnote]').textContent = (PARTS as any)[st.part].note + '.';
+      calc();
+    }
+    function calc() {
+      const cfg = configById(st.c)!, err = $('[data-oa-err]');
+      const p: any = {};
+      for (const q of cfg.params) p[q.k] = parseSI(st.vals[q.k]);
+      const part = { gbw: parseSI(st.x.gbw), A0: parseSI(st.x.A0), sr: parseSI(st.x.sr) * 1e6, vos: parseSI(st.x.vos) };
+      try {
+        for (const [k, v] of Object.entries(part)) if (!(v > 0)) throw new Error(`Enter a positive value for ${k === 'A0' ? 'the open loop gain' : k === 'gbw' ? 'GBW' : k === 'sr' ? 'the slew rate' : 'Vos'}`);
+        const r = analyse(st.c, p, part);
+        err.textContent = '';
+        $('[data-oa-cards]').innerHTML = r.rows.map(([a, b]: string[]) => `<div class="card2"><p class="grp">${a}</p><p class="res">${b}</p></div>`).join('');
+        $('[data-oa-steps]').innerHTML = r.steps.map((s: any) => `<li><b>${s.t}</b><div class="oa-m">${tex(s.tex)}</div></li>`).join('');
+        $('[data-oa-warn]').innerHTML = r.warn.map((w: string) => `<p class="meta oa-warn">${w}</p>`).join('');
+      } catch (e: any) {
+        err.textContent = e.message;
+        $('[data-oa-cards]').innerHTML = '<div class="card2"><p class="grp">Result</p><p class="res sm">Fix the value above</p></div>';
+        $('[data-oa-steps]').innerHTML = '<li><b>Waiting for valid values</b></li>'; $('[data-oa-warn]').innerHTML = '';
+      }
+    }
+    const save = () => {
+      const q = new URLSearchParams(makeHash({ c: st.c, vals: st.vals, part: st.part }));
+      const px = partText(st.part);
+      for (const k of ['gbw', 'A0', 'sr', 'vos']) if (st.x[k] !== (px as any)[k]) q.set(k, st.x[k]);
+      history.replaceState(null, '', '#' + q.toString());
+    };
+    root.querySelectorAll<HTMLButtonElement>('[data-oa-c]').forEach((b) => b.addEventListener('click', () => { const cur = { ...st }; st = { ...cur, ...parseHash('#c=' + b.dataset.oaC) , part: cur.part, x: cur.x }; build(); save(); }));
+    root.querySelectorAll<HTMLButtonElement>('[data-oa-p]').forEach((b) => b.addEventListener('click', () => { st.part = b.dataset.oaP; st.x = { ...partText(st.part), vos: st.x.vos }; build(); save(); }));
+    xin.forEach((el) => el.addEventListener('input', () => { st.x[el.dataset.oaX!] = el.value.trim().slice(0, 20); root.querySelectorAll<HTMLButtonElement>('[data-oa-p]').forEach((b) => b.classList.remove('on')); calc(); save(); }));
+    $('[data-oa-reset]').addEventListener('click', () => { const d = parseHash('#c=' + st.c); st = { ...d, x: partText(d.part) }; build(); save(); });
+    $('[data-oa-share]').addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLElement, old = btn.textContent;
+      try { await navigator.clipboard.writeText(location.href); btn.textContent = 'Link copied'; } catch { btn.textContent = 'Copy failed'; }
+      setTimeout(() => (btn.textContent = old), 1400);
+    });
+    sheet.querySelectorAll<HTMLButtonElement>('[data-oa-open]').forEach((b) => b.addEventListener('click', () => { st = { ...parseHash('#c=' + b.dataset.oaOpen), part: st.part, x: st.x }; build(); save(); root.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
+    window.addEventListener('hashchange', () => { st = read(); build(); });
+    st = read(); build();
+  });
+</script>
+
+<style>
+  .oa-row { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 14px; margin-top: 12px; align-items: start; }
+  .oa-sch { background: #fff; border-radius: 12px; padding: 6px; }
+  .oa-sch :global(svg) { width: 100%; height: auto; display: block; }
+  .oa-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+  .oa-grid :global(label) { display: flex; flex-direction: column; }
+  .oa-grid :global(.inp) { flex: none; width: 100%; box-sizing: border-box; }
+  .oa-grid :global(.grp) { text-transform: none; }
+  .oa-work { margin-top: 12px; }
+  .oa-steps { margin: 6px 0 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
+  .oa-steps :global(li) { color: #e2e8f0; }
+  .oa-steps :global(b) { display: block; font-size: 13px; color: #94a3b8; font-weight: 500; }
+  .oa-steps :global(.oa-m) { font-size: 16px; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+  .oa-steps :global(.katex) { color: #fff; }
+  :global(.oa-warn) { color: #fcd34d !important; }
+  .oas { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin: 0 0 30px; color: var(--ink); }
+  .oas-head { border-bottom: 2px solid var(--red); padding-bottom: 10px; margin-bottom: 8px; }
+  .oas-brand { margin: 0; font: 700 18px var(--sans); color: var(--red-dark); }
+  .oas-sub { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+  .oas-rules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0; font-size: 14px; }
+  .oas-rules div { background: var(--red-tint); border-radius: 10px; padding: 8px 12px; }
+  .oas-rules b { display: block; color: var(--red-dark); }
+  .oas-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .oas-c { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--paper); min-width: 0; break-inside: avoid; }
+  .oas-n { display: flex; gap: 8px; align-items: center; font-size: 15px; }
+  .oas-n span { width: 22px; height: 22px; border-radius: 50%; background: var(--red-tint); color: var(--red-dark); font-size: 12px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .oas-s { background: #fff; border-radius: 8px; margin: 6px 0 2px; }
+  .oas-s :global(svg) { width: 100%; max-width: 300px; height: auto; display: block; margin: 0 auto; }
+  .oas-m { font-size: 16px; margin: 4px 0 2px; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+  .oas-w { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.45; }
+  .oas-l { margin: 6px 0 0; display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; }
+  .oas-l a { color: var(--red-dark); font-weight: 600; }
+  .oas-l button { background: none; border: 0; padding: 0; color: var(--muted); font: 600 13px var(--sans); cursor: pointer; text-decoration: underline; }
+  .oas-lim { margin-top: 16px; break-inside: avoid; }
+  .oas-h { font-size: 19px; margin: 0 0 8px; }
+  .oas-lgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .oas-li { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+  .oas-li b { font-size: 14.5px; }
+  .oas-foot { margin: 20px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-align: center; }
+  @media (max-width: 700px) { .oa-row { grid-template-columns: 1fr; } .oas { padding: 14px; margin-left: -8px; margin-right: -8px; } .oas-grid, .oas-lgrid, .oas-rules { grid-template-columns: 1fr; } }
+  @media print {
+    .oas { border: 0; padding: 0; border-radius: 0; }
+    .oas-l { display: none !important; }
+    .oas-sub, .oas-rules { font-size: 11px; }
+    .oas-rules { margin: 6px 0; gap: 6px; }
+    .oas-rules div { padding: 4px 8px; }
+    .oas-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+    .oas-c { padding: 5px 7px; border-radius: 8px; }
+    .oas-n { font-size: 11.5px; gap: 5px; }
+    .oas-n span { width: 17px; height: 17px; font-size: 10px; }
+    .oas-s { margin: 2px 0 0; }
+    .oas-s :global(svg) { max-width: 190px; }
+    .oas-m { font-size: 11.5px; overflow: visible; margin: 2px 0 1px; }
+    .oas-w { font-size: 9.8px; line-height: 1.3; }
+    .oas-lim { margin-top: 8px; }
+    .oas-h { font-size: 14px; margin-bottom: 4px; }
+    .oas-lgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+    .oas-li { padding: 5px 7px; }
+    .oas-li b { font-size: 11px; }
+  }
+</style>
