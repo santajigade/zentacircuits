@@ -1,0 +1,223 @@
+---
+// Boolean algebra cheat sheet: a dark tool (search, group filter, a truth table proof of any law on the sheet, an
+// identity checker that also proves the dual, share link) over the light printable sheet (every law with its dual and
+// an example, the duality rule, notation and a checked worked simplification). Data: src/sim/boolean-algebra-cheat-sheet.js.
+import '../../styles/tool.css';
+import 'katex/dist/katex.min.css';
+import katex from 'katex';
+import { GROUPS, LAWS, EXAMPLE, checkExample, lawTex, texOf, count } from '../../sim/boolean-algebra-cheat-sheet.js';
+const tex = (s: string) => katex.renderToString(s, { displayMode: false, throwOnError: true, output: 'html' });
+const total = count();
+const ex = checkExample(EXAMPLE);
+const LAWNAME = Object.fromEntries(LAWS.map((l) => [l.id, l.name]));
+---
+<section class="tool" data-bc-tool data-pagefind-ignore aria-label="Boolean algebra law finder and prover">
+  <div class="t-top"><div><p class="t-kick">Free download</p><p class="t-ttl">Boolean law finder and prover</p></div><span class="pill">{LAWS.length} laws, {total} identities</span></div>
+  <label class="grp" for="bc-q">Search the laws</label>
+  <input id="bc-q" class="inp sm" data-bc-q type="search" placeholder="Try absorption, de morgan, xor, consensus" autocomplete="off" spellcheck="false" />
+  <div class="seg" style="margin-top:10px">
+    <button type="button" class="tb" data-g="all">All laws</button>
+    {GROUPS.map((g) => <button type="button" class="tb" data-g={g.id}>{g.name}</button>)}
+  </div>
+  <p class="meta" data-bc-count aria-live="polite">Showing every law</p>
+
+  <div class="card2 bc-proof" data-bc-proof hidden>
+    <p class="grp" data-bc-ph>Truth table proof</p>
+    <div data-bc-pbody><p class="meta">Pick a law.</p></div>
+  </div>
+
+  <p class="grp" style="margin-top:16px">Check your own identity</p>
+  <div class="inrow">
+    <input class="inp sm" data-bc-chk type="text" placeholder="A + A′B = A + B" autocomplete="off" spellcheck="false" aria-label="Identity to check, with one equals sign" />
+    <button type="button" class="tb go" data-bc-go>Prove it</button>
+  </div>
+  <div class="err" data-bc-err></div>
+  <div data-bc-res hidden></div>
+  <p class="note">Write NOT as ′ or ' or ~, AND as · or * or just AB, OR as +, XOR as ^ and XNOR as ⊙. The checker tries every row, so a true identity is proved, not guessed.</p>
+  <div class="btns">
+    <button type="button" class="tb" data-bc-share>Copy link to this view</button>
+    <a class="tb" href="/downloads/boolean-algebra-cheat-sheet.pdf" download>Download PDF</a>
+    <button type="button" class="tb" data-bc-clear>Show everything</button>
+  </div>
+</section>
+
+<div class="bcs" data-print>
+  <div class="bcs-head">
+    <p class="bcs-brand">ZentaCircuits · Boolean algebra cheat sheet</p>
+    <p class="bcs-sub">{LAWS.length} laws, each with its dual and an example. Every identity here is proved by a full truth table on every build.</p>
+  </div>
+  <div class="bcs-key">
+    <span><b>Notation</b></span>
+    <span set:html={`NOT ${tex('\\overline{A}')} (also A′)`} />
+    <span set:html={`AND ${tex('A \\cdot B')} (also AB)`} />
+    <span set:html={`OR ${tex('A + B')}`} />
+    <span set:html={`XOR ${tex('A \\oplus B')}`} />
+    <span set:html={`XNOR ${tex('A \\odot B')}`} />
+    <span>Order: NOT, then AND, then XOR, then OR</span>
+  </div>
+  {GROUPS.map((g, gi) => (
+    <section class="bcs-grp" data-grp={g.id}>
+      <h2 class="bcs-h"><span>{gi + 1}</span>{g.name}</h2>
+      <p class="bcs-blurb">{g.blurb}</p>
+      <div class="bcs-grid">
+        {LAWS.filter((l) => l.group === g.id).map((l) => (
+          <article class="bcs-l" id={`law-${l.id}`} data-law={l.id}>
+            <b class="bcs-n">{l.name}</b>
+            <div class="bcs-m" set:html={tex(lawTex(l, 0))} />
+            {l.forms[1] ? <div class="bcs-m bcs-d"><i>dual</i><span set:html={tex(lawTex(l, 1))} /></div> : <p class="bcs-self">Its own dual.</p>}
+            <div class="bcs-e"><i>e.g.</i><span set:html={tex(lawTex(l, 2))} /></div>
+            <p class="bcs-t">{l.tip}</p>
+            <p class="bcs-b"><button type="button" data-bc-prove={l.id}>Prove it</button><button type="button" data-bc-link={l.id}>Copy link</button></p>
+          </article>
+        ))}
+      </div>
+    </section>
+  ))}
+  <div class="bcs-two">
+    <section class="bcs-box">
+      <h2 class="bcs-h2">The duality rule</h2>
+      <p>Swap every AND with OR and every 0 with 1, and leave the variables and the NOT bars alone. If the first identity is true, the new one is true too. That is why each law above comes in a pair: prove one and you get the other free.</p>
+      <p class="bcs-m" set:html={tex('A + 0 = A \\;\\longleftrightarrow\\; A \\cdot 1 = A')} />
+    </section>
+    <section class="bcs-box">
+      <h2 class="bcs-h2">Worked simplification</h2>
+      <p class="bcs-m" set:html={tex(`F = ${texOf(EXAMPLE.start)}`)} />
+      <ol class="bcs-steps">
+        {ex.steps.map((s) => <li><span set:html={tex(`= ${s.tex}`)} /> <em>{LAWNAME[s.law]}</em></li>)}
+      </ol>
+      <p>{ex.startLits} literals down to {ex.endLits}, the same answer the Quine McCluskey method gives.</p>
+    </section>
+  </div>
+  <p class="bcs-empty" data-bc-empty hidden>No law matches that search. Try a shorter word.</p>
+  <p class="bcs-foot">ZentaCircuits.com · Free to print and share</p>
+</div>
+
+<script>
+  import { LAWS, GROUPS, prove, check, search, parseHash, makeHash, lawById, show, parse } from '../../sim/boolean-algebra-cheat-sheet.js';
+  document.querySelectorAll<HTMLElement>('[data-bc-tool]').forEach((root) => {
+    const sheet = root.nextElementSibling as HTMLElement;
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const q = $<HTMLInputElement>('[data-bc-q]'), chk = $<HTMLInputElement>('[data-bc-chk]');
+    const gbtns = [...root.querySelectorAll<HTMLButtonElement>('[data-g]')];
+    const cards = [...sheet.querySelectorAll<HTMLElement>('[data-law]')], grps = [...sheet.querySelectorAll<HTMLElement>('[data-grp]')];
+    let state = parseHash(location.hash);
+    const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+    function table(p: any, l: string, r: string) {
+      const head = p.vars.map((v: string) => `<th>${v}</th>`).join('') + `<th class="out">${esc(l)}</th><th class="out">${esc(r)}</th><th>Equal</th>`;
+      const body = p.rows.map((x: any) => `<tr${x.ok ? '' : ' class="hit"'}>${x.bits.map((b: number) => `<td>${b}</td>`).join('')}<td class="out${x.l ? ' one' : ''}">${x.l}</td><td class="out${x.r ? ' one' : ''}">${x.r}</td><td class="${x.ok ? 'ok' : 'bad'}">${x.ok ? 'yes' : 'no'}</td></tr>`).join('');
+      return `<div class="tblw"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+    }
+    const verdict = (p: any) => (p.ok ? `<p class="res sm ok">Proved: equal in all ${p.rows.length} rows.</p>` : `<p class="res sm bad">Not an identity: the sides differ in ${p.bad} of ${p.rows.length} rows (shaded).</p>`);
+
+    function showLaw() {
+      const box = $<HTMLElement>('[data-bc-proof]'), law = lawById(state.law);
+      box.hidden = !law;
+      if (!law) return;
+      $('[data-bc-ph]').textContent = `Truth table proof: ${law.name}`;
+      $('[data-bc-pbody]').innerHTML = law.forms.map((f: string[], i: number) => {
+        const p = prove(f[0], f[1]), l = show(parse(f[0])), r = show(parse(f[1]));
+        return `<p class="meta">${i ? 'Dual form' : 'Law'}: <b>${esc(l)} = ${esc(r)}</b></p>${table(p, l, r)}${verdict(p)}`;
+      }).join('');
+    }
+    function showCheck() {
+      const err = $('[data-bc-err]'), res = $<HTMLElement>('[data-bc-res]');
+      chk.value = state.chk; err.textContent = ''; res.hidden = true;
+      if (!state.chk) return;
+      try {
+        const c = check(state.chk);
+        res.innerHTML = `<p class="meta">Your identity: <b>${esc(c.lhs)} = ${esc(c.rhs)}</b></p>${table(c.proof, c.lhs, c.rhs)}${verdict(c.proof)}`
+          + `<p class="meta">Its dual: <b>${esc(c.dual.lhs)} = ${esc(c.dual.rhs)}</b> ${c.dual.proof.ok ? '(also true)' : '(not true)'}</p>`;
+        res.hidden = false;
+      } catch (e: any) { err.textContent = e.message; }
+    }
+    function apply(scroll = false) {
+      q.value = state.q;
+      gbtns.forEach((b) => b.classList.toggle('on', b.dataset.g === state.g));
+      const hits = new Set(search(state.q, state.g).map((l: any) => l.id));
+      cards.forEach((c) => { c.hidden = !hits.has(c.dataset.law!); c.classList.toggle('hl', c.dataset.law === state.law); });
+      grps.forEach((g) => (g.hidden = !g.querySelector('[data-law]:not([hidden])')));
+      sheet.querySelector<HTMLElement>('[data-bc-empty]')!.hidden = hits.size > 0;
+      $('[data-bc-count]').textContent = hits.size === LAWS.length ? `Showing all ${LAWS.length} laws` : hits.size ? `Showing ${hits.size} of ${LAWS.length} laws` : 'No matches';
+      showLaw(); showCheck();
+      if (scroll && state.law) root.querySelector('[data-bc-proof]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (scroll && state.chk && !state.law) root.querySelector('[data-bc-res]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    const save = () => { const h = makeHash(state); history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); };
+    q.addEventListener('input', () => { state = { ...state, q: q.value.slice(0, 60) }; apply(); save(); });
+    gbtns.forEach((b) => b.addEventListener('click', () => { state = { ...state, g: b.dataset.g! }; apply(); save(); }));
+    const go = () => { state = { ...state, chk: chk.value.trim().slice(0, 120) }; apply(); save(); };
+    $('[data-bc-go]').addEventListener('click', go);
+    chk.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    $('[data-bc-clear]').addEventListener('click', () => { state = { law: '', q: '', g: 'all', chk: '' }; apply(); save(); });
+    const copy = async (text: string, btn: HTMLElement) => {
+      const old = btn.textContent;
+      try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; } catch { btn.textContent = 'Copy failed'; }
+      setTimeout(() => (btn.textContent = old), 1400);
+    };
+    $('[data-bc-share]').addEventListener('click', (e) => { const h = makeHash(state); copy(location.origin + location.pathname + (h ? '#' + h : ''), e.currentTarget as HTMLElement); });
+    sheet.querySelectorAll<HTMLButtonElement>('[data-bc-link]').forEach((b) => b.addEventListener('click', () => copy(location.origin + location.pathname + '#' + makeHash({ law: b.dataset.bcLink }), b)));
+    sheet.querySelectorAll<HTMLButtonElement>('[data-bc-prove]').forEach((b) => b.addEventListener('click', () => { state = { ...state, law: b.dataset.bcProve! }; apply(true); save(); }));
+    window.addEventListener('hashchange', () => { state = parseHash(location.hash); apply(true); });
+    apply(true);
+  });
+</script>
+
+<style>
+  .bc-proof { margin-top: 14px; }
+  .bc-proof .tblw { max-height: 320px; }
+  .bcs { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin: 0 0 30px; color: var(--ink); }
+  .bcs-head { border-bottom: 2px solid var(--red); padding-bottom: 10px; margin-bottom: 8px; }
+  .bcs-brand { margin: 0; font: 700 18px var(--sans); color: var(--red-dark); }
+  .bcs-sub { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+  .bcs-key { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13.5px; color: var(--muted); margin: 8px 0 0; }
+  .bcs-key b { color: var(--ink); }
+  .bcs-grp { margin-top: 16px; }
+  .bcs-grp[hidden], .bcs-l[hidden], .bcs-empty[hidden] { display: none; }
+  .bcs-h { display: flex; align-items: center; gap: 10px; font-size: 20px; margin: 0 0 2px; }
+  .bcs-h span { width: 28px; height: 28px; border-radius: 50%; background: var(--red-tint); color: var(--red-dark); font-size: 15px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .bcs-blurb { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
+  .bcs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .bcs-l { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--paper); min-width: 0; break-inside: avoid; }
+  .bcs-l.hl { border-color: var(--red); box-shadow: 0 0 0 3px #fecdd3; background: #fff; }
+  .bcs-n { display: block; font-size: 15px; }
+  .bcs-m { font-size: 16.5px; margin: 5px 0 2px; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+  .bcs-d, .bcs-e { display: flex; gap: 8px; align-items: baseline; }
+  .bcs-d i, .bcs-e i { font-size: 12px; color: var(--red-dark); font-style: normal; font-weight: 600; min-width: 28px; }
+  .bcs-e { font-size: 14.5px; margin: 2px 0; overflow-x: auto; overflow-y: hidden; }
+  .bcs-self { margin: 2px 0; font-size: 13px; color: var(--muted); }
+  .bcs-t { margin: 4px 0 0; font-size: 13.5px; color: var(--muted); line-height: 1.45; }
+  .bcs-b { margin: 6px 0 0; display: flex; gap: 14px; }
+  .bcs-b button { background: none; border: 0; padding: 0; color: var(--red-dark); font: 600 13px var(--sans); cursor: pointer; text-decoration: underline; }
+  .bcs-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+  .bcs-box { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; break-inside: avoid; min-width: 0; }
+  .bcs-box p { margin: 6px 0; font-size: 14px; }
+  .bcs-h2 { font-size: 17px; margin: 0 0 4px; }
+  .bcs-steps { margin: 4px 0; padding-left: 20px; font-size: 14.5px; }
+  .bcs-steps li { margin: 3px 0; overflow-x: auto; overflow-y: hidden; }
+  .bcs-steps em { font-style: normal; font-size: 12.5px; color: var(--red-dark); }
+  .bcs-empty { color: var(--muted); }
+  .bcs-foot { margin: 20px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-align: center; }
+  @media (max-width: 700px) { .bcs { padding: 14px; margin-left: -8px; margin-right: -8px; } .bcs-grid, .bcs-two { grid-template-columns: 1fr; } .bcs-m { font-size: 15.5px; } }
+  @media print {
+    .bcs { border: 0; padding: 0; border-radius: 0; }
+    .bcs-b, .bcs-empty { display: none !important; }
+    .bcs-grp { margin-top: 8px; }
+    .bcs-h { font-size: 15px; }
+    .bcs-h span { width: 22px; height: 22px; font-size: 12px; }
+    .bcs-blurb { margin-bottom: 4px; font-size: 11px; }
+    .bcs-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+    .bcs-l { padding: 4px 7px; border-radius: 8px; }
+    .bcs-n { font-size: 11.5px; }
+    .bcs-m { font-size: 12px; margin: 2px 0 1px; overflow: visible; }
+    .bcs-e { font-size: 11px; overflow: visible; }
+    .bcs-self { font-size: 10px; margin: 1px 0; }
+    .bcs-t { font-size: 10px; line-height: 1.3; margin-top: 2px; }
+    .bcs-key { font-size: 11px; }
+    .bcs-two { gap: 6px; margin-top: 8px; }
+    .bcs-box { padding: 6px 9px; }
+    .bcs-box p, .bcs-steps { font-size: 11px; margin: 3px 0; }
+    .bcs-h2 { font-size: 13px; }
+    .bcs-sub { font-size: 11.5px; }
+  }
+</style>

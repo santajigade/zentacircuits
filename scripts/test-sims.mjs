@@ -3971,3 +3971,169 @@ import { readFileSync as smdRead } from 'node:fs';
   console.log(`${bad ? 'FAIL' : 'PASS'}  mini project report format: budget for every target from ${MP.MIN_PAGES} to ${MP.MAX_PAGES} pages and 3 project kinds, team of ${MP.MIN_TEAM} to ${MP.MAX_TEAM}, ${rt} hash round trips, DOCX fill with row dropping, ${n} checks`);
   if (bad) { console.error('Mini project report format tests failed.'); process.exit(1); }
 }
+
+// Boolean algebra cheat sheet (/tools/boolean-algebra-cheat-sheet/): every law and its example proved over every row of
+// its truth table, every second form checked to be the dual of the first, the dual maker against hand worked duals, the
+// TeX printer (separate overline bars with a dot, brackets kept), deliberately false identities rejected, both worked
+// simplifications step by step against the Quine McCluskey result, the identity checker, hash round trips, dashes.
+{
+  const BC = await import('../src/sim/boolean-algebra-cheat-sheet.js');
+  const { readFileSync: bcRead } = await import('node:fs');
+  let bad = 0, n = 0;
+  const is = (ok, msg) => { n++; if (!ok) { bad++; console.error('  FAIL ' + msg); } };
+  for (const l of BC.LAWS) {
+    l.forms.forEach((f, i) => { const p = BC.prove(f[0], f[1]); is(p.ok && p.rows.length === 1 << p.vars.length, `${l.id} form ${i + 1} holds in all ${p.rows.length} rows`); });
+    is(BC.prove(l.ex[0], l.ex[1]).ok, `${l.id} example holds`);
+    if (l.forms.length === 2) for (const side of [0, 1]) is(BC.prove(BC.dual(BC.parse(l.forms[0][side])), BC.parse(l.forms[1][side])).ok, `${l.id} second form is the dual of the first (side ${side})`);
+    is(BC.GROUPS.some((g) => g.id === l.group) && l.tip.length > 10, `${l.id} has a group and a tip`);
+  }
+  is(BC.count() === 35 && BC.LAWS.length === 18, `18 laws and 35 identities (${BC.LAWS.length}, ${BC.count()})`);
+  // Hand worked duals and TeX.
+  const sh = (e) => BC.show(BC.dual(BC.parse(e)));
+  is(sh("A + B'C") === "A·(B′ + C)" && sh('A·1 + 0') === '(A + 0)·1' && sh('A ^ B') === 'A XNOR B', `dual maker (${sh("A + B'C")}, ${sh('A·1 + 0')}, ${sh('A ^ B')})`);
+  is(BC.texOf("(A+B)'") === '\\overline{A + B}' && BC.texOf("A'B'") === '\\overline{A} \\cdot \\overline{B}' && BC.texOf('A(B+C)') === 'A \\cdot (B + C)' && BC.texOf('A+(B+C)') === 'A + (B + C)', 'TeX: one bar per group, separate bars split by a dot, brackets kept');
+  const allTex = BC.LAWS.flatMap((l) => [0, 1, 2].filter((i) => i < 2 ? l.forms[i] : true).map((i) => BC.lawTex(l, i)));
+  is(allTex.every((t) => !/\}\\overline/.test(t) && !/\}\s*\\overline/.test(t)), 'no two overline bars touch anywhere on the sheet');
+  // False identities must fail, with the right count of bad rows.
+  const f1 = BC.prove("(AB)'", "A'B'"), f2 = BC.prove('A + BC', '(A + B)C'), f3 = BC.prove('A + B', 'A ^ B');
+  is(!f1.ok && f1.bad === 2 && !f2.ok && f2.bad === 2 && !f3.ok && f3.bad === 1, `false identities rejected (${f1.bad}, ${f2.bad}, ${f3.bad} bad rows)`);
+  // Random identities: an expression always equals itself after a double dual and after De Morgan on its complement.
+  const VARS = 'ABCD', rnd = (d) => { const r = Math.random(); if (d <= 0 || r < 0.25) return VARS[Math.floor(Math.random() * 4)]; if (r < 0.4) return `(${rnd(d - 1)})'`; return `(${rnd(d - 1)}${['+', '·', '^'][Math.floor(Math.random() * 3)]}${rnd(d - 1)})`; };
+  let rt = 0;
+  for (let k = 0; k < 400; k++) { const e = rnd(4), a = BC.parse(e); if (BC.prove(a, BC.dual(BC.dual(a))).ok && BC.prove(a, BC.parse(BC.show(a))).ok) rt++; }
+  is(rt === 400, `400 random expressions survive a double dual and a print and parse round trip (${rt})`);
+  // Worked examples.
+  const e1 = BC.checkExample(BC.EXAMPLE), e2 = BC.checkExample(BC.EXAMPLE2);
+  is(e1.ok && e1.minterms.join() === '1,3,5' && e1.minimal.text === 'A′C + B′C' && e1.startLits === 9 && e1.endLits === 4, `example 1: every step true, Σm(${e1.minterms}) gives ${e1.minimal.text}`);
+  is(e2.ok && e2.minimal.text === 'B′' && e2.startLits === 4 && e2.endLits === 1, `example 2: every step true, gives ${e2.minimal.text}`);
+  is(BC.prove(BC.EXAMPLE.start, e1.minimal.text).ok && BC.EXAMPLE.steps.every((s) => BC.lawById(s.law)), 'examples end on the minimal form and name real laws');
+  // Checker and its edges.
+  const c = BC.check("A + A'B = A + B");
+  is(c.proof.ok && c.dual.proof.ok && c.dual.lhs === 'A·(A′ + B)' && c.dual.rhs === 'A·B', `checker proves the identity and its dual (${c.dual.lhs} = ${c.dual.rhs})`);
+  const thr = (s) => { try { BC.check(s); return false; } catch { return true; } };
+  is(thr('') && thr('A + B') && thr('A = B = C') && thr('A + = B') && thr('ABCDEFG = A') && !thr('1 = 1'), 'checker refuses a missing or extra = sign, bad syntax and over 6 variables');
+  is(!BC.check('A = B').proof.ok && BC.check('0 = 0').proof.rows.length === 1, 'constants and a false one line identity');
+  // Search and hash.
+  is(BC.search('morgan').length === 2 && BC.search('', 'xor').length === 4 && BC.search('zzz').length === 0 && BC.search('').length === 18, 'search and group filter');
+  const hs = [{ law: 'consensus', q: '', g: 'all', chk: '' }, { law: '', q: 'abs', g: 'reduce', chk: "A + A'B = A + B" }];
+  is(hs.every((s) => JSON.stringify(BC.parseHash('#' + BC.makeHash(s))) === JSON.stringify(s)) && BC.parseHash('#law=nope&g=zz').law === '' && BC.parseHash('#law=nope&g=zz').g === 'all', 'hash round trips and bad values');
+  const page = bcRead('src/tool-pages/boolean-algebra-cheat-sheet.astro', 'utf8'), comp = bcRead('src/components/tools/BooleanCheatSheetTool.astro', 'utf8'), eng = bcRead('src/sim/boolean-algebra-cheat-sheet.js', 'utf8');
+  const tries = [...page.matchAll(/data-try href="#([^"]+)"/g)].map((m) => BC.parseHash('#' + m[1]));
+  is(tries.length === 3 && tries.filter((t) => t.chk).every((t) => BC.check(t.chk).proof.ok) && tries.some((t) => t.law === 'consensus'), 'Try it links load true identities and a law');
+  is(![page, comp, eng].some((s) => /[–—]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(s)), 'no en or em dash or emoji');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  boolean algebra cheat sheet: ${BC.LAWS.length} laws and ${BC.count()} identities proved by full truth tables, duals checked, 400 random round trips, 2 worked simplifications, ${n} checks`);
+  if (bad) { console.error('Boolean algebra cheat sheet tests failed.'); process.exit(1); }
+}
+
+// Op amp cheat sheet (/tools/op-amp-cheat-sheet/): SI input parsing, every resistive gain against a nodal solve of the
+// circuit with a finite gain op amp (A = 1e9 for the ideal result, the part's AOL for the real one), the summing,
+// difference and 3 op amp in-amp outputs against superposition, the integrator, differentiator, first order and
+// Sallen Key filters against a direct nodal solve in complex numbers (and |H| = 1/√2 at fc, |H| = Q at f0), the Schmitt
+// thresholds against a simulated sweep with hysteresis, bandwidth and slew rate limits, a corner sweep, hash, dashes.
+{
+  const OA = await import('../src/sim/op-amp-cheat-sheet.js');
+  const { readFileSync: oaRead } = await import('node:fs');
+  let bad = 0, n = 0;
+  const is = (ok, msg) => { n++; if (!ok) { bad++; console.error('  FAIL ' + msg); } };
+  const near = (a, b, tol = 1e-9) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
+  // Parsing.
+  const P = [['10k', 1e4], ['4.7k', 4700], ['2k2', 2200], ['4n7', 4.7e-9], ['100n', 1e-7], ['1M', 1e6], ['2.2u', 2.2e-6], ['2.2µ', 2.2e-6], ['10 kΩ', 1e4], ['1e3', 1000], ['-0.5', -0.5], ['3.3V', 3.3], ['47p', 4.7e-11]];
+  is(P.every(([s, v]) => near(OA.parseSI(s), v, 1e-12)) && ['', 'abc', '1..2', 'k', '10x'].every((s) => Number.isNaN(OA.parseSI(s))), 'SI parsing of 13 forms and 5 bad inputs');
+  // Op amp model: Vout = A (V+ − V−), solved exactly for the linear circuits.
+  const inv = (Rin, Rf, A) => { const b = Rin / (Rin + Rf); return -A * (Rf / (Rin + Rf)) / (1 + A * b); };
+  const non = (Rg, Rf, A) => A / (1 + A * Rg / (Rg + Rf));
+  const rr = () => 10 ** (2 + 4 * Math.random());
+  let gn = 0;
+  for (let k = 0; k < 500; k++) {
+    const R1 = rr(), R2 = rr(), A = 10 ** (3 + 4 * Math.random()), part = { gbw: 1e6, A0: A, sr: 0.5e6, vos: 1e-3 };
+    const ri = OA.analyse('inverting', { Rin: R1, Rf: R2, vin: 0.1 }, part), rn = OA.analyse('noninv', { Rg: R1, Rf: R2, vin: 0.1 }, part);
+    const gi = OA.idealGain('inverting', { Rin: R1, Rf: R2 }), gnn = OA.idealGain('noninv', { Rg: R1, Rf: R2 });
+    const ok = near(gi, inv(R1, R2, 1e15), 1e-9) && near(gnn, non(R1, R2, 1e15), 1e-9)
+      && near(gi / (1 + ri.ng / A), inv(R1, R2, A), 1e-12) && near(gnn / (1 + rn.ng / A), non(R1, R2, A), 1e-12)
+      && near(ri.fcl, (1e6 / A) * (1 + A / ri.ng), 1e-12);
+    if (ok) gn++;
+  }
+  is(gn === 500, `500 random inverting and non inverting stages: ideal and finite AOL gain match a nodal solve (${gn})`);
+  // Summing, difference, in-amp against superposition with an ideal op amp.
+  const s = OA.analyse('summing', { R1: 10e3, R2: 20e3, Rf: 40e3, v1: 1, v2: -0.5 });
+  is(s.rows.find((r) => r[0] === 'Output')[1] === '−3.000 V' && near(s.ng, 1 + 40e3 / (10e3 * 20e3 / 30e3)), `summing output −4·1 − 2·(−0.5) = −3 V, NG 7 (${s.rows.find((r) => r[0] === 'Output')[1]})`);
+  // Difference amp: V+ = V2·R2/(R1+R2), Vout = V+(1 + R2/R1) − V1·R2/R1.
+  let dOk = 0;
+  for (let k = 0; k < 200; k++) { const R1 = rr(), R2 = rr(), v1 = Math.random() * 2 - 1, v2 = Math.random() * 2 - 1; const vp = v2 * R2 / (R1 + R2), ref = vp * (1 + R2 / R1) - v1 * R2 / R1; if (near(OA.idealGain('difference', { R1, R2 }) * (v2 - v1), ref, 1e-9)) dOk++; }
+  is(dOk === 200, `200 random difference amplifiers match superposition (${dOk})`);
+  // In-amp: first stage outputs V1 − (R1/Rg)(V2 − V1) and V2 + (R1/Rg)(V2 − V1), then a difference stage R3/R2.
+  let iOk = 0;
+  for (let k = 0; k < 200; k++) { const p = { R1: rr(), Rg: rr(), R2: rr(), R3: rr() }, v1 = Math.random(), v2 = Math.random(); const i = (v2 - v1) / p.Rg, o1 = v1 - i * p.R1, o2 = v2 + i * p.R1; if (near(OA.idealGain('inamp', p) * (v2 - v1), (p.R3 / p.R2) * (o2 - o1), 1e-9)) iOk++; }
+  const ia = OA.analyse('inamp', { R1: 25e3, Rg: 1e3, R2: 10e3, R3: 10e3, vd: 0.01 });
+  is(iOk === 200 && OA.idealGain('inamp', { R1: 25e3, Rg: 1e3, R2: 10e3, R3: 10e3 }) === 51, `200 random in-amps match the two stage solve, gain 51 with 25k and 1k (${iOk})`);
+  // Cascade of two poles: |H| = 1/√2 at the returned frequency.
+  let cOk = 0;
+  for (let k = 0; k < 200; k++) { const f1 = 10 ** (2 + 5 * Math.random()), f2 = 10 ** (2 + 5 * Math.random()), f = OA.cascadeF3(f1, f2), h = 1 / Math.sqrt((1 + (f / f1) ** 2) * (1 + (f / f2) ** 2)); if (near(h, Math.SQRT1_2, 1e-9) && f < Math.min(f1, f2)) cOk++; }
+  is(cOk === 200 && near(OA.cascadeF3(1e3, 1e3), 1e3 * Math.sqrt(Math.SQRT2 - 1), 1e-12) && ia.rows.some((r) => r[0].startsWith('Bandwidth')), `two pole cascade bandwidth (${cOk}, equal poles give 0.6436 f)`);
+  // Reactive circuits against a direct complex nodal solve with an ideal op amp.
+  const C = (re, im = 0) => ({ re, im }), add = (a, b) => C(a.re + b.re, a.im + b.im), sub = (a, b) => C(a.re - b.re, a.im - b.im), mul = (a, b) => C(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re), dv = (a, b) => { const m = b.re * b.re + b.im * b.im; return C((a.re * b.re + a.im * b.im) / m, (a.im * b.re - a.re * b.im) / m); };
+  const zc = (Cv, w) => dv(C(1), C(0, w * Cv)), parZ = (a, b) => dv(mul(a, b), add(a, b));
+  const ref = {
+    integrator: (p, w) => dv(mul(C(-1), parZ(C(p.Rf), zc(p.C, w))), C(p.R)),
+    differentiator: (p, w) => dv(C(-p.R), zc(p.C, w)),
+    lpf: (p, w) => mul(dv(zc(p.C, w), add(C(p.R), zc(p.C, w))), C(1 + p.Rf / p.Rg)),
+    // Sallen Key: node X between R1 and R2, node P at the plus input, Vo = Vp. Solve two nodal equations for Vp.
+    sallenkey: (p, w) => { const y1 = C(1 / p.R1), y2 = C(1 / p.R2), yc1 = C(0, w * p.C1), yc2 = C(0, w * p.C2);
+      // KCL at P: (Vx − Vp) y2 = Vp yc2  =>  Vx = Vp (y2 + yc2) / y2.  KCL at X: (1 − Vx) y1 = (Vx − Vp) yc1 + (Vx − Vp) y2.
+      const k = dv(add(y2, yc2), y2); // Vx = k Vp
+      // y1 − k Vp y1 = (k − 1) Vp (yc1 + y2)  =>  Vp = y1 / (k y1 + (k − 1)(yc1 + y2))
+      return dv(y1, add(mul(k, y1), mul(sub(k, C(1)), add(yc1, y2)))); },
+  };
+  let xOk = 0, xN = 0;
+  for (const id of Object.keys(ref)) for (let k = 0; k < 150; k++) {
+    const p = { R: rr(), C: 10 ** (-11 + 5 * Math.random()), Rf: rr(), Rg: rr(), R1: rr(), R2: rr(), C1: 10 ** (-11 + 5 * Math.random()), C2: 10 ** (-11 + 5 * Math.random()) }, f = 10 ** (1 + 5 * Math.random()), w = 2 * Math.PI * f;
+    const [a, b] = OA.H(id, p, f), r = ref[id](p, w); xN++;
+    if (near(a, r.re, 1e-8) && near(b, r.im, 1e-8)) xOk++;
+  }
+  is(xOk === xN, `integrator, differentiator, first order and Sallen Key against a complex nodal solve (${xOk}/${xN})`);
+  const lp = { R: 10e3, C: 10e-9, Rg: 10e3, Rf: 10e3 }, fcl = 1 / (2 * Math.PI * 10e3 * 10e-9);
+  const hl = OA.H('lpf', lp, fcl), sk = { R1: 10e3, R2: 10e3, C1: 20e-9, C2: 10e-9 }, f0 = 1 / (2 * Math.PI * Math.sqrt(10e3 * 10e3 * 20e-9 * 10e-9)), hs0 = OA.H('sallenkey', sk, f0);
+  is(near(Math.hypot(...hl), 2 * Math.SQRT1_2, 1e-12) && near(Math.hypot(...hs0), Math.SQRT1_2, 1e-12), 'first order gain is A0/√2 at fc; equal R, C1 = 2 C2 Sallen Key has |H| = Q = 0.7071 at f0');
+  const skr = OA.analyse('sallenkey', { ...sk, f: 1e3 });
+  is(skr.rows.find((r) => r[0] === 'Q')[1] === '0.7071' && skr.rows.find((r) => r[0] === 'f0')[1] === '1.125 kHz', 'Sallen Key readouts');
+  // Integrator unity gain frequency and the DC limit.
+  const ig = OA.analyse('integrator', { R: 10e3, C: 10e-9, Rf: 1e6, f: 1e3 });
+  is(ig.rows.find((r) => r[0] === 'Unity gain frequency')[1] === '1.592 kHz' && ig.rows.find((r) => r[0] === 'DC gain limit')[1] === '−100' && near(ig.osNg, 101), 'integrator fu, DC limit and offset gain');
+  // Schmitt: sweep Vin up then down with a ±Vsat output and positive feedback, read where it flips.
+  const sch = { R1: 100e3, R2: 10e3, vsat: 13 }, b = sch.R2 / (sch.R1 + sch.R2);
+  let out = sch.vsat, up = NaN, dn = NaN;
+  for (let v = -5; v <= 5; v += 1e-4) { const vp = out * b; if (out > 0 && v > vp) { out = -sch.vsat; up = v; } }
+  for (let v = 5; v >= -5; v -= 1e-4) { const vp = out * b; if (out < 0 && v < vp) { out = sch.vsat; dn = v; } }
+  const sr = OA.analyse('schmitt', sch);
+  is(near(up, 13 * b, 2e-4) && near(dn, -13 * b, 2e-4) && sr.rows[0][1] === '1.182 V' && sr.rows[2][1] === '2.364 V' && sr.rows.some((r) => r[0] === 'Output switching time' && r[1] === '52.00 µs'), `Schmitt thresholds from a swept simulation (${up.toFixed(4)}, ${dn.toFixed(4)} V)`);
+  // The page's worked numbers.
+  const w741 = { ...OA.PARTS['741'], vos: OA.VOS_DEFAULT }, w071 = { ...OA.PARTS.tl071, vos: OA.VOS_DEFAULT };
+  const g = (r, k) => r.rows.find((x) => x[0].startsWith(k))[1];
+  const a1 = OA.analyse('noninv', OA.defaults('noninv'), w741), a3 = OA.analyse('inverting', OA.defaults('inverting'), w071);
+  is(g(a1, 'Ideal gain') === '10' && g(a1, 'Closed loop') === '100.0 kHz' && g(a1, 'Full power') === '79.58 kHz' && g(a3, 'Closed loop') === '272.7 kHz' && g(a3, 'Full power') === '2.069 MHz', `worked examples (${g(a1, 'Closed loop')}, ${g(a1, 'Full power')}, ${g(a3, 'Closed loop')}, ${g(a3, 'Full power')})`);
+  is(near(OA.PARTS['741'].gbw, 1e6) && near(OA.PARTS['741'].sr, 0.5e6) && near(OA.PARTS.tl071.gbw, 3e6) && near(OA.PARTS.tl071.sr, 13e6), 'part presets match the op amp lab (TI LM741 and TL071)');
+  // Corner sweep: every configuration at the extremes of every value gives finite, well formatted rows.
+  let cn = 0, cbad = 0;
+  for (const c of OA.CONFIGS) for (const lo of [true, false]) for (const k of c.params.map((x) => x.k)) {
+    const p = OA.defaults(c.id); const q = c.params.find((x) => x.k === k);
+    p[k] = q.unit === 'V' ? (lo ? -10 : 10) : q.unit === 'Hz' ? (lo ? 0.1 : 1e7) : (lo ? (q.unit === 'F' ? 1e-12 : 1) : (q.unit === 'F' ? 1e-3 : 1e8));
+    const r = OA.analyse(c.id, p); cn++;
+    if (!r.rows.every(([x, y]) => typeof y === 'string' && y && !/NaN|undefined|Infinity|n\/a/.test(y)) || !r.steps.every((st) => st.t && st.tex && !/NaN|undefined|Infinity/.test(st.tex))) { cbad++; console.error('   corner', c.id, k, lo, JSON.stringify(r.rows)); }
+  }
+  is(cbad === 0, `corner sweep: ${cn} extreme settings over ${OA.CONFIGS.length} configurations give clean numbers`);
+  const thr = (f) => { try { f(); return false; } catch { return true; } };
+  is(thr(() => OA.analyse('inverting', { Rin: 0, Rf: 1e3, vin: 1 })) && thr(() => OA.analyse('noninv', { Rg: NaN, Rf: 1e3, vin: 1 })) && thr(() => OA.analyse('lpf', { R: 1, C: 1e-9, Rg: 1, Rf: 1, f: 0 })) && thr(() => OA.analyse('nope', {})), 'zero, missing and unknown inputs are refused');
+  // Hash and schematics.
+  const h = OA.parseHash('#c=sallenkey&R1=4k7&part=tl071');
+  is(h.c === 'sallenkey' && h.vals.R1 === '4k7' && h.vals.C2 === '10n' && h.part === 'tl071' && OA.parseHash('#c=zz').c === 'inverting' && OA.parseHash('').vals.vin === '0.1', 'hash parse, defaults and bad config');
+  is(JSON.stringify(OA.parseHash('#' + OA.makeHash(h))) === JSON.stringify(h), 'hash round trip');
+  is(OA.CONFIGS.every((c) => { const sv = OA.schematic(c.id); return sv.startsWith('<svg') && sv.endsWith('</svg>') && (sv.match(/<path/g) || []).length >= 3 && !/NaN|undefined/.test(sv); }), 'every configuration has a clean schematic');
+  const page = oaRead('src/tool-pages/op-amp-cheat-sheet.astro', 'utf8'), comp = oaRead('src/components/tools/OpAmpCheatSheetTool.astro', 'utf8'), eng = oaRead('src/sim/op-amp-cheat-sheet.js', 'utf8');
+  const tries = [...page.matchAll(/data-try href="#([^"]+)"/g)].map((m) => OA.parseHash('#' + m[1].replace(/&amp;/g, '&')));
+  is(tries.length === 3 && tries.every((t) => Object.values(t.vals).every((v) => Number.isFinite(OA.parseSI(v)))), 'Try it links load valid designs');
+  const zc2 = oaRead('docs/zentacalculator-urls.txt', 'utf8');
+  is([...page.matchAll(/https:\/\/zentacalculator\.com\/[^"]+/g)].every((m) => zc2.includes(m[0])) && OA.CONFIGS.filter((c) => c.calc).every((c) => zc2.includes('https://zentacalculator.com/' + c.calc)), 'zentacalculator links are on the allowed list');
+  is(![page, comp, eng].some((s2) => /[–—]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(s2)), 'no en or em dash or emoji');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  op amp cheat sheet: ${OA.CONFIGS.length} configurations, gains against nodal solves (500 random), filters against complex solves (${xN}), Schmitt sweep, ${cn} corner settings, ${n} checks`);
+  if (bad) { console.error('Op amp cheat sheet tests failed.'); process.exit(1); }
+}

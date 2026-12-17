@@ -1,0 +1,91 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import DownloadCard from '../components/tools/DownloadCard.astro';
+import OpAmpCheatSheetTool from '../components/tools/OpAmpCheatSheetTool.astro';
+import { CONFIGS, PARTS, VOS_DEFAULT, analyse, defaults, short, fmt } from '../sim/op-amp-cheat-sheet.js';
+// Every number below comes from the engine; scripts/test-sims.mjs checks the same three designs.
+const p741 = { ...PARTS['741'], vos: VOS_DEFAULT }, p071 = { ...PARTS.tl071, vos: VOS_DEFAULT };
+const a = analyse('noninv', defaults('noninv'), p741);
+const s = analyse('schmitt', defaults('schmitt'), p741);
+const iv = analyse('inverting', defaults('inverting'), p071);
+const row = (r: any, k: string) => r.rows.find((x: string[]) => x[0].startsWith(k))[1];
+const faq = [
+  { q: 'What is the most useful op amp formula to remember?', a: 'The non inverting gain, 1 + Rf / Rg. It is also the noise gain of the inverting stage, and the noise gain is what sets bandwidth, offset and stability.' },
+  { q: 'Why is my measured gain lower than the formula at high frequency?', a: 'The formulas assume an op amp with endless gain. A real part has a gain bandwidth product, so a stage with a noise gain of 10 on a 1 MHz part starts to fall at about 100 kHz. Check the closed loop bandwidth in the calculator.' },
+  { q: 'Is a comparator the same as an op amp with no feedback?', a: 'They look alike on paper, but a real comparator is built to switch fast and to drive logic. An op amp used open loop works for slow signals. Add positive feedback, as in the Schmitt trigger, so noise near the threshold does not make it chatter.' },
+  { q: 'Can I print and share the PDF?', a: 'Yes, it is free to print, pin up and share with classmates. Please keep the ZentaCircuits line at the bottom of the page.' },
+];
+---
+<ToolLayout
+  slug="op-amp-cheat-sheet"
+  title="Op Amp Cheat Sheet: 11 Circuits, Formulas, Free PDF"
+  description="Op amp cheat sheet with 11 configurations, a schematic and gain formula for each, real op amp limits and a calculator that shows the working. Free PDF."
+  h1="Op Amp Cheat Sheet"
+  lead={`${CONFIGS.length} op amp circuits on one page, each with a schematic, the formula and the catch to watch for. Pick one in the calculator, type your resistor values and see the gain, the real bandwidth and the slew limit worked out step by step.`}
+  updated="2026-12-17"
+  faq={faq}
+>
+  <Fragment slot="tool">
+    <DownloadCard file="/downloads/op-amp-cheat-sheet.pdf" title="Op amp cheat sheet" paper="A4" note="Eleven configurations with schematics and formulas, the golden rules and the four limits of a real op amp." includes={['Amplifiers', 'Summing and difference', 'Instrumentation amp', 'Integrator and differentiator', 'Schmitt trigger', 'Active filters', 'Real op amp limits']} />
+    <OpAmpCheatSheetTool />
+  </Fragment>
+
+  <h2>Start with the two golden rules</h2>
+  <p>Almost every formula on the sheet comes from two ideas about an ideal op amp with negative feedback.</p>
+  <div class="g-cards">
+    <div class="g-card c-blue"><b class="h">No input current</b><p>The inputs draw no current, so all the current in Rin also flows through Rf.</p></div>
+    <div class="g-card c-violet"><b class="h">Equal input voltages</b><p>The output moves until the minus input sits at the same voltage as the plus input.</p></div>
+  </div>
+  <p>Write those two facts at one node and the gain falls out. Our <a href="/analog/op-amp/">op amp lesson</a> does this slowly with a live simulator, and the <a href="/analog/inverting-amplifier/">inverting amplifier lesson</a> shows the virtual ground on a scope.</p>
+
+  <h2>Using the calculator</h2>
+  <ol class="g-steps">
+    <li><b>Pick a circuit.</b> The schematic changes so you can see which resistor is which.</li>
+    <li><b>Type the parts.</b> Short forms work: 10k, 4.7k, 2k2, 100n or 2.2u.</li>
+    <li><b>Pick an op amp.</b> LM741 and TL071 load their gain bandwidth, open loop gain and slew rate. You can type any other part too.</li>
+    <li><b>Read the working.</b> Every result shows the formula with your numbers in it, so you can copy the steps into a lab record.</li>
+  </ol>
+
+  <h2>Three designs, worked through</h2>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">Gain of 10</button><button type="button" role="tab">Schmitt thresholds</button><button type="button" role="tab">Faster op amp</button></div>
+    <div class="g-panel" role="tabpanel">
+      <p>A non inverting stage with Rg = 10 kΩ and Rf = 90 kΩ on an LM741, with a 0.1 V peak input.</p>
+      <p class="g-math">G = 1 + 90k / 10k = {row(a, 'Ideal gain')}</p>
+      <p class="g-math">f(CL) = 1 MHz / {short(a.ng)} = {row(a, 'Closed loop')}</p>
+      <p class="g-math">f(max) = 0.5 V/µs / (2π × 1 V) = {row(a, 'Full power')}</p>
+      <p>So a 1 V output is clean up to about {row(a, 'Full power')}. Above that the slew rate turns a sine into a triangle, even though the gain bandwidth limit is higher.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>An inverting Schmitt trigger with R1 = 100 kΩ from the output to the plus input, R2 = 10 kΩ to ground and a ±13 V output swing.</p>
+      <p class="g-math">β = 10k / 110k = {(10 / 110).toPrecision(4)}</p>
+      <p class="g-math">V(T±) = ±13 × β = ±{row(s, 'Upper')}</p>
+      <p class="g-math">Hysteresis = {row(s, 'Hysteresis')}</p>
+      <p>Noise smaller than the hysteresis cannot flip the output back. The <a href="/analog/schmitt-trigger/">Schmitt trigger lesson</a> shows this band on a live transfer curve.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>The same inverting gain of −10 (Rin = 10 kΩ, Rf = 100 kΩ), now on a TL071.</p>
+      <p class="g-math">NG = 1 + 100k / 10k = {short(iv.ng)}</p>
+      <p class="g-math">f(CL) = 3 MHz / 11 = {row(iv, 'Closed loop')}</p>
+      <p class="g-math">f(max) at 1 V = {row(iv, 'Full power')}</p>
+      <p>The bandwidth uses 11, not 10. That is why an inverting stage with the same gain is a little slower than a non inverting one.</p>
+    </div>
+  </div>
+  <div class="g-try"><span>Load each design into the calculator.</span><a class="g-trybtn" data-try href="#c=noninv&Rg=10k&Rf=90k&vin=0.1">Gain of 10 ↑</a><a class="g-trybtn" data-try href="#c=schmitt&R1=100k&R2=10k&vsat=13">Schmitt ↑</a><a class="g-trybtn" data-try href="#c=inverting&Rin=10k&Rf=100k&vin=0.1&part=tl071">TL071 ↑</a></div>
+
+  <h2>What the formulas leave out</h2>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h">Bandwidth</b><p>Gain times bandwidth is roughly fixed. Divide GBW by the noise gain, not the signal gain.</p></div>
+    <div class="g-card c-amber"><b class="h">Slew rate</b><p>Big, fast outputs hit the slew limit first. Check SR / (2π Vp) against your top frequency.</p></div>
+    <div class="g-card c-green"><b class="h">Offset</b><p>Vos is multiplied by the DC noise gain. An integrator with no resistor across C drifts to a rail.</p></div>
+  </div>
+  <p>The bandwidth and noise gain rules follow Analog Devices' tutorial <a href="https://www.analog.com/media/en/training-seminars/tutorials/MT-033.pdf">MT-033 on voltage feedback op amp gain and bandwidth</a>. For a longer read with many more circuits, the <a href="https://ti.com/lit/pdf/sboa092">TI Handbook of Operational Amplifier Applications</a> is free. The <a href="https://www.instrumentationblog.in/gain-bandwidth-product-op-amp/">gain bandwidth product guide with examples</a> on Instrumentation Blog walks through the same trade off. The LM741 and TL071 numbers are the ones used in our op amp lab, taken from the TI datasheets.</p>
+
+  <h2>Quick numbers without the sheet</h2>
+  <p>For a single result, the <a href="https://zentacalculator.com/electronics/op-amp-gain/">op amp gain calculator</a> and the <a href="https://zentacalculator.com/electronics/op-amp-integrator/">op amp integrator calculator</a> on ZentaCalculator are quicker. For every other electronics formula in one place, see the <a href="/tools/electronics-formulas/">electronics formula sheet</a>.</p>
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>A summing amplifier has R1 = R2 = Rf = 10 kΩ. What is its noise gain?</p>
+    <details><summary>Show answer</summary><p>R1 and R2 in parallel are 5 kΩ, so NG = 1 + 10k / 5k = 3. Each extra input lowers the bandwidth, even though each input still sees a gain of −1.</p></details>
+  </div>
+</ToolLayout>
