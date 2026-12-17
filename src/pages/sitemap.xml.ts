@@ -1,7 +1,7 @@
 // Lists only indexable pages, with the featured image of each article.
 import { SITE, AUTHORS } from '../data/site';
 import { CATEGORIES } from '../data/categories';
-import { liveArticles, articleUrl, featuredSrc } from '../lib/content';
+import { liveArticles, articleUrl, featuredSrc, liveDesigns, designUrl, designImg } from '../lib/content';
 import { liveTools } from '../data/tools';
 
 export async function GET() {
@@ -13,6 +13,9 @@ export async function GET() {
     for (const s of c.subs) if (n.filter((a) => a.data.subcategory === s.slug).length >= SITE.categoryMinItems) urls.push({ loc: `/${c.slug}/${s.slug}/` });
   }
   all.forEach((a) => urls.push({ loc: articleUrl(a), mod: a.data.updatedDate ?? a.data.pubDate, img: featuredSrc(a) }));
+  const designs = await liveDesigns();
+  if (designs.length) urls.push({ loc: '/designs/' });
+  designs.forEach((d) => urls.push({ loc: designUrl(d), mod: d.data.partsChecked > d.data.pubDate ? d.data.partsChecked : d.data.pubDate, img: designImg(d) }));
   Object.values(AUTHORS).forEach((au) => { if (all.some((a) => a.data.author === au.slug)) urls.push({ loc: `/author/${au.slug}/` }); });
   const body = SITE.launched
     ? urls.map((u) => `<url><loc>${SITE.url}${u.loc}</loc>${u.mod ? `<lastmod>${u.mod.toISOString().slice(0, 10)}</lastmod>` : ''}${u.img ? `<image:image><image:loc>${SITE.url}${u.img}</image:loc></image:image>` : ''}</url>`).join('')

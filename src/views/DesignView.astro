@@ -1,0 +1,118 @@
+---
+// Design walkthrough page: breadcrumb, title, chips, featured image, the spec, then the design body (decisions, parts,
+// worst case, lab, spec vs result, files, bring-up), references and the author. Sidebar: on this page, files, related.
+import 'katex/dist/katex.min.css';
+import { render } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import ShareBar from '../components/ShareBar.astro';
+import Toc from '../components/Toc.astro';
+import AuthorBox from '../components/AuthorBox.astro';
+import { designUrl, designImg, type Design } from '../lib/content';
+import { groupOf } from '../data/designs';
+import { AUTHORS, SITE } from '../data/site';
+
+const { d: entry, all } = Astro.props as { d: Design; all: Design[] };
+const d = entry.data;
+const { Content, headings } = await render(entry);
+const g = groupOf(d.group);
+const author = AUTHORS[d.author];
+const url = designUrl(entry), img = designImg(entry);
+const abs = (p: string) => new URL(p, SITE.url).href;
+const fmt = (x: Date) => x.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+const short = d.title.split(':')[0];
+const related = all.filter((x) => x.id !== entry.id && (d.related.includes(x.id.split('/').pop()!) || x.data.group === d.group)).slice(0, 4);
+const toc = [{ slug: 'the-spec', text: 'The spec' }, ...headings.filter((h) => h.depth === 2), { slug: 'references', text: 'References' }];
+const schema = [
+  { '@context': 'https://schema.org', '@type': 'TechArticle', headline: d.title, description: d.description, image: [abs(img)],
+    datePublished: d.pubDate.toISOString(), dateModified: d.partsChecked.toISOString(),
+    author: { '@type': 'Person', name: author.name, url: abs(`/author/${author.slug}/`), jobTitle: author.title, sameAs: [author.linkedin] },
+    publisher: { '@type': 'Organization', name: SITE.name, logo: { '@type': 'ImageObject', url: abs('/icon-512.png') } },
+    mainEntityOfPage: abs(url), proficiencyLevel: d.level, isAccessibleForFree: true, inLanguage: 'en' },
+  { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: abs('/') },
+    { '@type': 'ListItem', position: 2, name: 'Designs', item: abs('/designs/') },
+    { '@type': 'ListItem', position: 3, name: g.name, item: abs(`/designs/#${g.id}`) },
+    { '@type': 'ListItem', position: 4, name: short, item: abs(url) } ] },
+];
+---
+<Base title={d.seoTitle ?? `${d.title} | ${SITE.name}`} description={d.description} image={img} imageAlt={d.imageAlt} type="article" schema={schema}>
+  <div class="wrap crumbs-wrap">
+    <nav aria-label="Breadcrumb" class="crumbs"><a href="/">Home</a><span>›</span><a href="/designs/">Designs</a><span>›</span><a href={`/designs/#${g.id}`}>{g.name}</a><span>›</span><span>{short}</span></nav>
+  </div>
+  <div class="wrap layout">
+    <article class="main" data-pagefind-body>
+      <p class="eyebrow dz">Design walkthrough · Verified in the lab</p>
+      <h1>{d.title}</h1>
+      <p class="lead">{d.lead}</p>
+      <div class="chips">
+        <span class="chip2">Level <b>{d.level}</b></span>
+        <span class="chip2">Parts <b>{d.parts}</b></span>
+        <span class="chip2">Parts checked <b>{fmt(d.partsChecked)}</b></span>
+        <span class="chip2">Files <b>{d.files.map((f) => f.fmt).join(' · ')}</b></span>
+      </div>
+      <p class="by">By <a href={`/author/${author.slug}/`}>{author.name}</a> · Published {fmt(d.pubDate)}</p>
+      <ShareBar url={abs(url)} title={d.title} image={abs(img)} />
+      <figure class="feat"><img src={img} alt={d.imageAlt} width="1200" height="630" fetchpriority="high" /></figure>
+      <div class="spec" id="the-spec">
+        <div class="spec-h"><span>The spec</span><span class="spec-s">what this design must meet</span></div>
+        <table><tbody>{d.spec.map((r) => <tr><td>{r.k}</td><td>{r.v}</td></tr>)}</tbody></table>
+      </div>
+      <div class="prose dprose">
+        <Content files={d.files} />
+        <h2 id="references" class="noc">References</h2>
+        <ol class="refs">{d.references.map((r) => <li>{r.url ? <a href={r.url} target="_blank" rel="noopener nofollow">{r.text}</a> : r.text}</li>)}</ol>
+      </div>
+      <AuthorBox au={author} />
+    </article>
+    <aside class="side" aria-label="Sidebar">
+      <Toc items={toc} />
+      <div class="card sbox">
+        <p class="sh">Design files</p>
+        {d.files.map((f) => <a class="sfile" href={f.href} download><span>{f.label} ({f.fmt})</span><b aria-hidden="true">↓</b></a>)}
+      </div>
+      {related.length > 0 && (
+        <div class="card sbox">
+          <p class="sh">Related designs</p>
+          {related.map((r) => <a class="sfile" href={designUrl(r)}><span>{r.data.title.split(':')[0]}</span></a>)}
+        </div>
+      )}
+      <div class="card sbox">
+        <p class="sh">More designs</p>
+        <a class="sfile" href="/designs/"><span>All design walkthroughs</span><b aria-hidden="true">→</b></a>
+      </div>
+    </aside>
+  </div>
+</Base>
+<style>
+  .crumbs-wrap { padding-top: 24px; }
+  .crumbs { font-size: 14px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; }
+  .layout { display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start; padding-top: 20px; }
+  .main { flex: 999 1 640px; min-width: 0; }
+  .side { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 20px; position: sticky; top: 84px; max-height: calc(100vh - 100px); overflow-y: auto; }
+  .dz { color: #047857; font-weight: 700; }
+  h1 { margin: 0 0 12px; font-weight: 700; font-size: clamp(30px, 3.6vw, 40px); line-height: 1.18; }
+  .lead { font-size: 19px; color: var(--muted); margin: 0 0 14px; line-height: 1.6; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+  .chip2 { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 14px; color: var(--muted); }
+  .chip2 b { color: var(--ink); }
+  .by { font-size: 14.5px; color: var(--muted); margin: 0 0 6px; }
+  .feat { margin: 0 0 24px; }
+  .feat img { display: block; width: 100%; height: auto; border-radius: 16px; }
+  .spec { background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; margin: 0 0 26px; scroll-margin-top: 90px; }
+  .spec-h { background: var(--ink); color: #fff; padding: 12px 18px; font-weight: 700; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .spec-s { font-weight: 400; text-transform: none; letter-spacing: 0; opacity: .8; }
+  .spec table { width: 100%; border-collapse: collapse; font-size: 16.5px; }
+  .spec td { padding: 10px 18px; border-top: 1px solid var(--line); }
+  .spec td:first-child { color: var(--muted); width: 46%; }
+  .spec td:last-child { font-weight: 600; color: var(--ink); }
+  .dprose { counter-reset: dstep; }
+  .dprose :global(h2:not(.noc)) { counter-increment: dstep; display: flex; align-items: center; gap: 12px; }
+  .dprose :global(h2:not(.noc))::before { content: counter(dstep); flex: 0 0 34px; width: 34px; height: 34px; border-radius: 50%; background: var(--red); color: #fff; font-size: 17px; display: inline-flex; align-items: center; justify-content: center; }
+  .sbox { padding: 18px 20px; }
+  .sh { margin: 0 0 8px; font-size: 12.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink); }
+  .sfile { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14.5px; color: var(--muted); text-decoration: none; }
+  .sfile:hover span { color: var(--red-dark); }
+  .sfile b { color: var(--red-dark); }
+  @media (max-width: 980px) { .side { position: static; max-height: none; } }
+  @media (max-width: 600px) { .spec td { display: block; width: auto !important; padding: 6px 16px; } .spec td:first-child { padding-top: 12px; border-top: 1px solid var(--line); } .spec td:last-child { border-top: 0; padding-bottom: 12px; } }
+</style>

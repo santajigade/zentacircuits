@@ -1,7 +1,8 @@
 ---
 import Logo from './Logo.astro';
 import { CATEGORIES } from '../data/categories';
-import { liveArticles, articleUrl } from '../lib/content';
+import { liveArticles, articleUrl, liveDesigns, designUrl } from '../lib/content';
+import { DESIGN_GROUPS } from '../data/designs';
 import { LABS, GROUPS, liveTools, isNew } from '../data/tools';
 const all = await liveArticles();
 const live = new Set(all.map((a) => `${a.data.category}/${a.data.subcategory}`));
@@ -27,6 +28,9 @@ const cols = GROUPS.map((g) => {
   const liveN = items.filter((i) => i.href).length;
   return { ...g, ...ICON[g.id], items: items.slice(0, MAX), more: items.length > MAX, liveN };
 }).filter((c) => c.items.length);
+// Designs menu: live designs only, grouped; empty groups are hidden (docs/DESIGNS-GUIDE.md).
+const designs = await liveDesigns();
+const dcols = DESIGN_GROUPS.map((g) => ({ ...g, items: designs.filter((d) => d.data.group === g.id).slice(0, 5), more: designs.filter((d) => d.data.group === g.id).length > 5 })).filter((g) => g.items.length);
 const subHref = (c: string, s: string) => (live.has(`${c}/${s}`) ? `/${c}/${s}/` : `/${c}/`);
 ---
 <header class="hdr">
@@ -52,6 +56,27 @@ const subHref = (c: string, s: string) => (live.has(`${c}/${s}`) ? `/${c}/${s}/`
           </div>
         </div>
       </div>
+      {dcols.length > 0 && (
+        <div class="mm" data-mm>
+          <button type="button" class="mm-btn" aria-expanded="false" aria-controls="mm-designs">Designs <b class="new">NEW</b> <span aria-hidden="true">▾</span></button>
+          <div class="mm-panel tp-panel" id="mm-designs">
+            <div class="wrap">
+              <div class="tp dz-tp">
+                <div class="dz-cols" style={`--n:${Math.max(dcols.length, 1)}`}>
+                  {dcols.map((c) => (
+                    <div class="dz-col">
+                      <p class="dz-h" style={`--c:${c.color}`}>{c.name}</p>
+                      <ul>{c.items.map((d) => <li><a href={designUrl(d)}><span class="tp-t">{d.data.title.split(':')[0]}<small>{d.data.menuSub}</small></span></a></li>)}</ul>
+                      {c.more && <a class="tp-all" href={`/designs/#${c.id}`}>All {c.name.toLowerCase()} →</a>}
+                    </div>
+                  ))}
+                </div>
+                <div class="tp-foot"><span>Each design: spec, part choices, worst case check, lab proof, BOM, SPICE netlist and PDF sheet.</span><a href="/designs/">All designs →</a></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       <div class="mm" data-mm>
         <button type="button" class="mm-btn" aria-expanded="false" aria-controls="mm-tools">Free Tools <b class="new">NEW</b> <span aria-hidden="true">▾</span></button>
         <div class="mm-panel tp-panel" id="mm-tools">
@@ -175,6 +200,13 @@ const subHref = (c: string, s: string) => (live.has(`${c}/${s}`) ? `/${c}/${s}/`
   .tp-foot a { color: var(--red-dark); font-weight: 600; text-decoration: none; }
   @media (max-width: 1100px) { .tp-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tp-col { border-bottom: 1px solid var(--line); } .tp-feat { grid-column: 1 / -1; } }
   @media (max-width: 560px) { .tp-cols { grid-template-columns: 1fr; } .tp-col { border-right: 0; } .tp-panel { padding: 4px 0 12px; } .mm.open .mm-btn { margin: 0; } }
+  .dz-tp { width: max-content; max-width: 100%; }
+  .dz-tp .tp-foot { max-width: 100%; }
+  .dz-cols { display: grid; grid-template-columns: repeat(var(--n), minmax(240px, 1fr)); }
+  .dz-col:last-child { border-right: 0; }
+  .dz-col { padding: 20px 14px 16px; border-right: 1px solid var(--line); min-width: 0; }
+  .dz-h { margin: 0 8px 10px; font: 700 12px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--c); }
+  @media (max-width: 760px) { .dz-cols { grid-template-columns: 1fr; } .dz-col { border-right: 0; border-bottom: 1px solid var(--line); } }
   .icon { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--ink); }
   @media (max-width: 1100px) { .mm-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   @media (max-width: 900px) { .mm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .start { display: none; } }

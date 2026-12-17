@@ -1,0 +1,29 @@
+* Reverse polarity protection: P-channel MOSFET with a 12 V Zener gate clamp
+* ZentaCircuits design walkthrough: https://zentacircuits.com/designs/reverse-polarity-protection/
+* Opens in LTspice (File > Open, then Run) and runs in ngspice (ngspice -b reverse-polarity-protection.cir).
+*
+* APPROXIMATE MODELS, NOT MANUFACTURER MODELS:
+*   QP is a VDMOS P-channel fitted to the typical RDS(on) in the Vishay SQD90P04-9m4L datasheet
+*   (7.5 mOhm at VGS = -10 V, 13 mOhm at VGS = -4.5 V, Vth -2 V, Cgs from Qg 103 nC at 10 V).
+*   DZ is a 12 V Zener (BV = 12 V at 5 mA), standing in for the Nexperia BZX84-C12.
+*   For final checks use the manufacturers' own models.
+*
+* Q1 drain to the battery, source to the load: its body diode points from battery to load, like a series diode.
+* D1 from gate (anode) to source (cathode) clamps VGS; R1 pulls the gate to ground.
+* The battery is connected reversed (-16 V) for 1 ms, then the right way round (12 V).
+* Load: 4 ohm, so about 3 A at 12 V.
+V1 bat 0 PWL(0 -16 1m -16 1.001m 12 5m 12)
+M1 bat g load load QP
+D1 g load DZ
+R1 g 0 10000
+RL load 0 4
+.model QP VDMOS(pchan Vto=-2 Kp=50 Rd=0.0025 Rs=0.0025 Cgs=1.03e-8 Cgdmax=2n Cgdmin=0.2n)
+.model DZ D(BV=12 IBV=5m Rs=1)
+.tran 1u 5m
+.meas tran irev FIND I(V1) AT=0.5m
+.meas tran vrev FIND V(load) AT=0.5m
+.meas tran ibat FIND I(V1) AT=4.9m
+.meas tran vbat FIND V(bat) AT=4.9m
+.meas tran vload FIND V(load) AT=4.9m
+.meas tran vgate FIND V(g) AT=4.9m
+.end

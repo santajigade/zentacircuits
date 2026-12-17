@@ -34,4 +34,31 @@ const articles = defineCollection({
   }),
 });
 
-export const collections = { articles };
+// Design walkthroughs: src/content/designs/<group>/<slug>.mdx, URL /designs/<slug>/ (docs/DESIGNS-GUIDE.md).
+const designs = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/designs' }),
+  schema: z.object({
+    title: z.string().max(90),
+    seoTitle: z.string().max(65).optional(),
+    description: z.string().min(110).max(160),
+    focusKeyword: z.string(),
+    group: z.enum(['power-supplies', 'protection', 'motors-and-loads', 'sensors-and-signals']),
+    menuSub: z.string().max(40),
+    lead: z.string(),
+    level: z.enum(['Beginner', 'Intermediate', 'Advanced']).default('Intermediate'),
+    author: z.string().default('santaji-gadepatil'),
+    pubDate: z.coerce.date(),
+    partsChecked: z.coerce.date(),
+    parts: z.number().int().positive(),
+    featured: z.object({ line1: z.string(), line2: z.string(), icon: z.string() }),
+    imageAlt: z.string(),
+    spec: z.array(z.object({ k: z.string(), v: z.string() })).min(3),
+    files: z.array(z.object({ label: z.string(), sub: z.string(), href: z.string(), fmt: z.string() })).min(1),
+    references: z.array(z.object({ text: z.string(), url: z.string().url().optional() })).min(3),
+    related: z.array(z.string()).default([]),
+    engine: z.string(),
+    draft: z.boolean().default(false),
+  }),
+});
+
+export const collections = { articles, designs };

@@ -1,0 +1,77 @@
+---
+// Printable design sheet for the PDF download (scripts/make-pdf.py --path /designs/<slug>/sheet/). Built only in
+// PREVIEW builds, never on the live site. Content comes from the design's frontmatter and its engine.
+import '../../../styles/global.css';
+import { liveDesigns, designSlug } from '../../../lib/content';
+import { IS_PREVIEW } from '../../../data/site';
+import { fmtSI } from '../../../sim/format.js';
+import * as RP from '../../../sim/reverse-polarity.js';
+export async function getStaticPaths() {
+  if (!IS_PREVIEW) return [];
+  return (await liveDesigns()).filter((d) => designSlug(d) === 'reverse-polarity-protection').map((d) => ({ params: { slug: designSlug(d) }, props: { d } }));
+}
+const { d } = Astro.props as any;
+const data = d.data, D = RP.design(), bom = RP.bom();
+const f = (v: number, u: string) => (u === '°C' ? `${v.toFixed(1)} °C` : fmtSI(v, u)).replace(/^-/, '−');
+---
+<html lang="en"><head><meta charset="utf-8" /><meta name="robots" content="noindex" /><title>{data.title} · design sheet</title></head>
+<body>
+<div class="sheet" data-print>
+  <div class="hd"><p class="br">ZentaCircuits · Design sheet</p><p class="url">zentacircuits.com/designs/{designSlug(d)}/</p></div>
+  <h1>{data.title.split(':')[0]}</h1>
+  <p class="sub">{data.menuSub}. Parts checked {data.partsChecked.toISOString().slice(0, 10)}.</p>
+  <div class="two">
+    <div>
+      <h2>The spec</h2>
+      <table>{data.spec.map((r: any) => <tr><td>{r.k}</td><td><b>{r.v}</b></td></tr>)}</table>
+    </div>
+    <div>
+      <h2>Circuit</h2>
+      <img src="/images/figures/reverse-polarity-protection-circuit.svg" alt="Circuit" width="640" height="390" />
+    </div>
+  </div>
+  <h2>Bill of materials</h2>
+  <table class="bom"><thead><tr><th>Ref</th><th>Value</th><th>Part</th><th>Package</th><th>Alternate</th></tr></thead>
+    <tbody>{bom.map((b) => <tr><td><b>{b.ref}</b></td><td>{b.value}</td><td>{b.mfr} {b.part}</td><td>{b.pkg}</td><td>{b.alt}</td></tr>)}</tbody></table>
+  <p class="nt">{bom.map((b) => `${b.ref}: ${b.notes}`).join(' ')}</p>
+  <h2>Spec vs result</h2>
+  <table class="bom"><thead><tr><th>Requirement</th><th>Target</th><th>This design</th><th>Status</th></tr></thead>
+    <tbody>{D.results.map((r) => <tr><td>{r.req}</td><td>{r.target}</td><td><b>{f(r.value, r.unit)}</b></td><td class={r.pass ? 'ok' : 'no'}>{r.pass ? 'Pass' : 'Fail'}</td></tr>)}</tbody></table>
+  <h2>Key equations</h2>
+  <p class="eq">Drop = I × RDS(on)(25 °C) × k(TJ), with TJ = TA + I² × RDS(on) × RθJA (50 °C/W, one inch copper pad).</p>
+  <p class="eq">Zener current IZ = (VBAT − VZ(min)) / R1, power PZ = IZ × VZ(max). Turn on time ton = R1 × CG × ln(VBAT / (VBAT − Vth)), CG = Qg / 10 V.</p>
+  <p class="eq">Worst corner: {f(D.worst.drop, 'V')} at {D.worst.vin} V, {D.worst.ta} °C, maximum RDS(on), over {D.corners.length} corners.</p>
+  <h2>Bench bring-up</h2>
+  <ol>
+    <li>12 V supply, 100 mA limit, right way round, no load: output equals the supply.</li>
+    <li>Leads reversed: output 0 V, no supply current.</li>
+    <li>At 16 V, gate to source: about −11.4 to −12.7 V (Zener range).</li>
+    <li>At 3 A, drain to source at Q1's pins: about {f(D.typ.drop, 'V')} at room temperature, no more than {f(D.worst.drop, 'V')} at the worst corner.</li>
+    <li>Q1 dissipates about {f(D.typ.P, 'W')} at 3 A. A hot Q1 means the body diode is doing the work: check R1, D1 and the pins.</li>
+  </ol>
+  <p class="warn">Not covered: ISO 7637-2 Pulse 1 (−75 to −150 V, 2 ms) exceeds Q1's 40 V rating; add an input TVS for vehicle builds. This design is a verified starting point: check it on your own bench.</p>
+</div>
+</body></html>
+<style>
+  body { margin: 0; background: #fff; }
+  .sheet { font: 10.5px/1.45 'Open Sans', Arial, sans-serif; color: #0f172a; padding: 0; }
+  .hd { display: flex; justify-content: space-between; border-bottom: 2px solid #be123c; padding-bottom: 4px; margin-bottom: 8px; }
+  .br { margin: 0; font-weight: 700; color: #be123c; font-size: 12px; }
+  .url { margin: 0; color: #64748b; }
+  h1 { font-size: 20px; margin: 4px 0 2px; }
+  .sub { margin: 0 0 6px; color: #475569; }
+  h2 { font-size: 12.5px; margin: 12px 0 5px; color: #0f172a; text-transform: uppercase; letter-spacing: .05em; }
+  .two { display: grid; grid-template-columns: 1fr 1.15fr; gap: 14px; align-items: start; }
+  .two img { width: 100%; height: auto; border: 1px solid #e2e8f0; border-radius: 6px; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { border: 1px solid #e2e8f0; padding: 3px 6px; text-align: left; vertical-align: top; }
+  th { background: #0f172a; color: #fff; font-weight: 600; }
+  .bom { font-size: 10px; }
+  .nt { font-size: 9.5px; color: #475569; margin: 4px 0 0; }
+  .eq { margin: 2px 0; }
+  .ok { color: #047857; font-weight: 700; }
+  .no { color: #b91c1c; font-weight: 700; }
+  ol { margin: 0; padding-left: 18px; }
+  .warn { margin-top: 10px; background: #fffbeb; border: 1px solid #fde68a; padding: 6px 8px; border-radius: 6px; color: #92400e; }
+  @media print { tr { break-inside: avoid; } }
+</style>

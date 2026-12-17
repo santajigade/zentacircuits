@@ -4279,3 +4279,59 @@ import * as INV from '../src/sim/inverter.js';
   console.log(`${bad ? 'FAIL' : 'PASS'}  op amp cheat sheet: ${OA.CONFIGS.length} configurations, gains against nodal solves (500 random), filters against complex solves (${xN}), Schmitt sweep, ${cn} corner settings, ${n} checks`);
   if (bad) { console.error('Op amp cheat sheet tests failed.'); process.exit(1); }
 }
+
+// Reverse polarity lab and design (src/sim/reverse-polarity.js, /designs/reverse-polarity-protection/): datasheet points,
+// the RDS(on) model, closed form junction temperature against the iterated solution, the gate turn on delay against the
+// time stepped run, blocking when reversed, the design's spec vs result rows, and a corner sweep over every lab control.
+{
+  const RP = await import('../src/sim/reverse-polarity.js');
+  let bad = 0, n = 0;
+  const is = (ok, msg) => { n++; if (!ok) { bad++; console.error(`  FAIL reverse polarity: ${msg}`); } };
+  const near = (a, b, rel = 1e-9) => Math.abs(a - b) <= rel * Math.max(1e-12, Math.abs(b));
+  // Datasheet points of the RDS(on) model.
+  is(near(RP.rds25(10, false), 7.5e-3) && near(RP.rds25(10, true), 9.4e-3) && near(RP.rds25(4.5, false), 13e-3) && near(RP.rds25(4.5, true), 16e-3), 'RDS(on) equals the datasheet at -10 V and -4.5 V');
+  is(near(RP.rds25(16, true), 9.4e-3) && RP.rds25(2.4, true) === Infinity && RP.rds25(1.9, false) === Infinity, 'no credit above 10 V; off below Vth');
+  is(near(RP.kT(25), 1) && near(RP.kT(125), 14.7 / 9.4) && near(RP.kT(175), 17.8 / 9.4), 'temperature factor passes through the datasheet 125 and 175 °C points');
+  let mono = true; for (let v = 2.6; v < 12; v += 0.1) mono = mono && RP.rds25(v + 0.1, true) <= RP.rds25(v, true) + 1e-15; is(mono, 'RDS(on) never rises with more gate drive');
+  // Typical, small and large values: drop = I × RDS × k(TJ), TJ closed form, diode drop at 3 A and 25 °C equals the datasheet maximum.
+  for (const [vin, il, ta, worst] of [[12, 3, 25, false], [9, 3, 85, true], [16, 0.1, -40, false], [12, 5, 85, true], [35, 2, 25, false], [6, 1, 25, true]]) {
+    const p = { mode: 'pmos', vin, il, ta, r1: 10000, worst }, s = RP.steady(p), tj = RP.tjTheory(p);
+    const vgs = RP.gateDrive(vin, worst ? RP.D1.vzMin : RP.D1.vzNom);
+    is(near(s.tj, tj, 1e-9), `P-MOSFET TJ closed form ${tj} vs iterated ${s.tj} (${vin} V, ${il} A, ${ta} °C)`);
+    is(near(s.drop, il * RP.rds25(vgs, worst) * RP.kT(tj), 1e-9), `P-MOSFET drop at ${vin} V, ${il} A`);
+  }
+  for (const m of ['rect', 'schottky']) {
+    const d = RP.DIODES[m];
+    is(near(RP.diodeDrop(d, 3, 25), d.vf3), `${d.part} drop at 3 A, 25 °C equals the datasheet ${d.vf3} V`);
+    for (const [il, ta] of [[3, 25], [0.1, -40], [5, 85]]) { const p = { mode: m, vin: 12, il, ta }, s = RP.steady(p); is(near(s.tj, RP.tjTheory(p), 1e-9), `${d.part} TJ closed form at ${il} A, ${ta} °C`); }
+    is(near(RP.diodeLeak(d, 25), d.ir25) && near(RP.diodeLeak(d, d.tHot), d.irHot), `${d.part} leakage passes through both datasheet points`);
+  }
+  // Blocking: reversed battery gives no load current with any protection, and a large current with none.
+  for (const m of ['rect', 'schottky', 'pmos']) { const s = RP.steady({ mode: m, vin: -16, il: 3, ta: 85, r1: 10000 }); is(s.vout === 0 && Math.abs(s.iin) < 0.03 && s.state === 'Blocked', `${m} blocks −16 V`); }
+  { const s = RP.steady({ mode: 'none', vin: -16, il: 3, ta: 25 }); is(near(s.iin, -(16 - 0.7) / 0.1) && s.vout === -0.7, 'no protection: reverse current through the assumed path'); }
+  // Gate turn on: the time stepped run against R1·C·ln(V/(V − Vth)).
+  for (const r1 of RP.R1_LIST) for (const vin of [4, 12, 35]) {
+    const p = { mode: 'pmos', vin, il: 3, ta: 25, r1, worst: false }, sim = RP.timeSim(p), target = Math.min(vin, RP.D1.vzNom);
+    is(near(sim.ton, r1 * RP.C_GATE * Math.log(target / (target - RP.Q1.vthTyp)), 1e-9), `turn on delay R1 ${r1}, ${vin} V`);
+    is(sim.T >= sim.t0 + 10 * sim.tau && near(sim.vout[sim.N], vin - sim.ss.drop, 1e-3), `time run settles to the steady state (R1 ${r1}, ${vin} V)`);
+  }
+  // The design: every spec vs result row passes, the worst corner is the max of all corners, the chosen R1 keeps D1 cool.
+  const D = RP.design();
+  is(D.results.length >= 6 && D.results.every((r) => r.pass), `design spec vs result rows all pass (${D.results.filter((r) => !r.pass).map((r) => r.req).join(', ')})`);
+  is(D.corners.length === 36 && D.worst.drop === Math.max(...D.corners.map((c) => c.drop)) && D.worst.drop < 0.1, `worst corner ${D.worst.drop}`);
+  is(D.r1c.pz35 < RP.D1.ptot && D.r1s.find((r) => r.r1 === 1000).pz35 > RP.D1.ptot, 'R1 1 kΩ overloads the Zener at 35 V, 10 kΩ does not');
+  is(!D.opts.find((o) => o.mode === 'rect').ok && !D.opts.find((o) => o.mode === 'schottky').ok && D.opts.find((o) => o.mode === 'pmos').ok, 'only the P-MOSFET meets the spec at 3 A, 85 °C');
+  // Corner sweep over every lab control: all outputs finite and bounded, every theory row passes.
+  let cn = 0;
+  for (const mode of RP.MODES) for (const vin of [-16, -1, 0, 1, 3, 9, 16, 35]) for (const il of [0.1, 3, 5]) for (const ta of [-40, 85]) for (const r1 of [1000, 100000]) for (const worst of [false, true]) {
+    cn++;
+    const p = { mode, vin, il, ta, r1, worst }, s = RP.steady(p), sim = RP.timeSim(p), rows = RP.theoryRows(p, sim);
+    const vals = [s.drop, s.vout, s.iin, s.P, s.tj, ...sim.vout, ...sim.iin, ...sim.vsg];
+    const ok = vals.every(Number.isFinite) && s.tj >= ta - 1e-9 && s.tj < 400 && s.drop >= 0 && Math.abs(s.vout) <= Math.abs(vin) + 1e-9 && rows.every((r) => r.note || r.pass);
+    if (!ok) is(false, `corner ${JSON.stringify(p)}: ${rows.filter((r) => !r.note && !r.pass).map((r) => r.name).join(', ') || 'out of bounds'}`);
+    const c = RP.dropVsCurrent(p, 10), v = RP.dropVsInput(p, 10);
+    if (![...c.typ, ...c.max, ...v.typ, ...v.max].every(Number.isFinite)) is(false, `curves not finite at ${JSON.stringify(p)}`);
+  }
+  console.log(`${bad ? 'FAIL' : 'PASS'}  reverse polarity: RDS(on) model on the datasheet points, TJ closed form, gate delay, blocking, design rows, ${cn} corners, ${n} checks`);
+  if (bad) { console.error('Reverse polarity tests failed.'); process.exit(1); }
+}

@@ -1,0 +1,5 @@
+﻿ref,qty,value,part,manufacturer,package,alternate,notes
+Q1,1,"P-MOSFET, -40 V, 9.4 mΩ max",SQD90P04-9m4L,Vishay,TO-252 (DPAK),DMP4015SK3Q (Diodes Incorporated),"AEC-Q101. Drain to battery +, source to load +, so the body diode points from battery to load. Copper pad for heat."
+D1,1,12 V Zener,BZX84-C12,Nexperia,SOT23,Any 12 V Zener rated 250 mW or more,"Cathode to Q1 source (load side), anode to Q1 gate. Use an AEC-Q101 Zener of the same voltage for vehicle builds."
+R1,1,"10 kΩ, 1 %, 0.1 W",Generic thick film,Any,0603,0805,Q1 gate to ground.
+LOAD,1,3 A load,Your circuit,,,,Drain of Q1 to load +

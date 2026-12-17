@@ -1,0 +1,233 @@
+---
+title: 'Reverse Polarity Protection Circuit: a 12 V, 3 A Design with Parts and Files'
+seoTitle: 'Reverse Polarity Protection Circuit: 12 V, 3 A P-MOSFET Design'
+description: 'Reverse polarity protection circuit for a 12 V, 3 A load: diode vs MOSFET, parts from datasheets, worst case check, live lab, BOM and SPICE netlist.'
+focusKeyword: 'reverse polarity protection'
+group: protection
+menuSub: 'P-MOSFET, 12 V, 3 A'
+lead: 'A P-channel MOSFET that blocks a reversed battery with almost no voltage drop, sized for a 9 to 16 V vehicle supply, checked at the worst corners and in the lab.'
+level: Intermediate
+author: santaji-gadepatil
+pubDate: '2026-12-17T00:00:00+05:30'
+partsChecked: '2026-12-17T00:00:00+05:30'
+parts: 3
+engine: 'reverse-polarity'
+featured:
+  line1: 'Reverse Polarity Protection'
+  line2: '12 V, 3 A, P-MOSFET'
+  icon: 'M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6zM8.5 12l2.5 2.5 4.5-5'
+imageAlt: 'Reverse polarity protection design walkthrough: a 12 V, 3 A P-MOSFET circuit, with a shield and tick icon.'
+spec:
+  - { k: 'Input voltage', v: '9 V to 16 V (12 V vehicle)' }
+  - { k: 'Reverse input it must survive', v: '−16 V, for as long as it is connected' }
+  - { k: 'Load current', v: '3 A continuous' }
+  - { k: 'Voltage drop at 3 A', v: 'under 100 mV' }
+  - { k: 'Ambient temperature', v: '−40 °C to 85 °C' }
+  - { k: 'Suppressed load dump', v: '35 V, without breaking the gate' }
+files:
+  - { label: 'Bill of materials', sub: 'Parts, values, alternates', href: '/downloads/designs/reverse-polarity-protection-bom.csv', fmt: 'CSV' }
+  - { label: 'SPICE netlist', sub: 'Opens in LTspice and ngspice', href: '/downloads/designs/reverse-polarity-protection.cir', fmt: 'CIR' }
+  - { label: 'Design sheet', sub: 'One page summary', href: '/downloads/designs/reverse-polarity-protection.pdf', fmt: 'PDF' }
+references:
+  - text: 'Texas Instruments, SLVAE57: Basics of Ideal Diodes (reverse battery protection with a P-channel MOSFET)'
+    url: 'https://www.ti.com/document-viewer/lit/html/SLVAE57B/GUID-10AFF7A9-3DE5-47F3-B5FE-676A1A151BC7'
+  - text: 'Texas Instruments, SLYT818: Going TVS-less in Automotive Reverse Battery Protection Designs'
+    url: 'https://ti.com/lit/pdf/slyt818'
+  - text: 'Nexperia, IAN50001: Reverse battery protection in automotive applications'
+    url: 'https://www.nexperia.com/applications/interactive-app-notes/IAN50001_automotive-reverse-battery-protection'
+  - text: 'Vishay, SQD90P04-9m4L automotive P-channel 40 V MOSFET datasheet'
+    url: 'https://www.vishay.com/docs/66743/sqd90p04-9m4l.pdf'
+  - text: 'Diodes Incorporated, DMP4015SK3 P-channel MOSFET datasheet'
+    url: 'https://www.diodes.com/datasheet/download/DMP4015SK3.pdf'
+  - text: 'Nexperia, BZX84 series voltage regulator diodes datasheet'
+    url: 'https://assets.nexperia.com/documents/data-sheet/BZX84_SER.pdf'
+  - text: 'Vishay, 1N5820, 1N5821, 1N5822 Schottky barrier rectifiers datasheet'
+    url: 'https://www.vishay.com/docs/88526/1n5820.pdf'
+  - text: 'Vishay, 1N5400 to 1N5408 general purpose rectifiers datasheet'
+    url: 'https://www.vishay.com/docs/88516/1n5400.pdf'
+  - text: 'Robert Keim, Reverse Polarity Protection: How to Protect Your Circuits Using Only a Diode, All About Circuits'
+    url: 'https://www.allaboutcircuits.com/technical-articles/how-to-protect-your-circuits-using-only-a-diode/'
+---
+
+import Decision from '../../../components/design/Decision.astro';
+import PartsTable from '../../../components/design/PartsTable.astro';
+import SpecResult from '../../../components/design/SpecResult.astro';
+import DesignFiles from '../../../components/design/DesignFiles.astro';
+import BenchNote from '../../../components/design/BenchNote.astro';
+import Callout from '../../../components/mdx/Callout.astro';
+import ReversePolaritySim from '../../../components/sims/ReversePolaritySim.astro';
+import { design, steady, Q1, Q1_ALT, D1, DIODES, R1_CHOSEN, SPEC } from '../../../sim/reverse-polarity.js';
+import { fmtSI } from '../../../sim/format.js';
+
+export const D = design();
+export const f = (v, u) => fmtSI(v, u).replace(/(\.\d*?)0+( |$)/, '$1$2').replace(/\.( |$)/, '$1').replace(/^-/, '−');
+export const mv = (v) => `${(v * 1000).toFixed(1)} mV`;
+export const c1 = (v) => `${v.toFixed(1)} °C`;
+export const O = Object.fromEntries(D.opts.map((o) => [o.mode, o]));
+export const cold4 = steady({ mode: 'pmos', vin: 4, il: 3, ta: 85, r1: R1_CHOSEN, worst: true });
+export const cold5 = steady({ mode: 'pmos', vin: 5, il: 3, ta: 85, r1: R1_CHOSEN, worst: true });
+export const R = Object.fromEntries(D.r1s.map((r) => [r.r1, r]));
+
+Connect a car battery the wrong way round and the current has nowhere sensible to go. Texas Instruments puts it plainly in its note on [ideal diodes and reverse battery protection](https://www.ti.com/document-viewer/lit/html/SLVAE57B/GUID-5903544A-02C1-424A-B8EB-7BA959E6AE9B): a reversed battery can push a huge current through the ESD diodes of a microcontroller. The fix is one part in the positive line that lets current through one way only. This design picks that part for a 12 V, 3 A load and proves it works, from −40 °C to 85 °C.
+
+## Diode, Schottky or MOSFET?
+
+<Decision
+  q="Which part blocks the reversed battery?"
+  options={[
+    { t: '1N5400 rectifier diode', d: `Drop ${f(O.rect.drop, 'V')} and ${f(O.rect.P, 'W')} of heat. Junction ${c1(O.rect.tj)} of ${O.rect.tjMax} °C.` },
+    { t: '1N5822 Schottky diode', d: `Drop ${f(O.schottky.drop, 'V')} and ${f(O.schottky.P, 'W')} of heat. Junction ${c1(O.schottky.tj)} of ${O.schottky.tjMax} °C.` },
+    { t: 'P-channel MOSFET', d: `Drop ${mv(O.pmos.drop)} and ${f(O.pmos.P, 'W')} of heat. Junction ${c1(O.pmos.tj)} of ${O.pmos.tjMax} °C.`, win: true },
+  ]}
+  choice="P-channel MOSFET, in the positive line"
+>
+
+All three numbers are for 3 A at 85 °C ambient, with the datasheet maximum forward voltage or on resistance.
+
+</Decision>
+
+**The diode is the simplest answer.** A series diode only conducts one way, so a reversed battery sees an open circuit. As Robert Keim explains in his [All About Circuits article on diode protection](https://www.allaboutcircuits.com/technical-articles/how-to-protect-your-circuits-using-only-a-diode/), the catch is the drop: about 0.6 V for an ordinary diode, which costs battery life. At 3 A the Vishay 1N5400 is rated for up to 1.2 V. That is more than ten times our 100 mV budget.
+
+**A Schottky drops less, but leaks more.** The 1N5822 is rated at 0.525 V maximum at 3 A, and its reverse current can reach 20 mA at 100 °C. Nexperia's note on [reverse battery protection in vehicles](https://www.nexperia.com/applications/interactive-app-notes/IAN50001_automotive-reverse-battery-protection) treats the Schottky as good to about 3 A, which is exactly where we are. At 85 °C ambient it heats itself right up to its 125 °C limit (Figure 1).
+
+**A MOSFET has no knee voltage.** When it is on, it behaves like a small resistor, so the drop is just current times on resistance. That is why the same Nexperia note ranks the P-channel and N-channel MOSFETs ahead of both diodes on conduction loss.
+
+<figure>
+  <img src="/images/figures/reverse-polarity-protection-options.webp" alt="Bar chart of heat in the protection part at 3 A and 85 °C. The 1N5400 diode dissipates about 2.9 W, the 1N5822 Schottky about 1.0 W and reaches its 125 °C limit, the P-MOSFET about 0.12 W at a junction near 91 °C." width="1440" height="720" loading="lazy" />
+  <figcaption>Figure 1. Heat in each option at 3 A, 12 V and 85 °C ambient, with worst case parts. Junction temperature is ambient plus power × the datasheet RthJA.</figcaption>
+</figure>
+
+## Which MOSFET topology?
+
+<Decision
+  q="Where does the MOSFET go, and what drives its gate?"
+  options={[
+    { t: 'P-channel, positive line', d: 'Gate to ground through a resistor. No driver chip. Weak drive when the battery sags very low.', win: true },
+    { t: 'N-channel, ground return', d: 'Gate charged from the battery. The ground of the circuit moves away from battery ground.' },
+    { t: 'N-channel, positive line', d: 'Needs an ideal diode controller with a charge pump. Smallest and fastest, one more chip.' },
+  ]}
+  choice="P-channel, drain to battery +, source to the load"
+>
+
+For a 3 A load from a 9 to 16 V supply, the P-channel version needs only a resistor and a Zener, and it still meets the drop with room to spare.
+
+</Decision>
+
+**How the P-channel stage works.** Q1 sits in the positive line with its drain on the battery side and its source on the load side. TI's [P-channel section of SLVAE57](https://www.ti.com/document-viewer/lit/html/SLVAE57B/GUID-10AFF7A9-3DE5-47F3-B5FE-676A1A151BC7) describes it as a drop in replacement for the Schottky, with the body diode pointing the same way. When the battery goes on, the body diode conducts first and lifts the source. R1 pulls the gate toward ground, the gate ends up below the source, and the channel turns on and shorts out the body diode.
+
+**What happens when the battery is reversed.** The drain goes negative, the body diode is reverse biased, and the gate and source both sit near 0 V. With no gate drive, Q1 stays off and the load sees nothing (Figure 2).
+
+<figure>
+  <img src="/images/figures/reverse-polarity-protection-circuit.webp" alt="Circuit: battery positive to the drain of P-channel MOSFET Q1 SQD90P04-9m4L, source to the load. A 12 V Zener D1 BZX84-C12 runs from gate up to source, and R1 of 10 kilohms from gate to ground. The body diode points from battery to load. Drop 22.9 mV at 3 A, 12 V, 25 °C." width="1280" height="780" loading="lazy" />
+  <figcaption>Figure 2. The circuit. Q1 drain to the battery, source to the load. D1 clamps the gate drive and R1 pulls the gate low.</figcaption>
+</figure>
+
+**The limits of this choice.** TI points out two things in [section 5.2 of the same note](https://ti.com/document-viewer/lit/html/SLVAE57B/GUID-0FD89889-3462-44F4-A482-16CC9DB07FD7). A P-channel's on resistance rises a lot when the battery falls below about 4 V during a cold crank. An LM74500-Q1 controller driving an N-channel MOSFET stays enhanced down to 3.2 V and is about three times smaller than a P-channel stage at the same power. Our model shows the same trend: with worst case parts at 85 °C, the drop is {mv(cold5.drop)} at 5 V and {mv(cold4.drop)} at 4 V. Our spec stops at 9 V, so the P-channel is fine here. For a supply that must ride through deep cranks, pick the controller.
+
+<Callout type="warning">
+A P-channel stage has no reverse current blocking. TI shows that when the input swings from 12 V to −20 V, the output stays protected for about 50 µs and then discharges, and the hold up capacitors drain back toward the input. If your load has big hold up capacitors that must ride through input dropouts, use an ideal diode controller instead.
+</Callout>
+
+## Gate clamp and R1
+
+<Decision
+  q="Which gate resistor goes with the 12 V Zener?"
+  options={[
+    { t: 'R1 = 1 kΩ', d: `Zener power at 35 V is ${f(R[1000].pz35, 'W')}, over the 250 mW rating.` },
+    { t: 'R1 = 10 kΩ', d: `Zener power at 35 V is ${f(R[10000].pz35, 'W')}. Turn on in ${f(R[10000].ton, 's')}.`, win: true },
+    { t: 'R1 = 47 kΩ', d: `Only ${f(R[47000].iz16, 'A')} of Zener current at 16 V. Turn on in ${f(R[47000].ton, 's')}.` },
+  ]}
+  choice="R1 = 10 kΩ with a BZX84-C12"
+>
+
+10 kΩ keeps the Zener cool at the load dump, gives it more current than 47 kΩ at normal battery voltage, and turns Q1 on quickly.
+
+</Decision>
+
+**Why the gate needs a clamp at all.** With the gate at ground, the gate to source voltage equals the battery voltage. The SQD90P04-9m4L allows ±20 V on the gate. TI's [SLYT818](https://ti.com/lit/pdf/slyt818) gives 35 V as the clamped load dump level in a 12 V vehicle, so without a clamp the gate would see {D.vgsNoZener} V. The BZX84-C12 Zener from gate to source caps it at {D.vgsDump} V, its maximum. Some parts are tighter: the Infineon IPD90P04P4L-04 allows only −16 V on its gate, so the same clamp would leave just a few volts of margin.
+
+**Zener current and power.** Once the battery is above the Zener voltage, R1 carries the difference. The worst case current uses the lowest Zener voltage, and the worst case power uses the highest:
+
+$$
+I_Z = \frac{V_{\text{BAT}} - V_{Z(\text{min})}}{R_1}
+$$
+
+$$
+P_Z = I_Z \cdot V_{Z(\text{max})}
+$$
+
+With 10 kΩ that is {f(R[10000].iz16, 'A')} at 16 V and {f(R[10000].iz35, 'A')} at 35 V, or {f(R[10000].pz35, 'W')}. The Zener's 500 K/W thermal resistance then puts it at {c1(R[10000].tz35)} in an 85 °C box, well under its 150 °C limit.
+
+**Turn on time.** The gate charge flows out through R1. Taking the gate capacitance as the datasheet Qg of 103 nC over 10 V, the gate reaches the 2 V threshold after:
+
+$$
+t_{\text{on}} = R_1 C_G \ln\frac{V_{\text{BAT}}}{V_{\text{BAT}} - V_{\text{th}}}
+$$
+
+At 12 V that is {f(R[10000].ton, 's')}. Until then the body diode carries the load, which is harmless for that short a time.
+
+## Picking the parts from datasheets
+
+<PartsTable rows={[
+  { ref: 'Q1', part: `${Q1.mfr} ${Q1.part}, P-channel, −40 V, ${Q1.pkg}, AEC-Q101`, why: `RDS(on) ${f(Q1.rMax10, 'Ω')} max at −10 V and ${f(Q1.rMax45, 'Ω')} max at −4.5 V. VDS of 40 V covers the −16 V reverse battery and the 35 V load dump.`, alt: `${Q1_ALT.mfr} ${Q1_ALT.part}: ${f(Q1_ALT.rMax10, 'Ω')} max at −10 V, TJ max ${Q1_ALT.tjMax} °C` },
+  { ref: 'D1', part: `${D1.mfr} ${D1.part}, 12 V Zener, ${D1.pkg}`, why: `VZ ${D1.vzMin} to ${D1.vzMax} V at 5 mA keeps VGS inside ±20 V. 250 mW rating.`, alt: 'Any 12 V Zener of 250 mW or more; an AEC-Q101 part for vehicle builds' },
+  { ref: 'R1', part: '10 kΩ, 1 %, 0603', why: 'Gate pull down. Sets the Zener current and the turn on time.', alt: 'Same value in 0805' },
+]} />
+
+The Vishay datasheet gives two points for the on resistance at 25 °C, so the lab fits a line between them for the battery voltages in between. Above 10 V of gate drive it uses the 10 V figure and takes no credit for the extra. For temperature, the datasheet gives the maximum at 125 °C and 175 °C, which works out as a factor of {(Q1.hot125).toFixed(3)} at 125 °C. The lab uses a straight line through those points, where R25 is the on resistance at 25 °C:
+
+$$
+R_{\text{DS(on)}}(T_J) = R_{25} \cdot k(T_J)
+$$
+
+$$
+T_J = T_A + I^2 R_{\text{DS(on)}} R_{\theta\text{JA}}
+$$
+
+With 50 °C/W for a one inch copper pad, the two equations are solved together until they agree.
+
+## Worst case: does it still pass?
+
+**The corner sweep.** A typical part on a 25 °C bench is easy. To trust the design, every corner has to pass too. The sweep takes 3 battery voltages (9, 12 and 16 V), 3 ambients (−40, 25 and 85 °C), typical or maximum on resistance and threshold, and the lowest or highest Zener voltage. That gives {D.corners.length} corners, each solved with self heating.
+
+<figure>
+  <img src="/images/figures/reverse-polarity-protection-corners.webp" alt="Dot chart of the drop across Q1 at 3 A for all 36 corners, sorted, from about 15 mV at −40 °C to 43.7 mV at 9 V, 85 °C with maximum RDS(on), all below the 100 mV limit line." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 3. The drop at 3 A for every corner, sorted. The worst is 9 V, 85 °C and maximum on resistance, still under half the limit.</figcaption>
+</figure>
+
+**The worst corner.** It is {mv(D.worst.drop)}, at {D.worst.vin} V, {D.worst.ta} °C and maximum on resistance, with Q1's junction at {c1(D.worst.tj)}. That leaves more than half the 100 mV budget unused. For comparison, TI's SLYT818 suggests 30 to 50 mV at full load as a starting point when choosing the MOSFET. The low battery end is where the drop rises, because the gate drive equals the battery voltage until the Zener takes over (Figure 4).
+
+<figure>
+  <img src="/images/figures/reverse-polarity-protection-drop-input.webp" alt="Line chart of drop at 3 A against battery voltage from 3 to 35 V at 85 °C. The drop is about 39 mV worst case above 10 V, rises below 9 V and passes 100 mV near 4 V; the 9 to 16 V spec range is shaded green." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 4. Drop at 3 A against battery voltage at 85 °C. Below about 5 V the gate drive gets weak and the drop climbs fast.</figcaption>
+</figure>
+
+## Prove it in the reverse polarity lab
+
+<ReversePolaritySim />
+
+The lab opens on the P-MOSFET at 12 V and 3 A. On the first tab the battery goes on reversed, then the right way round. The load stays at 0 V while reversed, and the gate drive climbs to full drive a short time after the battery is connected. Now press **No protection** and read the reverse current, through an assumed 0.1 Ω path. Then pick the **1N5822 Schottky** and set the ambient to 85 °C: the badge turns to Too hot. Back on the P-MOSFET, open **Drop vs input** and tick worst case parts to see the low battery corner.
+
+## Spec vs result
+
+<SpecResult rows={D.results} />
+
+**One thing this table does not cover.** ISO 7637-2 Pulse 1 swings from −75 to −150 V for 2 ms, as TI's SLYT818 notes, and that is far past Q1's 40 V rating. A real vehicle build also needs a TVS diode at the input. TI's note says the TVS can take about 70 % of the protection area, which is why their newer controllers aim to remove it.
+
+## Take the design with you
+
+<DesignFiles files={props.files} />
+
+The SPICE netlist uses approximate models, labelled as such in the file: a VDMOS P-channel fitted to the typical on resistance in the Vishay datasheet, and a 12 V Zener. It connects the battery reversed at −16 V for 1 ms, then at 12 V into a 4 Ω load. Before publishing it was run in ngspice: the reversed battery gave no load current, and the forward drop matched the fitted model within 1 %. The site build repeats that check whenever ngspice is installed. For a final check, swap in the manufacturers' own models.
+
+## Bench bring-up
+
+1. **Start with a current limit.** Set a bench supply to 12 V with a 100 mA limit and connect it the right way round, with no load. The output should read the supply voltage.
+2. **Reverse the leads.** The output should read 0 V and the supply should show no current.
+3. **Check the gate.** Raise the supply to 16 V and measure from Q1's gate to its source. Expect about −11.4 to −12.7 V, the Zener range.
+4. **Load it.** Put 3 A through an electronic load and measure from drain to source right at Q1's pins. At room temperature the lab predicts {mv(D.typ.drop)}, and no more than {mv(D.worst.drop)} at the worst corner.
+5. **Watch the heat.** At 3 A, Q1 dissipates {f(D.typ.P, 'W')}, so it should barely warm. A hot Q1 means the channel is not on and the body diode is doing the work: check R1, D1's direction and the drain and source pins.
+
+If you want to see the body diode at work first, the [MOSFET](/components/mosfet/) article explains the gate threshold, and the [Zener diode](/components/zener-diode/) and [Schottky diode](/components/schottky-diode/) articles cover the clamp and the simpler fix.
+
+<BenchNote>This design is a verified starting point, not a certified product. Check it on your own bench against your own supply, wiring and load, and against the standards your product must meet.</BenchNote>

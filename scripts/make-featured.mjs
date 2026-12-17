@@ -373,3 +373,38 @@ if (existsSync(figDir)) {
   }
   console.log(`Tool share images: ${nT} built.`);
 }
+
+// Share and featured images for the design walkthroughs (docs/DESIGNS-GUIDE.md): a 1200 x 630 PNG per design in
+// public/images/designs/, used at the top of the page and as og:image. Built from each design's frontmatter.
+{
+  const GC = { 'power-supplies': '#1D4ED8', protection: '#0F766E', 'motors-and-loads': '#C2410C', 'sensors-and-signals': '#6D28D9' };
+  const ddir = join(root, 'src/content/designs'), dout = join(root, 'public/images/designs');
+  const dfiles = [];
+  if (existsSync(ddir)) { const walkD = (d) => readdirSync(d).forEach((f) => { const p = join(d, f); statSync(p).isDirectory() ? walkD(p) : /\.mdx?$/.test(f) && dfiles.push(p); }); walkD(ddir); }
+  mkdirSync(dout, { recursive: true });
+  for (const f of dfiles) {
+    const y = (readFileSync(f, 'utf8').match(/^---\n([\s\S]*?)\n---/) || [])[1] || '';
+    const g = (k) => (y.match(new RegExp(`^${k}:\\s*['"]?(.*?)['"]?\\s*$`, 'm')) || [])[1] || '';
+    const blk = (y.match(/featured:\n((?:\s{2,}.*\n?)+)/) || [])[1] || '';
+    const fg = (k) => (blk.match(new RegExp(`${k}:\\s*['"]?(.*?)['"]?\\s*$`, 'm')) || [])[1] || '';
+    const bg = GC[g('group')] || '#0F766E';
+    const l1 = fg('line1'), l2 = fg('line2'), icon = fg('icon');
+    let size = 66; const words = l1.split(' '); let lines = [l1];
+    const wrap1 = (sz) => { const out = ['']; for (const w of words) { const t2 = out[out.length - 1] ? `${out[out.length - 1]} ${w}` : w; if (F.bold.getAdvanceWidth(t2, sz) > 600 && out[out.length - 1]) out.push(w); else out[out.length - 1] = t2; } return out; };
+    lines = wrap1(size); while (lines.length > 2 && size > 50) { size -= 4; lines = wrap1(size); }
+    const grid = Array.from({ length: 8 }, (_, i) => `M0 ${75 * (i + 1)}H1200`).join('') + Array.from({ length: 15 }, (_, i) => `M${75 * (i + 1)} 0V630`).join('');
+    const lh = size * 1.12, y0 = 300, subY = y0 + (lines.length - 1) * lh + 60;
+    const pill = 'Spec, parts, lab, BOM, SPICE';
+    const parts = [
+      `<rect width="1200" height="630" fill="${bg}"/>`, `<path d="${grid}" stroke="#FFFFFF" stroke-opacity="0.08"/>`, chip(64, 52, 44),
+      text(F.bold, 'ZentaCircuits', 28, 122, 84, '#FFFFFF'), text(F.semi, 'DESIGN WALKTHROUGH', 22, 64, 210, '#FFFFFF', 600),
+      ...lines.map((l, i) => text(F.bold, l, size, 64, y0 + i * lh, '#FFFFFF', 610)), text(F.med, l2, 32, 64, subY, '#FFFFFF', 600),
+      `<rect x="64" y="500" width="${Math.round(F.semi.getAdvanceWidth(pill, 22)) + 52}" height="56" rx="28" fill="#FFFFFF"/>${text(F.semi, pill, 22, 90, 536, bg)}`,
+      `<rect x="740" y="95" width="400" height="440" rx="24" fill="#0B1320"/>`,
+      `<g transform="translate(790 165) scale(12.5)"><path d="${icon}" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></g>`,
+    ];
+    const svgD = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">${parts.join('')}</svg>`;
+    await sharp(Buffer.from(svgD)).png({ compressionLevel: 9, palette: true }).toFile(join(dout, `${basename(f).replace(/\.mdx?$/, '')}.png`));
+  }
+  console.log(`Design images: ${dfiles.length} built.`);
+}

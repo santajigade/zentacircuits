@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "astro dev",
     "featured": "node scripts/make-featured.mjs",
-    "check": "node scripts/check-content.mjs && node scripts/test-sims.mjs",
-    "build": "node scripts/check-content.mjs && node scripts/test-sims.mjs && node scripts/make-featured.mjs && astro build && node scripts/check-tools.mjs && pagefind --site dist && node scripts/check-links.mjs",
+    "check": "node scripts/check-content.mjs && node scripts/check-designs.mjs && node scripts/test-sims.mjs",
+    "build": "node scripts/check-content.mjs && node scripts/make-design-files.mjs && node scripts/check-designs.mjs && node scripts/test-sims.mjs && node scripts/make-featured.mjs && astro build && node scripts/check-tools.mjs && pagefind --site dist && node scripts/check-links.mjs",
     "preview": "astro preview",
     "test:ui": "PREVIEW=1 astro build && node scripts/test-sim-ui.mjs",
     "circuit:ref": "node scripts/circuit-ref.mjs"

@@ -1,0 +1,28 @@
+---
+// Spec vs result: every requirement, its target, the value the design reaches (computed by the engine) and a pass mark.
+import { fmtSI } from '../../sim/format.js';
+interface Props { rows: { req: string; target: string; value: number; unit: string; pass: boolean }[] }
+const { rows } = Astro.props;
+const show = (v: number, u: string) => (u === '°C' ? `${v.toFixed(1)} °C` : fmtSI(v, u).replace(/(\.\d*?)0+( |$)/, '$1$2').replace(/\.( |$)/, '$1')).replace(/^-/, '−');
+---
+<div class="table-scroll"><table class="sr">
+  <thead><tr><th>Requirement</th><th>Target</th><th>This design</th><th>Status</th></tr></thead>
+  <tbody>{rows.map((r) => <tr><td data-l="Requirement">{r.req}</td><td data-l="Target">{r.target}</td><td data-l="This design"><b>{show(r.value, r.unit)}</b></td><td data-l="Status" class={r.pass ? 'ok' : 'no'}>{r.pass ? '✓ Pass' : '✗ Fail'}</td></tr>)}</tbody>
+</table></div>
+<style>
+  .sr { font-size: 16px !important; }
+  .ok { color: #047857; font-weight: 700; white-space: nowrap; }
+  .no { color: #b91c1c; font-weight: 700; white-space: nowrap; }
+  @media (max-width: 600px) {
+    .sr thead { display: none; }
+    .sr, .sr tbody, .sr tr { display: block; width: auto; }
+    .sr tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; border-top: 1px solid var(--line); padding: 10px 16px; }
+    .sr tr:first-child { border-top: 0; }
+    .sr td { display: block; border: 0 !important; padding: 0 !important; }
+    .sr td:first-child { grid-column: 1 / -1; font-weight: 600; color: var(--ink); }
+    .sr td[data-l='Target'], .sr td[data-l='This design'] { font-size: 15px; }
+    .sr td[data-l='Target']::before { content: 'Target: '; color: var(--faint); }
+    .sr td[data-l='This design'] { grid-column: 1; }
+    .sr td[data-l='Status'] { grid-column: 2; grid-row: 2 / 4; align-self: center; }
+  }
+</style>

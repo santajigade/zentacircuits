@@ -1,0 +1,293 @@
+---
+// Reverse polarity lab: no protection, a 1N5400 diode, a 1N5822 Schottky or a P-channel MOSFET with a Zener gate clamp,
+// between a battery and a 3 A load. Time view of a reversed then correct connection, drop against load current and
+// against input voltage. Runs in the browser (src/sim/reverse-polarity.js), no server.
+import { DEFAULTS, R1_LIST, MODES, MODE_NAME } from '../../sim/reverse-polarity.js';
+const props = Astro.props as { mode?: string; vin?: number; il?: number; ta?: number; r1?: number; tab?: 'time' | 'cur' | 'inp' };
+const d = { ...DEFAULTS, ...Object.fromEntries(Object.entries(props).filter(([k, v]) => v !== undefined && k !== 'tab')) } as any;
+const tab = props.tab ?? 'time';
+const r1i = Math.max(0, R1_LIST.indexOf(d.r1));
+---
+<section class="sim" data-rp-sim data-tab0={tab} data-mode0={d.mode} data-pagefind-ignore aria-label="Reverse polarity lab simulator">
+  <div class="top">
+    <div><p class="kick">Simulator</p><p class="ttl">Reverse polarity lab</p></div>
+    <div class="topr"><span class="badge" data-badge>Meets the spec</span><button type="button" class="tb" data-fs>Full screen</button></div>
+  </div>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" class="tb" data-tab="time" aria-selected="false">Connect the battery</button>
+    <button type="button" role="tab" class="tb" data-tab="cur" aria-selected="false">Drop vs current</button>
+    <button type="button" role="tab" class="tb" data-tab="inp" aria-selected="false">Drop vs input</button>
+  </div>
+  <div class="body">
+    <div class="panel">
+      <p class="grp">Protection</p>
+      <div class="seg">{MODES.map((m) => <button type="button" class="tb" data-m={m}>{MODE_NAME[m]}</button>)}</div>
+      <p class="grp">Battery and load</p>
+      <label class="ctl"><span class="row"><span>Input voltage</span><output data-out="vin"></output></span>
+        <input type="range" data-k="vin" data-def={d.vin} min="-16" max="35" step="1" value={d.vin} /></label>
+      <label class="ctl"><span class="row"><span>Load current</span><output data-out="il"></output></span>
+        <input type="range" data-k="il" data-def={d.il} min="0.1" max="5" step="0.1" value={d.il} /></label>
+      <label class="ctl"><span class="row"><span>Ambient temperature</span><output data-out="ta"></output></span>
+        <input type="range" data-k="ta" data-def={d.ta} min="-40" max="85" step="5" value={d.ta} /></label>
+      <p class="grp">P-MOSFET gate</p>
+      <label class="ctl" data-pm><span class="row"><span>Gate resistor R1</span><output data-out="r1"></output></span>
+        <input type="range" data-k="r1" data-list={JSON.stringify(R1_LIST)} data-def={r1i} min="0" max={R1_LIST.length - 1} step="1" value={r1i} /></label>
+      <label class="chk" data-pm><input type="checkbox" data-k="worst" /> Worst case parts (max RDS(on), Vth and Zener tolerance)</label>
+      <svg class="sch" viewBox="0 0 300 120" role="img" aria-label="Battery, protection part, load. The P-MOSFET has its source on the battery side, R1 from gate to ground and a Zener from gate to source.">
+        <g fill="none" stroke="#94A3B8" stroke-width="2">
+          <path d="M20 30H110M170 30H270V90H20V30" /><rect x="110" y="16" width="60" height="28" rx="5" fill="#16233A" />
+          <path d="M262 50h16M262 70h16" />
+        </g>
+        <g font-family="IBM Plex Mono, monospace" font-size="11">
+          <text x="140" y="34" text-anchor="middle" fill="#FBBF24" data-s="part">Q1</text>
+          <text x="20" y="22" fill="#A78BFA">battery +</text>
+          <text x="232" y="22" fill="#22D3EE">load +</text>
+          <text x="150" y="110" text-anchor="middle" fill="#64748B" data-s="note"></text>
+        </g>
+      </svg>
+      <div class="btns"><button type="button" class="tb" data-reset>Reset</button><button type="button" class="tb" data-share>Copy link</button><button type="button" class="tb" data-csv>Export CSV</button></div>
+    </div>
+    <div class="scopewrap">
+      <canvas class="scope" aria-label="Plot of the load voltage and current, or the drop of the protection part" role="img"></canvas>
+      <p class="hint" data-hint></p>
+      <div class="reads" data-reads></div>
+    </div>
+  </div>
+  <div class="lower">
+    <div class="card2">
+      <p class="grp">Theory vs simulated</p>
+      <p class="note2" data-tnote></p>
+      <div class="tblw"><table><thead><tr><th>Quantity</th><th>Theory</th><th>Simulated</th><th>Error</th><th>Test</th></tr></thead><tbody data-acc></tbody></table></div>
+    </div>
+  </div>
+  <p class="note">Model: Q1 is the Vishay SQD90P04-9m4L, with RDS(on) from its datasheet at −10 V and −4.5 V gate drive, interpolated between them, and scaled with junction temperature through the datasheet's 125 °C and 175 °C points. The 12 V Zener is the Nexperia BZX84-C12 (11.4 to 12.7 V). The gate charges through R1 into Qg / 10 V. Diodes use the datasheet maximum forward voltage at 3 A with an assumed log law (n = 2) and −1.9 mV/K. Junction temperature is ambient plus power × RthJA, solved to convergence. With no protection the reversed load is assumed to conduct through its ESD and body diodes at 0.7 V plus 0.1 Ω; that path is an assumption, not a measured value.</p>
+</section>
+
+<script>
+  import { fmtSI } from '../../sim/format.js';
+  import { steady, timeSim, theoryRows, dropVsCurrent, dropVsInput, stepUp, MODE_NAME, Q1, DIODES, D1, SPEC } from '../../sim/reverse-polarity.js';
+
+  const fmt = (v: number, u = '') => fmtSI(v, u, 1e-15).replace(/^-/, '−');
+  const dec = (v: number, u: string) => fmtSI(v, u).replace(/(\.\d*?)0+( |$)/, '$1$2').replace(/\.( |$)/, '$1').replace(/^-/, '−');
+  const deg = (v: number) => `${v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)} °C`;
+
+  document.querySelectorAll<HTMLElement>('[data-rp-sim]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const $$ = <T extends Element>(s: string) => [...root.querySelectorAll<T>(s)];
+    const inputs = $$<HTMLInputElement>('input[type="range"][data-k]');
+    const worstBox = $<HTMLInputElement>('input[type="checkbox"][data-k="worst"]');
+    const canvas = $<HTMLCanvasElement>('canvas'), ctx = canvas.getContext('2d')!;
+    const D = { tab: root.dataset.tab0!, mode: root.dataset.mode0! };
+    let tab = D.tab, mode = D.mode, cur = [0.3, 0.7], P: any = null, S: any = null, C: any = null, V: any = null;
+
+    const valOf = (el: HTMLInputElement) => (el.dataset.list ? JSON.parse(el.dataset.list)[+el.value] : +el.value);
+    const params = () => { const p: any = { mode, worst: worstBox.checked }; inputs.forEach((el) => (p[el.dataset.k!] = valOf(el))); return p; };
+    const showVals = (p: any) => {
+      $('[data-out="vin"]').textContent = `${p.vin < 0 ? '−' : ''}${Math.abs(p.vin)} V${p.vin < 0 ? ' (reversed)' : ''}`;
+      $('[data-out="il"]').textContent = `${p.il.toFixed(1)} A`;
+      $('[data-out="ta"]').textContent = deg(p.ta);
+      $('[data-out="r1"]').textContent = dec(p.r1, 'Ω');
+    };
+    const fromHash = () => {
+      const mm = location.hash.match(/rp=([^&]+)/); if (!mm) return;
+      const q = new URLSearchParams(decodeURIComponent(mm[1]));
+      if (['time', 'cur', 'inp'].includes(q.get('tab') || '')) tab = q.get('tab')!;
+      if (['none', 'rect', 'schottky', 'pmos'].includes(q.get('mode') || '')) mode = q.get('mode')!;
+      worstBox.checked = q.get('worst') === '1';
+      inputs.forEach((el) => { const v = q.get(el.dataset.k!); if (v == null || !Number.isFinite(+v)) return; el.value = v; });
+    };
+
+    const G = () => { const W = canvas.clientWidth, H = canvas.clientHeight, left = 62, right = 14, top = 14, bottom = 30; return { W, H, left, right, top, bottom, pw: W - left - right, ph: H - top - bottom }; };
+    const label = (s: string, x: number, y: number, col = '#94A3B8', al: CanvasTextAlign = 'left') => { ctx.fillStyle = col; ctx.textAlign = al; ctx.fillText(s, x, y); };
+    const tag = (s: string, x: number, y: number, col: string, al: CanvasTextAlign = 'left') => {
+      const w = ctx.measureText(s).width, W = canvas.clientWidth;
+      const x0 = Math.max(4, Math.min(W - w - 6, al === 'right' ? x - w : x));
+      ctx.fillStyle = 'rgba(14,24,40,0.88)'; ctx.fillRect(x0 - 3, y - 11, w + 6, 15); label(s, x0, y, col, 'left');
+    };
+    function line(pts: [number, number][], col: string, g: any, w = 2, dash: number[] = []) {
+      ctx.save(); ctx.beginPath(); ctx.rect(g.left, g.top, g.pw, g.ph); ctx.clip();
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash); ctx.beginPath();
+      pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); ctx.restore();
+    }
+    function grid(g: any, nx = 10, ny = 4) {
+      ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1; ctx.strokeRect(g.left, g.top, g.pw, g.ph);
+      ctx.beginPath(); for (let k = 1; k < nx; k++) { ctx.moveTo(g.left + (k * g.pw) / nx, g.top); ctx.lineTo(g.left + (k * g.pw) / nx, g.top + g.ph); } for (let k = 1; k < ny; k++) { ctx.moveTo(g.left, g.top + (k * g.ph) / ny); ctx.lineTo(g.left + g.pw, g.top + (k * g.ph) / ny); } ctx.stroke();
+    }
+    function cursorsAt(g: any, top: number, bottom: number) {
+      ctx.strokeStyle = '#FB923C'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
+      cur.forEach((c, i) => { const x = g.left + c * g.pw; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke(); label(`C${i + 1}`, x + (c > 0.9 ? -8 : 8), bottom - 8, '#FDBA74', c > 0.9 ? 'right' : 'left'); });
+      ctx.setLineDash([]);
+    }
+
+    function drawTime(g0: any) {
+      const s = S, p = P, n = s.N;
+      const gt = { ...g0, ph: g0.ph * 0.56 }, gb = { ...g0, top: g0.top + g0.ph * 0.64, ph: g0.ph * 0.36 };
+      const vmax = stepUp(Math.max(s.V, 1) * 1.1), imax = stepUp(Math.max(...Array.from(s.iin as Float64Array).map(Math.abs), 0.1) * 1.1);
+      const X = (t: number) => g0.left + (t / s.T) * g0.pw, Yv = (v: number) => gt.top + gt.ph / 2 - (v / vmax) * (gt.ph / 2), Yi = (i: number) => gb.top + gb.ph / 2 - (i / imax) * (gb.ph / 2);
+      grid(gt, 10, 4); grid(gb, 10, 2);
+      const stride = Math.max(1, Math.floor(n / 1200));
+      const pts = (arr: Float64Array, Y: (v: number) => number) => { const o: [number, number][] = []; for (let k = 0; k <= n; k += stride) o.push([X(s.t[k]), Y(arr[k])]); return o; };
+      line([[gt.left, Yv(0)], [gt.left + gt.pw, Yv(0)]], '#F87171', gt, 1.4, [6, 5]);
+      line(pts(s.vin, Yv), '#A78BFA', gt, 1.6, [3, 3]);
+      if (p.mode === 'pmos') line(pts(s.vsg, Yv), '#FBBF24', gt, 1.8);
+      line(pts(s.vout, Yv), '#22D3EE', gt, 2.6);
+      line([[gb.left, Yi(0)], [gb.left + gb.pw, Yi(0)]], '#475569', gb, 1);
+      line(pts(s.iin, Yi), '#F472B6', gb, 2.4);
+      [-vmax, 0, vmax].forEach((v) => label(dec(v, 'V'), g0.left - 6, Yv(v) + 4, '#94A3B8', 'right'));
+      [-imax, 0, imax].forEach((v) => label(dec(v, 'A'), g0.left - 6, Yi(v) + 4, '#94A3B8', 'right'));
+      label(`${dec(s.T / 10, 's')}/div`, g0.left + g0.pw, g0.H - 10, '#94A3B8', 'right'); label('reversed', g0.left + 4, g0.H - 10); label('correct', X(s.t0) + 4, g0.H - 10);
+      tag('load voltage', gt.left + 8, gt.top + 16, '#22D3EE'); tag('battery', gt.left + 8, gt.top + 32, '#A78BFA');
+      if (p.mode === 'pmos') tag('gate drive VSG', gt.left + 8, gt.top + 48, '#FBBF24');
+      if (gt.pw > 420) tag('red dashed: no reverse voltage on the load', gt.left + gt.pw - 8, gt.top + gt.ph - 8, '#FCA5A5', 'right');
+      tag('battery current', gb.left + 8, gb.top + 16, '#F472B6');
+      cursorsAt(g0, gt.top, gb.top + gb.ph);
+      const k1 = Math.min(n, Math.round(cur[0] * n)), k2 = Math.min(n, Math.round(cur[1] * n));
+      return [['C1 t', fmt(s.t[k1], 's')], ['Load V / current at C1', `${fmt(s.vout[k1], 'V')} / ${fmt(s.iin[k1], 'A')}`], ['Load V / current at C2', `${fmt(s.vout[k2], 'V')} / ${fmt(s.iin[k2], 'A')}`]] as [string, string][];
+    }
+
+    function drawCurve(g: any, xs: number[], typ: number[], max: number[], x0: number, x1: number, xu: string, xset: number, band?: [number, number]) {
+      const peak = Math.max(...typ, ...max, P.mode === 'pmos' ? SPEC.dropMax * 1.15 : 0.01);
+      const ymax = stepUp(peak * 1.05);
+      const X = (x: number) => g.left + ((x - x0) / (x1 - x0)) * g.pw, Y = (v: number) => g.top + g.ph - (Math.min(v, ymax * 1.2) / ymax) * g.ph;
+      if (band) { ctx.fillStyle = 'rgba(52,211,153,0.08)'; ctx.fillRect(X(band[0]), g.top, X(band[1]) - X(band[0]), g.ph); }
+      grid(g, 10, 5);
+      if (P.mode !== 'none' && ymax >= SPEC.dropMax) line([[g.left, Y(SPEC.dropMax)], [g.left + g.pw, Y(SPEC.dropMax)]], '#F87171', g, 1.6, [6, 5]);
+      line(xs.map((x, i) => [X(x), Y(max[i])] as [number, number]), '#F472B6', g, 2, [5, 4]);
+      line(xs.map((x, i) => [X(x), Y(typ[i])] as [number, number]), '#22D3EE', g, 2.6);
+      for (let k = 0; k <= 5; k++) label(dec((ymax * k) / 5, 'V'), g.left - 6, Y((ymax * k) / 5) + 4, '#94A3B8', 'right');
+      [0, 0.5, 1].forEach((f) => label(`${dec(x0 + f * (x1 - x0), xu)}`, X(x0 + f * (x1 - x0)), g.H - 10, '#94A3B8', f === 0 ? 'left' : f === 1 ? 'right' : 'center'));
+      const sset = steady({ ...P, vin: xu === 'V' ? xset : Math.max(P.vin, 9), il: xu === 'A' ? xset : P.il });
+      if (xset >= x0 && xset <= x1) { ctx.fillStyle = '#FBBF24'; ctx.beginPath(); ctx.arc(X(xset), Y(sset.drop), 5, 0, 7); ctx.fill(); }
+      tag('typical parts', g.left + 8, g.top + 16, '#22D3EE'); tag('worst case parts', g.left + 8, g.top + 32, '#F472B6');
+      if (P.mode !== 'none') tag('red dashed: 100 mV spec limit', g.left + 8, g.top + 48, '#FCA5A5');
+      if (band) tag('green: 9 to 16 V spec input', g.left + 8, g.top + 64, '#6EE7B7');
+      cursorsAt(g, g.top, g.top + g.ph);
+      const at = (c: number) => { const i = Math.round(c * (xs.length - 1)); return `${dec(xs[i], xu)}: ${fmt(typ[i], 'V')} / ${fmt(max[i], 'V')}`; };
+      return [['C1 typical / worst', at(cur[0])], ['C2 typical / worst', at(cur[1])]] as [string, string][];
+    }
+
+    function draw() {
+      const dpr = Math.min(2, devicePixelRatio || 1), g = G();
+      canvas.width = g.W * dpr; canvas.height = g.H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = '#0E1828'; ctx.fillRect(0, 0, g.W, g.H);
+      if (!S) return;
+      ctx.font = '11px "IBM Plex Mono", monospace';
+      const extra = tab === 'time' ? drawTime(g) : tab === 'cur' ? drawCurve(g, C.I, C.typ, C.max, 0, 5, 'A', P.il) : drawCurve(g, V.V, V.typ, V.max, 3, 35, 'V', P.vin, [9, 16]);
+      reads(extra);
+    }
+
+    function reads(extra: [string, string][]) {
+      const p = P, f = S.ss, r = S.rev, items: [string, string, string?][] = [];
+      items.push(['State (connected)', f.state, f.state === 'Conducting' || f.state === 'Connected' ? '#34D399' : '#FBBF24'], ['State (reversed)', r.state, r.state === 'Blocked' ? '#34D399' : '#F87171']);
+      items.push(['Load voltage', fmt(f.vout, 'V'), '#22D3EE'], ['Drop across the protection', fmt(f.drop, 'V'), f.drop < SPEC.dropMax ? '#34D399' : '#F87171']);
+      items.push(['Power in the protection', fmt(f.P, 'W'), '#FBBF24'], ['Junction temperature', p.mode === 'none' ? 'no part' : deg(f.tj)]);
+      items.push(['Reverse current', fmt(r.iin, 'A'), Math.abs(r.iin) > 0.01 ? '#F87171' : '#34D399']);
+      if (p.mode === 'pmos') items.push(['Gate drive VGS', fmt(f.vgs, 'V')], ['Zener current / power', `${fmt(f.iz, 'A')} / ${fmt(f.pz, 'W')}`], ['Gate turn on delay', Number.isFinite(S.ton) ? fmt(S.ton, 's') : 'no turn on'], ['RDS(on) at TJ', Number.isFinite(f.rds) ? fmt(f.rds, 'Ω') : 'off']);
+      extra.forEach(([a, b]) => items.push([a, b, '#FDBA74']));
+      $('[data-reads]').innerHTML = items.map(([a, b, c]) => `<div><span>${a}</span><b style="color:${c ?? '#fff'}">${b}</b></div>`).join('');
+    }
+
+    function setTab(t: string) { tab = t; $$<HTMLButtonElement>('[data-tab]').forEach((x) => { const on = x.dataset.tab === t; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); }); }
+    const errCell = (r: any) => `${r.err < 0.0005 ? '0.000' : r.err.toFixed(3)} %`;
+    const val = (v: number, u: string) => (u === '°C' ? deg(v) : fmt(v, u));
+
+    function run() {
+      setTab(tab);
+      $$<HTMLButtonElement>('[data-m]').forEach((b) => b.classList.toggle('on', b.dataset.m === mode));
+      const p = params(); P = p; showVals(p);
+      const pm = p.mode === 'pmos';
+      $$<HTMLElement>('[data-pm]').forEach((el) => { const i = el.querySelector('input')!; i.disabled = !pm; el.title = pm ? '' : 'Only the P-MOSFET has a gate: pick P-MOSFET to use this'; el.classList.toggle('off', !pm); });
+      S = timeSim(p); C = dropVsCurrent(p); V = dropVsInput(p);
+      const f = S.ss, rev = S.rev;
+      const tjMax = p.mode === 'pmos' ? Q1.tjMax : p.mode === 'none' ? Infinity : DIODES[p.mode].tjMax;
+      const ok = p.mode !== 'none' && f.drop < SPEC.dropMax && f.tj < tjMax && rev.state === 'Blocked';
+      const badge = $('[data-badge]');
+      badge.textContent = p.mode === 'none' ? 'No protection' : ok ? 'Meets the spec' : f.drop >= SPEC.dropMax ? 'Drop above 100 mV' : f.tj >= tjMax ? 'Too hot' : 'Check the readouts';
+      badge.classList.toggle('warn', !ok);
+      $('[data-s="part"]').textContent = p.mode === 'none' ? 'wire' : p.mode === 'pmos' ? 'Q1 + D1' : DIODES[p.mode].part;
+      $('[data-s="note"]').textContent = p.mode === 'pmos' ? `R1 ${dec(p.r1, 'Ω')} gate to ground, D1 ${D1.part}` : MODE_NAME[p.mode];
+      const rows = theoryRows(p, S);
+      $('[data-acc]').innerHTML = rows.map((r: any) => r.note
+        ? `<tr><td>${r.name}</td><td>·</td><td>${Number.isFinite(r.sim) ? val(r.sim, r.unit) : '·'}</td><td>·</td><td class="sim-warn">Outside formula range: ${r.note}</td></tr>`
+        : `<tr><td>${r.name}</td><td>${val(r.theory, r.unit)}</td><td>${val(r.sim, r.unit)}</td><td>${errCell(r)}</td><td class="${r.pass ? 'sim-ok' : 'sim-bad'}">${r.pass ? '✓ Pass' : '✗ Fail'}</td></tr>`).join('');
+      $('[data-tnote]').textContent = 'Theory uses closed form solutions of the same part models: the gate charging exponential, and the junction temperature solved in one step. Simulated values come from the time stepped run and the iterated thermal solution.';
+      $('[data-hint]').textContent = tab === 'time' ? 'The battery goes on reversed, then the right way round at the middle of the screen. Cyan: load voltage. Pink: battery current. Red dashed: 0 V, the load must never go below it. Drag C1 and C2.'
+        : tab === 'cur' ? 'Drop across the protection part as the load current goes from 0.1 A to 5 A, at the input set above (9 V or more). The dot is your setting.'
+        : 'Drop across the protection part as the battery goes from 3 V to 35 V. Watch the P-MOSFET drop rise at low input, where the gate drive is weak.';
+      draw();
+      const qs = new URLSearchParams({ tab, mode, worst: worstBox.checked ? '1' : '0', ...Object.fromEntries(inputs.map((el) => [el.dataset.k!, el.value])) });
+      history.replaceState(null, '', `#rp=${encodeURIComponent(qs.toString())}`);
+    }
+
+    let pending = 0;
+    const schedule = () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(run); };
+    inputs.forEach((el) => el.addEventListener('input', schedule));
+    worstBox.addEventListener('change', schedule);
+    $$<HTMLButtonElement>('[data-m]').forEach((b) => b.addEventListener('click', () => { mode = b.dataset.m!; schedule(); }));
+    $$<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab!; schedule(); }));
+    $('[data-reset]').addEventListener('click', () => { inputs.forEach((el) => (el.value = el.dataset.def!)); worstBox.checked = false; mode = D.mode; cur = [0.3, 0.7]; schedule(); });
+    $('[data-share]').addEventListener('click', async (e) => { const b = e.currentTarget as HTMLButtonElement; try { await navigator.clipboard.writeText(location.href); b.textContent = 'Link copied'; } catch { b.textContent = 'Copy failed'; } setTimeout(() => (b.textContent = 'Copy link'), 2000); });
+    $('[data-csv]').addEventListener('click', () => {
+      const s = S, rows = [`time_s,battery_V,load_V,battery_current_A,gate_VSG_V,mode=${P.mode},il=${P.il},ta=${P.ta},r1=${P.r1}`];
+      for (let k = 0; k <= s.N; k += 2) rows.push([s.t[k], s.vin[k], s.vout[k], s.iin[k], s.vsg[k]].map((x: number) => x.toPrecision(6)).join(','));
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })); a.download = `reverse-polarity-${P.mode}.csv`; a.click();
+    });
+    $('[data-fs]').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.()));
+    root.addEventListener('fullscreenchange', () => setTimeout(draw, 50));
+
+    let drag = -1;
+    const posOf = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left - 62) / (r.width - 76))); };
+    canvas.addEventListener('pointerdown', (e) => { const x = posOf(e); drag = Math.abs(x - cur[0]) < Math.abs(x - cur[1]) ? 0 : 1; cur[drag] = x; canvas.setPointerCapture(e.pointerId); draw(); });
+    canvas.addEventListener('pointermove', (e) => { if (drag < 0) return; cur[drag] = posOf(e); draw(); });
+    canvas.addEventListener('pointerup', () => (drag = -1));
+
+    new ResizeObserver(() => draw()).observe(canvas);
+    fromHash(); setTab(tab);
+    const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); run(); } }, { rootMargin: '200px' });
+    io.observe(root);
+  });
+</script>
+
+<style>
+  .sim { background: var(--bench); color: #e2e8f0; border-radius: 20px; padding: 22px; margin: 24px 0 16px; font-size: 15px; line-height: 1.5; }
+  .sim:fullscreen { overflow-y: auto; border-radius: 0; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kick { margin: 0; font-family: var(--mono); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: #fda4af; }
+  .ttl { margin: 2px 0 0; font-size: 22px; font-weight: 600; color: #fff; }
+  .topr { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .badge { background: #064e3b; color: #6ee7b7; padding: 6px 10px; border-radius: 999px; font-family: var(--mono); font-size: 12px; }
+  .badge.warn { background: #78350f; color: #fcd34d; }
+  .tb { min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334155; background: var(--bench-2); color: #e2e8f0; font: 500 13px var(--sans); cursor: pointer; }
+  .tb.on { background: var(--red); border-color: var(--red); color: #fff; }
+  .tabs, .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tabs { margin-bottom: 14px; }
+  .body { display: flex; flex-wrap: wrap; gap: 16px; }
+  .panel { flex: 1 1 250px; min-width: 0; background: var(--bench-2); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .grp { margin: 4px 0 0; font-family: var(--mono); font-size: 12px; color: #94a3b8; text-transform: uppercase; }
+  .ctl { display: flex; flex-direction: column; gap: 2px; }
+  .ctl.off, .chk.off { opacity: .45; }
+  .row { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+  .chk { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; color: #cbd5e1; }
+  output { font-family: var(--mono); color: #fff; white-space: nowrap; }
+  input[type='range'] { width: 100%; accent-color: var(--red); height: 24px; }
+  .sch { width: 100%; max-width: 320px; height: auto; }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .scopewrap { flex: 3 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .scope { width: 100%; height: 460px; border-radius: 12px; touch-action: none; cursor: ew-resize; display: block; }
+  .hint { margin: 0; font-size: 12px; color: #64748b; }
+  .reads { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; font-family: var(--mono); font-size: 13px; }
+  .reads :global(div) { background: var(--bench-2); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; }
+  .reads :global(span) { color: #94a3b8; font-size: 12px; }
+  .lower { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
+  .card2 { flex: 1 1 100%; min-width: 0; background: var(--bench-2); border-radius: 12px; padding: 14px 16px; }
+  .tblw { overflow-x: auto; }
+  .sim :global(table) { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 13px; margin-top: 8px; }
+  .sim :global(th) { text-align: left; color: #94a3b8; font-weight: 400; padding: 6px 8px; background: none; }
+  .sim :global(td) { padding: 6px 8px; border-top: 1px solid var(--bench-line); color: #e2e8f0; white-space: nowrap; }
+  .sim :global(.sim-ok) { color: #34d399; }
+  .sim :global(.sim-bad) { color: #f87171; }
+  .sim :global(.sim-warn) { color: #fbbf24; }
+  .note { margin: 12px 0 0; font-size: 12px; color: #64748b; }
+  .note2 { margin: 6px 0 0; font-size: 12px; color: #94a3b8; }
+  @media (max-width: 700px) { .scopewrap { order: -1; } .scope { height: 400px; } .sim { padding: 14px; margin-left: -8px; margin-right: -8px; } }
+</style>

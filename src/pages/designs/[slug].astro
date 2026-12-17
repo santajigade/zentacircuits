@@ -1,0 +1,11 @@
+---
+// Design walkthrough pages: /designs/<slug>/ (src/content/designs, docs/DESIGNS-GUIDE.md).
+import DesignView from '../../views/DesignView.astro';
+import { liveDesigns, designSlug } from '../../lib/content';
+export async function getStaticPaths() {
+  const all = await liveDesigns();
+  return all.map((d) => ({ params: { slug: designSlug(d) }, props: { d, all } }));
+}
+const { d, all } = Astro.props as any;
+---
+<DesignView d={d} all={all} />

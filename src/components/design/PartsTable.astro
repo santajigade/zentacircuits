@@ -1,0 +1,21 @@
+---
+// Parts table of a design: reference, part, why this part, alternate.
+interface Props { rows: { ref: string; part: string; why: string; alt: string }[] }
+const { rows } = Astro.props;
+---
+<div class="table-scroll"><table class="pt">
+  <thead><tr><th>Ref</th><th>Part</th><th>Why this part</th><th>Alternate</th></tr></thead>
+  <tbody>{rows.map((r) => <tr><td data-l="Ref"><b>{r.ref}</b></td><td data-l="Part">{r.part}</td><td data-l="Why this part">{r.why}</td><td data-l="Alternate">{r.alt}</td></tr>)}</tbody>
+</table></div>
+<style>
+  .pt { font-size: 16px !important; }
+  .pt td { vertical-align: top; }
+  @media (max-width: 600px) {
+    .pt thead { display: none; }
+    .pt, .pt tbody, .pt tr, .pt td { display: block; width: auto; }
+    .pt tr { border-top: 1px solid var(--line); padding: 8px 0; }
+    .pt tr:first-child { border-top: 0; }
+    .pt td { border: 0 !important; padding: 3px 16px !important; }
+    .pt td::before { content: attr(data-l); display: block; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--faint); }
+  }
+</style>
