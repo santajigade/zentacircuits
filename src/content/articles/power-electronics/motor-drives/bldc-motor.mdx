@@ -1,0 +1,161 @@
+---
+title: 'BLDC Motor: Hall Sensors, Six Step Commutation and Speed'
+seoTitle: 'BLDC Motor: Hall Sensor Six Step Drive, Back EMF and Torque'
+description: 'How a BLDC motor runs: three Hall sensors, a six step commutation table, back EMF, speed and stall current, with a live six step drive lab.'
+focusKeyword: 'bldc motor'
+category: power-electronics
+subcategory: motor-drives
+level: Intermediate
+author: santaji-gadepatil
+pubDate: '2026-12-17T00:00:00+05:30'
+readMinutes: 11
+shape: q-and-a
+ending: outlook
+simulator: what-changes-when-you-load-the-motor-in-the-lab
+shortAnswer: 'A BLDC motor (brushless DC motor) is a synchronous motor that runs from a DC supply through an electronic commutator instead of brushes. Three Hall sensors report the rotor position as a 3 bit code, and a six step table switches two of the three phases on for each 60 electrical degree sector while the third floats.'
+featured:
+  kicker: 'Power Electronics'
+  line1: 'BLDC Motor'
+  line2: 'Hall sensors and six step drive'
+  art: bldc
+image:
+  alt: 'BLDC motor featured image with a three phase motor outline, a rotor magnet, a yellow trapezoidal back EMF and two Hall sensor square waves'
+prerequisites:
+  - name: 'Inverter'
+    href: '/power-electronics/inverter/'
+learn:
+  - How three Hall sensors give a 3 bit code that marks six 60 degree sectors
+  - Which two phases a six step drive switches on for each Hall code
+  - How to work out no load speed, stall current and loaded speed from ke and R
+  - Why phase inductance pulls the real speed below the simple DC motor line
+  - Where sensorless control and integrated drivers take BLDC design next
+interview:
+  - q: 'What is a BLDC motor?'
+    a: 'A brushless DC motor: a synchronous motor fed from a DC supply, where an electronic controller switches the stator phases in step with the rotor instead of brushes and a commutator. It is also called an electronically commutated motor.'
+  - q: 'Why does a BLDC motor need Hall sensors?'
+    a: 'The controller must know which pair of phases to energise. Three Hall sensors spaced 120 electrical degrees apart give a 3 bit code, and each of the six valid codes marks one 60 degree sector of the electrical cycle.'
+  - q: 'How many phases conduct at once in six step control?'
+    a: 'Two. One phase connects to the positive supply, one to ground, and the third floats. The pair changes every 60 electrical degrees, so there are six steps per electrical cycle.'
+  - q: 'How are mechanical and electrical speed related in a BLDC motor?'
+    a: 'One mechanical revolution equals N electrical revolutions, where N is the number of pole pairs. A motor with 4 pole pairs goes through four electrical cycles, and 24 commutation steps, per turn of the shaft.'
+  - q: 'What sets the no load speed of a BLDC motor?'
+    a: 'The back EMF, which is proportional to speed. The motor speeds up until the back EMF between the two driven phases almost equals the applied voltage, so the no load speed is about the applied voltage divided by the line back EMF constant.'
+  - q: 'What is the main drawback of six step control?'
+    a: 'Torque ripple. Switching between six discrete states produces more torque ripple than sinusoidal control methods.'
+references:
+  - text: 'Microchip Developer Help, Introduction to Six-Step Sensored Brushless DC (BLDC) Motor Commutation'
+    url: 'https://developerhelp.microchip.com/xwiki/bin/view/applications/motors/control-algorithms/bldc/sensored/'
+  - text: 'Texas Instruments, SLVA980: Brushless-DC Made Simple, Sensored Motor Control'
+    url: 'https://ti.com/lit/pdf/slva980'
+  - text: 'NXP (Freescale), AN1916: 3-Phase BLDC Motor Control with Hall Sensors Using 56800/E Digital Signal Controllers'
+    url: 'https://www.nxp.com/docs/en/application-note/AN1916.pdf'
+  - text: 'Wikipedia, Brushless DC electric motor'
+    url: 'https://en.wikipedia.org/wiki/Brushless_DC_electric_motor'
+  - text: 'DigiKey, An Introduction to Brushless DC Motor Control'
+    url: 'https://www.digikey.com/en/articles/an-introduction-to-brushless-dc-motor-control'
+  - text: 'MathWorks, Six-Step Commutation (Motor Control Blockset)'
+    url: 'https://www.mathworks.com/help/mcb/six-step.html'
+prev:
+  name: 'Inverter'
+  href: '/power-electronics/inverter/'
+---
+
+import InverterSim from '../../../../components/sims/InverterSim.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+A BLDC motor (brushless DC motor) is, in the words of the [Wikipedia article on brushless DC motors](https://en.wikipedia.org/wiki/Brushless_DC_electric_motor), "a synchronous motor using a direct current (DC) electric power supply". Electronics switch the current between the stator windings, so there are no brushes to wear. It also goes by the name electronically commutated motor.
+
+The same article lists where you meet one: small cooling fans in electronics, hard drives and CD or DVD players, drones and electric vehicles.
+
+## What is inside a BLDC motor drive?
+
+It has three parts. The motor has three windings on the stator and permanent magnets on the rotor. A three phase bridge of six switches, two per leg, connects each winding to the positive supply, to ground or to nothing. A controller decides which switches to close.
+
+Texas Instruments describes the traditional sensored setup in its note [Brushless-DC Made Simple](https://ti.com/lit/pdf/slva980): three half H bridge gate drivers, six MOSFETs and a 6x PWM interface from the microcontroller. The same note says BLDC motors are more efficient, quieter, longer lived and faster than brushed DC motors, with more power and torque. Wikipedia adds that, with no brushes or commutator to erode, the working life is limited only by the bearings.
+
+<figure>
+  <img src="/images/figures/bldc-motor-drive.webp" alt="BLDC motor drive: a DC bus feeds three legs of two switches each, Q1 and Q2 for phase A, Q3 and Q4 for phase B, Q5 and Q6 for phase C. The leg midpoints run to the three windings of a Y connected motor. Three Hall sensors H1, H2 and H3 around the rotor magnet feed a controller with a six step table, which drives the six gates." width="1660" height="956" loading="lazy" />
+  <figcaption>Figure 1. The six switch bridge, the Y connected motor and the three Hall sensors that close the loop.</figcaption>
+</figure>
+
+If you have read the [inverter](/power-electronics/inverter/) article, this is the same idea with a third leg. The switches are usually MOSFETs at these voltages; the [MOSFET](/components/mosfet/) page covers how to drive their gates.
+
+## How do three Hall sensors tell the controller where the rotor is?
+
+Each Hall sensor gives a 1 or a 0 depending on which magnet pole faces it. Microchip's guide to [six step sensored commutation](https://developerhelp.microchip.com/xwiki/bin/view/applications/motors/control-algorithms/bldc/sensored/) places the three sensors "spaced 120 electrical degrees apart". Read together, H1, H2 and H3 form a 3 bit code, and the code changes every 60 electrical degrees. That splits one electrical cycle into six sectors.
+
+Electrical degrees are not shaft degrees. DigiKey's [introduction to BLDC control](https://www.digikey.com/en/articles/an-introduction-to-brushless-dc-motor-control) explains that one mechanical turn equals N electrical turns, where N is the number of pole pairs. The lab motor has 4 pole pairs, so it runs through 24 sectors per shaft turn.
+
+<figure>
+  <img src="/images/figures/bldc-motor-waveforms.webp" alt="Two electrical cycles from the lab at 442.9 radians per second. Top: Hall signals H1, H2 and H3, square waves 120 degrees apart. Middle: trapezoidal back EMF of the three phases, about plus and minus 8.9 volts with 120 degree flat tops. Bottom: phase currents of about 1.5 amps, each phase carrying current for 120 degrees positive, 60 degrees off, 120 degrees negative." width="1440" height="1200" loading="lazy" />
+  <figcaption>Figure 2. Hall signals, back EMF and phase currents from the lab. Every Hall edge falls where a back EMF reaches or leaves its flat top.</figcaption>
+</figure>
+
+Look at phase A in Figure 2. It carries positive current while its back EMF sits on the positive flat top, and negative current on the negative flat top. In between it floats, and its current is zero. Each step of the current shows a small dip right at a commutation, where the new phase takes over from the old one.
+
+## How fast does the lab motor spin, and what does it draw at stall?
+
+Treat the two conducting phases as one brushed motor. The resistance is 2R, and the back EMF between them is twice the per phase value, because one phase sits on +ke·ω and the other on −ke·ω.
+
+<WorkedExample
+  given={[['Supply Vdc', '24 V'], ['PWM duty D', '0.8'], ['Back EMF constant ke (per phase)', '0.02 V·s/rad'], ['Phase resistance R', '0.5 Ω'], ['Load torque', '0.05 N·m'], ['Pole pairs', '4']]}
+  find={['No load speed', 'Stall current and stall torque', 'Speed at 0.05 N·m and the commutation rate']}
+  steps={[
+    { t: 'Average voltage on the phase pair', math: 'V = 0.8 \\times 24 = 19.2\\,\\text{V}' },
+    { t: 'Line constants', d: 'The torque constant equals the line back EMF constant.', math: 'k_t = 2k_e = 0.04\\,\\text{N·m/A}' },
+    { t: 'No load speed', d: 'Friction ignored.', math: ['\\omega_0 = 19.2 / 0.04 = 480\\,\\text{rad/s}', '\\omega_0 = 4584\\,\\text{rpm}'] },
+    { t: 'Stall current and torque', math: ['I_s = 19.2 / (2 \\times 0.5) = 19.2\\,\\text{A}', 'T_s = 0.04 \\times 19.2 = 0.768\\,\\text{N·m}'] },
+    { t: 'Current at 0.05 N·m', math: 'I = 0.05 / 0.04 = 1.25\\,\\text{A}' },
+    { t: 'Loaded speed', math: ['\\omega = (19.2 - 1.0 \\times 1.25) / 0.04', '\\omega = 448.75\\,\\text{rad/s}'] },
+    { t: 'Electrical frequency and sector time', math: ['f_e = 4 \\times 448.75 / 2\\pi = 285.7\\,\\text{Hz}', 't_{60} = 1 / (6 f_e) = 0.5834\\,\\text{ms}'] },
+  ]}
+  answer={[['No load speed', '480 rad/s (4584 rpm)'], ['Stall current / torque', '19.2 A / 0.768 N·m'], ['Speed at 0.05 N·m', '448.75 rad/s (4285 rpm)'], ['Electrical frequency', '285.7 Hz']]}
+  note="The lab adds friction and real commutation, and settles at 442.9 rad/s with a mean phase current of 1.361 A."
+/>
+
+The stall current is the number to respect on the bench. At start up, before any back EMF builds, the lab shows phase current peaking at 15.15 A, against a running current near 1.4 A. DigiKey points out that a stationary motor generates no back EMF, which is exactly why. Size the switches and the supply for that start, or limit the current. To turn the speed and torque into shaft power, the [torque, power and speed calculator](https://zentacalculator.com/engineering/torque-power-speed/) does the sum.
+
+## Which switches does each Hall code turn on?
+
+The controller keeps a lookup table, as Microchip describes, that maps each Hall code to one phase pair. "Two of the three motor phases are energized, one connected to the positive supply and one connected to ground, while the third phase is left floating." This table comes straight from the lab engine, with the switch names of Figure 1.
+
+| Hall code H1 H2 H3 | Phase to +Vdc | Phase to ground | Switches on | Floating phase | Electrical angle |
+|---|---|---|---|---|---|
+| 1 0 1 | A | B | Q1, Q4 | C | 30° to 90° |
+| 1 0 0 | A | C | Q1, Q6 | B | 90° to 150° |
+| 1 1 0 | B | C | Q3, Q6 | A | 150° to 210° |
+| 0 1 0 | B | A | Q3, Q2 | C | 210° to 270° |
+| 0 1 1 | C | A | Q5, Q2 | B | 270° to 330° |
+| 0 0 1 | C | B | Q5, Q4 | A | 330° to 30° |
+
+You can check a motor against this table before you ever power the bridge. Leave the drive off, turn the shaft slowly by hand and log H1, H2 and H3 on three scope channels. In one direction the codes should step through 101, 100, 110, 010, 011 and 001, then repeat four times per turn on a 4 pole pair motor. If you have a fourth channel, put it across two phases: DigiKey notes that the back EMF is proportional to rotor speed, so turning faster should give a bigger trapezoid. A meter across each pair of phase wires reads 2R in a Y connected motor, and the [winding resistance unbalance calculator](https://zentacalculator.com/electrical/motor-winding-resistance-unbalance/) shows whether the three readings agree.
+
+NXP's application note [AN1916](https://www.nxp.com/docs/en/application-note/AN1916.pdf) gives the reason for this order. Commutation repeats every 60 electrical degrees, so the angle between the stator and rotor fields swings from 60° to 120° and stays near 90° on average. The same note lists separate tables for clockwise and counterclockwise rotation.
+
+<Callout type="insight">
+Only six of the eight 3 bit codes appear in the table. A reading of 0 0 0 or 1 1 1 never happens with three healthy sensors 120 degrees apart, so firmware can treat it as a sensor or wiring fault and stop the bridge. TI also notes that some Hall sensors have analog outputs and need comparators first.
+</Callout>
+
+## What changes when you load the motor in the lab?
+
+<InverterSim mode="bldc" />
+
+Open Speed vs torque first, then raise the phase inductance L from 0.05 mH to 0.5 mH. The curve sags below the dashed DC motor line. Next set the load torque to 0.2 N·m and slide Commutation advance up to 30 degrees: the speed climbs back. Finally open Start up and watch the current spike while the motor is still slow.
+
+<figure>
+  <img src="/images/figures/bldc-motor-speed-torque.webp" alt="Speed against load torque for three phase inductances. With 0.05 millihenry the line nearly follows the dashed DC motor formula from 477 radians per second at no load to stall near 0.77 newton metres. With 0.2 and 0.5 millihenry the curves sag further below it at medium loads. A green dot marks the lab default of 442.9 radians per second at 0.05 newton metres." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 3. Inductance costs speed. The current needs time to rise after each commutation, and at high speed a sector is short.</figcaption>
+</figure>
+
+Here is why the curve sags. At 0.2 N·m the formula gives 352.8 rad/s, whatever the inductance. The lab gives 344.8 rad/s at 0.05 mH, 320.3 rad/s at 0.2 mH and 280.3 rad/s at 0.5 mH. With 0.5 mH and 0.5 Ω the current builds with a time constant L/R of 1 ms, while each sector at 280.3 rad/s lasts only 0.934 ms. The theory table in the lab flags this whenever a sector is shorter than 4 L/R.
+
+Advancing the timing helps. Keep 0.5 mH and 0.2 N·m, and 15 degrees of advance lifts the speed to 287.7 rad/s; 30 degrees lifts it to 302.7 rad/s. Switching early gives the current its head start.
+
+## Where is BLDC control heading after six step?
+
+Six step drive is simple, but MathWorks notes in its six step commutation documentation that the discrete switching "inherently produces more torque ripple than sinusoidal methods". The current dips in Figure 2 show where that ripple comes from. By the same comparison, sinusoidal methods give less of it.
+
+Wikipedia notes that some controllers drop the Hall sensors and read the back EMF in the undriven coil instead. The catch is start up: a motor at rest has no back EMF, so a sensorless controller must start it without knowing where the rotor is.
+
+Driver chips can take over the table too. TI's note describes the DRV8306, which holds the six step table inside the driver, so the microcontroller only supplies direction and a PWM signal. The [pulse width modulation](/power-electronics/pulse-width-modulation/) article covers that signal. With the commutation table inside the driver, the microcontroller's share of the job shrinks to direction and duty cycle.

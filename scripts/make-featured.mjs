@@ -258,6 +258,11 @@ const ART = {
 <g stroke="#1E293B" stroke-width="2"><path d="M720 470H1110M817 380V560M915 380V560M1012 380V560"/></g>
 <path d="M720 470H760V410H880V470H915V470H950V530H1070V470H1110" fill="none" stroke="#FBBF24" stroke-width="4"/>
 <path d="M720 470C760 470 780 400 817 400S880 470 915 470S980 540 1012 540S1080 470 1110 470" fill="none" stroke="#F472B6" stroke-width="5"/>`,
+  bldc: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><circle cx="915" cy="230" r="105"/><circle cx="915" cy="230" r="14"/><path d="M915 216V150M903 237L846 270M927 237L984 270"/></g>
+<rect x="885" y="128" width="30" height="20" rx="4" fill="#E11D48"/><rect x="915" y="128" width="30" height="20" rx="4" fill="#3B82F6"/>
+<path d="M720 430H760L790 390H850L880 430H920L950 470H1010L1040 430H1110" fill="none" stroke="#FBBF24" stroke-width="4"/>
+<path d="M720 500H780V470H860V500H940V470H1020V500H1110" fill="none" stroke="#22D3EE" stroke-width="4"/>
+<path d="M720 545H740V515H820V545H900V515H980V545H1060V515H1110" fill="none" stroke="#F472B6" stroke-width="4"/>`,
   generic: `<g stroke="#1E293B" stroke-width="2"><path d="M720 200H1110M720 300H1110M720 400H1110M720 500H1110M817 150V540M915 150V540M1012 150V540"/></g>
 <path d="M720 340C760 200 800 200 840 340S920 480 960 340S1040 200 1080 340L1110 380" fill="none" stroke="#22D3EE" stroke-width="5"/>
 <path d="M720 470H790V420H880V470H960V420H1040V470H1110" fill="none" stroke="#FBBF24" stroke-width="4"/>`,
