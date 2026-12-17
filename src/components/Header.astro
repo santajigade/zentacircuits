@@ -218,7 +218,7 @@ const subHref = (c: string, s: string) => (live.has(`${c}/${s}`) ? `/${c}/${s}/`
     .nav > a, .mm-btn { font-size: 15px; white-space: nowrap; }
     .mm-panel { position: fixed; top: var(--hdr-h, 110px); }
   }
-  @media (max-width: 560px) { .mm-grid { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { .mm-grid { grid-template-columns: 1fr; } .nav { gap: 14px; justify-content: space-between; } .nav > a, .mm-btn { font-size: 14.5px; } .nav .new { display: none; } }
 </style>
 <script>
   // Keep the mega menu right under the header, whatever its height.

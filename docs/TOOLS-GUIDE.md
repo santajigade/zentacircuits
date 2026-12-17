@@ -1,6 +1,6 @@
 # Free Tools standard (2 tools a day)
 
-The daily task (08:30 IST) builds the rows of docs/tools-plan.csv dated today with status `planned` (2 a day), next to the 3 articles, and publishes them the same day.
+The daily task (08:30 IST) builds the rows of docs/tools-plan.csv dated today with status `planned` (2 a day), next to the 2 articles and 1 design (from 18 Dec 2026; owner reduced articles from 3 to 2 a day on 17 Dec 2026), and publishes them the same day.
 Quality beats count: if a tool cannot be finished and fully tested in the run, ship one, set the other back to `planned`
 with the next free date, and say so in the summary. Never ship a thin or template page. This is what keeps us clear of scaled content.
 

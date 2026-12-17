@@ -2,6 +2,10 @@
 
 Rules for every article. The build (`npm run build`) enforces many of them and must pass before anything is pushed.
 
+## Daily volume (owner, 17 Dec 2026)
+
+From 18 Dec 2026 the daily run publishes 2 articles (was 3), 2 tools and 1 design walkthrough (docs/DESIGNS-GUIDE.md, docs/designs-plan.csv). docs/content-plan.csv was re-dated to 2 rows a day on 17 Dec 2026.
+
 ## Content quality rules (owner, 9 Dec 2026; apply to every article from 10 Dec 2026)
 
 These rules win over anything else in this guide that disagrees with them.
