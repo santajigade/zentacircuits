@@ -14,6 +14,8 @@ const abs = (p: string) => new URL(p, SITE.url).href;
 const url = `/tools/${slug}/`;
 const au = AUTHORS['santaji-gadepatil'];
 const tool = TOOLS.find((t) => t.slug === slug)!;
+// Share image built by scripts/make-featured.mjs (1200 x 630 PNG per tool).
+const shareImg = `/images/tools/${slug}.png`;
 const rest = liveTools().filter((t) => t.slug !== slug);
 const others = [...rest.filter((t) => t.group === tool.group), ...rest.filter((t) => t.group !== tool.group)].slice(0, 2);
 // The guide's H2s get ids here so the sidebar "On this page" list can link to them, as on article pages.
@@ -34,7 +36,7 @@ const tocItems = [...tocTop, ...heads, { slug: 'faq', text: 'Frequently asked qu
 const date = new Date(`${updated}T06:00:00+05:30`);
 const fmt = date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 const schema = [
-  { '@context': 'https://schema.org', '@type': 'WebApplication', name: tool.name, url: abs(url), description, applicationCategory: 'EducationalApplication', operatingSystem: 'Any (runs in the browser)',
+  { '@context': 'https://schema.org', '@type': 'WebApplication', name: tool.name, url: abs(url), description, applicationCategory: 'EducationalApplication', image: abs(shareImg), operatingSystem: 'Any (runs in the browser)',
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, isAccessibleForFree: true, inLanguage: 'en', dateModified: date.toISOString(),
     author: { '@type': 'Person', name: au.name, url: abs(`/author/${au.slug}/`) }, publisher: { '@type': 'Organization', name: SITE.name, url: SITE.url } },
   { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
@@ -44,7 +46,7 @@ const schema = [
   { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) },
 ];
 ---
-<Base title={title} description={description} schema={schema}>
+<Base title={title} description={description} schema={schema} image={shareImg} imageAlt={`${tool.name}: ${tool.sub}. Free on ZentaCircuits.`}>
   <div class={`wrap tl${wide ? ' wide' : ''}`}>
     <nav aria-label="Breadcrumb" class="crumbs"><a href="/">Home</a><span>›</span><a href="/tools/">Free Tools</a><span>›</span><span>{tool.name}</span></nav>
     <div class={wide ? 'head' : 'layout'}>
@@ -53,7 +55,7 @@ const schema = [
         <h1>{h1}</h1>
         <p class="lead">{lead}</p>
         <p class="by">By <a href={`/author/${au.slug}/`}>{au.name}</a> · Updated {fmt}</p>
-        <ShareBar url={abs(url)} title={h1} image={abs('/og-default.png')} />
+        <ShareBar url={abs(url)} title={h1} image={abs(shareImg)} />
         <div class="prose intro" set:html={introHtml} />
         {!wide && <div id="use-the-tool" class="toolslot"><slot name="tool" /></div>}
         {!wide && <div class="prose" data-tool-body><Fragment set:html={bodyHtml} /><h2 id="faq">Frequently asked questions</h2><div class="g-acc">{faq.map((f, i) => (<details open={i === 0}><summary>{f.q}</summary><p>{f.a}</p></details>))}</div><span data-tool-body-end hidden></span></div>}

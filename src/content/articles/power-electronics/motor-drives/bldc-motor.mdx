@@ -61,6 +61,7 @@ prev:
 ---
 
 import InverterSim from '../../../../components/sims/InverterSim.astro';
+import Cards from '../../../../components/mdx/Cards.astro';
 import Callout from '../../../../components/mdx/Callout.astro';
 import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
 
@@ -70,7 +71,13 @@ The same article lists where you meet one: small cooling fans in electronics, ha
 
 ## What is inside a BLDC motor drive?
 
-It has three parts. The motor has three windings on the stator and permanent magnets on the rotor. A three phase bridge of six switches, two per leg, connects each winding to the positive supply, to ground or to nothing. A controller decides which switches to close.
+It has three parts:
+
+<Cards items={[
+  { t: 'Motor', c: 'blue', d: 'Three windings on the stator and permanent magnets on the rotor.', specs: [['Lab motor', '4 pole pairs'], ['Position from', '3 Hall sensors']] },
+  { t: 'Bridge', c: 'red', d: 'Six switches, two per leg, connect each winding to the positive supply, to ground or to nothing.', specs: [['Switches', 'six MOSFETs'], ['Legs', 'three']] },
+  { t: 'Controller', c: 'green', d: 'Reads the Hall code and decides which switches to close.', specs: [['Input', 'Hall code, 3 bits'], ['Output', '6x PWM']] },
+]} />
 
 Texas Instruments describes the traditional sensored setup in its note [Brushless-DC Made Simple](https://ti.com/lit/pdf/slva980): three half H bridge gate drivers, six MOSFETs and a 6x PWM interface from the microcontroller. The same note says BLDC motors are more efficient, quieter, longer lived and faster than brushed DC motors, with more power and torque. Wikipedia adds that, with no brushes or commutator to erode, the working life is limited only by the bearings.
 
@@ -85,7 +92,13 @@ If you have read the [inverter](/power-electronics/inverter/) article, this is t
 
 Each Hall sensor gives a 1 or a 0 depending on which magnet pole faces it. Microchip's guide to [six step sensored commutation](https://developerhelp.microchip.com/xwiki/bin/view/applications/motors/control-algorithms/bldc/sensored/) places the three sensors "spaced 120 electrical degrees apart". Read together, H1, H2 and H3 form a 3 bit code, and the code changes every 60 electrical degrees. That splits one electrical cycle into six sectors.
 
-Electrical degrees are not shaft degrees. DigiKey's [introduction to BLDC control](https://www.digikey.com/en/articles/an-introduction-to-brushless-dc-motor-control) explains that one mechanical turn equals N electrical turns, where N is the number of pole pairs. The lab motor has 4 pole pairs, so it runs through 24 sectors per shaft turn.
+Electrical degrees are not shaft degrees. DigiKey's [introduction to BLDC control](https://www.digikey.com/en/articles/an-introduction-to-brushless-dc-motor-control) explains that one mechanical turn equals N electrical turns, where N is the number of pole pairs:
+
+$$
+\theta_{electrical} = N \times \theta_{mechanical}
+$$
+
+The lab motor has 4 pole pairs, so it runs through 24 sectors per shaft turn.
 
 <figure>
   <img src="/images/figures/bldc-motor-waveforms.webp" alt="Two electrical cycles from the lab at 442.9 radians per second. Top: Hall signals H1, H2 and H3, square waves 120 degrees apart. Middle: trapezoidal back EMF of the three phases, about plus and minus 8.9 volts with 120 degree flat tops. Bottom: phase currents of about 1.5 amps, each phase carrying current for 120 degrees positive, 60 degrees off, 120 degrees negative." width="1440" height="1200" loading="lazy" />
@@ -114,7 +127,7 @@ Treat the two conducting phases as one brushed motor. The resistance is 2R, and 
   note="The lab adds friction and real commutation, and settles at 442.9 rad/s with a mean phase current of 1.361 A."
 />
 
-The stall current is the number to respect on the bench. At start up, before any back EMF builds, the lab shows phase current peaking at 15.15 A, against a running current near 1.4 A. DigiKey points out that a stationary motor generates no back EMF, which is exactly why. Size the switches and the supply for that start, or limit the current. To turn the speed and torque into shaft power, the [torque, power and speed calculator](https://zentacalculator.com/engineering/torque-power-speed/) does the sum.
+**On the bench: respect the stall current.** At start up, before any back EMF builds, the lab shows phase current peaking at 15.15 A, against a running current near 1.4 A. DigiKey points out that a stationary motor generates no back EMF, which is exactly why. Size the switches and the supply for that start, or limit the current. To turn the speed and torque into shaft power, the [torque, power and speed calculator](https://zentacalculator.com/engineering/torque-power-speed/) does the sum.
 
 ## Which switches does each Hall code turn on?
 
@@ -148,14 +161,14 @@ Open Speed vs torque first, then raise the phase inductance L from 0.05 mH to 0.
   <figcaption>Figure 3. Inductance costs speed. The current needs time to rise after each commutation, and at high speed a sector is short.</figcaption>
 </figure>
 
-Here is why the curve sags. At 0.2 N·m the formula gives 352.8 rad/s, whatever the inductance. The lab gives 344.8 rad/s at 0.05 mH, 320.3 rad/s at 0.2 mH and 280.3 rad/s at 0.5 mH. With 0.5 mH and 0.5 Ω the current builds with a time constant L/R of 1 ms, while each sector at 280.3 rad/s lasts only 0.934 ms. The theory table in the lab flags this whenever a sector is shorter than 4 L/R.
+**Why the curve sags.** At 0.2 N·m the formula gives 352.8 rad/s, whatever the inductance. The lab gives 344.8 rad/s at 0.05 mH, 320.3 rad/s at 0.2 mH and 280.3 rad/s at 0.5 mH. With 0.5 mH and 0.5 Ω the current builds with a time constant L/R of 1 ms, while each sector at 280.3 rad/s lasts only 0.934 ms. The theory table in the lab flags this whenever a sector is shorter than 4 L/R.
 
-Advancing the timing helps. Keep 0.5 mH and 0.2 N·m, and 15 degrees of advance lifts the speed to 287.7 rad/s; 30 degrees lifts it to 302.7 rad/s. Switching early gives the current its head start.
+**Advancing the timing helps.** Keep 0.5 mH and 0.2 N·m, and 15 degrees of advance lifts the speed to 287.7 rad/s; 30 degrees lifts it to 302.7 rad/s. Switching early gives the current its head start.
 
 ## Where is BLDC control heading after six step?
 
-Six step drive is simple, but MathWorks notes in its six step commutation documentation that the discrete switching "inherently produces more torque ripple than sinusoidal methods". The current dips in Figure 2 show where that ripple comes from. By the same comparison, sinusoidal methods give less of it.
+**Torque ripple.** Six step drive is simple, but MathWorks notes in its six step commutation documentation that the discrete switching "inherently produces more torque ripple than sinusoidal methods". The current dips in Figure 2 show where that ripple comes from. By the same comparison, sinusoidal methods give less of it.
 
-Wikipedia notes that some controllers drop the Hall sensors and read the back EMF in the undriven coil instead. The catch is start up: a motor at rest has no back EMF, so a sensorless controller must start it without knowing where the rotor is.
+**Sensorless control.** Wikipedia notes that some controllers drop the Hall sensors and read the back EMF in the undriven coil instead. The catch is start up: a motor at rest has no back EMF, so a sensorless controller must start it without knowing where the rotor is.
 
-Driver chips can take over the table too. TI's note describes the DRV8306, which holds the six step table inside the driver, so the microcontroller only supplies direction and a PWM signal. The [pulse width modulation](/power-electronics/pulse-width-modulation/) article covers that signal. With the commutation table inside the driver, the microcontroller's share of the job shrinks to direction and duty cycle.
+**Driver chips.** Driver chips can take over the table too. TI's note describes the DRV8306, which holds the six step table inside the driver, so the microcontroller only supplies direction and a PWM signal. The [pulse width modulation](/power-electronics/pulse-width-modulation/) article covers that signal. With the commutation table inside the driver, the microcontroller's share of the job shrinks to direction and duty cycle.

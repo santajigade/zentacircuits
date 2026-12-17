@@ -116,6 +116,20 @@ The content check enforces this: an article dated 8 Dec 2026 or later may share 
 
 MDX imports use `'../../../../components/...'`.
 
+### Presenting the text: no walls of prose (owner's request, 17 Dec 2026)
+
+The owner found long runs of grey paragraphs hard to scan (key numbers buried in sentences, definitions halfway through paragraphs, formulas typed inline). Every article from 18 Dec 2026 uses these three tools where the content fits:
+- Comparison cards (`src/components/mdx/Cards.astro`) for parallel items: three sensors, three switch states, the parts of a system. Each card has a title `t`, a one line definition `d`, an optional colour `c` (blue, red, green, violet, amber, slate) and 2 to 5 `specs` rows of `[label, value]`. Then the prose explains only what the cards cannot. Use cards only where the items really are parallel, not in every section, so articles do not take on a template look. Card text does not count as prose words. Keep `<` and `>` out of the props.
+  ```mdx
+  import Cards from '../../../../components/mdx/Cards.astro';
+  <Cards items={[
+    { t: 'NTC thermistor', c: 'blue', d: 'A resistor that drops in value as it warms.', specs: [['R at 25 °C', '10 kΩ'], ['B25/85', '3977 K']] },
+    { t: 'LM35', c: 'green', d: 'A small chip that gives you a voltage.', specs: [['Scale factor', '10 mV per °C']] },
+  ]} />
+  ```
+- Display formulas: every equation a reader may want to copy or check goes in its own `$$ ... $$` block on separate lines (rendered in a boxed panel), never typed inline in a sentence. Short relations inside a sentence (V = IR, ma × Vdc) may stay inline.
+- Bold lead-ins: when a section covers several separate points, start each short paragraph with a bold label that names its point (`**RTD: how you read it.**`, `**Over modulation.**`), so a reader can skim the labels. Keep paragraphs to 2 or 3 sentences.
+
 ### Worked example layout (from 3 Dec 2026, owner's request)
 
 The owner found the old Callout worked examples hard to read: long equations inside numbered sentences, wrapping across lines. Every worked example now uses `src/components/mdx/WorkedExample.astro`, which lays it out in four clear sections: Given (a table of quantity and value), Find (a list), Solution (numbered step cards, each with a short title, at most one sentence, and typeset equations) and Answer (a green results table). The content check refuses an article from 3 Dec 2026 without it, or with `<Callout type="example">`.

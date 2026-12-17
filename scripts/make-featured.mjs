@@ -324,3 +324,52 @@ if (existsSync(figDir)) {
   for (const f of svgs) await sharp(join(figDir, f), { density: 144 }).webp({ quality: 88 }).toFile(join(figDir, f.replace(/\.svg$/, '.webp')));
   console.log(`Figures: ${svgs.length} exported to WebP.`);
 }
+
+// Share images for the Free Tools pages (owner's request, 17 Dec 2026): a 1200 x 630 PNG per tool in
+// public/images/tools/, used as og:image so a link pasted into WhatsApp, LinkedIn or X shows a picture and title.
+// Built from src/data/tools.ts: group colour, kicker, the tool name, its subtitle and its menu icon drawn large.
+{
+  const toolsSrc = readFileSync(join(root, 'src/data/tools.ts'), 'utf8');
+  const head = toolsSrc.indexOf('export const TOOLS'), end = toolsSrc.indexOf('];', head);
+  const body = toolsSrc.slice(head, end);
+  const field = (blk, k) => (blk.match(new RegExp(`\\b${k}: '((?:[^'\\\\]|\\\\.)*)'`)) || [])[1]?.replace(/\\'/g, "'") || '';
+  const blocks = body.split(/\n\s*\{ slug: /).slice(1).map((b) => "slug: " + b);
+  const GC = { simulators: '#0F766E', solvers: '#1D4ED8', downloads: '#BE123C', practice: '#6D28D9' };
+  const KICK = { simulators: 'Free simulator', solvers: 'Free online solver', downloads: 'Free download', practice: 'Free practice' };
+  const wrap = (font, str, size, maxW) => {
+    const words = str.split(' '), lines = [''];
+    for (const w of words) { const t = lines[lines.length - 1] ? `${lines[lines.length - 1]} ${w}` : w; if (font.getAdvanceWidth(t, size) > maxW && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = t; }
+    return lines;
+  };
+  const tout = join(root, 'public/images/tools'); mkdirSync(tout, { recursive: true });
+  let nT = 0;
+  for (const b of blocks) {
+    const t = { slug: field(b, 'slug'), name: field(b, 'name'), sub: field(b, 'sub'), group: field(b, 'group'), icon: field(b, 'icon'), fmt: field(b, 'fmt') };
+    if (!t.slug || !t.name) continue;
+    const bg = GC[t.group] || '#E11D48';
+    let size = 70, lines = wrap(F.bold, t.name, size, 600);
+    while (lines.length > 2 && size > 54) { size -= 4; lines = wrap(F.bold, t.name, size, 600); }
+    if (lines.length > 2) { size = Math.min(size, 54); lines = wrap(F.bold, t.name, size, 600); }
+    const lh = size * 1.12, y0 = lines.length > 2 ? 270 : 300;
+    const grid = Array.from({ length: 8 }, (_, i) => `M0 ${75 * (i + 1)}H1200`).join('') + Array.from({ length: 15 }, (_, i) => `M${75 * (i + 1)} 0V630`).join('');
+    const pill = t.fmt ? `Free ${t.fmt.replace('+', ' and ')} download` : t.group === 'practice' ? 'Answers included' : 'Runs in your browser';
+    const subY = y0 + (lines.length - 1) * lh + (lines.length > 2 ? 54 : 62);
+    const parts = [
+      `<rect width="1200" height="630" fill="${bg}"/>`,
+      `<path d="${grid}" stroke="#FFFFFF" stroke-opacity="0.08"/>`,
+      chip(64, 52, 44),
+      text(F.bold, 'ZentaCircuits', 28, 122, 84, '#FFFFFF'),
+      text(F.semi, (KICK[t.group] || 'Free tool').toUpperCase(), 22, 64, 210, '#FFFFFF', 600),
+      ...lines.map((l, i) => text(F.bold, l, size, 64, y0 + i * lh, '#FFFFFF', 610)),
+      text(F.med, t.sub, 32, 64, subY, '#FFFFFF', 600),
+      `<rect x="64" y="500" width="${Math.round(F.semi.getAdvanceWidth(pill, 22)) + 52}" height="56" rx="28" fill="#FFFFFF"/>${text(F.semi, pill, 22, 90, 536, bg)}`,
+      `<rect x="740" y="95" width="400" height="440" rx="24" fill="#0B1320"/>`,
+      `<g transform="translate(790 165) scale(12.5)"><path d="${t.icon}" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></g>`,
+      `<rect x="740" y="95" width="400" height="440" rx="24" fill="none" stroke="#FFFFFF" stroke-opacity="0.12"/>`,
+    ];
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">${parts.join('')}</svg>`;
+    await sharp(Buffer.from(svg)).png({ compressionLevel: 9, palette: true }).toFile(join(tout, `${t.slug}.png`));
+    nT++;
+  }
+  console.log(`Tool share images: ${nT} built.`);
+}

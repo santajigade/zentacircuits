@@ -58,6 +58,7 @@ next:
 ---
 
 import InverterSim from '../../../../components/sims/InverterSim.astro';
+import Cards from '../../../../components/mdx/Cards.astro';
 import Callout from '../../../../components/mdx/Callout.astro';
 import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
 
@@ -69,9 +70,13 @@ Everything below runs on one bench setup: a 48 V DC link, a 50 Hz output, and a 
 
 Look at the H bridge in Figure 1. It has two legs, and each leg has a high side switch and a low side switch. The load sits between the two leg midpoints, A and B.
 
-Turn on S1 and S4 and point A goes to +Vdc while B goes to 0 V. The load sees +Vdc. Turn those off and turn on S2 and S3, and the load sees −Vdc. Do that 50 times a second and you have 50 Hz AC.
+The bridge has three useful states. Flip between the first two 50 times a second and you have 50 Hz AC.
 
-There is a third choice. Turn on both high side switches, or both low side switches, and A and B sit at the same voltage. The load sees 0 V. That zero state is what makes a modified sine wave possible.
+<Cards items={[
+  { t: 'Positive', c: 'blue', d: 'Turn on S1 and S4. Point A goes to +Vdc while B goes to 0 V.', specs: [['Load sees', '+Vdc'], ['Switches on', 'S1, S4']] },
+  { t: 'Negative', c: 'red', d: 'Turn those off and turn on S2 and S3.', specs: [['Load sees', '−Vdc'], ['Switches on', 'S2, S3']] },
+  { t: 'Zero', c: 'slate', d: 'Turn on both high side switches, or both low side switches, so A and B sit at the same voltage.', specs: [['Load sees', '0 V'], ['Used for', 'the modified sine wave']] },
+]} />
 
 <figure>
   <img src="/images/figures/inverter-h-bridge.webp" alt="H bridge inverter: a DC source feeds two legs of two MOSFETs each, S1 over S2 and S3 over S4, each with a body diode. A series R and L load connects the leg midpoints A and B. S1 and S4 on gives plus Vdc across the load, S2 and S3 on gives minus Vdc, both high or both low gives zero." width="1280" height="976" loading="lazy" />
@@ -80,7 +85,13 @@ There is a third choice. Turn on both high side switches, or both low side switc
 
 Each switch has a diode across it. With an inductive load, the current cannot stop when a switch opens. It keeps flowing through the diodes of the opposite switches until it reverses. You can see this in the lab, where the current lags the voltage after each edge.
 
-The simplest output is a square wave of ±Vdc. Its Fourier series has only odd harmonics, each with a peak of 4Vdc/(nπ). So the fundamental is 4Vdc/π, about 1.273 times Vdc. For 48 V that is 61.12 V peak, or 43.22 V RMS.
+The simplest output is a square wave of ±Vdc. Its Fourier series has only odd harmonics, each with a peak of:
+
+$$
+V_n = \frac{4V_{dc}}{n\pi}, \quad n = 1, 3, 5, \dots
+$$
+
+So the fundamental is 4Vdc/π, about 1.273 times Vdc. For 48 V that is 61.12 V peak, or 43.22 V RMS.
 
 ## The H bridge lab drives one load three ways
 
@@ -99,6 +110,10 @@ The badge above the scope turns green only when the load current THD is under 5 
 
 The table compares the three outputs on the same 48 V bridge and the same 10 Ω plus 20 mH load. THD means total harmonic distortion: the RMS of all harmonics divided by the RMS of the fundamental, the definition used for [total harmonic distortion](https://en.wikipedia.org/wiki/Total_harmonic_distortion).
 
+$$
+\text{THD} = \frac{\sqrt{V_2^2 + V_3^2 + V_4^2 + \dots}}{V_1}
+$$
+
 | Output | Fundamental peak | Voltage THD | Current THD | Lowest harmonic above 1 % |
 |---|---|---|---|---|
 | Square wave | 61.12 V | 48.34 % | 20.41 % | 3rd, 33.3 % of V1 |
@@ -107,15 +122,21 @@ The table compares the three outputs on the same 48 V bridge and the same 10 Ω 
 | Sine PWM bipolar, ma 0.8, mf 21 | 38.33 V | 146.2 % | 10.31 % | 19th, 27.6 % of V1 |
 | Sine PWM unipolar, ma 0.8, mf 21 | 38.33 V | 77.10 % | 2.85 % | 37th, 1.4 % of V1 |
 
-Voltage THD and current THD tell different stories. Bipolar sine PWM has the worst voltage THD in the table but a cleaner current than the square wave. Its harmonics sit near the 21st, where the 20 mH coil has about 21 times its 50 Hz reactance.
+**Voltage THD and current THD tell different stories.** Bipolar sine PWM has the worst voltage THD in the table but a cleaner current than the square wave. Its harmonics sit near the 21st, where the 20 mH coil has about 21 times its 50 Hz reactance.
 
-A modified sine also has a best pulse width. The voltage of harmonic n follows sin(nδ/2), where δ is the width of each pulse. At 120 degrees the 3rd harmonic is exactly zero. A fine search over the formula puts the lowest voltage THD at 28.96 % near 133.6 degrees, as Figure 4 shows. That is only about 2 points better, and it brings the 3rd harmonic back.
+**A modified sine has a best pulse width.** The voltage of harmonic n follows sin(nδ/2), where δ is the width of each pulse:
 
-Sine PWM needs two numbers. The modulation index ma is the peak of the sine reference divided by the peak of the triangle carrier. The frequency ratio mf is the carrier frequency divided by the output frequency. Up to ma = 1 the fundamental peak is simply ma × Vdc, so 0.8 gives 38.4 V in theory and 38.33 V in the lab.
+$$
+V_n = \frac{4V_{dc}}{n\pi}\,\sin\frac{n\delta}{2}
+$$
 
-Push ma past 1 and the sine starts to poke above the carrier. The lab shows the cost: at ma = 1.5 the fundamental only reaches 56.27 V, or 1.172 Vdc, and the 3rd harmonic comes back at 8.50 V. This is called over modulation, and it slowly turns the output back into a square wave.
+At 120 degrees the 3rd harmonic is exactly zero. A fine search over the formula puts the lowest voltage THD at 28.96 % near 133.6 degrees, as Figure 4 shows. That is only about 2 points better, and it brings the 3rd harmonic back.
 
-An LC filter cleans up the rest. With mf = 81 the carrier sits at 4.05 kHz. Add Lf = 2 mH and Cf = 20 µF, a corner of 795.8 Hz, and feed a plain 10 Ω load. The voltage THD falls from 77.47 % at the bridge to 1.07 % across the load.
+**Sine PWM needs two numbers.** The modulation index ma is the peak of the sine reference divided by the peak of the triangle carrier. The frequency ratio mf is the carrier frequency divided by the output frequency. Up to ma = 1 the fundamental peak is simply ma × Vdc, so 0.8 gives 38.4 V in theory and 38.33 V in the lab.
+
+**Over modulation.** Push ma past 1 and the sine starts to poke above the carrier. The lab shows the cost: at ma = 1.5 the fundamental only reaches 56.27 V, or 1.172 Vdc, and the 3rd harmonic comes back at 8.50 V. This is called over modulation, and it slowly turns the output back into a square wave.
+
+**An LC filter cleans up the rest.** With mf = 81 the carrier sits at 4.05 kHz. Add Lf = 2 mH and Cf = 20 µF, a corner of 795.8 Hz, and feed a plain 10 Ω load. The voltage THD falls from 77.47 % at the bridge to 1.07 % across the load.
 
 <figure>
   <img src="/images/figures/inverter-spectrum.webp" alt="Bar chart of voltage harmonics up to the 49th as a percentage of the 48 volt DC link. Square wave bars fall as one over n from 127 percent. Modified sine at 120 degrees has no 3rd, 9th or 15th harmonic. Unipolar sine PWM has an 80 percent fundamental and almost nothing until a cluster around the 40th to 46th harmonic." width="1440" height="832" loading="lazy" />

@@ -62,6 +62,7 @@ next:
 ---
 
 import TempSensorSim from '../../../../components/sims/TempSensorSim.astro';
+import Cards from '../../../../components/mdx/Cards.astro';
 import Callout from '../../../../components/mdx/Callout.astro';
 import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
 
@@ -71,13 +72,36 @@ All three end up at an ADC pin on a microcontroller, so they are compared here t
 
 ## Three ways to turn heat into a signal
 
-NTC means negative temperature coefficient. The part used here is from the Vishay NTCLE201E3 and NTCLE300E3 series: 10 kΩ at 25 °C, a B25/85 value of 3977 K and an accuracy of ±0.5 °C between 0 °C and 50 °C. B is a constant that says how steeply the resistance changes. TI's [note on self heating in NTC and PTC thermistors](https://ti.com/lit/pdf/slyt774) puts the catch plainly: the resistance falls exponentially, the curve is very nonlinear, and the sensitivity becomes very small at high temperature.
+Here are the three parts side by side, with the numbers that matter most at the bench. The notes under the cards explain where each number comes from.
 
-You usually put the thermistor on the low side of a [voltage divider](/basics/voltage-divider/), with a fixed resistor to the supply. As the thermistor warms, its resistance falls and the output voltage falls with it. Near 25 °C the change is about −4.47 % per °C, which is B divided by the absolute temperature squared.
+<Cards items={[
+  { t: 'NTC thermistor', c: 'blue', d: 'A resistor that drops in value as it warms.', specs: [['Part', 'Vishay NTCLE201E3 / 300E3'], ['R at 25 °C', '10 kΩ'], ['B25/85', '3977 K'], ['Accuracy', '±0.5 °C, 0 to 50 °C'], ['Slope at 25 °C', '−4.47 %/°C']] },
+  { t: 'Pt100 RTD', c: 'red', d: 'Platinum wire or film that rises in value as it warms.', specs: [['R at 0 °C', '100 Ω'], ['Slope', 'about 0.39 Ω per °C'], ['Read it with', 'a steady current'], ['Our table', '−200 °C to 850 °C']] },
+  { t: 'LM35', c: 'green', d: 'A small chip that gives you a voltage instead.', specs: [['Scale factor', '10 mV per °C'], ['Output at 25 °C', '250 mV'], ['Supply', '4 V to 30 V'], ['Current', 'under 60 µA']] },
+]} />
 
-RTD means resistance temperature detector. A Pt100 is platinum wire or film with 100 Ω at 0 °C. Analog Devices gives its curve as the Callendar-Van Dusen equation, R(t) = R0(1 + At + Bt² + (t − 100)Ct³), with C used only below 0 °C. The slope is small, about 0.39 Ω per °C. So you drive the RTD with a steady current and read the voltage across it. Every value from −200 °C to 850 °C is in our [RTD Pt100 table](/tools/rtd-pt100-table/).
+**NTC: what B means.** NTC means negative temperature coefficient. B is a constant that says how steeply the resistance changes. TI's [note on self heating in NTC and PTC thermistors](https://ti.com/lit/pdf/slyt774) puts the catch plainly: the resistance falls exponentially, the curve is very nonlinear, and the sensitivity becomes very small at high temperature. Near 25 °C the change per degree is B divided by the absolute temperature squared:
 
-The [TI LM35 datasheet](https://www.ti.com/lit/ds/symlink/lm35.pdf) calls it a linear sensor with a 10 mV/°C scale factor. It runs from 4 V to 30 V and draws less than 60 µA. At 25 °C it puts out 250 mV. The basic circuit covers 2 °C to 150 °C. For the full −55 °C to 150 °C range you add R1 = −VS / 50 µA from the output to a negative supply, and the output reaches −550 mV at −55 °C.
+$$
+\alpha = -\frac{B}{T^2}
+$$
+
+With B = 3977 K and T = 298.15 K, that is about −4.47 % per °C.
+
+**NTC: where it goes.** You usually put the thermistor on the low side of a [voltage divider](/basics/voltage-divider/), with a fixed resistor to the supply. As the thermistor warms, its resistance falls and the output voltage falls with it.
+
+**RTD: the curve.** RTD means resistance temperature detector. Analog Devices gives its curve as the Callendar-Van Dusen equation, with C used only below 0 °C:
+
+$$
+\begin{aligned}
+R(t) = R_0\big(&1 + At + Bt^2 \\
+&+ (t - 100)\,Ct^3\big)
+\end{aligned}
+$$
+
+**RTD: how you read it.** The slope is small, about 0.39 Ω per °C. So you drive the RTD with a steady current and read the voltage across it. Every value from −200 °C to 850 °C is in our [RTD Pt100 table](/tools/rtd-pt100-table/).
+
+**LM35: the voltage sensor.** The [TI LM35 datasheet](https://www.ti.com/lit/ds/symlink/lm35.pdf) calls it a linear sensor with a 10 mV/°C scale factor. The basic circuit covers 2 °C to 150 °C. For the full −55 °C to 150 °C range you add R1 = −VS / 50 µA from the output to a negative supply, and the output reaches −550 mV at −55 °C.
 
 <figure>
   <img src="/images/figures/temperature-sensor-circuits.webp" alt="Three temperature sensor circuits. An NTC thermistor of 10 kilohms with B 3977 K under a 10 kilohm fixed resistor from 3.3 V, with Vout at the junction. A Pt100 RTD fed from a 1 mA current source, with separate green sense leads for a 4 wire reading. An LM35 powered from 4 V to 30 V with Vout giving 250 mV at 25 °C." width="1496" height="700" loading="lazy" />
@@ -86,7 +110,13 @@ The [TI LM35 datasheet](https://www.ti.com/lit/ds/symlink/lm35.pdf) calls it a l
 
 ## The Vishay table against the Beta equation
 
-Most hobby code turns thermistor resistance into temperature with the Beta equation, R = R25 · exp(B(1/T − 1/T25)), with T in kelvin. B25/85 is worked out from the resistance at 25 °C and at 85 °C, so the equation is exact at those two points. The Vishay datasheet lists the real resistance of the 10 kΩ part, so we compared the two in code to see how far the equation wanders elsewhere.
+Most hobby code turns thermistor resistance into temperature with the Beta equation, with T in kelvin:
+
+$$
+R = R_{25}\,e^{B\left(\frac{1}{T} - \frac{1}{T_{25}}\right)}
+$$
+
+B25/85 is worked out from the resistance at 25 °C and at 85 °C, so the equation is exact at those two points. The Vishay datasheet lists the real resistance of the 10 kΩ part, so we compared the two in code to see how far the equation wanders elsewhere.
 
 | Temperature | Vishay table | Beta equation, B = 3977 K | Difference | Reading error from the table R |
 | --- | --- | --- | --- | --- |

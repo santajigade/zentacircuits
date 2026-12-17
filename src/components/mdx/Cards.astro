@@ -1,0 +1,51 @@
+---
+// Comparison cards: parallel items (three sensors, three switch states, three parts of a drive) side by side.
+// Each card has a title, a one line definition and optional label/value spec rows. Use only where the content
+// really is a set of parallel items; ordinary explanation stays in prose. Colours follow the tool guide cards.
+// <Cards items={[{ t: 'NTC thermistor', d: 'A resistor that drops in value as it warms.', c: 'blue', specs: [['R at 25 °C', '10 kΩ']] }]} />
+interface Item { t: string; d: string; c?: 'red' | 'blue' | 'green' | 'amber' | 'violet' | 'slate'; specs?: [string, string][] }
+interface Props { items: Item[]; title?: string }
+const { items, title } = Astro.props;
+const C: Record<string, [string, string, string]> = {
+  red: ['#FFF1F3', '#FECDD3', '#BE123C'],
+  blue: ['#EFF8FF', '#CFE7FB', '#1D4ED8'],
+  green: ['#EFFCF5', '#C4EFD8', '#047857'],
+  amber: ['#FFFAEB', '#FDE8B0', '#B45309'],
+  violet: ['#F6F3FF', '#E0D8FD', '#6D28D9'],
+  slate: ['#F8FAFC', '#E2E8F0', '#334155'],
+};
+const order = ['blue', 'red', 'green', 'violet', 'amber', 'slate'];
+---
+<div class="cmp" data-n={items.length}>
+  {title && <p class="cmp-h">{title}</p>}
+  <div class="cmp-g">
+    {items.map((it, i) => {
+      const [bg, bd, fg] = C[it.c ?? order[i % order.length]];
+      return (
+        <div class="cmp-c" style={`--bg:${bg};--bd:${bd};--fg:${fg}`}>
+          <p class="cmp-t">{it.t}</p>
+          <p class="cmp-d">{it.d}</p>
+          {it.specs && it.specs.length > 0 && (
+            <dl class="cmp-s">
+              {it.specs.map(([k, v]) => (<div><dt>{k}</dt><dd>{v}</dd></div>))}
+            </dl>
+          )}
+        </div>
+      );
+    })}
+  </div>
+</div>
+<style>
+  .cmp { margin: 18px 0 24px; }
+  .cmp-h { margin: 0 0 10px !important; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .cmp-g { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .cmp[data-n='2'] .cmp-g, .cmp[data-n='4'] .cmp-g { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cmp-c { background: var(--bg); border: 1px solid var(--bd); border-top: 4px solid var(--fg); border-radius: 14px; padding: 14px 16px; }
+  .cmp-t { margin: 0 0 4px !important; font-weight: 700; font-size: 17px; line-height: 1.3; color: var(--fg); }
+  .cmp-d { margin: 0 0 10px !important; font-size: 15.5px; line-height: 1.5; color: var(--ink); }
+  .cmp-s { margin: 0; display: grid; gap: 0; }
+  .cmp-s div { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--bd); font-size: 14.5px; line-height: 1.4; }
+  .cmp-s dt { color: var(--muted); }
+  .cmp-s dd { margin: 0; font-weight: 600; color: var(--ink); text-align: right; }
+  @media (max-width: 760px) { .cmp-g, .cmp[data-n='2'] .cmp-g, .cmp[data-n='4'] .cmp-g { grid-template-columns: 1fr; } }
+</style>

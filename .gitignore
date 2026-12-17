@@ -4,3 +4,4 @@ dist/
 .indexnow/
 public/images/featured/
 public/images/figures/*.webp
+public/images/tools/

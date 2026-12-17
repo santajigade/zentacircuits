@@ -49,6 +49,8 @@ h1, h2, h3 { font-family: var(--sans); color: var(--ink); }
 .prose figure { margin: 8px 0 20px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
 .prose figcaption { font-size: 14px; color: var(--muted); margin-top: 8px; line-height: 1.5; }
 .prose .katex-display { overflow-x: auto; overflow-y: hidden; padding: 8px 0; }
+/* Display formulas written in the article body get their own box; worked example steps keep their own layout. */
+.prose > .katex-display { padding: 14px 18px; margin: 6px 0 18px; background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--red); border-radius: 12px; }
 .box { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 22px 24px; margin: 0 0 16px; }
 .formula { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 20px; margin: 0 0 14px; overflow-x: auto; }
 .ad { border: 1px dashed #cbd5e1; border-radius: 12px; min-height: 110px; display: flex; align-items: center; justify-content: center; color: var(--faint); font-size: 14px; margin: 28px 0; }

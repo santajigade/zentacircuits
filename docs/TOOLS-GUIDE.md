@@ -20,7 +20,8 @@ with the next free date, and say so in the summary. Never ship a thin or templat
 3. Component: `src/components/tools/<Name>Tool.astro`, dark bench style from `src/styles/tool.css` (classes: tool, t-top, inp, tb, keys, ex, cards, card2, res, meta, err, btns, note). State saved in the URL hash and read back on `hashchange`, so "Try it" links work.
 4. Page: `src/tool-pages/X.astro` using `ToolLayout` (props slug, title under 60 characters, description 140 to 160 characters, h1, lead, updated, faq with 4 items). Copy the structure of `src/tool-pages/k-map-calculator.astro`.
 5. Register in `src/data/tools.ts`: add to TOOLS with `group`, `live: '<today>T00:00:00+05:30'` (live as soon as it deploys), `short`, `sub`, `blurb`, `icon` (one SVG path, 24 by 24 grid, stroke style) and `fmt` for downloads. Leave its PLANNED row; it hides itself once live.
-6. Mark the row `published` in docs/tools-plan.csv. A row that could not ship moves to the next day with fewer than 2 rows.
+6. Share image: `npm run build` (scripts/make-featured.mjs) draws `/images/tools/<slug>.png`, 1200 by 630, from the tool's name, `sub`, `group` and `icon` in src/data/tools.ts, and ToolLayout uses it as og:image (owner's request, 17 Dec 2026, so links pasted into WhatsApp and LinkedIn show a picture). Open the PNG and check the title wraps cleanly; keep `sub` short.
+7. Mark the row `published` in docs/tools-plan.csv. A row that could not ship moves to the next day with fewer than 2 rows.
 
 ## Guide text (below the tool)
 Written in plain conversational English and passed through the humanize-writing plugin (`humanize-writing:humanize-writing`) as docs/WRITING-GUIDE.md describes. 600 to 900 words plus the FAQ, built only from the light blocks in `src/styles/guide.css`, never long paragraphs:
