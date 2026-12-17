@@ -1,0 +1,376 @@
+---
+// Temperature sensor lab: NTC thermistor divider, Pt100 or Pt1000 RTD on a constant current (2 or 4 wire) and an LM35
+// style 10 mV/°C sensor, each read by an n bit ADC, with optional self heating. Runs in the browser (src/sim/tempsensor.js).
+import { DEFAULTS, VSS, R25S, RFS, IEXS, RLEADS, BITS, VREFS, DELTAS, BMIN, BMAX, TMIN, TMAX } from '../../sim/tempsensor.js';
+type Mode = 'ntc' | 'rtd' | 'lm35';
+const props = Astro.props as { mode?: Mode; T?: number; tab?: 'curve' | 'sens' | 'error' };
+const mode = props.mode ?? 'ntc', tab = props.tab ?? 'curve', T0 = props.T ?? DEFAULTS.T;
+const idx = (list: number[], v: number) => list.reduce((b, x, i) => (Math.abs(x - v) < Math.abs(list[b] - v) ? i : b), 0);
+const lists = [
+  { k: 'Vs', name: 'Divider supply Vs', list: VSS, unit: 'V', g: 'ntc' },
+  { k: 'R25', name: 'Thermistor R25', list: R25S, unit: 'Ω', g: 'ntc' },
+  { k: 'Rf', name: 'Fixed resistor Rfix', list: RFS, unit: 'Ω', g: 'ntc' },
+  { k: 'I', name: 'Excitation current I', list: IEXS, unit: 'A', g: 'rtd' },
+  { k: 'Rl', name: 'Resistance of each lead', list: RLEADS, unit: 'Ω', g: 'rtd' },
+];
+const adcs = [
+  { k: 'bits', name: 'ADC resolution', list: BITS, unit: 'bit' },
+  { k: 'Vref', name: 'ADC reference Vref', list: VREFS, unit: 'V' },
+];
+---
+<section class="sim" data-ts-sim data-mode0={mode} data-tab0={tab} data-pagefind-ignore aria-label="Temperature sensor lab simulator">
+  <div class="top">
+    <div><p class="kick">Simulator</p><p class="ttl">Temperature sensor lab</p></div>
+    <div class="topr"><span class="badge" data-badge>Reading OK</span><button type="button" class="tb" data-fs>Full screen</button></div>
+  </div>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" class="tb" data-tab="curve" aria-selected="false">Output vs T</button>
+    <button type="button" role="tab" class="tb" data-tab="sens" aria-selected="false">Sensitivity</button>
+    <button type="button" role="tab" class="tb" data-tab="error" aria-selected="false">Reading error</button>
+  </div>
+  <div class="body">
+    <div class="panel">
+      <p class="grp">Sensor</p>
+      <div class="seg">
+        <button type="button" class="tb" data-m="ntc">NTC thermistor</button>
+        <button type="button" class="tb" data-m="rtd">RTD</button>
+        <button type="button" class="tb" data-m="lm35">LM35</button>
+      </div>
+      <label class="ctl">
+        <span class="row"><span>Temperature T</span><output data-out="T"></output></span>
+        <input type="range" data-k="T" data-def={T0} min={TMIN} max={TMAX} step="1" value={T0} />
+      </label>
+      <label class="ctl" data-g="ntc">
+        <span class="row"><span>Thermistor B value</span><output data-out="Bv"></output></span>
+        <input type="range" data-k="Bv" data-def={DEFAULTS.Bv} min={BMIN} max={BMAX} step="1" value={DEFAULTS.Bv} />
+      </label>
+      {lists.map((s) => (
+        <label class="ctl" data-g={s.g}>
+          <span class="row"><span>{s.name}</span><output data-out={s.k}></output></span>
+          <input type="range" data-k={s.k} data-list={JSON.stringify(s.list)} data-unit={s.unit} data-def={idx(s.list, (DEFAULTS as any)[s.k])} min="0" max={s.list.length - 1} step="1" value={idx(s.list, (DEFAULTS as any)[s.k])} />
+        </label>
+      ))}
+      <div class="seg" data-g="rtd">
+        <button type="button" class="tb" data-r0="100">Pt100</button>
+        <button type="button" class="tb" data-r0="1000">Pt1000</button>
+        <button type="button" class="tb" data-w="2">2 wire</button>
+        <button type="button" class="tb" data-w="4">4 wire</button>
+      </div>
+      <p class="grp">ADC and self heating</p>
+      {adcs.map((s) => (
+        <label class="ctl">
+          <span class="row"><span>{s.name}</span><output data-out={s.k}></output></span>
+          <input type="range" data-k={s.k} data-list={JSON.stringify(s.list)} data-unit={s.unit} data-def={idx(s.list, (DEFAULTS as any)[s.k])} min="0" max={s.list.length - 1} step="1" value={idx(s.list, (DEFAULTS as any)[s.k])} />
+        </label>
+      ))}
+      <label class="chk" data-g="heat"><input type="checkbox" data-sh /> <span>Include self heating</span></label>
+      <label class="ctl" data-g="delta">
+        <span class="row"><span>Dissipation constant δ</span><output data-out="d"></output></span>
+        <input type="range" data-k="d" data-list={JSON.stringify(DELTAS)} data-unit="W/K" data-def={idx(DELTAS, DEFAULTS.d)} min="0" max={DELTAS.length - 1} step="1" value={idx(DELTAS, DEFAULTS.d)} />
+      </label>
+      <svg class="sch" viewBox="0 0 300 150" role="img" aria-label="Sensor circuit for the selected mode">
+        <g data-show="ntc" fill="none" stroke="#94A3B8" stroke-width="2">
+          <path d="M60 20H150V36M150 64V94M150 122V130M60 130H240M150 92H240M60 20V66M60 80V130" />
+          <path d="M46 66H74M53 80H67" stroke="#A78BFA" stroke-width="3" />
+          <rect x="142" y="36" width="16" height="28" rx="2" fill="#16233A" />
+          <rect x="142" y="94" width="16" height="28" rx="2" fill="#16233A" stroke="#F472B6" />
+          <path d="M136 124L166 92" stroke="#F472B6" />
+          <circle cx="240" cy="92" r="3.5" /><circle cx="240" cy="130" r="3.5" />
+        </g>
+        <g data-show="rtd" fill="none" stroke="#94A3B8" stroke-width="2">
+          <circle cx="60" cy="75" r="16" fill="#16233A" />
+          <path d="M60 85V65M54 71L60 65L66 71" />
+          <path d="M60 59V20H110M60 91V130H110M130 20H170V60M170 90V130H130M170 20H240M170 130H240" />
+          <rect x="110" y="14" width="20" height="12" rx="2" fill="#16233A" /><rect x="110" y="124" width="20" height="12" rx="2" fill="#16233A" />
+          <rect x="162" y="60" width="16" height="30" rx="2" fill="#16233A" stroke="#F472B6" />
+          <circle cx="240" cy="20" r="3.5" /><circle cx="240" cy="130" r="3.5" />
+          <path data-kelvin d="M178 64H210V30H240M178 86H210V120H240" stroke="#34D399" stroke-dasharray="4 3" />
+        </g>
+        <g data-show="lm35" fill="none" stroke="#94A3B8" stroke-width="2">
+          <rect x="110" y="40" width="70" height="56" rx="6" fill="#16233A" stroke="#F472B6" />
+          <path d="M145 40V18M180 68H240M145 96V118M131 118H159M137 124H153M142 130H148" />
+          <circle cx="145" cy="15" r="3.5" /><circle cx="240" cy="68" r="3.5" />
+        </g>
+        <g font-family="IBM Plex Mono, monospace" font-size="11">
+          <text data-show="ntc" x="166" y="54" fill="#E2E8F0" data-s="rf">Rfix</text>
+          <text data-show="ntc" x="168" y="114" fill="#F472B6" data-s="rt">NTC</text>
+          <text data-show="ntc" x="42" y="78" text-anchor="end" fill="#A78BFA" data-s="vs">Vs</text>
+          <text data-show="ntc" x="244" y="84" fill="#22D3EE">Vout</text>
+          <text data-show="rtd" x="36" y="79" text-anchor="end" fill="#A78BFA" data-s="ix">I</text>
+          <text data-show="rtd" x="120" y="44" text-anchor="middle" fill="#E2E8F0" data-s="rl">lead</text>
+          <text data-show="rtd" x="186" y="78" fill="#F472B6" data-s="r0">Pt100</text>
+          <text data-show="rtd" x="244" y="76" fill="#22D3EE">V</text>
+          <text data-show="lm35" x="145" y="72" text-anchor="middle" fill="#F472B6">LM35</text>
+          <text data-show="lm35" x="154" y="19" fill="#A78BFA">+VS</text>
+          <text data-show="lm35" x="236" y="58" text-anchor="end" fill="#22D3EE">Vout</text>
+          <text data-show="lm35" x="168" y="126" fill="#94A3B8">GND</text>
+          <text x="150" y="146" text-anchor="middle" fill="#64748B" data-s="cap"></text>
+        </g>
+      </svg>
+      <div class="btns"><button type="button" class="tb" data-reset>Reset</button><button type="button" class="tb" data-share>Copy link</button><button type="button" class="tb" data-csv>Export CSV</button></div>
+    </div>
+    <div class="scopewrap">
+      <canvas class="scope" aria-label="Plot of the sensor output, sensitivity or reading error against temperature" role="img"></canvas>
+      <p class="hint" data-hint></p>
+      <div class="reads" data-reads></div>
+    </div>
+  </div>
+  <div class="lower">
+    <div class="card2">
+      <p class="grp">Theory vs simulated · this setting</p>
+      <p class="note2" data-tnote></p>
+      <div class="tblw"><table><thead><tr><th>Quantity</th><th>Theory</th><th>Simulated</th><th>Error</th><th>Test</th></tr></thead><tbody data-acc></tbody></table></div>
+    </div>
+  </div>
+  <p class="note">Model: NTC by the Beta equation R = R25·exp(B(1/T − 1/298.15 K)) on the low side of a divider; RTD by the IEC 60751 Callendar-Van Dusen equation on a constant current, where the 2 wire reading includes both leads and the 4 wire reading does not; LM35 as 10 mV/°C with 0 V below 0 °C (single supply). Self heating settles at Ts = T + P/δ, solved exactly by bisection. The ADC is ideal: code = floor(V/Vref × 2ⁿ), read at the centre of the code, and the reading uses the ideal sensor model with no lead or heating correction.</p>
+</section>
+
+<script>
+  import { fmtSI } from '../../sim/format.js';
+  import { analyse, NOTES, TMIN, TMAX } from '../../sim/tempsensor.js';
+
+  const fmt = (v: number, u = '') => fmtSI(v, u, 1e-15).replace(/^-/, '−');
+  const dec = (v: number, u: string) => fmtSI(v, u).replace(/(\.\d*?)0+( |$)/, '$1$2').replace(/\.( |$)/, '$1').replace(/^-/, '−');
+  const degC = (v: number, d = 2) => (Number.isFinite(v) ? `${v.toFixed(d).replace(/^-/, '−').replace(/^−0\.0+$/, '0.00')} °C` : 'no reading');
+  const VSTEPS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10];
+  const ESTEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100];
+  const SSTEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50];
+  const step = (list: number[], x: number) => list.find((s) => s >= x) ?? list[list.length - 1];
+
+  document.querySelectorAll<HTMLElement>('[data-ts-sim]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const $$ = <T extends Element>(s: string) => [...root.querySelectorAll<T>(s)];
+    const inputs = $$<HTMLInputElement>('input[data-k]'), shBox = $<HTMLInputElement>('input[data-sh]');
+    const canvas = $<HTMLCanvasElement>('canvas'), ctx = canvas.getContext('2d')!;
+    const D = { mode: root.dataset.mode0!, tab: root.dataset.tab0!, r0: 100, wire: 2 };
+    let st = { ...D }, tab = D.tab, cur = [0.25, 0.75], A: any = null;
+
+    const valOf = (el: HTMLInputElement) => (el.dataset.list ? JSON.parse(el.dataset.list)[+el.value] : +el.value);
+    const params = () => { const p: any = { mode: st.mode, r0: st.r0, wire: st.wire, sh: shBox.checked }; inputs.forEach((el) => (p[el.dataset.k!] = valOf(el))); return p; };
+    const showVals = (p: any) => inputs.forEach((el) => {
+      const k = el.dataset.k!, o = root.querySelector(`[data-out="${k}"]`)!;
+      o.textContent = k === 'T' ? `${String(p.T).replace('-', '−')} °C` : k === 'Bv' ? `${p.Bv} K` : k === 'bits' ? `${p.bits} bit` : k === 'd' ? `${dec(p.d * 1000, 'mW/K')}` : k === 'Rl' && !p.Rl ? '0 Ω' : dec(p[k], el.dataset.unit!);
+    });
+    const fromHash = () => {
+      const mm = location.hash.match(/ts=([^&]+)/); if (!mm) return;
+      const q = new URLSearchParams(decodeURIComponent(mm[1]));
+      if (['curve', 'sens', 'error'].includes(q.get('tab') || '')) tab = q.get('tab')!;
+      if (['ntc', 'rtd', 'lm35'].includes(q.get('mode') || '')) st.mode = q.get('mode')!;
+      if (['100', '1000'].includes(q.get('r0') || '')) st.r0 = +q.get('r0')!;
+      if (['2', '4'].includes(q.get('wire') || '')) st.wire = +q.get('wire')!;
+      shBox.checked = q.get('sh') === '1';
+      inputs.forEach((el) => { const v = q.get(el.dataset.k!); if (v == null || !Number.isFinite(+v)) return; el.value = v; });
+    };
+
+    const G = () => { const W = canvas.clientWidth, H = canvas.clientHeight, left = 62, right = 14, top = 14, bottom = 30; return { W, H, left, right, top, bottom, pw: W - left - right, ph: H - top - bottom }; };
+    const label = (s: string, x: number, y: number, col = '#94A3B8', al: CanvasTextAlign = 'left') => { ctx.fillStyle = col; ctx.textAlign = al; ctx.fillText(s, x, y); };
+    const tag = (s: string, x: number, y: number, col: string, al: CanvasTextAlign = 'left') => {
+      const w = ctx.measureText(s).width, W = canvas.clientWidth;
+      const x0 = Math.max(4, Math.min(W - w - 6, al === 'right' ? x - w : al === 'center' ? x - w / 2 : x));
+      ctx.fillStyle = 'rgba(14,24,40,0.85)'; ctx.fillRect(x0 - 3, y - 11, w + 6, 15); label(s, x0, y, col, 'left');
+    };
+    function path(xs: number[], ys: number[], X: (t: number) => number, Y: (v: number) => number, col: string, g: any, w = 2, dash: number[] = []) {
+      ctx.save(); ctx.beginPath(); ctx.rect(g.left, g.top, g.pw, g.ph); ctx.clip();
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash); ctx.beginPath();
+      let pen = false;
+      xs.forEach((x, i) => { const y = ys[i]; if (!Number.isFinite(y)) { pen = false; return; } const py = Math.max(g.top - 50, Math.min(g.top + g.ph + 50, Y(y))); if (pen) ctx.lineTo(X(x), py); else ctx.moveTo(X(x), py); pen = true; });
+      ctx.stroke(); ctx.restore();
+    }
+    function grid(g: any, nx = 10, ny = 8) {
+      const xr = g.left + g.pw, yb = g.top + g.ph;
+      ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1; ctx.strokeRect(g.left, g.top, g.pw, g.ph);
+      ctx.beginPath(); for (let k = 1; k < nx; k++) { ctx.moveTo(g.left + (k * g.pw) / nx, g.top); ctx.lineTo(g.left + (k * g.pw) / nx, yb); } for (let k = 1; k < ny; k++) { ctx.moveTo(g.left, g.top + (k * g.ph) / ny); ctx.lineTo(xr, g.top + (k * g.ph) / ny); } ctx.stroke();
+    }
+    const TX = (g: any) => (t: number) => g.left + ((t - TMIN) / (TMAX - TMIN)) * g.pw;
+    function taxis(g: any, gb = g) {
+      const X = TX(g);
+      [-50, 0, 50, 100, 150].forEach((t) => label(`${String(t).replace('-', '−')} °C`, X(t), g.H - 10, '#94A3B8', t === -50 ? 'left' : t === 150 ? 'right' : 'center'));
+      ctx.strokeStyle = '#FB923C'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
+      cur.forEach((c, i) => { const x = g.left + c * g.pw; ctx.beginPath(); ctx.moveTo(x, g.top); ctx.lineTo(x, gb.top + gb.ph); ctx.stroke(); label(`C${i + 1}`, x + (c > 0.9 ? -8 : 8), gb.top + gb.ph - 8, '#FDBA74', c > 0.9 ? 'right' : 'left'); });
+      ctx.setLineDash([]);
+      const x = X(A.p.T); ctx.strokeStyle = '#E2E8F0'; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(x, g.top); ctx.lineTo(x, gb.top + gb.ph); ctx.stroke(); ctx.setLineDash([]);
+    }
+    const at = (c: number) => Math.min(A.sw.t.length - 1, Math.max(0, Math.round(c * (A.sw.t.length - 1))));
+
+    function drawCurve(g: any) {
+      const s = A.sw, p = A.p, vmax = Math.max(...s.v, ...s.v0), ymax = step(VSTEPS, vmax * 1.05 || 0.01);
+      const X = TX(g), Y = (v: number) => g.top + g.ph - (v / ymax) * g.ph;
+      grid(g);
+      for (let k = 0; k <= 4; k++) label(dec((ymax * k) / 4, 'V'), g.left - 6, Y((ymax * k) / 4) + 4, '#94A3B8', 'right');
+      if (p.Vref <= ymax) { path([TMIN, TMAX], [p.Vref, p.Vref], X, Y, '#FBBF24', g, 1.4, [6, 4]); tag(`ADC full scale ${dec(p.Vref, 'V')}`, g.left + g.pw - 8, Y(p.Vref) - 4, '#FBBF24', 'right'); }
+      if (p.sh && p.mode !== 'lm35') path(s.t, s.v0, X, Y, '#CBD5E1', g, 1.4, [6, 5]);
+      path(s.t, s.v, X, Y, '#22D3EE', g, 2.6);
+      ctx.fillStyle = '#F472B6'; ctx.beginPath(); ctx.arc(X(p.T), Y(A.v), 5, 0, 7); ctx.fill();
+      tag(p.mode === 'ntc' ? 'divider output Vout' : p.mode === 'rtd' ? 'voltage at the ADC, I × R' : 'LM35 output Vout', g.left + 8, g.top + 16, '#22D3EE');
+      if (p.sh && p.mode !== 'lm35') tag('dashed: without self heating', g.left + 8, g.top + 32, '#CBD5E1');
+      taxis(g);
+      const a = at(cur[0]), b = at(cur[1]);
+      return [['C1', `${degC(s.t[a], 1)}: ${fmt(s.v[a], 'V')}`], ['C2', `${degC(s.t[b], 1)}: ${fmt(s.v[b], 'V')}`], ['C1 → C2 ΔV/ΔT', s.t[b] !== s.t[a] ? fmt((s.v[b] - s.v[a]) / (s.t[b] - s.t[a]), 'V/°C') : 'move a cursor']] as [string, string][];
+    }
+
+    function drawSens(g0: any) {
+      const s = A.sw, p = A.p;
+      const gt = { ...g0, ph: g0.ph * 0.46 }, gb = { ...g0, top: g0.top + g0.ph * 0.54, ph: g0.ph * 0.46 };
+      const mv = s.s.map((x: number) => Math.abs(x) * 1000), ymax = step(SSTEPS, Math.max(...mv) * 1.05 || 0.1);
+      const X = TX(g0), Yt = (v: number) => gt.top + gt.ph - (v / ymax) * gt.ph;
+      const lo = -4, hi = 2, Yb = (r: number) => gb.top + ((hi - Math.max(lo, Math.min(hi, Math.log10(r)))) / (hi - lo)) * gb.ph;
+      grid(gt, 10, 4); grid(gb, 10, 6);
+      for (let k = 0; k <= 2; k++) label(dec((ymax * k) / 2 / 1000, 'V/°C'), g0.left - 6, Yt((ymax * k) / 2) + 4, '#94A3B8', 'right');
+      [-4, -2, 0, 2].forEach((e) => label(e === 0 ? '1 °C' : e === 2 ? '100 °C' : e === -2 ? '0.01 °C' : '1e−4 °C', g0.left - 6, Yb(10 ** e) + 4, '#94A3B8', 'right'));
+      path(s.t, mv, X, Yt, '#22D3EE', gt, 2.4);
+      path(s.t, s.res.map((r: number) => (Number.isFinite(r) ? r : 1e3)), X, Yb, '#FBBF24', gb, 2.4);
+      tag('size of the slope |dV/dT|', g0.left + 8, gt.top + 16, '#22D3EE');
+      tag(`temperature per ADC step (${p.bits} bit, ${dec(p.Vref, 'V')})`, g0.left + 8, gb.top + 16, '#FBBF24');
+      taxis(g0, gb);
+      const a = at(cur[0]), b = at(cur[1]), rr = (i: number) => (Number.isFinite(s.res[i]) ? degC(s.res[i], 4) : 'flat');
+      return [['C1', `${degC(s.t[a], 1)}: ${fmt(Math.abs(s.s[a]), 'V/°C')}, ${rr(a)}/step`], ['C2', `${degC(s.t[b], 1)}: ${fmt(Math.abs(s.s[b]), 'V/°C')}, ${rr(b)}/step`]] as [string, string][];
+    }
+
+    function drawError(g: any) {
+      const s = A.sw, fin = s.err.filter(Number.isFinite).map(Math.abs), ymax = step(ESTEPS, (fin.length ? Math.max(...fin) : 0) * 1.05 || 0.1);
+      const X = TX(g), Y = (v: number) => g.top + g.ph / 2 - (v / ymax) * (g.ph / 2);
+      grid(g);
+      for (let k = -2; k <= 2; k++) label(`${((ymax * k) / 2).toString().replace('-', '−')} °C`, g.left - 6, Y((ymax * k) / 2) + 4, '#94A3B8', 'right');
+      ctx.strokeStyle = '#475569'; ctx.beginPath(); ctx.moveTo(g.left, Y(0)); ctx.lineTo(g.left + g.pw, Y(0)); ctx.stroke();
+      path(s.t, s.err, X, Y, '#F472B6', g, 1.8);
+      tag('reported T − true T', g.left + 8, g.top + 16, '#F472B6');
+      if (s.err.some((e: number) => !Number.isFinite(e))) tag('gaps: no valid reading (ADC full scale or below 0 °C)', g.left + 8, g.top + 32, '#94A3B8');
+      taxis(g);
+      const a = at(cur[0]), b = at(cur[1]), e = (i: number) => (Number.isFinite(s.err[i]) ? degC(s.err[i], 3) : 'no reading');
+      return [['Error at C1', `${degC(s.t[a], 1)}: ${e(a)}`], ['Error at C2', `${degC(s.t[b], 1)}: ${e(b)}`]] as [string, string][];
+    }
+
+    function draw() {
+      const dpr = Math.min(2, devicePixelRatio || 1), g = G();
+      canvas.width = g.W * dpr; canvas.height = g.H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = '#0E1828'; ctx.fillRect(0, 0, g.W, g.H);
+      if (!A) return;
+      ctx.font = '11px "IBM Plex Mono", monospace';
+      reads(tab === 'curve' ? drawCurve(g) : tab === 'sens' ? drawSens(g) : drawError(g));
+    }
+
+    function reads(extra: [string, string][]) {
+      const p = A.p, items: [string, string, string?][] = [];
+      const R = p.mode === 'ntc' ? A.p.Rf * A.v / (A.p.Vs - A.v) : p.mode === 'rtd' ? A.v / p.I - (p.wire === 2 ? 2 * p.Rl : 0) : NaN;
+      items.push(['Sensor temperature Ts', degC(A.ts, 3), '#F472B6']);
+      if (p.mode !== 'lm35') items.push(['Sensor resistance', fmt(R, 'Ω')], ['Power in the sensor', fmt(A.P, 'W')]);
+      items.push(['Voltage at the ADC', fmt(A.v, 'V'), '#22D3EE'], ['ADC code', `${A.a.code} of ${2 ** p.bits - 1}`], ['One ADC step', fmt(A.a.lsb, 'V')]);
+      items.push(['Slope dV/dT', fmt(A.s, 'V/°C')], ['Reported temperature', A.a.sat ? 'full scale' : degC(A.tAdc, 2), '#FBBF24'], ['Reading error', A.a.sat || !Number.isFinite(A.tAdc) ? 'no reading' : degC(A.tAdc - p.T, 3), Math.abs(A.tAdc - p.T) > 1 ? '#F87171' : '#34D399']);
+      extra.forEach(([a, b]) => items.push([a, b, '#FDBA74']));
+      $('[data-reads]').innerHTML = items.map(([a, b, c]) => `<div><span>${a}</span><b style="color:${c ?? '#fff'}">${b}</b></div>`).join('');
+    }
+
+    function setTab(t: string) { tab = t; $$<HTMLButtonElement>('[data-tab]').forEach((x) => { const on = x.dataset.tab === t; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); }); }
+    const errCell = (r: any) => (r.kind === 'bound' ? 'within bound' : r.kind === 'abs' ? `${r.err < 0.0005 ? '0.000' : r.err.toFixed(3)} °C` : `${r.err < 0.0005 ? '0.000' : r.err.toFixed(3)} %`);
+    const val = (v: number, u: string) => (u === '°C' ? degC(v, 4) : fmt(v, u));
+    const OFF: Record<string, string> = { ntc: 'Only for the NTC thermistor mode', rtd: 'Only for the RTD mode', heat: 'The LM35 is not modelled for self heating', delta: 'Turn on self heating first' };
+
+    function run() {
+      setTab(tab);
+      const p = params(); showVals(p);
+      A = analyse(p);
+      // Enable only the controls that act in this mode.
+      $$<HTMLElement>('[data-g]').forEach((el) => {
+        const g = el.dataset.g!, on = g === 'heat' ? p.mode !== 'lm35' : g === 'delta' ? p.mode !== 'lm35' && p.sh : g === p.mode;
+        el.classList.toggle('off', !on); el.title = on ? '' : OFF[g];
+        el.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button').forEach((c) => (c.disabled = !on));
+      });
+      $$<HTMLButtonElement>('button[data-m]').forEach((b) => b.classList.toggle('on', b.dataset.m === p.mode));
+      $$<HTMLButtonElement>('button[data-r0]').forEach((b) => b.classList.toggle('on', +b.dataset.r0! === p.r0));
+      $$<HTMLButtonElement>('button[data-w]').forEach((b) => b.classList.toggle('on', +b.dataset.w! === p.wire));
+      $$<SVGElement>('[data-show]').forEach((el) => (el.style.display = el.dataset.show === p.mode ? '' : 'none'));
+      ($('[data-kelvin]') as SVGElement).style.display = p.wire === 4 ? '' : 'none';
+      const set = (k: string, t: string) => ($(`[data-s="${k}"]`).textContent = t);
+      set('rf', dec(p.Rf, 'Ω')); set('rt', `NTC ${dec(p.R25, 'Ω')}`); set('vs', dec(p.Vs, 'V')); set('ix', dec(p.I, 'A')); set('rl', p.wire === 2 ? `2 × ${dec(p.Rl, 'Ω')}` : 'sense leads'); set('r0', p.r0 === 100 ? 'Pt100' : 'Pt1000');
+      set('cap', p.mode === 'ntc' ? 'NTC on the low side: Vout falls as T rises' : p.mode === 'rtd' ? (p.wire === 2 ? '2 wire: the meter sees the leads too' : '4 wire: green sense leads skip the lead drop') : 'Basic single supply circuit');
+      const badge = $('[data-badge]'), bad = A.a.sat || !Number.isFinite(A.tAdc) || (p.mode === 'lm35' && p.T < 0);
+      const err = A.tAdc - p.T, state = A.a.sat ? 'ADC at full scale' : bad ? 'Below the output range' : Math.abs(err) > 1 ? `Off by ${Math.abs(err).toFixed(1)} °C` : 'Reading within 1 °C';
+      badge.textContent = state; badge.classList.toggle('warn', state !== 'Reading within 1 °C');
+      $('[data-acc]').innerHTML = A.rows.map((r: any) => r.note
+        ? `<tr><td>${r.name}</td><td>${NOTES[r.note][0]}</td><td>${val(r.sim, r.unit)} · ${NOTES[r.note][1]}</td><td>·</td><td class="sim-warn">Outside formula range</td></tr>`
+        : `<tr><td>${r.name}</td><td>${r.kind === 'bound' ? '≤ ' : ''}${val(r.theory, r.unit)}</td><td>${val(r.sim, r.unit)}</td><td>${errCell(r)}</td><td class="${r.pass ? 'sim-ok' : 'sim-bad'}">${r.pass ? '✓ Pass' : '✗ Fail'}</td></tr>`).join('');
+      $('[data-tnote]').textContent = 'The element value is read back from the solved circuit, the slope is a central difference of the model, the self heating rise comes from the thermal balance, and the ADC reading must stay within the temperature span of half a step around the true voltage.';
+      $('[data-hint]').textContent = tab === 'curve' ? 'Cyan: what the ADC sees across −50 to 150 °C. Pink dot: the present temperature. Drag C1 and C2 to read the curve.'
+        : tab === 'sens' ? 'Top: how many volts per degree the circuit gives. Bottom: how many degrees one ADC step is worth (log scale). Flat and low is good.'
+        : 'What the instrument reports minus the true temperature, with quantisation, self heating and lead resistance all included.';
+      draw();
+      const qs = new URLSearchParams({ tab, mode: st.mode, r0: String(st.r0), wire: String(st.wire), sh: shBox.checked ? '1' : '0', ...Object.fromEntries(inputs.map((el) => [el.dataset.k!, el.value])) });
+      history.replaceState(null, '', `#ts=${encodeURIComponent(qs.toString())}`);
+    }
+
+    let pending = 0;
+    const schedule = () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(run); };
+    inputs.forEach((el) => el.addEventListener('input', schedule));
+    shBox.addEventListener('change', schedule);
+    $$<HTMLButtonElement>('button[data-m]').forEach((b) => b.addEventListener('click', () => { st.mode = b.dataset.m!; schedule(); }));
+    $$<HTMLButtonElement>('button[data-r0]').forEach((b) => b.addEventListener('click', () => { st.r0 = +b.dataset.r0!; schedule(); }));
+    $$<HTMLButtonElement>('button[data-w]').forEach((b) => b.addEventListener('click', () => { st.wire = +b.dataset.w!; schedule(); }));
+    $$<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab!; schedule(); }));
+    $('[data-reset]').addEventListener('click', () => { inputs.forEach((el) => (el.value = el.dataset.def!)); st = { ...D, tab }; shBox.checked = false; cur = [0.25, 0.75]; schedule(); });
+    $('[data-share]').addEventListener('click', async (e) => { const b = e.currentTarget as HTMLButtonElement; try { await navigator.clipboard.writeText(location.href); b.textContent = 'Link copied'; } catch { b.textContent = 'Copy failed'; } setTimeout(() => (b.textContent = 'Copy link'), 2000); });
+    $('[data-csv]').addEventListener('click', () => {
+      const s = A.sw, p = A.p, rows = [`T_C,V_at_ADC_V,V_without_self_heating_V,slope_V_per_C,C_per_ADC_step,reading_error_C,mode=${p.mode},bits=${p.bits},Vref=${p.Vref}`];
+      for (let k = 0; k < s.t.length; k++) rows.push([s.t[k], s.v[k], s.v0[k], s.s[k], s.res[k], s.err[k]].map((x: number) => (Number.isFinite(x) ? x.toPrecision(6) : '')).join(','));
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })); a.download = `temperature-sensor-${p.mode}.csv`; a.click();
+    });
+    $('[data-fs]').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.()));
+    root.addEventListener('fullscreenchange', () => setTimeout(draw, 50));
+
+    let drag = -1;
+    const posOf = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left - 62) / (r.width - 76))); };
+    canvas.addEventListener('pointerdown', (e) => { const x = posOf(e); drag = Math.abs(x - cur[0]) < Math.abs(x - cur[1]) ? 0 : 1; cur[drag] = x; canvas.setPointerCapture(e.pointerId); draw(); });
+    canvas.addEventListener('pointermove', (e) => { if (drag < 0) return; cur[drag] = posOf(e); draw(); });
+    canvas.addEventListener('pointerup', () => (drag = -1));
+
+    new ResizeObserver(() => draw()).observe(canvas);
+    fromHash(); setTab(tab);
+    const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); run(); } }, { rootMargin: '200px' });
+    io.observe(root);
+  });
+</script>
+
+<style>
+  .sim { background: var(--bench); color: #e2e8f0; border-radius: 20px; padding: 22px; margin: 24px 0 16px; font-size: 15px; line-height: 1.5; }
+  .sim:fullscreen { overflow-y: auto; border-radius: 0; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kick { margin: 0; font-family: var(--mono); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: #fda4af; }
+  .ttl { margin: 2px 0 0; font-size: 22px; font-weight: 600; color: #fff; }
+  .topr { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .badge { background: #064e3b; color: #6ee7b7; padding: 6px 10px; border-radius: 999px; font-family: var(--mono); font-size: 12px; }
+  .badge.warn { background: #78350f; color: #fcd34d; }
+  .tb { min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334155; background: var(--bench-2); color: #e2e8f0; font: 500 13px var(--sans); cursor: pointer; }
+  .tb.on { background: var(--red); border-color: var(--red); color: #fff; }
+  .tb:disabled { opacity: 0.4; cursor: not-allowed; }
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .body { display: flex; flex-wrap: wrap; gap: 16px; }
+  .panel { flex: 1 1 250px; min-width: 0; background: var(--bench-2); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .grp { margin: 4px 0 0; font-family: var(--mono); font-size: 12px; color: #94a3b8; text-transform: uppercase; }
+  .ctl { display: flex; flex-direction: column; gap: 2px; }
+  .off { opacity: 0.4; }
+  .chk { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+  output { font-family: var(--mono); color: #fff; white-space: nowrap; }
+  input[type='range'] { width: 100%; accent-color: var(--red); height: 24px; }
+  input[type='checkbox'] { accent-color: var(--red); width: 18px; height: 18px; }
+  .sch { width: 100%; max-width: 320px; height: auto; }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .scopewrap { flex: 3 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .scope { width: 100%; height: 460px; border-radius: 12px; touch-action: none; cursor: ew-resize; display: block; }
+  .hint { margin: 0; font-size: 12px; color: #64748b; }
+  .reads { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; font-family: var(--mono); font-size: 13px; }
+  .reads :global(div) { background: var(--bench-2); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; }
+  .reads :global(span) { color: #94a3b8; font-size: 12px; }
+  .lower { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
+  .card2 { flex: 1 1 100%; min-width: 0; background: var(--bench-2); border-radius: 12px; padding: 14px 16px; }
+  .tblw { overflow-x: auto; }
+  .sim :global(table) { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 13px; margin-top: 8px; }
+  .sim :global(th) { text-align: left; color: #94a3b8; font-weight: 400; padding: 6px 8px; background: none; }
+  .sim :global(td) { padding: 6px 8px; border-top: 1px solid var(--bench-line); color: #e2e8f0; white-space: nowrap; }
+  .sim :global(.sim-ok) { color: #34d399; }
+  .sim :global(.sim-bad) { color: #f87171; }
+  .sim :global(.sim-warn) { color: #fbbf24; }
+  .note { margin: 12px 0 0; font-size: 12px; color: #64748b; }
+  .note2 { margin: 6px 0 0; font-size: 12px; color: #94a3b8; }
+  @media (max-width: 700px) { .scopewrap { order: -1; } .scope { height: 380px; } .sim { padding: 14px; margin-left: -8px; margin-right: -8px; } }
+</style>
