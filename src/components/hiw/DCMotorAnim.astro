@@ -1,0 +1,330 @@
+---
+// "How it works" animation of a brushed permanent magnet DC motor. Engine: src/sim/dcmotor.js (browser only).
+// Left: cross section (magnets, field, the teaching coil, forces). Right: commutator end view, brushes and the supply.
+// Below: speed-torque chart with the operating point, live readings and the numbered parts list.
+import { DEFAULTS as D, V_MAX, T_MAX } from '../../sim/dcmotor.js';
+const PARTS = [
+  ['Permanent magnets (stator)', 'Make the steady magnetic field, N on one side and S on the other.'],
+  ['Armature coil', 'Copper winding on the rotor. Current in it, crossing the field, feels a force.'],
+  ['Commutator', 'Split copper ring on the shaft. It reverses the coil current every half turn.'],
+  ['Carbon brushes', 'Spring loaded blocks that slide on the commutator and carry current into it.'],
+  ['Shaft', 'Carries the armature and commutator, and delivers the torque to the load.'],
+  ['Steel housing', 'Holds the magnets and closes the magnetic path around the outside.'],
+  ['Supply terminals', 'Where the DC voltage connects. Swap them and the motor runs the other way.'],
+];
+---
+<section class="hiw" data-dcmotor data-pagefind-ignore aria-label="DC motor animation">
+  <div class="top">
+    <div><p class="kick">Live animation</p><p class="ttl">Brushed DC motor</p></div>
+    <div class="topr">
+      <span class="badge" data-state>Running</span>
+      <button type="button" class="tb" data-pause>Pause</button>
+      <button type="button" class="tb" data-dl>Download diagram</button>
+    </div>
+  </div>
+  <div class="stage">
+    <canvas class="motor" width="760" height="470" role="img" aria-label="Animated cross section of a brushed DC motor with its commutator, brushes and supply"></canvas>
+    <div class="panel">
+      <div class="ctls">
+      <label class="ctl"><span class="row"><span>Supply voltage</span><output data-out="v"></output></span>
+        <input type="range" data-k="v" min="0" max={V_MAX} step="0.5" value={D.v} /></label>
+      <label class="ctl"><span class="row"><span>Load torque on the shaft</span><output data-out="tl"></output></span>
+        <input type="range" data-k="tl" min="0" max={T_MAX} step="0.1" value={D.tl} /></label>
+      <div class="presets"><span>Load:</span>
+        <button type="button" class="tb sm" data-load="0">No load</button>
+        <button type="button" class="tb sm" data-load="max">Best efficiency</button>
+        <button type="button" class="tb sm" data-load="stall">Stall</button>
+      </div>
+      <div class="btns">
+        <button type="button" class="tb" data-rev>Reverse polarity</button>
+        <button type="button" class="tb on" data-show="labels" aria-pressed="true">Numbers</button>
+        <button type="button" class="tb on" data-show="field" aria-pressed="true">Field lines</button>
+        <button type="button" class="tb on" data-show="force" aria-pressed="true">Forces</button>
+        <button type="button" class="tb" data-reset>Reset</button>
+      </div>
+      </div>
+      <div class="reads" data-reads></div>
+    </div>
+  </div>
+  <div class="lower">
+    <div class="chartw">
+      <div class="chs"><span style="color:#38BDF8">● Speed</span><span style="color:#FB923C">● Current</span><span style="color:#34D399">● Efficiency</span><span style="color:#fff">● Operating point</span></div>
+      <canvas class="chart" width="560" height="300" role="img" aria-label="Speed, current and efficiency against load torque, with the operating point"></canvas>
+    </div>
+    <ol class="parts">
+      {PARTS.map(([n, d]) => <li><b>{n}</b><span>{d}</span></li>)}
+    </ol>
+  </div>
+  <p class="note">The coil is drawn as one turn so the forces are easy to see; real motors use three or more coils. The rotation is slowed down for viewing, and the start up is stretched so you can watch the current fall as the motor speeds up. All readings come from a straight line model fitted to the Mabuchi FK-280PM-12300 datasheet at 12 V (no load 12,300 r/min at 0.075 A, stall 26.3 mN·m at 3.40 A).</p>
+</section>
+
+<script>
+  import { fmtSI } from '../../sim/format.js';
+  import { steady, live, line, stepSpeed, stallTorque, maxEff, DEFAULTS, AX, DATA } from '../../sim/dcmotor.js';
+
+  const fmt = (v: number, u = '') => fmtSI(v, u, 1e-9);
+  const rpm = (n: number) => `${Math.round(n).toLocaleString('en-US')} r/min`;
+  const C = { bg: '#0B1220', steel: '#475569', steel2: '#334155', n: '#E11D48', s: '#2563EB', copper: '#D97706', core: '#1E293B', field: '#94A3B8', force: '#34D399', txt: '#E2E8F0', dim: '#64748B', plus: '#F43F5E', minus: '#3B82F6' };
+
+  document.querySelectorAll<HTMLElement>('[data-dcmotor]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const $$ = <T extends Element>(s: string) => [...root.querySelectorAll<T>(s)];
+    const cv = $<HTMLCanvasElement>('canvas.motor'), ctx = cv.getContext('2d')!;
+    const ch = $<HTMLCanvasElement>('canvas.chart'), cx2 = ch.getContext('2d')!;
+    const inV = $<HTMLInputElement>('[data-k="v"]'), inT = $<HTMLInputElement>('[data-k="tl"]');
+    const show = { labels: true, field: true, force: true };
+    let pol = 1, n = 0, th = Math.PI / 4, flow = 0, paused = matchMedia('(prefers-reduced-motion: reduce)').matches, last = 0;
+
+    // Canvas backing store follows the CSS size and the device pixel ratio; drawing uses the logical size.
+    const fit = (c: HTMLCanvasElement, W: number, H: number) => {
+      const r = c.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = Math.max(1, Math.round(r.width * dpr)), h = Math.round((w * H) / W);
+      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      const k = c.getContext('2d')!; k.setTransform(w / W, 0, 0, h / H, 0, 0);
+    };
+
+    const arrow = (x1: number, y1: number, x2: number, y2: number, col: string, w = 3) => {
+      const a = Math.atan2(y2 - y1, x2 - x1), h = 10;
+      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = w;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - h * 0.7 * Math.cos(a), y2 - h * 0.7 * Math.sin(a)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x2 - h * Math.cos(a - 0.45), y2 - h * Math.sin(a - 0.45)); ctx.lineTo(x2 - h * Math.cos(a + 0.45), y2 - h * Math.sin(a + 0.45)); ctx.closePath(); ctx.fill();
+    };
+    const tag = (x: number, y: number, k: number) => {
+      if (!show.labels) return;
+      ctx.fillStyle = '#F8FAFC'; ctx.beginPath(); ctx.arc(x, y, 11, 0, 7); ctx.fill();
+      ctx.fillStyle = '#0F172A'; ctx.font = '700 13px "Open Sans", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(k), x, y + 0.5);
+    };
+    const text = (s: string, x: number, y: number, col = C.txt, f = '600 14px "Open Sans", sans-serif', al: CanvasTextAlign = 'center') => {
+      ctx.fillStyle = col; ctx.font = f; ctx.textAlign = al; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y);
+    };
+
+    function drawMotor(st: any) {
+      // Narrow screens: the commutator view moves under the motor (portrait canvas)
+      const portrait = cv.getBoundingClientRect().width < 560, W0 = portrait ? 470 : 760, H0 = portrait ? 900 : 470;
+      cv.style.aspectRatio = `${W0} / ${H0}`;
+      fit(cv, W0, H0);
+      ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W0, H0);
+      const X = 235, Y = 235, R0 = 205, R1 = 186, RM = 150;
+      // housing
+      ctx.fillStyle = C.steel2; ctx.beginPath(); ctx.arc(X, Y, R0, 0, 2 * Math.PI); ctx.moveTo(X + R1, Y); ctx.arc(X, Y, R1, 2 * Math.PI, 0, true); ctx.fill();
+      // magnets: N on the left, S on the right
+      const mag = (a0: number, a1: number, col: string, lab: string, lx: number) => {
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X, Y, R1, a0, a1); ctx.arc(X, Y, RM, a1, a0, true); ctx.closePath(); ctx.fill();
+        text(lab, lx, Y, '#fff', '700 24px "Open Sans", sans-serif');
+      };
+      mag(Math.PI * 0.72, Math.PI * 1.28, C.n, 'N', X - (R1 + RM) / 2);
+      mag(-Math.PI * 0.28, Math.PI * 0.28, C.s, 'S', X + (R1 + RM) / 2);
+      // field lines from N to S, the dashes move to show the direction
+      if (show.field) {
+        ctx.save(); ctx.beginPath(); ctx.arc(X, Y, RM - 2, 0, 7); ctx.clip();
+        ctx.strokeStyle = 'rgba(148,163,184,.55)'; ctx.lineWidth = 1.5; ctx.setLineDash([8, 8]); ctx.lineDashOffset = -flow;
+        for (let dy = -110; dy <= 110; dy += 27.5) { ctx.beginPath(); ctx.moveTo(X - RM, Y + dy); ctx.lineTo(X + RM, Y + dy); ctx.stroke(); }
+        ctx.restore(); ctx.setLineDash([]);
+      }
+      // armature core
+      ctx.fillStyle = 'rgba(30,41,59,.85)'; ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(X, Y, 100, 0, 7); ctx.fill(); ctx.stroke();
+      // the coil: two sides at angle th and th + pi, joined across the core
+      const rc = 86, ca = Math.cos(th), sa = Math.sin(th);
+      const ax = X + rc * ca, ay = Y - rc * sa, bx = X - rc * ca, by = Y + rc * sa;
+      ctx.strokeStyle = C.copper; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      const flowing = st.i > 1e-4 && Math.abs(ca) > 0.04;
+      const sA = flowing ? -pol * Math.sign(ca) : 0; // +1: current out of the page in side A
+      const side = (x: number, y: number, s: number) => {
+        ctx.fillStyle = s > 0 ? '#7F1D1D' : s < 0 ? '#1E3A8A' : '#334155';
+        ctx.strokeStyle = C.copper; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 15, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#fff'; ctx.fillStyle = '#fff'; ctx.lineWidth = 2.2;
+        if (s > 0) { ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 7); ctx.fill(); }
+        else if (s < 0) { ctx.beginPath(); ctx.moveTo(x - 6, y - 6); ctx.lineTo(x + 6, y + 6); ctx.moveTo(x + 6, y - 6); ctx.lineTo(x - 6, y + 6); ctx.stroke(); }
+      };
+      side(ax, ay, sA); side(bx, by, -sA);
+      // forces: F = I L x B, vertical, opposite on the two sides
+      if (show.force && flowing) {
+        const L = 22 + 48 * Math.min(1, st.i / DATA.is);
+        arrow(ax, ay - sA * 18, ax, ay - sA * (18 + L), C.force); arrow(bx, by + sA * 18, bx, by + sA * (18 + L), C.force);
+        text('F', ax + 16, ay - sA * (12 + L), C.force, '700 15px "Open Sans", sans-serif');
+        text('F', bx + 16, by + sA * (12 + L), C.force, '700 15px "Open Sans", sans-serif');
+      }
+      // shaft
+      ctx.fillStyle = '#CBD5E1'; ctx.beginPath(); ctx.arc(X, Y, 11, 0, 7); ctx.fill();
+      ctx.fillStyle = '#0F172A'; ctx.beginPath(); ctx.arc(X, Y, 4, 0, 7); ctx.fill();
+      // rotation arrow outside the housing
+      if (st.n > 1) {
+        const cw = pol > 0, a0 = -Math.PI * 0.62, a1 = -Math.PI * 0.38;
+        ctx.strokeStyle = '#F8FAFC'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(X, Y, R0 + 12, a0, a1); ctx.stroke();
+        const ae = cw ? a1 : a0, rr = R0 + 12, hx = X + rr * Math.cos(ae), hy = Y + rr * Math.sin(ae);
+        const tx = cw ? -Math.sin(ae) : Math.sin(ae), ty = cw ? Math.cos(ae) : -Math.cos(ae); // tangent in the turning direction
+        arrow(hx - tx * 12, hy - ty * 12, hx + tx * 6, hy + ty * 6, '#F8FAFC', 2.5);
+        text(cw ? 'Clockwise' : 'Counter-clockwise', X, Y + R0 + 22, '#CBD5E1', '600 15px "Open Sans", sans-serif');
+      }
+      tag(X - R1 - 2, Y - 80, 1); tag(ax + 22, ay + 18, 2); tag(X + 24, Y + 18, 5); tag(X + R0 - 22, Y + 140, 6);
+
+      // commutator end view
+      ctx.save(); if (portrait) ctx.translate(-440, 450);
+      const KX = 560, KY = 200, KR = 46;
+      text('Commutator end view', KX + 40, 40, C.dim, '600 15px "Open Sans", sans-serif');
+      const segA = th + Math.PI / 2, gap = 0.22; // segment of side A sits 90 degrees ahead of the coil side
+      const touchingA = Math.sin(segA) > 0; // the + brush is at the top when pol = 1
+      const segCol = (isA: boolean) => {
+        if (!flowing) return '#78716C';
+        const onTop = isA ? touchingA : !touchingA;
+        return (onTop ? pol > 0 : pol < 0) ? C.plus : C.minus;
+      };
+      for (const [c, isA] of [[segA, true], [segA + Math.PI, false]] as const) {
+        ctx.fillStyle = segCol(isA); ctx.beginPath();
+        ctx.arc(KX, KY, KR, -(c + Math.PI / 2 - gap), -(c - Math.PI / 2 + gap), false);
+        ctx.arc(KX, KY, KR - 16, -(c - Math.PI / 2 + gap), -(c + Math.PI / 2 - gap), true); ctx.closePath(); ctx.fill();
+      }
+      ctx.fillStyle = '#CBD5E1'; ctx.beginPath(); ctx.arc(KX, KY, 10, 0, 7); ctx.fill();
+      // brushes at top and bottom
+      ctx.fillStyle = '#3F3F46'; ctx.strokeStyle = '#A1A1AA'; ctx.lineWidth = 1.5;
+      ctx.fillRect(KX - 12, KY - KR - 30, 24, 30); ctx.strokeRect(KX - 12, KY - KR - 30, 24, 30);
+      ctx.fillRect(KX - 12, KY + KR, 24, 30); ctx.strokeRect(KX - 12, KY + KR, 24, 30);
+      // leads to the supply
+      const BX = 700, top = pol > 0 ? '+' : '−', bot = pol > 0 ? '−' : '+';
+      ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(KX, KY - KR - 30); ctx.lineTo(KX, 90); ctx.lineTo(BX, 90); ctx.lineTo(BX, 168); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(KX, KY + KR + 30); ctx.lineTo(KX, 320); ctx.lineTo(BX, 320); ctx.lineTo(BX, 232); ctx.stroke();
+      // battery symbol
+      ctx.strokeStyle = '#F8FAFC'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(BX - 26, 168); ctx.lineTo(BX + 26, 168); ctx.stroke();
+      ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(BX - 13, 186); ctx.lineTo(BX + 13, 186); ctx.stroke();
+      ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(BX - 26, 206); ctx.lineTo(BX + 26, 206); ctx.stroke();
+      ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(BX - 13, 224); ctx.lineTo(BX + 13, 224); ctx.stroke();
+      ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(BX, 224); ctx.lineTo(BX, 232); ctx.stroke();
+      text(top, BX + 38, 160, top === '+' ? C.plus : C.minus, '700 22px "Open Sans", sans-serif');
+      text(bot, BX + 38, 232, bot === '+' ? C.plus : C.minus, '700 22px "Open Sans", sans-serif');
+      text(fmt(st.v, 'V'), BX - 52, 196, C.txt, '700 15px "Open Sans", sans-serif');
+      // moving current dots, conventional current from + through the motor to −
+      if (st.i > 1e-4) {
+        const path = [[BX, 168], [BX, 90], [KX, 90], [KX, KY - KR - 30]];
+        const path2 = [[KX, KY + KR + 30], [KX, 320], [BX, 320], [BX, 232]];
+        const dots = (p: number[][], fwd: boolean) => {
+          const seg = p.slice(1).map((q, i) => Math.hypot(q[0] - p[i][0], q[1] - p[i][1])), tot = seg.reduce((a, b) => a + b, 0);
+          ctx.fillStyle = '#FDE047';
+          for (let s0 = (flow * 0.9) % 36; s0 < tot; s0 += 36) {
+            let s = fwd ? s0 : tot - s0, k = 0;
+            while (k < seg.length - 1 && s > seg[k]) { s -= seg[k]; k++; }
+            const f = s / seg[k], x = p[k][0] + (p[k + 1][0] - p[k][0]) * f, y = p[k][1] + (p[k + 1][1] - p[k][1]) * f;
+            ctx.beginPath(); ctx.arc(x, y, 3.2, 0, 7); ctx.fill();
+          }
+        };
+        dots(path, pol > 0); dots(path2, pol > 0);
+      }
+      text('Brush', KX - 46, KY - KR - 15, C.dim, '600 14px "Open Sans", sans-serif'); text('Brush', KX - 46, KY + KR + 15, C.dim, '600 14px "Open Sans", sans-serif');
+      tag(KX + 58, KY + 28, 3); tag(KX + 28, KY - KR - 15, 4); tag(BX + 30, 196, 7);
+      // legend for the coil symbols
+      text('●  current out of the page', 505, 384, '#FCA5A5', '600 14.5px "Open Sans", sans-serif', 'left');
+      text('✕  current into the page', 505, 408, '#93C5FD', '600 14.5px "Open Sans", sans-serif', 'left');
+      if (show.field) text('- - -  magnetic field B, N to S', 505, 360, C.field, '600 14.5px "Open Sans", sans-serif', 'left');
+      if (show.force) text('F  force on the coil side', 505, 432, C.force, '600 14.5px "Open Sans", sans-serif', 'left');
+      ctx.restore();
+      text('zentacircuits.com', W0 - 12, H0 - 12, '#475569', '600 14px "Open Sans", sans-serif', 'right');
+    }
+
+    function drawChart(st: any) {
+      fit(ch, 560, 300);
+      const k = cx2, L = 56, R = 512, T = 16, B = 256, W = R - L, H = B - T;
+      k.fillStyle = C.bg; k.fillRect(0, 0, 560, 300);
+      const xs = (t: number) => L + (t / AX.tMax) * W, ys = (n: number) => B - (n / AX.nMax) * H, yi = (i: number) => B - (i / AX.iMax) * H, ye = (e: number) => B - e * H;
+      k.strokeStyle = '#1E293B'; k.lineWidth = 1; k.font = '12px "Open Sans", sans-serif'; k.fillStyle = '#94A3B8';
+      for (let t = 0; t <= AX.tMax; t += 5) { k.beginPath(); k.moveTo(xs(t), T); k.lineTo(xs(t), B); k.stroke(); k.textAlign = 'center'; k.fillText(String(t), xs(t), B + 16); }
+      for (let n2 = 0; n2 <= AX.nMax; n2 += 4000) { k.beginPath(); k.moveTo(L, ys(n2)); k.lineTo(R, ys(n2)); k.stroke(); k.textAlign = 'right'; k.fillStyle = '#38BDF8'; k.fillText(n2 ? `${n2 / 1000}k` : '0', L - 6, ys(n2) + 4); k.textAlign = 'left'; k.fillStyle = '#FB923C'; k.fillText(`${(n2 / AX.nMax) * AX.iMax} A`, R + 6, ys(n2) + 4); }
+      k.fillStyle = '#94A3B8'; k.textAlign = 'center'; k.fillText('Load torque (mN·m)', (L + R) / 2, B + 34);
+      k.save(); k.translate(14, (T + B) / 2); k.rotate(-Math.PI / 2); k.fillStyle = '#38BDF8'; k.fillText('Speed (r/min)', 0, 0); k.restore();
+      const v = st.v, ts = Math.min(AX.tMax, stallTorque(v));
+      if (ts > 0) {
+        const curve = (f: (t: number) => number, col: string) => { k.strokeStyle = col; k.lineWidth = 2.5; k.beginPath(); for (let j = 0; j <= 120; j++) { const t = (ts * j) / 120, y = f(t); j ? k.lineTo(xs(t), y) : k.moveTo(xs(t), y); } k.stroke(); };
+        curve((t) => ys(line(v, t).n), '#38BDF8'); curve((t) => yi(line(v, t).i), '#FB923C'); curve((t) => ye(line(v, t).eff), '#34D399');
+        k.setLineDash([4, 4]); k.strokeStyle = '#475569'; k.beginPath(); k.moveTo(xs(ts), T); k.lineTo(xs(ts), B); k.stroke(); k.setLineDash([]);
+        k.fillStyle = '#94A3B8'; k.textAlign = 'right'; k.fillText('stall', xs(ts) - 4, T + 12);
+        const me = maxEff(v); k.fillStyle = '#34D399'; k.textAlign = 'left'; k.fillText(`best efficiency ${(me.eff * 100).toFixed(0)} %`, xs(me.t) + 8, ye(me.eff) - 8);
+      }
+      // operating point (steady state for this load)
+      const s = steady(v, +inT.value);
+      const tp = Math.min(+inT.value, AX.tMax);
+      k.fillStyle = '#fff'; k.strokeStyle = '#0B1220'; k.lineWidth = 2;
+      k.beginPath(); k.arc(xs(s.stalled ? tp : s.t), ys(s.n), 6, 0, 7); k.fill(); k.stroke();
+    }
+
+    function readings(st: any) {
+      const rows: [string, string][] = [
+        ['Speed', rpm(st.n)], ['Current', fmt(st.i, 'A')], ['Back EMF', fmt(st.e, 'V')], ['Shaft torque', `${st.t.toFixed(2)} mN·m`],
+        ['Power out', fmt(st.pout, 'W')], ['Power in', fmt(st.pin, 'W')], ['Heat in winding', fmt(st.cu, 'W')], ['Efficiency', `${(st.eff * 100).toFixed(1)} %`],
+      ];
+      $('[data-reads]').innerHTML = rows.map(([a, b]) => `<div><span>${a}</span>${b}</div>`).join('');
+      const s = steady(st.v, +inT.value);
+      const badge = $('[data-state]');
+      badge.textContent = st.v <= 0 ? 'Off' : s.stalled ? 'Stalled' : Math.abs(st.n - s.n) > 30 ? 'Speeding up' : 'Running';
+      badge.classList.toggle('bad', s.stalled && st.v > 0);
+      $('[data-out="v"]').textContent = fmt(+inV.value, 'V');
+      $('[data-out="tl"]').textContent = `${(+inT.value).toFixed(1)} mN·m`;
+    }
+
+    function frame(t: number) {
+      const dt = last ? Math.min(0.05, (t - last) / 1000) : 0; last = t;
+      const v = +inV.value, tl = +inT.value;
+      if (!paused) {
+        n = stepSpeed(n, v, tl, dt);
+        th -= pol * (n / DATA.n0) * 2 * Math.PI * 0.9 * dt; // one turn per 1.1 s at the 12 V no load speed
+        flow += 40 * Math.min(1, live(v, tl, n).i / 1.2 + 0.15) * dt * 2;
+      }
+      const st = live(v, tl, n);
+      drawMotor(st); drawChart(st); readings(st);
+      requestAnimationFrame(frame);
+    }
+
+    $$<HTMLButtonElement>('[data-load]').forEach((b) => b.addEventListener('click', () => {
+      const v = +inV.value, k = b.dataset.load;
+      inT.value = String(k === 'stall' ? Math.round(stallTorque(v) * 10) / 10 + 0.5 : k === 'max' ? Math.round(maxEff(v).t * 10) / 10 : 0);
+    }));
+    $('[data-rev]').addEventListener('click', () => { pol = -pol; n = 0; });
+    $$<HTMLButtonElement>('[data-show]').forEach((b) => b.addEventListener('click', () => {
+      const key = b.dataset.show as keyof typeof show; show[key] = !show[key];
+      b.classList.toggle('on', show[key]); b.setAttribute('aria-pressed', String(show[key]));
+    }));
+    $('[data-pause]').addEventListener('click', (e) => { paused = !paused; (e.currentTarget as HTMLElement).textContent = paused ? 'Play' : 'Pause'; });
+    if (paused) $('[data-pause]').textContent = 'Play';
+    $('[data-reset]').addEventListener('click', () => { inV.value = String(DEFAULTS.v); inT.value = String(DEFAULTS.tl); pol = 1; n = 0; th = Math.PI / 4; });
+    $('[data-dl]').addEventListener('click', () => {
+      const a = document.createElement('a'); a.download = 'dc-motor-zentacircuits.png'; a.href = cv.toDataURL('image/png'); a.click();
+      const g = (window as any).gtag; if (g) g('event', 'diagram_download', { page: 'how-it-works/dc-motor' });
+    });
+    requestAnimationFrame(frame);
+  });
+</script>
+
+<style>
+  .hiw { background: var(--bench); color: #e2e8f0; border-radius: 20px; padding: 20px; margin: 24px 0 16px; font-size: 15px; line-height: 1.5; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kick { margin: 0; font-family: var(--mono); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: #fda4af; }
+  .ttl { margin: 2px 0 0; font-size: 22px; font-weight: 600; color: #fff; }
+  .topr { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .badge { background: #064e3b; color: #6ee7b7; padding: 6px 10px; border-radius: 999px; font-family: var(--mono); font-size: 12px; }
+  .badge.bad { background: #7f1d1d; color: #fecaca; }
+  .tb { min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334155; background: var(--bench-2); color: #e2e8f0; font: 500 13px var(--sans); cursor: pointer; }
+  .tb.on { background: var(--red); border-color: var(--red); color: #fff; }
+  .tb.sm { min-height: 30px; padding: 0 10px; font-size: 12.5px; }
+  .stage { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+  .motor { flex: 1 1 100%; min-width: 0; width: 100%; height: auto; aspect-ratio: 760 / 470; border-radius: 12px; display: block; }
+  .panel { flex: 1 1 100%; background: var(--bench-2); border-radius: 12px; padding: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .ctls { display: flex; flex-direction: column; gap: 12px; }
+  .ctl { display: flex; flex-direction: column; gap: 2px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+  output { font-family: var(--mono); color: #fff; text-align: right; }
+  input[type='range'] { width: 100%; accent-color: var(--red); height: 24px; }
+  .presets { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 13px; color: #94a3b8; }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .reads { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: start; font-family: var(--mono); font-size: 13px; }
+  .reads :global(div) { background: #0b1220; border-radius: 8px; padding: 6px 9px; display: flex; flex-direction: column; color: #fff; }
+  .reads :global(span) { color: #94a3b8; font-size: 11.5px; font-family: var(--sans); }
+  .lower { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; align-items: flex-start; }
+  .chartw { flex: 3 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .chs { display: flex; gap: 14px; flex-wrap: wrap; font-family: var(--mono); font-size: 12px; }
+  .chart { width: 100%; height: auto; aspect-ratio: 560 / 300; border-radius: 12px; display: block; }
+  .parts { flex: 2 1 280px; margin: 0; padding: 14px 16px 14px 40px; background: var(--bench-2); border-radius: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }
+  .parts li::marker { color: #fda4af; font-weight: 700; }
+  .parts b { color: #fff; display: block; font-size: 14px; }
+  .parts span { color: #94a3b8; }
+  .note { margin: 12px 0 0; font-size: 12px; color: #64748b; }
+  @media (max-width: 700px) { .panel { grid-template-columns: 1fr; } .hiw { padding: 14px; margin-left: -8px; margin-right: -8px; } }
+</style>

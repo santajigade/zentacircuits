@@ -1,0 +1,107 @@
+---
+// Body of /how-it-works/dc-motor/. Numbers come from src/sim/dcmotor.js (Mabuchi FK-280PM-12300 data) and Microchip AN905.
+import DCMotorAnim from '../components/hiw/DCMotorAnim.astro';
+const { links } = Astro.props as { links: Record<string, string> };
+const a = (slug: string, text: string) => (links[slug] ? `<a href="${links[slug]}">${text}</a>` : text);
+---
+<div class="quick">
+  <p class="qh">Quick answer</p>
+  <p>A DC motor turns because a current carrying wire in a magnetic field feels a force. The rotor coil sits between two magnets, so one side of the coil is pushed up and the other side down, and the rotor turns. Every half turn the commutator and brushes swap the current in the coil, so the push always keeps going the same way.</p>
+</div>
+
+<h2 id="dc-motor-animation">DC motor animation</h2>
+<p>Start with the defaults: 12 V and a light load. Then press <b>Stall</b> and watch the current jump, or drag the voltage down and see the speed follow it almost in a straight line. The numbered markers match the parts list under the chart.</p>
+<DCMotorAnim />
+
+<h2 id="what-happens-inside">What happens inside, one step at a time</h2>
+<ol class="steps">
+  <li><b>The magnets set up a field.</b> The stator magnets (1) make a steady field that runs across the motor from N to S. The steel housing (6) carries the field back around the outside.</li>
+  <li><b>Current flows into the coil.</b> The supply (7) pushes current through a brush (4), into one commutator segment (3), along the coil (2) and back out through the other segment and brush.</li>
+  <li><b>Each coil side feels a force.</b> Current going into the page on one side and out of the page on the other means the two forces point in opposite directions. Opposite forces on opposite sides of the shaft make a torque.</li>
+  <li><b>The commutator flips the current.</b> Just as the coil passes the point where the push would reverse, the gap in the commutator passes under the brushes. The coil now connects the other way round, so the torque keeps the same direction.</li>
+  <li><b>Speed builds until the motor balances.</b> A spinning coil in a field also works as a generator. It makes a back EMF that opposes the supply, so the current falls as the speed rises. The motor settles where its torque equals the load.</li>
+</ol>
+<p>Microchip's AN905 note on brushed motors calls this switching of the rotor current commutation, and it is the reason a brushed motor needs no controller at all to spin. Connect a battery and it runs.</p>
+
+<h2 id="dc-motor-formulas">Three equations that explain the whole motor</h2>
+<p>A permanent magnet DC motor is one of the few machines you can describe with three short lines.</p>
+<div class="eqs">
+  <p><span class="eq">V = I·R + E</span><span>The supply voltage V covers the drop in the winding resistance R plus the back EMF E.</span></p>
+  <p><span class="eq">E = k<sub>e</sub>·ω</span><span>Back EMF rises in step with speed ω.</span></p>
+  <p><span class="eq">T = k<sub>t</sub>·I</span><span>Torque rises in step with current.</span></p>
+</div>
+<p>Put them together and you get the speed against torque line in the chart above: speed is highest with no load and falls in a straight line as the load torque rises, until the motor stalls. Raise the voltage and the whole line moves up. That is why a DC motor is so easy to control: voltage sets the speed and the load sets the current.</p>
+
+<div class="ex">
+  <p class="exh">Worked example: a 12 V hobby motor</p>
+  <p>The Mabuchi FK-280PM-12300 datasheet gives these points at 12 V: no load 12,300 r/min at 0.075 A, and stall at 26.3 mN·m and 3.40 A.</p>
+  <p><b>Winding resistance.</b> At stall the shaft does not turn, so there is no back EMF. R = 12 V / 3.40 A = 3.53 Ω.</p>
+  <p><b>Starting current.</b> The motor is stalled for an instant every time you switch it on, so it pulls 3.40 A. That is about 45 times the 0.075 A it draws once it is spinning freely.</p>
+  <p><b>Under load.</b> At 3.40 mN·m the datasheet lists 0.50 A and 10,710 r/min. The back EMF is 12 − 0.50 × 3.53 = 10.2 V, so the speed has dropped to match.</p>
+  <p><b>Power and efficiency.</b> Output is torque times speed: 0.0034 N·m × 1,122 rad/s = 3.81 W. Input is 12 V × 0.50 A = 6.0 W. Efficiency is about 63 %, and the rest leaves as heat in the winding, the brushes and the bearings.</p>
+</div>
+
+<h2 id="dc-motor-parts">Parts and what each one does</h2>
+<div class="tblw"><table>
+  <thead><tr><th>Part</th><th>What it does</th><th>What goes wrong</th></tr></thead>
+  <tbody>
+    <tr><td>Permanent magnets</td><td>Provide the field the coil pushes against</td><td>Overheating or a stall at high current can weaken them, and the motor then runs faster with less torque</td></tr>
+    <tr><td>Armature coil</td><td>Carries the current that makes the torque</td><td>Long stalls overheat the winding and break down the enamel</td></tr>
+    <tr><td>Commutator</td><td>Reverses the coil current every half turn</td><td>Wears and collects carbon dust, which causes sparking and noise</td></tr>
+    <tr><td>Brushes</td><td>Slide on the commutator and feed it current</td><td>Wear down until contact becomes poor; the part with the shortest life</td></tr>
+    <tr><td>Bearings and shaft</td><td>Hold the rotor and pass torque to the load</td><td>Worn bushings raise friction and the no load current</td></tr>
+  </tbody>
+</table></div>
+<p>AN905 singles out the brushes and commutator as the parts most prone to wear, because they slide against each other the whole time the motor runs.</p>
+
+<h2 id="types-of-dc-motor">Brushed DC motor types</h2>
+<p>The difference between types is how the stator field is made.</p>
+<ul>
+  <li><b>Permanent magnet.</b> The most common type in small motors. Speed follows voltage almost in a straight line, and current follows torque.</li>
+  <li><b>Shunt wound.</b> The field coil sits in parallel with the armature, which gives steady speed control. Usually found in bigger machines.</li>
+  <li><b>Series wound.</b> The field coil sits in series, so field and armature current both rise with load. Very high starting torque, but the speed varies a lot.</li>
+  <li><b>Compound wound.</b> A mix of series and shunt fields that trades between the two.</li>
+</ul>
+<p set:html={`A ${a('bldc-motor', 'brushless DC motor')} turns the idea inside out: the magnets spin and the coils stay still, and an electronic controller does the job of the commutator. No brushes means no brush wear, at the cost of a driver circuit.`} />
+
+<h2 id="driving-a-dc-motor">Tips for driving one on the bench</h2>
+<ul>
+  <li><b>Size for the stall current.</b> The supply, the wiring and the driver all see the full stall current at every start. For the motor above that is 3.4 A, not the 0.5 A it draws when running.</li>
+  <li set:html={`<b>Add a flyback diode.</b> When a transistor or ${a('mosfet', 'MOSFET')} switches the motor off, the winding inductance tries to keep the current flowing. A diode across the motor gives it a safe path.`} />
+  <li set:html={`<b>Control speed with PWM.</b> Average voltage equals duty cycle times supply voltage, so 50 % duty on 12 V behaves like 6 V. AN905 suggests 4 to 20 kHz: lower is noisy, higher wastes power in switching. See ${a('pulse-width-modulation', 'pulse width modulation')} for the details.`} />
+  <li><b>Reverse with an H bridge.</b> Four switches let you swap the motor polarity in software. Never turn on both switches in one leg at once, because that shorts the supply.</li>
+  <li set:html={`<b>Simple on and off?</b> A ${a('relay', 'relay')} is fine for a motor that only needs to start and stop, as long as its contacts are rated for the starting current.`} />
+</ul>
+
+<h2 id="dc-motor-faq">FAQ</h2>
+<div class="faq">
+  <details><summary>Why does a DC motor draw so much current when it starts?</summary><p>At standstill there is no back EMF, so only the winding resistance limits the current. As the rotor speeds up, the back EMF rises and the current falls to its running value.</p></details>
+  <details><summary>How do you reverse a DC motor?</summary><p>Swap the two supply wires. The current in the coil reverses, so the force on each side reverses and the motor turns the other way. Try the Reverse polarity button in the animation.</p></details>
+  <details><summary>Why does a DC motor slow down under load?</summary><p>More load needs more torque, and more torque needs more current. More current means more voltage lost in the winding resistance, which leaves less for the back EMF, so the speed drops.</p></details>
+  <details><summary>What happens if a DC motor stalls for a long time?</summary><p>It draws the full stall current while producing no motion, so all the input power becomes heat in the winding. Small motors can burn out in seconds to minutes, which is why drivers add current limits.</p></details>
+</div>
+
+<style>
+  .quick { background: var(--red-tint); border: 1px solid #fecdd3; border-left: 5px solid var(--red); border-radius: 0 14px 14px 0; padding: 14px 18px; margin: 0 0 8px; }
+  .quick p { margin: 0; }
+  .qh { font-size: 12.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--red-dark); margin-bottom: 6px !important; }
+  .steps { counter-reset: s; list-style: none; padding-left: 0 !important; }
+  .steps li { counter-increment: s; position: relative; padding: 0 0 12px 48px; }
+  .steps li::before { content: counter(s); position: absolute; left: 0; top: 2px; width: 32px; height: 32px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .eqs { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 6px 18px; margin: 0 0 16px; }
+  .eqs p { display: flex; gap: 18px; align-items: baseline; flex-wrap: wrap; margin: 0; padding: 10px 0; border-top: 1px solid var(--line); }
+  .eqs p:first-child { border-top: 0; }
+  .eq { font-family: var(--mono); font-size: 19px; font-weight: 700; color: var(--red-dark); min-width: 150px; }
+  .eqs span:last-child { font-size: 16px; color: var(--muted); }
+  .ex { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 14px; padding: 16px 20px; margin: 0 0 16px; }
+  .ex p { font-size: 16.5px; }
+  .exh { font-weight: 700; color: #047857; font-size: 15px !important; text-transform: uppercase; letter-spacing: .05em; }
+  .tblw { overflow-x: auto; margin: 0 0 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 16px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+  th { text-align: left; background: var(--ink); color: #fff; padding: 10px 14px; font-weight: 600; }
+  td { padding: 10px 14px; border-top: 1px solid var(--line); vertical-align: top; }
+  td:first-child { font-weight: 600; color: var(--ink); white-space: nowrap; }
+  .faq details { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin: 0 0 10px; }
+  .faq summary { font-weight: 600; cursor: pointer; color: var(--ink); }
+  .faq details p { margin: 10px 0 0; font-size: 16.5px; }
+</style>
