@@ -1,0 +1,303 @@
+---
+// Buck lab for the 12 V to 5 V, 2 A design (/designs/12v-to-5v-converter/): TPS563200 power stage with the chosen parts.
+// Switching waveforms from an exact periodic steady state (matrix exponential), ripple and inductor current against the
+// input voltage, and losses with the IC junction temperature against load. Spec limits are drawn on every plot.
+// Runs in the browser (src/sim/buck-12v-5v.js), no server.
+import { INDUCTORS } from '../../sim/buck-12v-5v.js';
+const props = Astro.props as { vin?: number; io?: number; tab?: 'wave' | 'vin' | 'heat' };
+const vin = props.vin ?? 12, io = props.io ?? 2, tab = props.tab ?? 'wave';
+---
+<section class="sim" data-bk-sim data-tab0={tab} data-pagefind-ignore aria-label="Buck lab simulator">
+  <div class="top">
+    <div><p class="kick">Simulator</p><p class="ttl">Buck lab: 12 V to 5 V, 2 A</p></div>
+    <div class="topr"><span class="badge" data-badge>Meets the spec</span><button type="button" class="tb" data-fs>Full screen</button></div>
+  </div>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" class="tb" data-tab="wave" aria-selected="false">Switching waveforms</button>
+    <button type="button" role="tab" class="tb" data-tab="vin" aria-selected="false">Across the input range</button>
+    <button type="button" role="tab" class="tb" data-tab="heat" aria-selected="false">Losses and heat</button>
+  </div>
+  <div class="body">
+    <div class="panel">
+      <p class="grp">Parts</p>
+      <div class="seg"><button type="button" class="tb" data-m="typ">Typical parts</button><button type="button" class="tb" data-m="worst">Worst case parts</button></div>
+      <label class="ctl"><span class="row"><span>Input voltage</span><output data-out="vin"></output></span>
+        <input type="range" data-k="vin" data-def={vin} min="7" max="17" step="0.5" value={vin} /></label>
+      <label class="ctl"><span class="row"><span>Load current</span><output data-out="io"></output></span>
+        <input type="range" data-k="io" data-def={io} min="0.2" max="3" step="0.1" value={io} /></label>
+      <label class="ctl"><span class="row"><span>Inductor L1</span><output data-out="ind"></output></span>
+        <input type="range" data-k="ind" data-def="0" min="0" max={INDUCTORS.length - 1} step="1" value="0" /></label>
+      <label class="ctl"><span class="row"><span>Output capacitors (22 µF each)</span><output data-out="n"></output></span>
+        <input type="range" data-k="n" data-def="3" min="1" max="4" step="1" value="3" /></label>
+      <label class="ctl"><span class="row"><span>Ambient temperature</span><output data-out="ta"></output></span>
+        <input type="range" data-k="ta" data-def="25" min="-40" max="85" step="5" value="25" /></label>
+      <p class="pn" data-pnote></p>
+      <div class="btns"><button type="button" class="tb" data-reset>Reset</button><button type="button" class="tb" data-share>Copy link</button><button type="button" class="tb" data-csv>Export CSV</button></div>
+    </div>
+    <div class="scopewrap">
+      <canvas class="scope" aria-label="Plot of the inductor current and output ripple, or ripple and current against input voltage, or losses and junction temperature against load" role="img"></canvas>
+      <p class="hint" data-hint></p>
+      <div class="reads" data-reads></div>
+    </div>
+  </div>
+  <div class="lower">
+    <div class="card2">
+      <p class="grp">Theory vs simulated</p>
+      <p class="note2">Theory: the SLVA477 closed forms with the resistive drops. Simulated: the exact switching run of the same circuit (each switch state solved with a matrix exponential, periodic steady state solved directly).</p>
+      <div class="tblw"><table><thead><tr><th>Quantity</th><th>Theory</th><th>Simulated</th><th>Error</th><th>Test</th></tr></thead><tbody data-acc></tbody></table></div>
+    </div>
+  </div>
+  <p class="note">Model: TPS563200 switches with the datasheet RDS(on) at 25 °C (68 mΩ high side, 39 mΩ low side), a fixed 650 kHz and the duty cycle that gives the set output; the control loop is not modelled and both switches run every cycle, also at light load. Typical parts: VFB 0.765 V, nominal L and C, typical DCR. Worst case parts: VFB 0.758 V and the divider ratio 1 % low, L −20 %, C −20 % and −15 % away from 25 °C, DCR at its maximum. Our assumptions, not datasheet values: 10 mΩ ESR per output capacitor, worst case capacitors keep only 50 % of their value at 5 V DC bias, and the IC dissipates 2 × its 25 °C conduction loss. Junction temperature is ambient plus that power × 87.9 °C/W.</p>
+</section>
+
+<script>
+  import { fmtSI } from '../../sim/format.js';
+  import { operate, theoryRows, vsInput, vsLoad, INDUCTORS, IC, SPEC, COUT, ASSUME } from '../../sim/buck-12v-5v.js';
+
+  const fmt = (v: number, u = '') => fmtSI(v, u, 1e-15).replace(/^-/, '−');
+  const dec = (v: number, u: string) => fmtSI(v, u).replace(/(\.\d*?)0+( |$)/, '$1$2').replace(/\.( |$)/, '$1').replace(/^-/, '−');
+  const deg = (v: number) => `${v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)} °C`;
+  const STEPS = [1, 2, 5];
+  const stepUp = (x: number) => { const e = Math.floor(Math.log10(x)); for (const k of [e, e + 1]) for (const s of STEPS) if (s * 10 ** k >= x * (1 - 1e-12)) return s * 10 ** k; return 10 ** (e + 1); };
+
+  document.querySelectorAll<HTMLElement>('[data-bk-sim]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const $$ = <T extends Element>(s: string) => [...root.querySelectorAll<T>(s)];
+    const inputs = $$<HTMLInputElement>('input[type="range"][data-k]');
+    const canvas = $<HTMLCanvasElement>('canvas'), ctx = canvas.getContext('2d')!;
+    const D = { tab: root.dataset.tab0!, corner: 'typ' };
+    let tab = D.tab, corner = D.corner, Q: any = null, O: any = null, VI: any = null, VL: any = null;
+
+    const params = () => { const q: any = { corner }; inputs.forEach((el) => (q[el.dataset.k!] = +el.value)); return q; };
+    const showVals = (q: any) => {
+      $('[data-out="vin"]').textContent = dec(q.vin, 'V');
+      $('[data-out="io"]').textContent = dec(q.io, 'A');
+      $('[data-out="ind"]').textContent = `${dec(INDUCTORS[q.ind].L, 'H')} ${INDUCTORS[q.ind].part}`;
+      $('[data-out="n"]').textContent = `${q.n} × 22 µF = ${dec(q.n * COUT.C, 'F')}`;
+      $('[data-out="ta"]').textContent = deg(q.ta);
+    };
+    const fromHash = () => {
+      const mm = location.hash.match(/bk=([^&]+)/); if (!mm) return;
+      const q = new URLSearchParams(decodeURIComponent(mm[1]));
+      if (['wave', 'vin', 'heat'].includes(q.get('tab') || '')) tab = q.get('tab')!;
+      if (['typ', 'worst'].includes(q.get('corner') || '')) corner = q.get('corner')!;
+      inputs.forEach((el) => { const v = q.get(el.dataset.k!); if (v == null || !Number.isFinite(+v)) return; el.value = v; });
+    };
+
+    const G = () => { const W = canvas.clientWidth, H = canvas.clientHeight, left = 62, right = 14, top = 14, bottom = 30; return { W, H, left, right, top, bottom, pw: W - left - right, ph: H - top - bottom }; };
+    const label = (s: string, x: number, y: number, col = '#94A3B8', al: CanvasTextAlign = 'left') => { ctx.fillStyle = col; ctx.textAlign = al; ctx.fillText(s, x, y); };
+    const tag = (s: string, x: number, y: number, col: string, al: CanvasTextAlign = 'left') => {
+      const w = ctx.measureText(s).width, W = canvas.clientWidth;
+      const x0 = Math.max(4, Math.min(W - w - 6, al === 'right' ? x - w : x));
+      ctx.fillStyle = 'rgba(14,24,40,0.88)'; ctx.fillRect(x0 - 3, y - 11, w + 6, 15); label(s, x0, y, col, 'left');
+    };
+    function line(pts: [number, number][], col: string, g: any, w = 2, dash: number[] = []) {
+      ctx.save(); ctx.beginPath(); ctx.rect(g.left, g.top, g.pw, g.ph); ctx.clip();
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash); ctx.beginPath();
+      pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); ctx.restore();
+    }
+    function grid(g: any, nx = 10, ny = 4) {
+      ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1; ctx.strokeRect(g.left, g.top, g.pw, g.ph);
+      ctx.beginPath(); for (let k = 1; k < nx; k++) { ctx.moveTo(g.left + (k * g.pw) / nx, g.top); ctx.lineTo(g.left + (k * g.pw) / nx, g.top + g.ph); } for (let k = 1; k < ny; k++) { ctx.moveTo(g.left, g.top + (k * g.ph) / ny); ctx.lineTo(g.left + g.pw, g.top + (k * g.ph) / ny); } ctx.stroke();
+    }
+    const hline = (g: any, Y: (v: number) => number, v: number, col: string) => line([[g.left, Y(v)], [g.left + g.pw, Y(v)]], col, g, 1.5, [6, 5]);
+    const split = (g0: any) => [{ ...g0, ph: g0.ph * 0.47 }, { ...g0, top: g0.top + g0.ph * 0.55, ph: g0.ph * 0.45 }];
+    const narrow = () => canvas.clientWidth < 520;
+
+    function drawWave(g0: any) {
+      const s = O.s, p = O.p, [gt, gb] = split(g0), T2 = 2 * s.T;
+      const X = (t: number) => g0.left + (t / T2) * g0.pw;
+      const Yi = (i: number) => gt.top + gt.ph - ((i + 1) / 7) * gt.ph; // fixed −1 to 6 A
+      const rmax = Math.max(25e-3, stepUp(Math.max(s.ripple / 2, 1e-4) * 1.15)), Yv = (v: number) => gb.top + gb.ph / 2 - (v / rmax) * (gb.ph / 2);
+      grid(gt, 10, 7); grid(gb, 10, 4);
+      hline(gt, Yi, p.ind.isat, '#F87171'); hline(gt, Yi, IC.ilimMin, '#FB923C'); line([[gt.left, Yi(0)], [gt.left + gt.pw, Yi(0)]], '#475569', gt, 1);
+      line(s.t.map((t: number, k: number) => [X(t), Yi(s.iL[k])] as [number, number]), '#22D3EE', gt, 2.4);
+      hline(gb, Yv, SPEC.rippleMax / 2, '#F87171'); hline(gb, Yv, -SPEC.rippleMax / 2, '#F87171');
+      line(s.t.map((t: number, k: number) => [X(t), Yv(s.vo[k] - s.voAvg)] as [number, number]), '#F472B6', gb, 2.4);
+      [-1, 0, 2, 4, 6].forEach((v) => label(dec(v, 'A'), g0.left - 6, Yi(v) + 4, '#94A3B8', 'right'));
+      [-rmax, 0, rmax].forEach((v) => label(dec(v, 'V'), g0.left - 6, Yv(v) + 4, '#94A3B8', 'right'));
+      label(`${dec(T2 / 10, 's')}/div`, g0.left + g0.pw, g0.H - 10, '#94A3B8', 'right');
+      tag('inductor current iL', gt.left + 8, gt.top + 16, '#22D3EE');
+      tag(`Isat ${dec(p.ind.isat, 'A')} (${p.ind.part})`, gt.left + gt.pw - 8, Yi(p.ind.isat) - 4, '#FCA5A5', 'right');
+      tag(`valley limit min ${dec(IC.ilimMin, 'A')}`, narrow() ? gt.left + 8 : gt.left + gt.pw - 8, Yi(IC.ilimMin) + 14, '#FDBA74', narrow() ? 'left' : 'right');
+      tag('output ripple (around the average)', gb.left + 8, gb.top + 16, '#F472B6');
+      tag('red: 50 mV peak to peak window', gb.left + gb.pw - 8, gb.top + gb.ph - 6, '#FCA5A5', 'right');
+    }
+
+    function drawVin(g0: any) {
+      const [gt, gb] = split(g0), v = VI, x0 = 7, x1 = 17;
+      const X = (x: number) => g0.left + ((x - x0) / (x1 - x0)) * g0.pw;
+      const rmax = Math.max(60e-3, stepUp(Math.max(...v.ripple) * 1.1)), Yr = (r: number) => gt.top + gt.ph - (r / rmax) * gt.ph;
+      const Yi = (i: number) => gb.top + gb.ph - ((i + 1) / 7) * gb.ph;
+      [gt, gb].forEach((g) => { ctx.fillStyle = 'rgba(52,211,153,0.08)'; ctx.fillRect(X(9), g.top, X(16) - X(9), g.ph); });
+      grid(gt, 10, 3); grid(gb, 10, 7);
+      hline(gt, Yr, SPEC.rippleMax, '#F87171');
+      line(v.V.map((x: number, i: number) => [X(x), Yr(v.ripple[i])] as [number, number]), '#F472B6', gt, 2.4);
+      hline(gb, Yi, O.p.ind.isat, '#F87171'); hline(gb, Yi, IC.ilimMin, '#FB923C');
+      line(v.V.map((x: number, i: number) => [X(x), Yi(v.ipk[i])] as [number, number]), '#22D3EE', gb, 2.4);
+      line(v.V.map((x: number, i: number) => [X(x), Yi(v.ival[i])] as [number, number]), '#A78BFA', gb, 2, [5, 4]);
+      ctx.fillStyle = '#FBBF24'; ctx.beginPath(); ctx.arc(X(Q.vin), Yr(O.c.rippleBound), 5, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(X(Q.vin), Yi(O.c.ipk), 5, 0, 7); ctx.fill();
+      [0, rmax / 2, rmax].forEach((r) => label(dec(r, 'V'), g0.left - 6, Yr(r) + 4, '#94A3B8', 'right'));
+      [0, 2, 4, 6].forEach((i) => label(dec(i, 'A'), g0.left - 6, Yi(i) + 4, '#94A3B8', 'right'));
+      (narrow() ? [7, 9, 12, 17] : [7, 9, 12, 16, 17]).forEach((x) => label(`${x} V`, X(x), g0.H - 10, '#94A3B8', x === 7 ? 'left' : x === 17 ? 'right' : 'center'));
+      tag('output ripple, SLVA477 (upper bound)', gt.left + 8, gt.top + 16, '#F472B6');
+      tag('red: 50 mV limit', gt.left + 8, gt.top + 32, '#FCA5A5');
+      tag('peak iL', gb.left + 8, gb.top + 16, '#22D3EE'); tag('valley iL', gb.left + 8, gb.top + 32, '#C4B5FD');
+      if (narrow()) { tag(`red: Isat ${dec(O.p.ind.isat, 'A')}`, gb.left + 8, gb.top + 48, '#FCA5A5'); tag(`orange: valley limit ${dec(IC.ilimMin, 'A')}`, gb.left + 8, gb.top + 64, '#FDBA74'); }
+      else tag(`red: Isat ${dec(O.p.ind.isat, 'A')}, orange: valley limit ${dec(IC.ilimMin, 'A')}`, gb.left + gb.pw - 8, gb.top + 16, '#FCA5A5', 'right');
+    }
+
+    function drawHeat(g0: any) {
+      const [gt, gb] = split(g0), l = VL, x0 = 0, x1 = 3;
+      const X = (x: number) => g0.left + ((x - x0) / (x1 - x0)) * g0.pw;
+      const tot = l.I.map((_: number, i: number) => l.hs[i] + l.ls[i] + l.margin[i] + l.dcr[i]);
+      const Yp = (w: number) => gt.top + gt.ph - (w / 2) * gt.ph; // fixed 0 to 2 W
+      const Yt = (t: number) => gb.top + gb.ph - ((t + 50) / 250) * gb.ph; // fixed −50 to 200 °C
+      grid(gt, 6, 4); grid(gb, 6, 5);
+      const ser = (a: number[], Y: (v: number) => number) => l.I.map((x: number, i: number) => [X(x), Y(a[i])] as [number, number]);
+      line(ser(l.hs, Yp), '#F472B6', gt, 2); line(ser(l.ls, Yp), '#22D3EE', gt, 2); line(ser(l.dcr, Yp), '#A78BFA', gt, 2); line(ser(l.margin, Yp), '#94A3B8', gt, 1.6, [4, 4]); line(ser(tot, Yp), '#FBBF24', gt, 3);
+      hline(gb, Yt, SPEC.tjMax, '#FB923C'); hline(gb, Yt, IC.tsd, '#F87171');
+      line(ser(l.tj, Yt), '#FBBF24', gb, 2.6);
+      const pt = O.pic + O.c.pDcr;
+      ctx.fillStyle = '#FBBF24'; ctx.beginPath(); ctx.arc(X(Q.io), Yp(pt), 5, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(X(Q.io), Yt(O.tj), 5, 0, 7); ctx.fill();
+      [0, 1, 2].forEach((w) => label(dec(w, 'W'), g0.left - 6, Yp(w) + 4, '#94A3B8', 'right'));
+      [-50, 0, 50, 100, 150, 200].forEach((t) => label(`${t < 0 ? '−' : ''}${Math.abs(t)} °C`, g0.left - 6, Yt(t) + 4, '#94A3B8', 'right'));
+      [0, 1, 2, 3].forEach((x) => label(`${x} A`, X(x), g0.H - 10, '#94A3B8', x === 0 ? 'left' : x === 3 ? 'right' : 'center'));
+      tag('total (yellow)', gt.left + 8, gt.top + 16, '#FBBF24'); tag('L1 DCR', gt.left + 8, gt.top + 32, '#C4B5FD'); tag('high side FET', gt.left + 8, gt.top + 48, '#F472B6'); tag('low side FET', gt.left + 8, gt.top + 64, '#22D3EE');
+      tag('grey dashed: our margin', narrow() ? gt.left + 8 : gt.left + 130, narrow() ? gt.top + 80 : gt.top + 16, '#CBD5E1');
+      tag('IC junction temperature', gb.left + 8, gb.top + 16, '#FBBF24');
+      if (narrow()) { tag(`orange: ${SPEC.tjMax} °C design limit`, gb.left + 8, gb.top + gb.ph - 22, '#FDBA74'); tag(`red: ${IC.tsd} °C shutdown`, gb.left + 8, gb.top + gb.ph - 6, '#FCA5A5'); }
+      else tag(`orange: ${SPEC.tjMax} °C design limit, red: ${IC.tsd} °C shutdown`, gb.left + gb.pw - 8, gb.top + gb.ph - 6, '#FCA5A5', 'right');
+    }
+
+    function draw() {
+      const dpr = Math.min(2, devicePixelRatio || 1), g = G();
+      canvas.width = g.W * dpr; canvas.height = g.H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = '#0E1828'; ctx.fillRect(0, 0, g.W, g.H);
+      if (!O) return;
+      ctx.font = '11px "IBM Plex Mono", monospace';
+      if (tab === 'wave') drawWave(g); else if (tab === 'vin') drawVin(g); else drawHeat(g);
+    }
+
+    function reads() {
+      const o = O, c = o.c, k = o.checks, ok = (b: boolean) => (b ? '#34D399' : '#F87171');
+      const items: [string, string, string?][] = [
+        ['Output set point', fmt(o.p.vo, 'V'), '#fff'],
+        ['Duty cycle', `${(c.D * 100).toFixed(1)} %`],
+        ['On time (min 150 ns)', fmt(c.ton, 's'), ok(k.ton)],
+        ['Off time (min 310 ns)', fmt(c.toff, 's'), ok(k.toff)],
+        ['Ripple current ΔIL', `${fmt(c.dIL, 'A')} (${(c.dIL / o.p.io * 100).toFixed(0)} % of IOUT)`],
+        ['Peak iL vs Isat', `${fmt(c.ipk, 'A')} / ${fmt(o.p.ind.isat, 'A')}`, ok(k.isat)],
+        ['Valley iL vs limit', `${fmt(c.ival, 'A')} / ${fmt(IC.ilimMin, 'A')}`, ok(k.ilim)],
+        ['Output ripple, simulated', fmt(o.s.ripple, 'V'), '#F472B6'],
+        ['Ripple, SLVA477 bound', fmt(c.rippleBound, 'V'), ok(k.ripple)],
+        ['After a full load release', fmt(o.release, 'V'), ok(k.release)],
+        ['L1 RMS vs 20 °C rise rating', `${fmt(c.irms, 'A')} / ${fmt(o.p.ind.irms20, 'A')}`, ok(k.irms)],
+        ['IC junction', deg(o.tj), ok(k.tj)],
+        ['Estimated efficiency', `${(o.eff * 100).toFixed(1)} %`],
+        ['Capacitance in the model', fmt(o.p.C, 'F')],
+      ];
+      $('[data-reads]').innerHTML = items.map(([a, b, col]) => `<div><span>${a}</span><b style="color:${col ?? '#fff'}">${b}</b></div>`).join('');
+    }
+
+    function setTab(t: string) { tab = t; $$<HTMLButtonElement>('[data-tab]').forEach((x) => { const on = x.dataset.tab === t; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); }); }
+    const errCell = (r: any) => `${r.err < 0.0005 ? '0.000' : r.err.toFixed(3)} %`;
+
+    function run() {
+      setTab(tab);
+      $$<HTMLButtonElement>('[data-m]').forEach((b) => b.classList.toggle('on', b.dataset.m === corner));
+      const q = params(); Q = q; showVals(q);
+      O = operate(q); VI = vsInput(q, 60); VL = vsLoad(q, 56);
+      const k = O.checks;
+      const fails: string[] = [];
+      if (!k.vin) fails.push('Input outside 9 to 16 V');
+      if (!k.lRange) fails.push('L outside the TPS563200 range');
+      if (!k.cRange) fails.push('Cout outside 20 to 68 µF');
+      if (!k.isat) fails.push('Peak above Isat');
+      if (!k.ilim) fails.push('Current limit reached');
+      if (!k.ripple) fails.push('Ripple above 50 mV');
+      if (!k.release) fails.push('Load release above 5.25 V');
+      if (!k.ton || !k.toff) fails.push('On or off time too short');
+      if (!k.irms) fails.push('L1 RMS above rating');
+      if (!k.tj) fails.push(`IC above ${SPEC.tjMax} °C`);
+      if (q.io > SPEC.iout + 1e-9 && !fails.length) fails.push('Load above the 2 A spec');
+      const badge = $('[data-badge]');
+      badge.textContent = fails.length ? fails[0] : 'Meets the spec';
+      badge.classList.toggle('warn', fails.length > 0);
+      $('[data-pnote]').textContent = `${O.p.ind.part}: DCR ${dec(O.p.dcr, 'Ω')}, Isat ${dec(O.p.ind.isat, 'A')}. ${corner === 'worst' ? `L ${dec(O.p.L, 'H')} (−20 %).` : ''} Output ESR ${dec(O.p.esr, 'Ω')} (our assumption).`;
+      const rows = theoryRows(O);
+      $('[data-acc]').innerHTML = rows.map((r: any) => `<tr><td>${r.name}</td><td>${fmt(r.theory, r.unit)}</td><td>${fmt(r.sim, r.unit)}</td><td>${errCell(r)}</td><td class="${r.pass ? 'sim-ok' : 'sim-bad'}">${r.pass ? '✓ Pass' : '✗ Fail'}</td></tr>`).join('');
+      $('[data-hint]').textContent = tab === 'wave' ? 'Two switching periods at 650 kHz in steady state. Top: inductor current with the Isat and valley current limit lines. Bottom: output ripple around its average with the 50 mV window.'
+        : tab === 'vin' ? 'Ripple and inductor current as the input goes from 7 V to 17 V at your load. Green: the 9 to 16 V spec range. The dots are your setting.'
+        : 'Losses and IC junction temperature as the load goes from 0.2 A to 3 A at your input and ambient. The dots are your setting.';
+      reads(); draw();
+      const qs = new URLSearchParams({ tab, corner, ...Object.fromEntries(inputs.map((el) => [el.dataset.k!, el.value])) });
+      history.replaceState(null, '', `#bk=${encodeURIComponent(qs.toString())}`);
+    }
+
+    let pending = 0;
+    const schedule = () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(run); };
+    inputs.forEach((el) => el.addEventListener('input', schedule));
+    $$<HTMLButtonElement>('[data-m]').forEach((b) => b.addEventListener('click', () => { corner = b.dataset.m!; schedule(); }));
+    $$<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab!; schedule(); }));
+    $('[data-reset]').addEventListener('click', () => { inputs.forEach((el) => (el.value = el.dataset.def!)); corner = D.corner; schedule(); });
+    $('[data-share]').addEventListener('click', async (e) => { const b = e.currentTarget as HTMLButtonElement; try { await navigator.clipboard.writeText(location.href); b.textContent = 'Link copied'; } catch { b.textContent = 'Copy failed'; } setTimeout(() => (b.textContent = 'Copy link'), 2000); });
+    $('[data-csv]').addEventListener('click', () => {
+      const head = `vin=${Q.vin},io=${Q.io},L=${INDUCTORS[Q.ind].part},caps=${Q.n},ta=${Q.ta},parts=${corner}`;
+      let rows: string[];
+      if (tab === 'wave') { const s = O.s; rows = [`time_s,inductor_A,vout_V,switch_node_V,${head}`]; s.t.forEach((t: number, k: number) => rows.push([t, s.iL[k], s.vo[k], s.vsw[k]].map((x: number) => x.toPrecision(6)).join(','))); }
+      else if (tab === 'vin') { const v = VI; rows = [`vin_V,ripple_bound_V,peak_iL_A,valley_iL_A,ic_junction_C,${head}`]; v.V.forEach((x: number, i: number) => rows.push([x, v.ripple[i], v.ipk[i], v.ival[i], v.tj[i]].map((y: number) => y.toPrecision(6)).join(','))); }
+      else { const l = VL; rows = [`load_A,high_side_W,low_side_W,dcr_W,margin_W,ic_junction_C,efficiency,${head}`]; l.I.forEach((x: number, i: number) => rows.push([x, l.hs[i], l.ls[i], l.dcr[i], l.margin[i], l.tj[i], l.eff[i]].map((y: number) => y.toPrecision(6)).join(','))); }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })); a.download = `buck-12v-5v-${tab}.csv`; a.click();
+    });
+    $('[data-fs]').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.()));
+    root.addEventListener('fullscreenchange', () => setTimeout(draw, 50));
+    void ASSUME;
+
+    new ResizeObserver(() => draw()).observe(canvas);
+    fromHash(); setTab(tab);
+    const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); run(); } }, { rootMargin: '200px' });
+    io.observe(root);
+  });
+</script>
+
+<style>
+  .sim { background: var(--bench); color: #e2e8f0; border-radius: 20px; padding: 22px; margin: 24px 0 16px; font-size: 15px; line-height: 1.5; }
+  .sim:fullscreen { overflow-y: auto; border-radius: 0; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kick { margin: 0; font-family: var(--mono); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: #fda4af; }
+  .ttl { margin: 2px 0 0; font-size: 22px; font-weight: 600; color: #fff; }
+  .topr { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .badge { background: #064e3b; color: #6ee7b7; padding: 6px 10px; border-radius: 999px; font-family: var(--mono); font-size: 12px; }
+  .badge.warn { background: #78350f; color: #fcd34d; }
+  .tb { min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334155; background: var(--bench-2); color: #e2e8f0; font: 500 13px var(--sans); cursor: pointer; }
+  .tb.on { background: var(--red); border-color: var(--red); color: #fff; }
+  .tabs, .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tabs { margin-bottom: 14px; }
+  .body { display: flex; flex-wrap: wrap; gap: 16px; }
+  .panel { flex: 1 1 250px; min-width: 0; background: var(--bench-2); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .grp { margin: 4px 0 0; font-family: var(--mono); font-size: 12px; color: #94a3b8; text-transform: uppercase; }
+  .ctl { display: flex; flex-direction: column; gap: 2px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; flex-wrap: wrap; }
+  output { font-family: var(--mono); color: #fff; white-space: nowrap; font-size: 13px; }
+  input[type='range'] { width: 100%; accent-color: var(--red); height: 24px; }
+  .pn { margin: 0; font-size: 12px; color: #94a3b8; }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .scopewrap { flex: 3 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .scope { width: 100%; height: 480px; border-radius: 12px; display: block; }
+  .hint { margin: 0; font-size: 12px; color: #64748b; }
+  .reads { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; font-family: var(--mono); font-size: 13px; }
+  .reads :global(div) { background: var(--bench-2); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; }
+  .reads :global(span) { color: #94a3b8; font-size: 12px; }
+  .lower { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
+  .card2 { flex: 1 1 100%; min-width: 0; background: var(--bench-2); border-radius: 12px; padding: 14px 16px; }
+  .tblw { overflow-x: auto; }
+  .sim :global(table) { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 13px; margin-top: 8px; }
+  .sim :global(th) { text-align: left; color: #94a3b8; font-weight: 400; padding: 6px 8px; background: none; }
+  .sim :global(td) { padding: 6px 8px; border-top: 1px solid var(--bench-line); color: #e2e8f0; white-space: nowrap; }
+  .sim :global(.sim-ok) { color: #34d399; }
+  .sim :global(.sim-bad) { color: #f87171; }
+  .note { margin: 12px 0 0; font-size: 12px; color: #64748b; }
+  .note2 { margin: 6px 0 0; font-size: 12px; color: #94a3b8; }
+  @media (max-width: 700px) { .scopewrap { order: -1; } .scope { height: 440px; } .sim { padding: 14px; margin-left: -8px; margin-right: -8px; } }
+</style>

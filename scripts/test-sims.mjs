@@ -4335,3 +4335,71 @@ import * as INV from '../src/sim/inverter.js';
   console.log(`${bad ? 'FAIL' : 'PASS'}  reverse polarity: RDS(on) model on the datasheet points, TJ closed form, gate delay, blocking, design rows, ${cn} corners, ${n} checks`);
   if (bad) { console.error('Reverse polarity tests failed.'); process.exit(1); }
 }
+
+// 12 V to 5 V buck design and lab (src/sim/buck-12v-5v.js, /designs/12v-to-5v-converter/): datasheet points, the duty
+// cycle and closed forms against the exact switching simulation and an independent fine RK4 run, the matrix exponential
+// against its series, the design's spec vs result rows, and a corner sweep over every lab control.
+{
+  const B = await import('../src/sim/buck-12v-5v.js');
+  let bad = 0, n = 0;
+  const is = (ok, msg) => { n++; if (!ok) { bad++; console.error(`  FAIL 12 V to 5 V buck: ${msg}`); } };
+  const near = (a, b, rel = 1e-9) => Math.abs(a - b) <= rel * Math.max(1e-12, Math.abs(b));
+  // Datasheet points.
+  is(B.IC.vfbMin === 0.758 && B.IC.vfbTyp === 0.765 && B.IC.vfbMax === 0.772 && B.IC.rhs === 0.068 && B.IC.rls === 0.039 && B.IC.fs === 650e3, 'TPS563200 VFB, RDS(on) and fsw');
+  is(B.IC.ilimMin === 3.5 && B.IC.tonMin === 150e-9 && B.IC.toffMinMax === 310e-9 && B.IC.rthJA === 87.9 && B.IC.lMin === 3.3e-6 && B.IC.lMax === 4.7e-6 && B.IC.coutMin === 20e-6 && B.IC.coutMax === 68e-6, 'TPS563200 limits and the 5 V L and C range');
+  is(B.L1.part === 'XAL4030-472ME' && B.L1.isat === 4.6 && B.L1.dcrMax === 0.0441 && B.L1.irms20 === 3.9, 'XAL4030-472ME datasheet values');
+  is(near(B.voutSet(), 0.765 * (1 + 54.9 / 10)) && near(B.voutSet(), 4.96485, 1e-12), 'VOUT = 0.765 (1 + 54.9 k / 10 k) = 4.965 V');
+  is(near(B.RATIO.max, 54.9 * 1.01 / (10 * 0.99)) && near(B.RATIO.min, 54.9 * 0.99 / (10 * 1.01)), 'divider ratio with 1 % resistors');
+  is(near(B.cEff(3), 66e-6) && near(B.cEff(3, true, 85), 66e-6 * 0.8 * 0.85 * 0.5) && near(B.cEff(3, true, 25), 66e-6 * 0.8 * 0.5), 'worst case capacitance: tolerance, temperature, assumed DC bias');
+  // Duty: the average switch node minus the DCR drop equals VOUT.
+  for (const vin of [7, 9, 12, 16, 17]) for (const io of [0.2, 2, 3]) {
+    const p = B.params({ vin, io, ind: 0, n: 3, ta: 25, corner: 'worst' }), D = B.duty(p);
+    is(near(D * (vin - io * p.rhs) - (1 - D) * io * p.rls - io * p.dcr, p.vo, 1e-12), `duty balance at ${vin} V, ${io} A`);
+  }
+  // Ripple closed forms: triangle into C alone gives ΔI/(8 f C); into ESR alone gives ESR ΔI; the sum is an upper bound.
+  is(near(B.triRipple(1, 0.4, 650e3, 22e-6, 0), 1 / (8 * 650e3 * 22e-6), 1e-12), 'triangle into C: ΔI / (8 f C)');
+  is(near(B.triRipple(1, 0.4, 650e3, 1, 0.01), 0.01, 1e-5), 'triangle into ESR: ESR ΔI');
+  for (const D of [0.1, 0.4, 0.7]) for (const esr of [0.001, 0.005, 0.02]) { const t = B.triRipple(1, D, 650e3, 22e-6, esr); is(t <= 1 / (8 * 650e3 * 22e-6) + esr + 1e-15 && t >= Math.max(1 / (8 * 650e3 * 22e-6), esr) - 1e-15, `triangle ripple between its parts and their sum (D ${D}, ESR ${esr})`); }
+  // Matrix exponential against its series.
+  for (const A of [[[-1e4, -2e5], [1.5e4, -400]], [[-3e3, 1e3], [2e3, -5e3]], [[-10, -1e6], [1e6, -10]], [[-2e4, 0], [0, -2e4]]]) for (const t of [1e-7, 1e-6]) {
+    let S = [[1, 0], [0, 1]], term = [[1, 0], [0, 1]];
+    for (let k = 1; k < 60; k++) { term = [[(term[0][0] * A[0][0] + term[0][1] * A[1][0]) * t / k, (term[0][0] * A[0][1] + term[0][1] * A[1][1]) * t / k], [(term[1][0] * A[0][0] + term[1][1] * A[1][0]) * t / k, (term[1][0] * A[0][1] + term[1][1] * A[1][1]) * t / k]]; S = [[S[0][0] + term[0][0], S[0][1] + term[0][1]], [S[1][0] + term[1][0], S[1][1] + term[1][1]]]; }
+    const E = B.expm2(A, t); is([0, 1].every((i) => [0, 1].every((j) => Math.abs(E[i][j] - S[i][j]) <= 1e-9 * (1 + Math.abs(S[i][j])))), `expm2 against the series (${JSON.stringify(A)}, ${t})`);
+  }
+  // The exact switching simulation against an independent fine RK4 run of the same circuit (typical, small, large).
+  const rk = (p, periods = 3000, N = 4000) => {
+    const R = p.vo / p.io, T = 1 / p.fs, D = B.duty(p), h = T / N; let iL = p.io, vC = p.vo, imax = -1e9, imin = 1e9, vmax = -1e9, vmin = 1e9, sv = 0;
+    const f = (on, i, v) => { const vo = (v + p.esr * i) * R / (R + p.esr); return [((on ? p.vin - i * p.rhs : -i * p.rls) - i * p.dcr - vo) / p.L, (i - vo / R) / p.C, vo]; };
+    for (let k = 0; k < periods; k++) for (let j = 0; j < N; j++) {
+      const on = j < Math.round(D * N), a = f(on, iL, vC), b = f(on, iL + h / 2 * a[0], vC + h / 2 * a[1]), c = f(on, iL + h / 2 * b[0], vC + h / 2 * b[1]), e = f(on, iL + h * c[0], vC + h * c[1]);
+      iL += h / 6 * (a[0] + 2 * b[0] + 2 * c[0] + e[0]); vC += h / 6 * (a[1] + 2 * b[1] + 2 * c[1] + e[1]);
+      if (k === periods - 1) { const vo = f(on, iL, vC)[2]; imax = Math.max(imax, iL); imin = Math.min(imin, iL); vmax = Math.max(vmax, vo); vmin = Math.min(vmin, vo); sv += vo / N; }
+    }
+    return { dIL: imax - imin, ripple: vmax - vmin, vo: sv };
+  };
+  for (const q of [{ vin: 12, io: 2, ind: 0, n: 3, corner: 'typ' }, { vin: 16, io: 0.2, ind: 0, n: 1, corner: 'worst', ta: 85 }, { vin: 7, io: 3, ind: 3, n: 4, corner: 'worst', ta: -40 }]) {
+    const p = B.params(q), s = B.simulate(p, 4000), r = rk(p, 1500, 4000);
+    // The RK4 run rounds the switching instant to its grid, so compare to 0.2 % (the exact run lands on it).
+    is(near(s.dIL, r.dIL, 3e-3) && near(s.voAvg, r.vo, 1e-3) && near(s.ripple, r.ripple, 0.02), `exact simulation vs fine RK4 at ${JSON.stringify(q)}: ΔIL ${s.dIL} / ${r.dIL}, Vout ${s.voAvg} / ${r.vo}, ripple ${s.ripple} / ${r.ripple}`);
+  }
+  // The design: all spec vs result rows pass; corners; the decisions come out as the page says.
+  const D = B.design();
+  is(D.results.length >= 10 && D.results.every((r) => r.pass), `design spec vs result rows all pass (${D.results.filter((r) => !r.pass).map((r) => r.req).join(', ')})`);
+  is(D.cs.length === 243 && D.wRip.ripple === Math.max(...D.cs.map((c) => c.ripple)) && D.wHi.vHi === Math.max(...D.cs.map((c) => c.vHi)), 'worst corners are the maxima of all 243');
+  is(D.wRip.vin === 16 && D.wRip.lf === 0.8 && D.wToff.vin === 9 && D.wTon.vin === 16, 'worst ripple at 16 V and L −20 %, shortest off time at 9 V, shortest on time at 16 V');
+  is(near(D.lin[2].pLin, 22) && near(D.lin[0].pLin, 8) && D.lin.every((l) => l.pBuck < 1), 'linear regulator 22 W at 16 V, 8 W at 9 V; buck under 1 W');
+  is(D.caps[0].release >= 5.25 && D.caps[1].release < 5.25 && !D.caps[2].inRange && D.caps[1].inRange, 'two capacitors miss the load release limit, three pass, four exceed 68 µF');
+  is(!D.inds[2].inRange && D.inds[1].inRange && D.inds[0].ipk > D.inds[1].ipk && D.inds[1].isatOk, '6.8 µH outside the range, 3.3 µH more ripple, 4.7 µH under Isat');
+  // Every corner of the design: sim ripple never above the SLVA477 bound, and the theory rows pass.
+  let cn = 0;
+  for (const vin of [7, 9, 12, 16, 17]) for (const io of [0.2, 1, 2, 3]) for (const ind of [0, 1, 2, 3]) for (const nC of [1, 2, 3, 4]) for (const ta of [-40, 25, 85]) for (const corner of ['typ', 'worst']) {
+    cn++;
+    const o = B.operate({ vin, io, ind, n: nC, ta, corner }), rows = B.theoryRows(o);
+    const vals = [o.c.dIL, o.c.ipk, o.c.rippleBound, o.tj, o.eff, o.s.voAvg, o.s.ripple, ...o.s.iL, ...o.s.vo];
+    const ok = vals.every(Number.isFinite) && o.s.periodicErr < 1e-9 * (1 + io) && o.s.ripple <= o.c.rippleBound * 1.001 && o.eff > 0 && o.eff < 1 && o.tj >= ta && o.c.D > 0 && o.c.D < 1 && rows.every((r) => r.pass);
+    if (!ok) is(false, `corner ${JSON.stringify({ vin, io, ind, nC, ta, corner })}: ${rows.filter((r) => !r.pass).map((r) => `${r.name} ${r.theory} vs ${r.sim}`).join(', ') || 'out of bounds'}`);
+    if (vin === 12 && io === 2) { const a = B.vsInput({ io, ind, n: nC, ta, corner }, 10), l = B.vsLoad({ vin, ind, n: nC, ta, corner }, 10); if (![...a.ripple, ...a.ipk, ...a.tj, ...l.hs, ...l.eff].every(Number.isFinite)) is(false, `curves not finite ${JSON.stringify({ ind, nC, ta, corner })}`); }
+  }
+  console.log(`${bad ? 'FAIL' : 'PASS'}  12 V to 5 V buck: datasheet points, duty balance, ripple closed forms, expm2 vs series, exact sim vs fine RK4, design rows, ${cn} lab corners, ${n} checks`);
+  if (bad) { console.error('12 V to 5 V buck tests failed.'); process.exit(1); }
+}

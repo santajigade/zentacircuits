@@ -1,0 +1,9 @@
+﻿ref,qty,value,part,manufacturer,package,alternate,notes
+U1,1,"4.5 to 17 V, 3 A synchronous buck, 650 kHz",TPS563200,Texas Instruments,"SOT-23-THN (DDC), 6 pin","TPS54320 (VQFN-14, 3.5 × 3.5 mm, needs RT and a new L and C calculation)","Keep the input capacitors, U1 and the output capacitors close together; short SW node."
+L1,1,"4.7 µH ±20 %, 44.1 mΩ max, Isat 4.6 A",XAL4030-472ME,Coilcraft,4.0 × 4.0 × 3.1 mm,Any shielded 4.7 µH with Isat over 4.6 A and Irms over 3.9 A (the 6.8 µH XAL4030-682ME is outside the TPS563200 range),"AEC-Q200, shielded."
+"C1, C2",2,"10 µF, 25 V, X7R",GRM31CR71E106KA12,Murata,1206,Any 10 µF 25 V X7R 1206,"Input. The datasheet asks for over 10 µF of ceramic, so two parts."
+"C3, C4, C5",3,"22 µF, 16 V, X5R",GRM31CR61C226ME15,Murata,1206,Any 22 µF 16 V X5R or X7R 1206,"Output, 66 µF nominal (TPS563200 range 20 to 68 µF)."
+C6,1,0.1 µF,Ceramic X7R,Any,0603,0402,Boot capacitor from VBST to SW.
+R2,1,"54.9 kΩ, 1 %",Thick film,Any,0603,0402,"Feedback, top: VOUT to VFB."
+R3,1,"10.0 kΩ, 1 %",Thick film,Any,0603,0402,"Feedback, bottom: VFB to GND."
+LOAD,1,"5 V, 2 A load",Your circuit,,,,VOUT to GND

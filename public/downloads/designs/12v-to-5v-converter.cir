@@ -1,0 +1,32 @@
+* 12 V to 5 V, 2 A buck converter (TPS563200 power stage), switching model
+* ZentaCircuits design walkthrough: https://zentacircuits.com/designs/12v-to-5v-converter/
+* Opens in LTspice (File > Open, then Run) and runs in ngspice (ngspice -b 12v-to-5v-converter.cir).
+*
+* IDEALISED MODEL, NOT A MANUFACTURER MODEL:
+*   The TPS563200 is replaced by two ideal voltage controlled switches with its 25 degC on resistances
+*   (high side 68 mOhm, low side 39 mOhm), driven by a FIXED duty cycle of 0.428994 at 650 kHz.
+*   The D-CAP2 control loop, soft start, current limit and switching losses are NOT modelled. The duty cycle is the
+*   value that makes the average output equal the set point 4.96485 V = 0.765 V x (1 + 54.9k / 10k) at 12 V, 2 A.
+*   L1 is 4.7 uH with the XAL4030-472ME typical DCR (40.099999999999994 mOhm). The output is 3 x 22 uF nominal with an
+*   ASSUMED 10 mOhm ESR per capacitor (the Murata sheet we used gives no ESR); no DC bias loss.
+*   The load is a 2.48243 ohm resistor (2 A at the set point).
+*   Initial conditions start at the steady state the ZentaCircuits engine computes, so the run settles at once.
+VIN vin 0 DC 12
+VHI hg 0 PULSE(0 1 0 1e-9 1e-9 6.58991e-7 0.00000153846)
+VLO lg 0 PULSE(1 0 0 1e-9 1e-9 6.58991e-7 0.00000153846)
+SHI vin sw hg 0 SWHI
+SLO sw 0 lg 0 SWLO
+.model SWHI SW(Ron=0.068 Roff=1e6 Vt=0.5 Vh=0)
+.model SWLO SW(Ron=0.039 Roff=1e6 Vt=0.5 Vh=0)
+L1 sw ldcr 0.0000047 IC=1.52132
+RDCR ldcr out 0.0401
+CO cap 0 0.000066 IC=4.96456
+RESR out cap 0.00333333
+RL out 0 2.48243
+.tran 2n 400u 0 2n UIC
+.meas tran vavg AVG V(out) FROM=0.000369231 TO=400u
+.meas tran ilmax MAX I(L1) FROM=0.000393846 TO=400u
+.meas tran ilmin MIN I(L1) FROM=0.000393846 TO=400u
+.meas tran vmax MAX V(out) FROM=0.000393846 TO=400u
+.meas tran vmin MIN V(out) FROM=0.000393846 TO=400u
+.end

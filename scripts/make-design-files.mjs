@@ -61,3 +61,58 @@ if (which && existsSync(dir + `${slug}.cir`)) {
   console.log(`ngspice: reversed battery current ${irev.toExponential(2)} A, load ${vrev.toFixed(4)} V; forward ${il.toFixed(4)} A, drop ${(vd * 1e3).toFixed(3)} mV (model fit ${(fit * 1e3).toFixed(3)} mV, engine ${(eng * 1e3).toFixed(3)} mV), VGS ${vgs.toFixed(3)} V: ${ok ? 'PASS' : 'FAIL'}`);
   if (!ok) process.exit(1);
 } else console.log('ngspice not installed: netlist written, not simulated.');
+
+// ---------- /designs/12v-to-5v-converter/: BOM and a switching SPICE netlist checked against src/sim/buck-12v-5v.js ----------
+{
+  const BK = await import('../src/sim/buck-12v-5v.js');
+  const slug2 = '12v-to-5v-converter';
+  const rows2 = [['ref', 'qty', 'value', 'part', 'manufacturer', 'package', 'alternate', 'notes'], ...BK.bom().map((b) => [b.ref, b.qty, b.value, b.part, b.mfr, b.pkg, b.alt, b.notes])];
+  rows2.push(['LOAD', 1, '5 V, 2 A load', 'Your circuit', '', '', '', 'VOUT to GND']);
+  writeFileSync(dir + `${slug2}-bom.csv`, '\uFEFF' + rows2.map((r) => r.map(csv).join(',')).join('\r\n') + '\r\n');
+  // Operating point: 12 V in, 2 A out, typical parts (the engine's lab default).
+  const p = BK.params({ vin: 12, io: 2, ind: 0, n: BK.N_COUT, ta: 25, corner: 'typ' }), c = BK.closed(p), s = BK.simulate(p, 2000);
+  const T = 1 / p.fs, D = c.D, tr = 1e-9, pw = D * T - tr, g = (v) => Number(v.toPrecision(6)), R = p.vo / p.io;
+  const net2 = `* 12 V to 5 V, 2 A buck converter (TPS563200 power stage), switching model
+* ZentaCircuits design walkthrough: https://zentacircuits.com/designs/${slug2}/
+* Opens in LTspice (File > Open, then Run) and runs in ngspice (ngspice -b ${slug2}.cir).
+*
+* IDEALISED MODEL, NOT A MANUFACTURER MODEL:
+*   The TPS563200 is replaced by two ideal voltage controlled switches with its 25 degC on resistances
+*   (high side ${p.rhs * 1e3} mOhm, low side ${p.rls * 1e3} mOhm), driven by a FIXED duty cycle of ${g(D)} at ${p.fs / 1e3} kHz.
+*   The D-CAP2 control loop, soft start, current limit and switching losses are NOT modelled. The duty cycle is the
+*   value that makes the average output equal the set point ${g(p.vo)} V = 0.765 V x (1 + 54.9k / 10k) at 12 V, 2 A.
+*   L1 is 4.7 uH with the XAL4030-472ME typical DCR (${p.dcr * 1e3} mOhm). The output is 3 x 22 uF nominal with an
+*   ASSUMED ${BK.ASSUME.esrPerCap * 1e3} mOhm ESR per capacitor (the Murata sheet we used gives no ESR); no DC bias loss.
+*   The load is a ${g(R)} ohm resistor (2 A at the set point).
+*   Initial conditions start at the steady state the ZentaCircuits engine computes, so the run settles at once.
+VIN vin 0 DC 12
+VHI hg 0 PULSE(0 1 0 ${tr} ${tr} ${g(pw)} ${g(T)})
+VLO lg 0 PULSE(1 0 0 ${tr} ${tr} ${g(pw)} ${g(T)})
+SHI vin sw hg 0 SWHI
+SLO sw 0 lg 0 SWLO
+.model SWHI SW(Ron=${p.rhs} Roff=1e6 Vt=0.5 Vh=0)
+.model SWLO SW(Ron=${p.rls} Roff=1e6 Vt=0.5 Vh=0)
+L1 sw ldcr ${p.L} IC=${g(s.x0[0])}
+RDCR ldcr out ${p.dcr}
+CO cap 0 ${p.C} IC=${g(s.x0[1])}
+RESR out cap ${g(p.esr)}
+RL out 0 ${g(R)}
+.tran 2n 400u 0 2n UIC
+.meas tran vavg AVG V(out) FROM=${g(400e-6 - 20 * T)} TO=400u
+.meas tran ilmax MAX I(L1) FROM=${g(400e-6 - 4 * T)} TO=400u
+.meas tran ilmin MIN I(L1) FROM=${g(400e-6 - 4 * T)} TO=400u
+.meas tran vmax MAX V(out) FROM=${g(400e-6 - 4 * T)} TO=400u
+.meas tran vmin MIN V(out) FROM=${g(400e-6 - 4 * T)} TO=400u
+.end
+`;
+  writeFileSync(dir + `${slug2}.cir`, net2);
+  console.log(`Design files: ${slug2}-bom.csv and ${slug2}.cir written (duty ${g(D)}, set point ${g(p.vo)} V)`);
+  if (which) {
+    const o = execFileSync('ngspice', ['-b', dir + `${slug2}.cir`], { stdio: ['ignore', 'pipe', 'pipe'] }).toString();
+    const m = (k) => Number((o.match(new RegExp(`^${k}\\s*=\\s*([-+0-9.eE]+)`, 'm')) || [])[1]);
+    const vavg = m('vavg'), dil = m('ilmax') - m('ilmin'), rip = m('vmax') - m('vmin');
+    const ok = [vavg, dil, rip].every(Number.isFinite) && Math.abs(vavg - s.voAvg) / s.voAvg < 2e-3 && Math.abs(dil - s.dIL) / s.dIL < 0.02 && Math.abs(rip - s.ripple) / s.ripple < 0.05;
+    console.log(`ngspice: Vout ${vavg.toFixed(4)} V (engine ${s.voAvg.toFixed(4)} V), ripple current ${dil.toFixed(4)} A (engine ${s.dIL.toFixed(4)} A), output ripple ${(rip * 1e3).toFixed(3)} mV (engine ${(s.ripple * 1e3).toFixed(3)} mV): ${ok ? 'PASS' : 'FAIL'}`);
+    if (!ok) process.exit(1);
+  }
+}
