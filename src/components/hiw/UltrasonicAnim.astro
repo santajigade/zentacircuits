@@ -1,0 +1,373 @@
+---
+// "How it works" animation of an HC-SR04 ultrasonic distance sensor. Engine: src/sim/ultrasonic.js (browser only).
+// Top: top view of the module, the 15 degree beam and a wall; the 40 kHz burst travels out, reflects and returns.
+// Bottom strip: front view of the module (transducers, crystal, pins) and a live legend.
+// Below: timing chart (Trig, burst, received signal with threshold, Echo pin), readings and the numbered parts list.
+import { DEFAULTS as D, D_MIN, D_MAX, T_MIN, T_MAX } from '../../sim/ultrasonic.js';
+const PARTS = [
+  ['Transmitter (T)', 'Piezo transducer that turns the electrical burst into eight cycles of 40 kHz sound.'],
+  ['Receiver (R)', 'A second piezo transducer that turns the faint returning echo back into a small voltage.'],
+  ['Control circuit', 'Makes the burst, amplifies and filters the echo, and times the round trip.'],
+  ['Trig pin', 'A 10 µs high pulse from your microcontroller starts one measurement.'],
+  ['Echo pin', 'Stays high for the round trip time. Your code measures this pulse width.'],
+  ['Target', 'Reflects the sound. Large, hard and flat surfaces give the strongest echo.'],
+  ['Sound burst', 'Pressure wave in air. It travels out, bounces off the target and comes back.'],
+];
+---
+<section class="hiw" data-ultrasonic data-pagefind-ignore aria-label="Ultrasonic sensor animation">
+  <div class="top">
+    <div><p class="kick">Live animation</p><p class="ttl">HC-SR04 ultrasonic distance sensor</p></div>
+    <div class="topr">
+      <span class="badge" data-state>Measuring</span>
+      <button type="button" class="tb" data-pause>Pause</button>
+      <button type="button" class="tb" data-dl>Download diagram</button>
+    </div>
+  </div>
+  <div class="stage">
+    <canvas class="scene" data-hiw-hero width="760" height="480" role="img" aria-label="Animated top view of an ultrasonic sensor sending a sound burst to a wall and receiving the echo"></canvas>
+    <div class="panel">
+      <div class="ctls">
+        <label class="ctl"><span class="row"><span>Distance to the target</span><output data-out="d"></output></span>
+          <input type="range" data-k="d" min={D_MIN} max={D_MAX} step="1" value={D.d} /></label>
+        <label class="ctl"><span class="row"><span>Air temperature</span><output data-out="t"></output></span>
+          <input type="range" data-k="t" min={T_MIN} max={T_MAX} step="1" value={D.t} /></label>
+        <div class="presets"><span>Target:</span>
+          <button type="button" class="tb sm" data-dist="15">Hand at 15 cm</button>
+          <button type="button" class="tb sm" data-dist="200">Wall at 2 m</button>
+          <button type="button" class="tb sm" data-dist="1">Too close</button>
+          <button type="button" class="tb sm" data-dist="430">Out of range</button>
+        </div>
+        <div class="presets"><span>Air:</span>
+          <button type="button" class="tb sm" data-temp="0">Cold 0 °C</button>
+          <button type="button" class="tb sm" data-temp="40">Hot 40 °C</button>
+        </div>
+        <div class="btns">
+          <button type="button" class="tb on" data-show="labels" aria-pressed="true">Numbers</button>
+          <button type="button" class="tb on" data-show="beam" aria-pressed="true">Beam</button>
+          <button type="button" class="tb on" data-show="waves" aria-pressed="true">Sound path</button>
+          <button type="button" class="tb" data-reset>Reset</button>
+        </div>
+      </div>
+      <div class="reads" data-reads></div>
+    </div>
+  </div>
+  <div class="lower">
+    <div class="chartw">
+      <div class="chs"><span style="color:#FBBF24">● Trig</span><span style="color:#F472B6">● Burst at T</span><span style="color:#38BDF8">● Signal at R</span><span style="color:#34D399">● Echo pin</span><span style="color:#fff">| Sound in flight</span></div>
+      <canvas class="chart" width="560" height="300" role="img" aria-label="Timing chart of the trigger, burst, received echo and Echo pin"></canvas>
+    </div>
+    <ol class="parts">
+      {PARTS.map(([n, d]) => <li><b>{n}</b><span>{d}</span></li>)}
+    </ol>
+  </div>
+  <p class="note">The sound is slowed down many thousand times and the wavefronts are drawn further apart than the real wavelength (8.6 mm at 20 °C), so you can follow them. Ratings come from the HC-SR04 datasheet (5 V, 15 mA, 40 kHz, 2 cm to 4 m, 15 degree measuring angle, 10 µs trigger, eight cycle burst, distance in cm = µs / 58). The speed of sound uses the straight line from TI application report SLAA907, about 331 + 0.6 × T m/s. The echo height in the timing chart falls as 1 / distance, a simple spreading model scaled so it just reaches the threshold at the 4 m maximum range. The datasheet gives no delay between Trig and Echo rising, so the chart starts the echo pulse with the burst.</p>
+</section>
+
+<script>
+  import { fmtSI } from '../../sim/format.js';
+  import { measure, chartSpan, DATA, DEFAULTS, D_MAX, T58 } from '../../sim/ultrasonic.js';
+
+  const fmt = (v: number, u = '') => fmtSI(v, u, 1e-12);
+  const cm = (x: number) => `${x.toFixed(1)} cm`;
+  const C = { bg: '#0B1220', pcb: '#1D4ED8', pcb2: '#1E3A8A', can: '#CBD5E1', can2: '#64748B', mesh: '#94A3B8', wall: '#A16207', wall2: '#713F12', out: '#F472B6', back: '#38BDF8', txt: '#E2E8F0', dim: '#64748B', beam: 'rgba(250,204,21,.07)', beamL: 'rgba(250,204,21,.35)', ok: '#34D399', trig: '#FBBF24' };
+
+  document.querySelectorAll<HTMLElement>('[data-ultrasonic]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const $$ = <T extends Element>(s: string) => [...root.querySelectorAll<T>(s)];
+    const cv = $<HTMLCanvasElement>('canvas.scene'), ctx = cv.getContext('2d')!;
+    const ch = $<HTMLCanvasElement>('canvas.chart'), k2 = ch.getContext('2d')!;
+    const inD = $<HTMLInputElement>('[data-k="d"]'), inT = $<HTMLInputElement>('[data-k="t"]');
+    const show = { labels: true, beam: true, waves: true };
+    let s = 0, hold = 0, flash = 0, paused = matchMedia('(prefers-reduced-motion: reduce)').matches, last = 0;
+    let lastKey = '';
+
+    const fit = (c: HTMLCanvasElement, W: number, H: number) => {
+      const r = c.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = Math.max(1, Math.round(r.width * dpr)), h = Math.round((w * H) / W);
+      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      c.getContext('2d')!.setTransform(w / W, 0, 0, h / H, 0, 0);
+    };
+    const text = (str: string, x: number, y: number, col = C.txt, f = '600 14px "Open Sans", sans-serif', al: CanvasTextAlign = 'center') => {
+      ctx.fillStyle = col; ctx.font = f; ctx.textAlign = al; ctx.textBaseline = 'middle'; ctx.fillText(str, x, y);
+    };
+    const tag = (x: number, y: number, n: number) => {
+      if (!show.labels) return;
+      ctx.fillStyle = '#F8FAFC'; ctx.beginPath(); ctx.arc(x, y, 11, 0, 7); ctx.fill();
+      ctx.fillStyle = '#0F172A'; ctx.font = '700 13px "Open Sans", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(n), x, y + 0.5);
+    };
+    const lead = (x1: number, y1: number, x2: number, y2: number) => {
+      if (!show.labels) return;
+      ctx.strokeStyle = 'rgba(248,250,252,.6)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    };
+
+    // Geometry. u runs from the back of the board toward the target, w across the beam.
+    // Landscape: u to the right, w down. Portrait: u down, w to the right.
+    const geo = (portrait: boolean) => portrait
+      ? { W0: 470, H0: 900, P: (u: number, w: number) => [235 + w, 30 + u] as [number, number], uMax: 560, wHalf: 200, wallHalf: 150, dimW: 165, strip: 620 }
+      : { W0: 760, H0: 480, P: (u: number, w: number) => [30 + u, 160 + w] as [number, number], uMax: 700, wHalf: 140, wallHalf: 112, dimW: 124, strip: 318 };
+    const FACE = 43, WT = -37, WR = 37; // can faces at u = 43; transmitter and receiver centres across the board
+    const pxPerCm = (g: ReturnType<typeof geo>) => (g.uMax - FACE - 34) / D_MAX;
+
+    function rect(g: ReturnType<typeof geo>, u0: number, w0: number, u1: number, w1: number) {
+      const [xa, ya] = g.P(u0, w0), [xb, yb] = g.P(u1, w1);
+      return [Math.min(xa, xb), Math.min(ya, yb), Math.abs(xb - xa), Math.abs(yb - ya)] as const;
+    }
+
+    function drawScene(m: ReturnType<typeof measure>, tNow: number) {
+      const portrait = cv.getBoundingClientRect().width < 560, g = geo(portrait);
+      cv.style.aspectRatio = `${g.W0} / ${g.H0}`;
+      fit(cv, g.W0, g.H0);
+      ctx.fillStyle = C.bg; ctx.fillRect(0, 0, g.W0, g.H0);
+      const kc = pxPerCm(g), uT = FACE + m.d * kc;
+      // beam cone, 15 degrees in total, from the middle of the two cans
+      if (show.beam) {
+        const half = ((DATA.angle / 2) * Math.PI) / 180, L = g.uMax - FACE;
+        const a = g.P(FACE, 0), b = g.P(FACE + L, -L * Math.tan(half)), c = g.P(FACE + L, L * Math.tan(half));
+        ctx.fillStyle = C.beam; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.lineTo(...c); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = C.beamL; ctx.lineWidth = 1.2; ctx.setLineDash([6, 5]);
+        ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.moveTo(...a); ctx.lineTo(...c); ctx.stroke(); ctx.setLineDash([]);
+        const [lx, ly] = portrait ? g.P(-12, -135) : g.P(118, -131);
+        text('15° measuring angle', lx, ly, '#FDE68A', '600 13.5px "Open Sans", sans-serif', portrait ? 'center' : 'left');
+      }
+      // target wall
+      const [wx, wy, ww, wh] = rect(g, uT, -g.wallHalf, uT + 14, g.wallHalf);
+      ctx.fillStyle = C.wall2; ctx.fillRect(wx, wy, ww, wh); ctx.fillStyle = C.wall;
+      const [fx, fy, fw, fh] = rect(g, uT, -g.wallHalf, uT + 4, g.wallHalf); ctx.fillRect(fx, fy, fw, fh);
+      // distance dimension line from the can faces to the target
+      {
+        const [x1, y1] = g.P(FACE, g.dimW), [x2, y2] = g.P(uT, g.dimW);
+        ctx.strokeStyle = '#94A3B8'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        const tick = (u: number) => { const [p, q] = g.P(u, g.dimW - 7), [r2, s2] = g.P(u, g.dimW + 7); ctx.beginPath(); ctx.moveTo(p, q); ctx.lineTo(r2, s2); ctx.stroke(); };
+        tick(FACE); tick(uT);
+        const lab = `d = ${cm(m.d)}`, [mx, my] = g.P(Math.max(FACE + 60, (FACE + uT) / 2), g.dimW + (portrait ? 0 : 0));
+        ctx.font = '700 14px "Open Sans", sans-serif'; const tw = ctx.measureText(lab).width + 12;
+        ctx.fillStyle = C.bg; ctx.fillRect(mx - tw / 2, my - 11, tw, 22);
+        text(lab, mx, my, '#F8FAFC', '700 14px "Open Sans", sans-serif');
+      }
+      // sound path: outgoing arcs from T, reflected arcs from the image source behind the wall
+      const uImg = 2 * uT - FACE, sRx = Math.hypot(uImg - FACE, WR - WT), wHalf = g.wallHalf;
+      if (show.waves) {
+        ctx.strokeStyle = 'rgba(148,163,184,.35)'; ctx.lineWidth = 1; ctx.setLineDash([3, 5]);
+        const hitW = WT + ((WR - WT) * (uT - FACE)) / (uImg - FACE);
+        ctx.beginPath(); ctx.moveTo(...g.P(FACE, WT)); ctx.lineTo(...g.P(uT, hitW)); ctx.lineTo(...g.P(FACE, WR)); ctx.stroke(); ctx.setLineDash([]);
+        const arc = (cu: number, cw: number, r: number, a0: number, col: string, alpha: number, dash: boolean) => {
+          if (r <= 0) return;
+          ctx.strokeStyle = col; ctx.globalAlpha = Math.max(0.08, Math.min(1, alpha)); ctx.lineWidth = 2.4; ctx.setLineDash(dash ? [4, 4] : []);
+          ctx.beginPath(); let pen = false;
+          for (let j = 0; j <= 40; j++) {
+            const ph = a0 + ((-0.6 + (1.2 * j) / 40)), u = cu + r * Math.cos(ph), w = cw + r * Math.sin(ph);
+            const inside = u >= FACE - 1 && u <= uT && Math.abs(w) <= wHalf;
+            if (inside) { const [x, y] = g.P(u, w); pen ? ctx.lineTo(x, y) : ctx.moveTo(x, y); pen = true; } else pen = false;
+          }
+          ctx.stroke(); ctx.globalAlpha = 1; ctx.setLineDash([]);
+        };
+        const echoA = m.status === 'far' ? 0.25 : Math.min(1, m.level / 4) * 0.9 + 0.1;
+        for (let j = 0; j < 3; j++) {
+          const r = s - j * 7;
+          if (r > 0 && r < uT - FACE + 2) arc(FACE, WT, r, 0, C.out, 70 / (r + 50) + 0.2, false);
+          if (r > uT - FACE && r < sRx + 30) arc(uImg, WT, r, Math.PI, C.back, (70 / (r + 50) + 0.25) * echoA, m.status === 'far');
+        }
+      }
+      // module, top view: board, header on the back, two cans facing the target
+      const [bx, by, bw, bh] = rect(g, 8, -72, 13, 72); ctx.fillStyle = C.pcb; ctx.fillRect(bx, by, bw, bh);
+      const [hx, hy, hw, hh] = rect(g, 0, -14, 8, 14); ctx.fillStyle = '#111827'; ctx.fillRect(hx, hy, hw, hh);
+      for (const [wc, isT] of [[WT, true], [WR, false]] as const) {
+        const [cx0, cy0, cw0, chh] = rect(g, 13, wc - 25, FACE, wc + 25);
+        ctx.fillStyle = C.can2; ctx.fillRect(cx0, cy0, cw0, chh);
+        const [cx1, cy1, cw1, ch1] = rect(g, 13, wc - 22, FACE - 1, wc + 22); ctx.fillStyle = C.can; ctx.fillRect(cx1, cy1, cw1, ch1);
+        const [mx0, my0, mw0, mh0] = rect(g, FACE - 4, wc - 20, FACE, wc + 20); ctx.fillStyle = C.mesh; ctx.fillRect(mx0, my0, mw0, mh0);
+        const [lx, ly] = g.P(28, wc); text(isT ? 'T' : 'R', lx, ly, '#0F172A', '800 16px "Open Sans", sans-serif');
+        if (!isT && flash > 0) { ctx.strokeStyle = C.ok; ctx.globalAlpha = Math.min(1, flash * 2); ctx.lineWidth = 3; ctx.strokeRect(cx0 - 3, cy0 - 3, cw0 + 6, chh + 6); ctx.globalAlpha = 1; }
+      }
+      if (portrait) { tag(...g.P(28, WT - 52), 1); tag(...g.P(28, WR + 52), 2); }
+      else { tag(...g.P(28, WT - 52), 1); tag(...g.P(28, WR + 52), 2); }
+      tag(...g.P(uT + 30, -g.wallHalf + 18), 6);
+      const warn = (msg: string, x: number, y: number) => {
+        ctx.font = '700 14px "Open Sans", sans-serif'; const tw = ctx.measureText(msg).width + 14;
+        ctx.fillStyle = 'rgba(11,18,32,.92)'; ctx.fillRect(x - tw / 2, y - 12, tw, 24); text(msg, x, y, '#FCA5A5', '700 14px "Open Sans", sans-serif');
+      };
+      if (m.status === 'close') { const [qx, qy] = g.P(FACE + 110, 0); warn('Too close: under the 2 cm minimum', qx + (portrait ? 0 : 60), qy); }
+      if (m.status === 'far') { const [qx, qy] = portrait ? g.P(uT - 70, 0) : g.P(uT - 150, 0); warn('Echo too weak: beyond 4 m', qx, qy); }
+
+      // lower strip: front view of the module and a live legend
+      const S = g.strip, ox = 24, oy = S + 8, sc = 4.6; // 4.6 px per mm, board 45 × 20 mm
+      text('Module front view', ox, S - 4, C.dim, '600 13px "Open Sans", sans-serif', 'left');
+      ctx.fillStyle = C.pcb; ctx.fillRect(ox, oy, 45 * sc, 20 * sc);
+      const cyy = oy + 9.5 * sc;
+      for (const [cxx, lab] of [[ox + 11 * sc, 'T'], [ox + 34 * sc, 'R']] as const) {
+        ctx.fillStyle = C.can2; ctx.beginPath(); ctx.arc(cxx, cyy, 8 * sc, 0, 7); ctx.fill();
+        ctx.fillStyle = C.mesh; ctx.beginPath(); ctx.arc(cxx, cyy, 6.6 * sc, 0, 7); ctx.fill();
+        ctx.strokeStyle = '#475569'; ctx.lineWidth = 1; for (let q = -5; q <= 5; q += 2.5) { ctx.beginPath(); ctx.moveTo(cxx - 6 * sc, cyy + q * sc); ctx.lineTo(cxx + 6 * sc, cyy + q * sc); ctx.stroke(); }
+        text(lab, cxx, oy - 0 + 18.6 * sc, '#BFDBFE', '700 11px "Open Sans", sans-serif');
+      }
+      // crystal between the cans, part of the control circuit
+      ctx.fillStyle = '#E5E7EB'; ctx.beginPath(); ctx.roundRect(ox + 19.5 * sc, oy + 2 * sc, 6 * sc, 3 * sc, 6); ctx.fill();
+      tag(ox + 22.5 * sc, oy + 9 * sc, 3);
+      // four pins on the bottom edge, 2.54 mm pitch
+      const names = ['Vcc', 'Trig', 'Echo', 'Gnd'], px0 = ox + 22.5 * sc - 1.5 * 2.54 * sc;
+      names.forEach((nm, i) => {
+        const x = px0 + i * 2.54 * sc;
+        ctx.fillStyle = '#E5E7EB'; ctx.fillRect(x - 2, oy + 20 * sc, 4, 14);
+        ctx.save(); ctx.translate(x, oy + 20 * sc - 4); ctx.rotate(-Math.PI / 2);
+        ctx.fillStyle = '#F8FAFC'; ctx.font = '600 9.5px "Open Sans", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(nm, 0, 0); ctx.restore();
+      });
+      const pinY = oy + 20 * sc + 10;
+      lead(px0 + 2.54 * sc, pinY, ox + 9 * sc, pinY + 18); tag(ox + 9 * sc - 12, pinY + 18, 4);
+      lead(px0 + 2 * 2.54 * sc, pinY, ox + 36 * sc, pinY + 18); tag(ox + 36 * sc + 12, pinY + 18, 5);
+      // live legend
+      const echoHigh = m.status === 'ok' && tNow < m.tof;
+      const Lx = portrait ? 24 : 300, Ly = portrait ? S + 146 : S + 6, f = '600 14px "Open Sans", sans-serif';
+      text('◠ burst going out (pink)', Lx + 18, Ly + 8, C.out, f, 'left'); text('◡ echo coming back (blue)', Lx + 18, Ly + 32, C.back, f, 'left');
+      tag(Lx + 4, Ly + 20, 7);
+      text(`Sound in flight: ${fmt(Math.min(tNow, m.status === 'ok' ? m.tof : tNow), 's')}`, Lx, Ly + 60, '#F8FAFC', '700 14px "Open Sans", sans-serif', 'left');
+      text(`Echo pin: ${echoHigh ? 'HIGH, counting' : m.status === 'ok' ? 'LOW, pulse finished' : 'no valid echo'}`, Lx, Ly + 84, echoHigh ? C.ok : '#CBD5E1', f, 'left');
+      text(`Module reads ${m.status === 'ok' ? cm(m.r58) : m.status === 'close' ? 'nothing valid' : 'no echo'}`, Lx, Ly + 108, '#FDE68A', f, 'left');
+      text('zentacircuits.com', g.W0 - 12, g.H0 - 12, '#475569', '600 14px "Open Sans", sans-serif', 'right');
+      return { sRx };
+    }
+
+    function drawChart(m: ReturnType<typeof measure>, tNow: number) {
+      fit(ch, 560, 300);
+      const k = k2, L = 92, R = 524, T = 14, B = 258, W = R - L;
+      k.fillStyle = C.bg; k.fillRect(0, 0, 560, 300);
+      const span = chartSpan(m.tof), t0 = DATA.trig; // burst starts when the trigger ends
+      const xs = (t: number) => L + (Math.min(span, Math.max(0, t)) / span) * W;
+      const lanes = [['Trig', C.trig], ['Burst at T', C.out], ['Signal at R', C.back], ['Echo pin', C.ok]] as const;
+      const lh = (B - T) / 4;
+      k.font = '12px "Open Sans", sans-serif'; k.textBaseline = 'middle';
+      for (let j = 0; j <= 5; j++) {
+        const x = L + (W * j) / 5; k.strokeStyle = '#1E293B'; k.lineWidth = 1; k.beginPath(); k.moveTo(x, T); k.lineTo(x, B); k.stroke();
+        k.fillStyle = '#94A3B8'; k.textAlign = 'center'; k.fillText(j ? fmt((span * j) / 5, 's') : '0', x, B + 14);
+      }
+      k.fillText('Time after the trigger', (L + R) / 2, B + 34);
+      lanes.forEach(([nm, col], i) => { k.fillStyle = col; k.textAlign = 'right'; k.fillText(nm, L - 8, T + lh * i + lh / 2); });
+      const base = (i: number) => T + lh * (i + 1) - 10, top = (i: number) => T + lh * i + 12;
+      const pulse = (i: number, a: number, b: number, col: string, dash = false) => {
+        k.strokeStyle = col; k.lineWidth = 2.2; k.setLineDash(dash ? [5, 4] : []);
+        const xa = xs(a), xb = Math.max(xs(b), xa + 2);
+        k.beginPath(); k.moveTo(L, base(i)); k.lineTo(xa, base(i)); k.lineTo(xa, top(i)); k.lineTo(xb, top(i)); if (!dash) { k.lineTo(xb, base(i)); k.lineTo(R, base(i)); } k.stroke(); k.setLineDash([]);
+      };
+      const packet = (i: number, a: number, h: number, col: string) => {
+        const mid = (base(i) + top(i)) / 2 + 4, amp = h * (base(i) - top(i)) / 2 + 0.5, xa = xs(a), xb = Math.max(xs(a + DATA.cycles / DATA.f), xa + 3);
+        k.strokeStyle = col; k.lineWidth = 1.6; k.beginPath(); k.moveTo(L, mid); k.lineTo(xa, mid);
+        if (xb - xa < 24) { k.lineTo(R, mid); k.stroke(); k.fillStyle = col; k.fillRect(xa, mid - amp, Math.max(3, xb - xa), 2 * amp); return mid; }
+        const n = DATA.cycles * 16;
+        for (let j = 0; j <= n; j++) { const x = xa + ((xb - xa) * j) / n; k.lineTo(x, mid - amp * Math.sin((j / n) * DATA.cycles * 2 * Math.PI)); }
+        k.lineTo(R, mid); k.stroke();
+        return mid;
+      };
+      pulse(0, 0, DATA.trig, C.trig);
+      packet(1, t0, 1, C.out);
+      const hgt = Math.min(1, m.level / 4), mid = packet(2, t0 + m.tof, m.status === 'close' ? 1 : hgt, C.back);
+      // detection threshold: the 4 m echo just reaches it
+      const thr = mid - 0.25 * (base(2) - top(2)) / 2;
+      k.strokeStyle = 'rgba(248,250,252,.5)'; k.setLineDash([3, 3]); k.lineWidth = 1; k.beginPath(); k.moveTo(L, thr); k.lineTo(R, thr); k.stroke(); k.setLineDash([]);
+      k.fillStyle = '#CBD5E1'; k.textAlign = 'right'; k.fillText('threshold', R - 2, thr - 8);
+      if (m.status === 'ok') {
+        pulse(3, t0, t0 + m.tof, C.ok);
+        const xa = xs(t0), xb = xs(t0 + m.tof), y = top(3) + 10;
+        k.fillStyle = '#F8FAFC'; k.textAlign = 'center'; k.font = '600 12px "Open Sans", sans-serif';
+        const lab = `width ${fmt(m.tof, 's')}`; const tw = k.measureText(lab).width;
+        if (xb - xa > tw + 12) k.fillText(lab, (xa + xb) / 2, y); else { k.textAlign = 'left'; k.fillText(lab, Math.min(xb + 6, R - tw), y - 12); }
+      }
+      // cursor for the sound in flight
+      const xc = xs(t0 + tNow); k.strokeStyle = '#fff'; k.lineWidth = 1.5; k.beginPath(); k.moveTo(xc, T); k.lineTo(xc, B); k.stroke();
+      if (m.status !== 'ok') {
+        pulse(3, t0, span, C.ok, true);
+        const msg = m.status === 'close' ? 'under the 2 cm minimum range' : 'no echo above the threshold';
+        k.font = '600 12px "Open Sans", sans-serif'; const tw = k.measureText(msg).width, cx = (L + R) / 2 + 40, cy = (top(3) + base(3)) / 2 + 3;
+        k.fillStyle = C.bg; k.fillRect(cx - tw / 2 - 5, cy - 9, tw + 10, 18);
+        k.fillStyle = '#FCA5A5'; k.textAlign = 'center'; k.fillText(msg, cx, cy);
+      }
+    }
+
+    function readings(m: ReturnType<typeof measure>) {
+      const ok = m.status === 'ok', none = m.status === 'close' ? 'below 2 cm' : 'no echo';
+      const rows: [string, string][] = [
+        ['Speed of sound', fmt(m.v, 'm/s')], ['Round trip time', fmt(m.tof, 's')],
+        ['Echo pulse width', ok ? fmt(m.echo, 's') : none], ['Module reading (µs / 58)', ok ? cm(m.r58) : none],
+        ['Temperature corrected', ok ? cm(m.rComp) : none], ['Error of µs / 58', ok ? `${m.errPct58 >= 0 ? '+' : ''}${m.errPct58.toFixed(2)} %` : none],
+        ['Wavelength', fmt(m.lambda, 'm')], ['Beam width at target', cm(m.beam)],
+      ];
+      $('[data-reads]').innerHTML = rows.map(([a, b]) => `<div><span>${a}</span>${b}</div>`).join('');
+      const badge = $('[data-state]');
+      badge.textContent = m.status === 'close' ? 'Too close' : m.status === 'far' ? 'Out of range' : flash > 0 ? 'Echo received' : 'Measuring';
+      badge.classList.toggle('bad', m.status !== 'ok');
+      $('[data-out="d"]').textContent = cm(+inD.value);
+      $('[data-out="t"]').textContent = `${(+inT.value).toFixed(0)} °C`;
+    }
+
+    function frame(t: number) {
+      const dt = last ? Math.min(0.05, (t - last) / 1000) : 0; last = t;
+      const m = measure(+inD.value, +inT.value);
+      const key = `${inD.value}|${inT.value}`; if (key !== lastKey) { lastKey = key; s = 0; hold = 0; flash = 0; }
+      const portrait = cv.getBoundingClientRect().width < 560, g = geo(portrait), kc = pxPerCm(g);
+      const uT = FACE + m.d * kc, sRx = Math.hypot(2 * (uT - FACE), WR - WT);
+      if (!paused) {
+        flash = Math.max(0, flash - dt);
+        if (hold > 0) { hold -= dt; if (hold <= 0) s = 0; }
+        else {
+          const before = s; s += (portrait ? 230 : 280) * dt;
+          if (before < sRx && s >= sRx && m.status === 'ok') flash = 0.5;
+          if (s >= sRx + 34) hold = 0.6;
+        }
+      }
+      // time since the burst left, on the real time scale of the sensor
+      const tNow = Math.min(1, s / sRx) * m.tof + Math.max(0, s - sRx) / sRx * m.tof;
+      drawScene(m, tNow); drawChart(m, tNow); readings(m);
+      requestAnimationFrame(frame);
+    }
+
+    $$<HTMLButtonElement>('[data-dist]').forEach((b) => b.addEventListener('click', () => { inD.value = b.dataset.dist!; }));
+    $$<HTMLButtonElement>('[data-temp]').forEach((b) => b.addEventListener('click', () => { inT.value = b.dataset.temp!; }));
+    $$<HTMLButtonElement>('[data-show]').forEach((b) => b.addEventListener('click', () => {
+      const key = b.dataset.show as keyof typeof show; show[key] = !show[key];
+      b.classList.toggle('on', show[key]); b.setAttribute('aria-pressed', String(show[key]));
+    }));
+    $('[data-pause]').addEventListener('click', (e) => { paused = !paused; (e.currentTarget as HTMLElement).textContent = paused ? 'Play' : 'Pause'; });
+    if (paused) { $('[data-pause]').textContent = 'Play'; s = 200; }
+    $('[data-reset]').addEventListener('click', () => { inD.value = String(DEFAULTS.d); inT.value = String(DEFAULTS.t); });
+    $('[data-dl]').addEventListener('click', () => {
+      const a = document.createElement('a'); a.download = 'ultrasonic-sensor-zentacircuits.png'; a.href = cv.toDataURL('image/png'); a.click();
+      const gt = (window as any).gtag; if (gt) gt('event', 'diagram_download', { page: 'how-it-works/ultrasonic-sensor' });
+    });
+    void T58;
+    requestAnimationFrame(frame);
+  });
+</script>
+
+<style>
+  .hiw { background: var(--bench); color: #e2e8f0; border-radius: 20px; padding: 20px; margin: 24px 0 16px; font-size: 15px; line-height: 1.5; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kick { margin: 0; font-family: var(--mono); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: #fda4af; }
+  .ttl { margin: 2px 0 0; font-size: 22px; font-weight: 600; color: #fff; }
+  .topr { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .badge { background: #064e3b; color: #6ee7b7; padding: 6px 10px; border-radius: 999px; font-family: var(--mono); font-size: 12px; }
+  .badge.bad { background: #7f1d1d; color: #fecaca; }
+  .tb { min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334155; background: var(--bench-2); color: #e2e8f0; font: 500 13px var(--sans); cursor: pointer; }
+  .tb.on { background: var(--red); border-color: var(--red); color: #fff; }
+  .tb.sm { min-height: 30px; padding: 0 10px; font-size: 12.5px; }
+  .stage { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+  .scene { flex: 1 1 100%; min-width: 0; width: 100%; height: auto; aspect-ratio: 760 / 480; border-radius: 12px; display: block; }
+  .panel { flex: 1 1 100%; background: var(--bench-2); border-radius: 12px; padding: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .ctls { display: flex; flex-direction: column; gap: 12px; }
+  .ctl { display: flex; flex-direction: column; gap: 2px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+  output { font-family: var(--mono); color: #fff; text-align: right; }
+  input[type='range'] { width: 100%; accent-color: var(--red); height: 24px; }
+  .presets { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 13px; color: #94a3b8; }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .reads { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: start; font-family: var(--mono); font-size: 13px; }
+  .reads :global(div) { background: #0b1220; border-radius: 8px; padding: 6px 9px; display: flex; flex-direction: column; color: #fff; }
+  .reads :global(span) { color: #94a3b8; font-size: 11.5px; font-family: var(--sans); }
+  .lower { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; align-items: flex-start; }
+  .chartw { flex: 3 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .chs { display: flex; gap: 14px; flex-wrap: wrap; font-family: var(--mono); font-size: 12px; }
+  .chart { width: 100%; height: auto; aspect-ratio: 560 / 300; border-radius: 12px; display: block; }
+  .parts { flex: 2 1 280px; margin: 0; padding: 14px 16px 14px 40px; background: var(--bench-2); border-radius: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }
+  .parts li::marker { color: #fda4af; font-weight: 700; }
+  .parts b { color: #fff; display: block; font-size: 14px; }
+  .parts span { color: #94a3b8; }
+  .note { margin: 12px 0 0; font-size: 12px; color: #64748b; }
+  @media (max-width: 700px) { .panel { grid-template-columns: 1fr; } .hiw { padding: 14px; margin-left: -8px; margin-right: -8px; } }
+</style>

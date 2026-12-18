@@ -1,0 +1,108 @@
+---
+// Body of /how-it-works/ultrasonic-sensor/. Numbers come from src/sim/ultrasonic.js (HC-SR04 datasheet, TI SLAA907).
+import UltrasonicAnim from '../components/hiw/UltrasonicAnim.astro';
+const { links } = Astro.props as { links: Record<string, string> };
+const a = (slug: string, text: string) => (links[slug] ? `<a href="${links[slug]}">${text}</a>` : text);
+---
+<div class="quick">
+  <p class="qh">Quick answer</p>
+  <p>An ultrasonic sensor measures distance by timing an echo. It sends a short burst of sound too high for you to hear, the sound bounces off an object, and a receiver picks up the echo. Distance is the speed of sound times that round trip time, divided by two, because the sound travelled there and back.</p>
+</div>
+
+<h2 id="ultrasonic-sensor-animation">Watch one measurement</h2>
+<p>The default is a wall 1 m away in air at 20 °C. Press <b>Hand at 15 cm</b> and watch the Echo pulse shrink, then try <b>Cold 0 °C</b> and see the module's reading drift away from the true distance. <b>Out of range</b> shows what happens when the echo is too weak to count.</p>
+<UltrasonicAnim />
+
+<h2 id="hc-sr04-parts">What is on the board</h2>
+<p>The animation shows an HC-SR04. Its datasheet describes it as ultrasonic transmitters, a receiver and a control circuit on a board 45 × 20 × 15 mm, running from 5 V and drawing 15 mA. The numbers in the table match the markers in the animation.</p>
+<div class="tblw"><table>
+  <thead><tr><th>Part</th><th>Job</th><th>When it causes trouble</th></tr></thead>
+  <tbody>
+    <tr><td>1. Transmitter</td><td>Turns the drive signal into a 40 kHz sound burst</td><td>Covered in mud, snow or ice, it ranges poorly</td></tr>
+    <tr><td>2. Receiver</td><td>Turns the returning pressure wave into a tiny voltage</td><td>Picks up the echo of a previous ping if you trigger too fast</td></tr>
+    <tr><td>3. Control circuit</td><td>Makes the burst, amplifies the echo and sets the Echo pin</td><td>Runs from 4.5 to 5.5 V on the original module, so a 3.3 V supply is out of spec</td></tr>
+    <tr><td>4. Trig pin</td><td>Starts a measurement on a 10 µs high pulse</td><td>A pulse shorter than 10 µs is outside the datasheet timing</td></tr>
+    <tr><td>5. Echo pin</td><td>Goes high for the round trip time</td><td>Swings to 5 V, which some 3.3 V boards cannot take</td></tr>
+    <tr><td>6. Target</td><td>Reflects the sound back</td><td>Soft, small or tilted targets return a weak echo or none</td></tr>
+  </tbody>
+</table></div>
+<p>Both round cans hold a piezoelectric transducer. TI's application report on ultrasonic sensing explains the idea: a piezo element turns an electrical signal into mechanical vibration, and vibration back into an electrical signal. So the same kind of part can act as a speaker or as a microphone.</p>
+
+<h2 id="inside-one-measurement">Inside one measurement, step by step</h2>
+<ol class="steps">
+  <li set:html={`<b>Your code pulls Trig high.</b> A microcontroller ${a('gpio', 'GPIO pin')} drives Trig (4) high for at least 10 µs, then low again.`} />
+  <li><b>The transmitter sends the burst.</b> The control circuit (3) drives the transmitter (1) with eight cycles at 40 kHz. That burst lasts 200 µs, and in air at 20 °C each wave is 8.575 mm long.</li>
+  <li><b>The sound crosses the gap.</b> The burst (7) spreads inside a cone of about 15° and travels at 343 m/s until it meets the target (6).</li>
+  <li><b>The target reflects it.</b> A hard, flat surface facing the sensor sends most of the sound straight back. The echo gets weaker the further it has to travel.</li>
+  <li><b>The receiver hears the echo.</b> The receiver (2) turns the returning wave into a small voltage. Like the receive chain in TI's report, the circuit amplifies it, filters out other frequencies and checks whether it rises above a threshold.</li>
+  <li><b>The Echo pin reports the time.</b> The Echo pin (5) stays high for the round trip time. Your code measures that pulse width and turns it into distance.</li>
+</ol>
+<p>The HC-SR04 uses separate transmit and receive cans. TI calls this a bistatic layout. A single transducer that sends and then listens (monostatic) keeps ringing for a moment after the burst, which blinds it to very close objects. Two separate transducers shorten that blind zone, at about double the transducer cost.</p>
+
+<h2 id="distance-formula">From echo time to distance</h2>
+<p>The sound covers the distance twice, out and back. So the distance d is half of speed times time:</p>
+<div class="eqs">
+  <p><span class="eq">d = v · t / 2</span><span>t is the Echo pulse width, v the speed of sound.</span></p>
+  <p><span class="eq">v ≈ 331 + 0.6 · T</span><span>Speed of sound in air in m/s, with T in °C (TI SLAA907).</span></p>
+  <p><span class="eq">d (cm) = t (µs) / 58</span><span>The shortcut printed in the HC-SR04 datasheet.</span></p>
+</div>
+<p>The 58 hides a speed of sound. One centimetre out and back is 2 cm of travel, and 2 cm in 58 µs is a speed of 344.8 m/s. By the straight line above, air is that fast at about 23 °C. So the shortcut is exact only on a warm day. In colder air sound is slower, the echo comes back later, and the module reads long.</p>
+
+<div class="ex">
+  <p class="exh">Worked example: a hand at 50 cm</p>
+  <p><b>Speed at 20 °C.</b> v = 331 + 0.6 × 20 = 343 m/s.</p>
+  <p><b>Round trip time.</b> t = 2 × 0.50 m / 343 m/s = 2.915 ms. That is the width of the Echo pulse.</p>
+  <p><b>Reading with the shortcut.</b> 2,915.5 µs / 58 = 50.27 cm, only 0.53 % long.</p>
+  <p><b>Same hand at 0 °C.</b> Sound now travels at 331 m/s, so t = 3.021 ms and the shortcut reads 52.09 cm. The error grows to 4.18 %, about 2 cm.</p>
+  <p><b>The fix.</b> Use d = v × t / 2 with v worked out from a measured air temperature, and the reading is back to 50 cm.</p>
+</div>
+<p set:html={`TI recommends exactly that: add a ${a('temperature-sensor', 'temperature sensor')} and correct the speed of sound in software. Humidity also changes it, but TI notes the effect is small enough to ignore in most designs. Drag the temperature slider and watch the "Error of µs / 58" reading follow.`} />
+
+<h2 id="where-it-struggles">Where an ultrasonic sensor struggles</h2>
+<p><b>Too close.</b> The HC-SR04 datasheet gives a minimum range of 2 cm. At 2 cm the round trip takes only 117 µs, less than the 200 µs the burst itself lasts, so the echo starts to arrive while the transmitter is still sending. Try <b>Too close</b> and look at the timing chart.</p>
+<p><b>Too far.</b> The rated maximum is 4 m. Sound spreads and fades on the way, so beyond that the echo stays under the detection threshold.</p>
+<p><b>Soft targets.</b> Foam, carpet and cloth absorb much of the sound. The Cytron manual warns that acoustically soft materials can be hard to detect.</p>
+<p><b>Tilted or curved targets.</b> A surface at an angle bounces the echo away from the receiver. TI advises facing a flat object square to the sensor, at 90°, when you can.</p>
+<p><b>Small targets.</b> The datasheet asks for a target area of at least 0.5 m² and a surface as smooth as possible for the best results. A thin pole may simply be missed.</p>
+<p>Light and colour do not matter. Because it works with sound, the Cytron manual says the sensor is not affected by sunlight or by black materials.</p>
+
+<h2 id="wiring-tips">Wiring and code tips</h2>
+<ul>
+  <li><b>Leave 60 ms between pings.</b> The datasheet suggests a measurement cycle over 60 ms so the next trigger does not catch the last echo. That caps you at about 16 readings a second.</li>
+  <li><b>Connect ground first.</b> Both datasheets say to connect GND before Vcc when wiring a module to a live circuit.</li>
+  <li set:html={`<b>Check the Echo voltage.</b> On the 5 V module Echo goes high to 5 V. If your microcontroller runs at 3.3 V and its pins are not 5 V tolerant, drop the level with a ${a('voltage-divider', 'voltage divider')}, or use a 3.3 V version such as the HC-SR04-33, rated for 3.3 to 5 V.`} />
+  <li><b>Do not expect millimetres.</b> Cytron quotes a resolution of 0.3 cm, and the SparkFun datasheet says the ranging accuracy can reach 3 mm.</li>
+  <li set:html={`<b>Mind the frequency.</b> TI puts air sensors between 30 and 500 kHz. Lower frequencies such as 40 kHz reach further; higher ones give a narrower beam and finer resolution but fade faster in air. TI's receive chain includes a ${a('band-pass-filter', 'band pass filter')} that passes the echo and rejects other frequencies.`} />
+</ul>
+
+<h2 id="ultrasonic-sensor-faq">FAQ</h2>
+<div class="faq">
+  <details><summary>Can you hear an ultrasonic sensor?</summary><p>No. Ultrasonic means above the range of human hearing, and the HC-SR04 works at 40 kHz.</p></details>
+  <details><summary>Why does the sensor sometimes miss an object?</summary><p>The echo was too weak or went elsewhere: a soft, tilted or small target, or an object outside the 15° cone. Face the target square to the sensor, and treat any result beyond the 4 m rating as no reading.</p></details>
+  <details><summary>Does an ultrasonic sensor work in water?</summary><p>Not the HC-SR04, which is built for air. TI points out that a sensor partly under water or covered in mud, snow or ice ranges poorly. Liquid level sensors use different transducers, around 1 MHz.</p></details>
+</div>
+
+<style>
+  .quick { background: var(--red-tint); border: 1px solid #fecdd3; border-left: 5px solid var(--red); border-radius: 0 14px 14px 0; padding: 14px 18px; margin: 0 0 8px; }
+  .quick p { margin: 0; }
+  .qh { font-size: 12.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--red-dark); margin-bottom: 6px !important; }
+  .steps { counter-reset: s; list-style: none; padding-left: 0 !important; }
+  .steps li { counter-increment: s; position: relative; padding: 0 0 12px 48px; }
+  .steps li::before { content: counter(s); position: absolute; left: 0; top: 2px; width: 32px; height: 32px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .eqs { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 6px 18px; margin: 0 0 16px; }
+  .eqs p { display: flex; gap: 18px; align-items: baseline; flex-wrap: wrap; margin: 0; padding: 10px 0; border-top: 1px solid var(--line); }
+  .eqs p:first-child { border-top: 0; }
+  .eq { font-family: var(--mono); font-size: 19px; font-weight: 700; color: var(--red-dark); min-width: 220px; }
+  .eqs span:last-child { font-size: 16px; color: var(--muted); }
+  .ex { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 14px; padding: 16px 20px; margin: 0 0 16px; }
+  .ex p { font-size: 16.5px; }
+  .exh { font-weight: 700; color: #047857; font-size: 15px !important; text-transform: uppercase; letter-spacing: .05em; }
+  .tblw { overflow-x: auto; margin: 0 0 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 16px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+  th { text-align: left; background: var(--ink); color: #fff; padding: 10px 14px; font-weight: 600; }
+  td { padding: 10px 14px; border-top: 1px solid var(--line); vertical-align: top; }
+  td:first-child { font-weight: 600; color: var(--ink); white-space: nowrap; }
+  .faq details { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin: 0 0 10px; }
+  .faq summary { font-weight: 600; cursor: pointer; color: var(--ink); }
+  .faq details p { margin: 10px 0 0; font-size: 16.5px; }
+</style>

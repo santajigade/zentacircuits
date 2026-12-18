@@ -57,6 +57,29 @@ export const HOW_IT_WORKS: Hiw[] = [
     ],
     related: ['bldc-motor', 'pulse-width-modulation', 'mosfet', 'relay'],
   },
+  {
+    slug: 'ultrasonic-sensor', name: 'Ultrasonic Sensor', menuSub: 'Sound burst, echo, time of flight', group: 'sensors',
+    title: 'How Does an Ultrasonic Sensor Work? Explained with a Live Animation',
+    seoTitle: 'How Does an Ultrasonic Sensor Work? HC-SR04 Animation',
+    description: 'How does an ultrasonic sensor work? Watch an HC-SR04 send a 40 kHz burst, catch the echo and turn its time into distance, then change range and temperature.',
+    lead: 'An ultrasonic sensor finds distance by sending out a burst of sound and timing how long the echo takes to come back. Below, the ultrasonic sensor working principle runs as a live animation of an HC-SR04: move the target, change the air temperature, and watch the Echo pulse and the reading respond.',
+    focusKeyword: 'how does an ultrasonic sensor work',
+    live: '2026-12-19T06:00:00+05:30',
+    tags: ['Live animation', 'Timing chart', 'Worked example'],
+    toc: [
+      { slug: 'ultrasonic-sensor-animation', text: 'Watch one measurement' }, { slug: 'hc-sr04-parts', text: 'What is on the board' },
+      { slug: 'inside-one-measurement', text: 'Step by step' }, { slug: 'distance-formula', text: 'Echo time to distance' },
+      { slug: 'where-it-struggles', text: 'Where it struggles' }, { slug: 'wiring-tips', text: 'Wiring and code tips' },
+      { slug: 'ultrasonic-sensor-faq', text: 'FAQ' }, { slug: 'references', text: 'References' },
+    ],
+    references: [
+      { text: 'Texas Instruments, SLAA907: Ultrasonic Sensing Basics', url: 'https://www.ti.com/lit/SLAA907' },
+      { text: 'Elecfreaks, HC-SR04 Ultrasonic Ranging Module datasheet (University of Nebraska-Lincoln course copy)', url: 'https://cse.unl.edu/~jfalkinburg/cse_courses/2019/236/HC-SR04.pdf' },
+      { text: 'Cytron Technologies, HC-SR04 Ultrasonic Sensor user manual (University of Maine course copy)', url: 'https://web.eece.maine.edu/~zhu/book/lab/HC-SR04%20User%20Manual.pdf' },
+      { text: 'SparkFun, HC-SR04-33 Ultrasonic Ranging Module datasheet', url: 'https://cdn.sparkfun.com/assets/a/8/9/c/a/HC-SR04-33_Datasheet.pdf' },
+    ],
+    related: ['gpio', 'voltage-divider', 'temperature-sensor', 'band-pass-filter'],
+  },
 ];
 
 export const isHiwLive = (h: Hiw) => IS_PREVIEW || new Date(h.live) <= new Date();

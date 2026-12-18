@@ -4717,3 +4717,42 @@ import { QUESTIONS as DMQ, UNITS as DMU } from '../src/data/practice/digital-ele
   console.log(`${bad ? 'FAIL' : 'PASS'}  dcmotor: datasheet rows, 6 settling cases, ${nc} corner points`);
   if (bad) { console.error('DC motor tests failed.'); process.exit(1); }
 }
+
+// How It Works: ultrasonic sensor engine (src/sim/ultrasonic.js), HC-SR04 datasheet (Elecfreaks) and TI SLAA907.
+// Datasheet and application note points, typical, small and large distances, and a corner sweep over both sliders.
+{
+  const M = await import('../src/sim/ultrasonic.js');
+  let bad = 0;
+  const check = (ok, msg) => { if (!ok) { bad++; console.error('  ultrasonic: ' + msg); } };
+  const near = (a, b, tol) => Math.abs(a - b) <= tol;
+  // TI SLAA907: 343 m/s in dry air at 20 °C, v ≈ 331 + 0.6 T
+  check(near(M.sound(20), 343, 1e-9) && near(M.sound(0), 331, 1e-9), 'speed of sound at 20 and 0 °C');
+  // TI SLAA941 worked example: 343 m/s and a 30 ms round trip give 5.145 m
+  check(near((343 * 0.030) / 2, 5.145, 1e-9), 'SLAA941 round trip example');
+  // HC-SR04: eight cycles at 40 kHz last 200 µs; 58 µs per cm means 344.8 m/s
+  check(near(M.burst(), 200e-6, 1e-12), 'burst length');
+  check(near(M.V58, 344.8276, 1e-3) && near(M.T58, 23.046, 1e-3), `µs / 58 speed ${M.V58} and temperature ${M.T58}`);
+  check(near(M.wavelength(20) * 1000, 8.575, 1e-9), 'wavelength at 20 °C');
+  // Typical, small and large distances at 20 °C
+  const m100 = M.measure(100, 20); check(m100.status === 'ok' && near(m100.us, 5830.9, 0.1) && near(m100.r58, 100.53, 0.01) && near(m100.rComp, 100, 1e-9), `1 m: ${m100.us} µs ${m100.r58} cm`);
+  const m2 = M.measure(2, 20); check(m2.status === 'ok' && near(m2.us, 116.6, 0.1), `2 cm: ${m2.status} ${m2.us}`);
+  check(M.measure(1.9, 20).status === 'close', 'below 2 cm is too close');
+  const m400 = M.measure(400, 20); check(m400.status === 'ok' && near(m400.level, 1, 1e-12) && m400.us < 60000, '4 m is in range and inside the 60 ms cycle');
+  check(M.measure(401, 20).status === 'far' && M.measure(401, 20).echo === 0, 'beyond 4 m no echo');
+  // Temperature: the µs / 58 rule reads long in cold air and short in hot air; corrected reading is exact
+  check(M.measure(50, 0).r58 > 50 && M.measure(50, 40).r58 < 50 && near(M.measure(50, 0).errPct58, 4.18, 0.01), 'temperature error of the µs / 58 rule');
+  // Corner sweep: every distance and temperature step, finite and physically bounded
+  let nc = 0;
+  for (let d = M.D_MIN; d <= M.D_MAX + 1e-9; d += 1) for (let t = M.T_MIN; t <= M.T_MAX + 1e-9; t += 1) {
+    const s = M.measure(d, t); nc++;
+    for (const k of ['v', 'tof', 'us', 'level', 'r58', 'r340', 'rComp', 'errPct58', 'lambda', 'beam', 'echo']) check(Number.isFinite(s[k]), `finite ${k} at ${d} cm ${t} °C`);
+    check(s.v > 300 && s.v < 370 && s.tof > 0 && s.level > 0, `bounds at ${d} cm ${t} °C`);
+    check(near(s.rComp, d, 1e-9), `corrected reading equals distance at ${d} cm ${t} °C`);
+    check(near((s.tof * s.v * 100) / 2, d, 1e-9), `round trip balance at ${d} cm ${t} °C`);
+    check(s.status !== 'ok' || (s.echo === s.tof && s.tof < M.DATA.cycle), `echo inside the cycle at ${d} cm ${t} °C`);
+    check(M.chartSpan(s.tof) >= Math.min(s.tof, 0.025), `chart span at ${d} cm ${t} °C`);
+    check(Math.sign(s.err58) === Math.sign(M.T58 - t) || Math.abs(s.err58) < 1e-9, `error sign at ${d} cm ${t} °C`);
+  }
+  console.log(`${bad ? 'FAIL' : 'PASS'}  ultrasonic: datasheet and app note points, typical and edge distances, ${nc} corner points`);
+  if (bad) { console.error('Ultrasonic sensor tests failed.'); process.exit(1); }
+}
