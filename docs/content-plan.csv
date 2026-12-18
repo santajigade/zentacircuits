@@ -58,8 +58,8 @@ date,focus_keyword,url,category,subcategory,simulator,lab,notes,status
 2026-12-17,temperature sensor,/components/temperature-sensor/,components,sensors,DC circuit lab,Extend,"Fills Sensors. Thermistor, RTD and LM35 divider modes; link rtd-pt100-table tool",published
 2026-12-17,inverter,/power-electronics/inverter/,power-electronics,inverters,Inverter lab,New,"Fills Inverters. Build the inverter lab (H bridge, square, modified sine and SPWM, LC filter, THD)",published
 2026-12-17,bldc motor,/power-electronics/bldc-motor/,power-electronics,motor-drives,Inverter lab,Extend,"Fills Motor drives. Six step commutation with Hall sensors, back EMF",published
-2026-12-18,battery charging,/power-electronics/battery-charging/,power-electronics,batteries,DC-DC lab,Extend,"Fills Battery charging. CC CV charging mode for Li-ion, lead acid stages",planned
-2026-12-18,scr,/components/scr/,components,thyristors,Power switch lab,New,"Fills Thyristors. Build the power switch lab (SCR latching, holding current, gate trigger, phase control)",planned
+2026-12-18,battery charging,/power-electronics/battery-charging/,power-electronics,batteries,DC-DC lab,Extend,"Fills Battery charging. CC CV charging mode for Li-ion, lead acid stages",published
+2026-12-18,scr,/components/scr/,components,thyristors,Power switch lab,New,"Fills Thyristors. Build the power switch lab (SCR latching, holding current, gate trigger, phase control)",published
 2026-12-19,igbt,/power-electronics/igbt/,power-electronics,devices,Power switch lab,Extend,Fills Power devices. IGBT vs MOSFET conduction and switching loss mode,planned
 2026-12-19,controlled rectifier,/power-electronics/controlled-rectifier/,power-electronics,rectifiers,Power switch lab,Extend,"Fills Controlled rectifiers. Half and full wave SCR rectifier, firing angle, R and RL load",planned
 2026-12-20,electric current,/basics/electric-current/,basics,quantities,DC circuit lab,Ready,"Fills Electrical quantities. Charge flow, ampere, conventional vs electron current",planned
