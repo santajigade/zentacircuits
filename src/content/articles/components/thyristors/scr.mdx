@@ -1,0 +1,235 @@
+---
+title: 'SCR: Gate Trigger, Latching Current and Phase Control'
+seoTitle: 'SCR: Gate Trigger, Latching, Holding Current and Phase Control'
+description: 'How an SCR fires from a gate pulse, latches above IL, drops out below IH and sets AC power by firing angle, with TN1205H numbers and a live lab.'
+focusKeyword: 'scr'
+category: components
+subcategory: thyristors
+level: Intermediate
+author: santaji-gadepatil
+pubDate: '2026-12-18T00:00:00+05:30'
+readMinutes: 11
+shape: deep-analysis
+ending: faq
+simulator: the-power-switch-lab-latch-it-starve-it-then-fire-it-late
+shortAnswer: 'An SCR (silicon controlled rectifier) is a four layer switch that conducts from anode to cathode only after a gate current turns it on. It then latches: it stays on with no gate current as long as the anode current stays above its holding current IH. On AC mains it turns off by itself at each current zero, so delaying the gate pulse by a firing angle α sets the load power.'
+featured:
+  kicker: 'Components'
+  line1: 'SCR'
+  line2: 'Gate trigger, latching and phase control'
+  art: scr
+image:
+  alt: 'SCR featured image with a thyristor symbol labelled A, K and G above a mains sine wave and a phase controlled load voltage that starts at the firing angle'
+prerequisites:
+  - name: 'Diode'
+    href: '/components/diode/'
+  - name: 'Half wave rectifier'
+    href: '/analog/half-wave-rectifier/'
+learn:
+  - How four layers and a two-transistor loop let an SCR hold itself on
+  - What IGT, IL and IH on the TN1205H datasheet mean, and how they set the gate resistor
+  - Why a load current between IH and IL can be held but never latched
+  - How the firing angle sets the average and RMS voltage of half wave phase control
+  - How to estimate conduction loss and junction temperature from Vt0, Rd and Rth(j-a)
+interview:
+  - q: 'What is an SCR?'
+    a: 'A silicon controlled rectifier: a four layer PNPN device with an anode, a cathode and a gate. It blocks in both directions until a gate current fires it while the anode is positive. Then it conducts like a diode and keeps conducting after the gate current is removed.'
+  - q: 'What is the difference between latching current and holding current?'
+    a: 'Latching current IL is the anode current the SCR must reach before the gate current is removed, or it will not stay on. Holding current IH is the current below which an SCR that is already on turns off. IL is the larger one: the TN1205H gives IL up to 40 mA and IH up to 20 mA.'
+  - q: 'How does an SCR turn off on AC mains?'
+    a: 'By natural commutation. The mains voltage reverses every half cycle, so the anode current falls toward zero. When it drops below IH the SCR turns off, and it stays off until the next gate pulse in the next positive half cycle.'
+  - q: 'What is the average output of a half wave SCR circuit with a resistive load?'
+    a: 'Vavg = Vm(1 + cos α)/(2π), where Vm is the peak supply voltage and α the firing angle. At α = 0 it equals the plain half wave rectifier value Vm/π, and at α = 90° it is half of that.'
+  - q: 'Explain the two-transistor model of an SCR.'
+    a: 'The four layers are split into a PNP and an NPN transistor, each feeding the base of the other. Gate current turns the NPN on, its collector current turns the PNP on, and the PNP collector current keeps the NPN base supplied. Once the combined gain is above one, the pair saturates and holds itself on.'
+  - q: 'Why does an inductive load need a longer gate pulse?'
+    a: 'An inductor makes the anode current rise slowly, with a time constant L/R. If the gate pulse ends before the current reaches the latching current, the SCR turns off again. The pulse must last at least −τ ln(1 − IL/Ion), where Ion is the final on-state current.'
+faq:
+  - q: 'Can a negative gate pulse turn an SCR off?'
+    a: 'Not reliably. All About Circuits notes that reverse triggering the gate to turn an SCR off is only sometimes effective. The dependable method is to bring the anode current below the holding current, which mains does for you at every current zero.'
+  - q: 'Why do some SCRs have a resistor built in between gate and cathode?'
+    a: 'ST AN4608 notes that SCRs with an IGT above 1 mA embed an internal gate to cathode resistance of about 0.6 V divided by IGT. For a 15 mA SCR that is roughly 40 Ω. Sensitive gate parts, with a lower IGT, leave it out.'
+  - q: 'Is a 600 V SCR enough for 277 V lighting circuits?'
+    a: 'Usually, yes. AN4608 works the case through: 277 V RMS has a peak of about 390 V, and adding a 15 % supply tolerance gives about 448 V, which a 600 V part covers. The note says 600 V devices fit most single phase mains applications.'
+references:
+  - text: 'STMicroelectronics, TN1205H 12 A 600 V SCR datasheet (DS7117)'
+    url: 'https://www.st.com/resource/en/datasheet/tn1205h.pdf'
+  - text: 'STMicroelectronics, AN4608: How to select the right thyristor (SCR) for your application'
+    url: 'https://st.com/resource/ja/application_note/an4608-how-to-select-the-right-thyristor-scr-for-your-application-stmicroelectronics.pdf'
+  - text: 'Littelfuse (Teccor), AN1001: Fundamental characteristics of thyristors'
+    url: 'https://www.littelfuse.com/~/media/electronics/application_notes/switching_thyristors/littelfuse_thyristor_fundamental_characteristics_of_thyristors_application_note.pdf.pdf'
+  - text: 'All About Circuits, The Silicon-Controlled Rectifier (SCR)'
+    url: 'https://www.allaboutcircuits.com/textbook/semiconductors/chpt-7/silicon-controlled-rectifier-scr/'
+  - text: 'Wikipedia, Silicon controlled rectifier'
+    url: 'https://en.wikipedia.org/wiki/Silicon_controlled_rectifier'
+  - text: 'MIT OpenCourseWare 6.334 Power Electronics, chapter 4'
+    url: 'https://ocw.mit.edu/courses/6-334-power-electronics-spring-2007/b723de93cdebf0553e39becf39e16f08_ch4.pdf'
+prev:
+  name: 'MOSFET'
+  href: '/components/mosfet/'
+next:
+  name: 'Controlled rectifier'
+  href: '/power-electronics/controlled-rectifier/'
+---
+
+import PowerSwitchSim from '../../../../components/sims/PowerSwitchSim.astro';
+import Cards from '../../../../components/mdx/Cards.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+An SCR (silicon controlled rectifier) is a four layer switch that conducts from anode to cathode only after a small current into its gate turns it on. Once on, it stays on by itself, with no gate current, until the anode current falls below its holding current. The [MIT power electronics notes](https://ocw.mit.edu/courses/6-334-power-electronics-spring-2007/b723de93cdebf0553e39becf39e16f08_ch4.pdf) put it neatly: it "acts like a diode where you can select when conduction will start, but not when it stops."
+
+So it is a [diode](/components/diode/) with a start button. Every number below comes from one real part, the ST TN1205H (600 V, 12 A RMS), and from the lab on this page.
+
+## Four layers that hold themselves on
+
+Look at the middle drawing in Figure 1. The SCR stacks P, N, P and N layers, which makes three junctions, J1 to J3. The anode is the outer P layer, the cathode the outer N layer, and the gate connects to the inner P layer.
+
+<figure>
+  <img src="/images/figures/scr-structure.webp" alt="Three drawings side by side. Left: the SCR symbol, a diode triangle from anode A to cathode K with a gate lead G at the cathode side. Middle: four stacked layers P, N, P, N with junctions J1, J2 and J3, the gate on the lower P layer. Right: the two-transistor model, a PNP transistor Q1 with its emitter at the anode and an NPN transistor Q2 with its emitter at the cathode, each collector driving the other base, and the gate at the base of Q2." width="1440" height="872" loading="lazy" />
+  <figcaption>Figure 1. The SCR symbol, its four layers, and the two-transistor model that explains latching.</figcaption>
+</figure>
+
+**Two transistors in a loop.** Split the layers down the middle and you get a PNP and an NPN transistor, as on the right of Figure 1. [Littelfuse application note AN1001](https://www.littelfuse.com/~/media/electronics/application_notes/switching_thyristors/littelfuse_thyristor_fundamental_characteristics_of_thyristors_application_note.pdf.pdf) describes what happens next. A gate pulse biases the NPN on, which biases the PNP on, which feeds the NPN base again. The loop is regenerative: once the combined gain is above one, both transistors saturate.
+
+**Why it will not let go.** The loop keeps running until the anode current is so low that the combined gain falls below one. AN1001 calls that threshold anode current the holding current. Once latched, the gate has no say in turning it off. You have to starve it of current.
+
+**Three states, five ways in.** An SCR can be forward blocking, forward conducting or reverse blocking. It can be switched on by too much forward voltage, a gate current, a fast rising voltage (dV/dt), heat or light. The gate is the one you design for. AN1001 says breakover turn-on is "definitely not recommended". A fast dV/dt is a trap: the junction capacitance passes a current C·dV/dt, and when that reaches the gate trigger current, the SCR fires on its own. Snubbers stop that.
+
+## IGT, IL and IH: the three TN1205H currents that decide a design
+
+The [TN1205H datasheet](https://www.st.com/resource/en/datasheet/tn1205h.pdf) lists dozens of values. Three currents, all given as maximums, decide whether your circuit works.
+
+<Cards items={[
+  { t: 'IGT, gate trigger current', c: 'violet', d: 'The gate current that is sure to fire the SCR.', specs: [['Maximum', '2 mA or 5 mA version'], ['Gate voltage VGT', '1.3 V max'], ['Test', 'VD 12 V, RL 33 Ω']] },
+  { t: 'IL, latching current', c: 'green', d: 'The anode current needed to stay on once the gate current is gone.', specs: [['Maximum', '40 mA'], ['Gate drive', 'IG = 1.2 IGT']] },
+  { t: 'IH, holding current', c: 'red', d: 'The anode current below which a conducting SCR turns off.', specs: [['Maximum', '20 mA'], ['Test', 'from 500 mA, gate open']] },
+]} />
+
+IL is twice IH. So a load current between 20 mA and 40 mA can keep a conducting SCR on, but it can never latch one on from a gate pulse.
+
+| Parameter | TN1205H value | What it tells you |
+|---|---|---|
+| VDRM, VRRM | 600 V | Peak off-state voltage, forward and reverse |
+| IT(RMS) | 12 A | RMS on-state current, 180° conduction, case at 136 °C |
+| IT(AV) | 7.6 A | Average on-state current |
+| ITSM | 126 A (8.3 ms), 120 A (10 ms) | One cycle surge, 60 Hz and 50 Hz |
+| Vt0, Rd | 0.80 V, 30 mΩ max at 150 °C | On-state model: VT = Vt0 + Rd·I |
+| dV/dt | 200 V/µs min at 125 °C | Fastest off-state rise it rides out without firing |
+| dI/dt | 100 A/µs | Fastest current rise at turn on |
+| tgt, tq | 1.9 µs, 65 µs typical | Gate turn on time, turn off time |
+| Rth(j-a) | 60 °C/W in TO-220AB | Heating without a heatsink |
+| Tj | −40 to 150 °C | Junction range |
+
+**Sizing the gate resistor.** With a gate drive voltage VGG and a resistor RG, the gate gets about:
+
+$$
+I_G = \frac{V_{GG} - V_{GT}}{R_G}
+$$
+
+From a 5 V drive, RG must stay below (5 − 1.3)/5 mA = 740 Ω for a 5 mA part. A 1 kΩ resistor gives only 3.70 mA, and the lab will refuse to fire. The [SCR triggering methods guide](https://www.instrumentationblog.in/scr-triggering-methods-gate-triggering/) works the same sum for a 12 V drive and walks through RC and UJT firing circuits.
+
+<Callout type="warning">
+Size the gate resistor for the cold. [ST application note AN4608](https://st.com/resource/ja/application_note/an4608-how-to-select-the-right-thyristor-scr-for-your-application-stmicroelectronics.pdf) notes that the TN1205H gate needs up to 6.8 mA at 0 °C, 1.36 times its 25 °C limit, with VGT at 1.4 V. Its example, a 4.5 V minimum supply and a 0.4 V transistor drop, gives (4.5 − 0.4 − 1.4)/(6.8 mA × 1.05) = 378 Ω, so 360 Ω. That is the lab's default.
+</Callout>
+
+## The power switch lab: latch it, starve it, then fire it late
+
+<PowerSwitchSim mode="dc" />
+
+Start in DC latching mode and raise the load resistance from 220 Ω to 470 Ω: the current spike ends with the gate pulse. Then go back to 220 Ω and slide "Supply left after 10 ms" above 50 % to see the SCR hold. Finally switch to AC phase control and drag the firing angle from 0 to 180°.
+
+You can check the DC run by hand. With the SCR on, the drop is VT = Vt0 + Rd·I, so the on-state current is:
+
+$$
+I_{on} = \frac{V_s - V_{t0}}{R + R_d}
+$$
+
+At 12 V and 220 Ω that is 50.90 mA, above IL, so the SCR latches. When the supply falls to 30 %, the current drops to 12.73 mA, below IH, and it turns off. The SCR holds only while the supply stays above 5.201 V.
+
+<figure>
+  <img src="/images/figures/scr-latching-holding.webp" alt="Three stacked plots over 20 milliseconds. Top: a 10.28 milliamp gate pulse from 1 to 2 milliseconds, above the dashed 5 milliamp IGT line. Middle: the supply at 12 volts, dropping to 3.6 volts at 10 milliseconds. Bottom: with 220 ohms the anode current jumps to about 51 milliamps, above the 40 milliamp IL line, stays there and falls to zero at 10 milliseconds. With 470 ohms it reaches only 23.8 milliamps, between IH and IL, and falls to zero when the gate pulse ends." width="1440" height="1116" loading="lazy" />
+  <figcaption>Figure 2. Same gate pulse, two loads. 470 Ω would hold the SCR on, but it can never latch it.</figcaption>
+</figure>
+
+**Inductive loads need longer pulses.** Add inductance and the current rises with a time constant τ = L/(R + Rd). The gate must stay on until the current has climbed past IL:
+
+$$
+t_{w,min} = -\tau \ln\left(1 - \frac{I_L}{I_{on}}\right)
+$$
+
+With 220 Ω and 10 mH, τ is 45.45 µs and the shortest pulse is 70.03 µs. At 20 mH a 100 µs pulse leaves only 33.96 mA, so the SCR drops out. At 100 mH you need 700.3 µs.
+
+## Firing angle and heat in a 230 V heater
+
+On AC, the SCR blocks until the gate fires it at the firing angle α. It then conducts to the end of the positive half cycle, where the current falls toward zero and the SCR turns off. This is natural commutation, and the gate must fire it again every cycle. For an ideal SCR and a resistor, integrating the half sine from α to 180° gives:
+
+$$
+V_{avg} = \frac{V_m (1 + \cos\alpha)}{2\pi}
+$$
+
+$$
+V_{rms} = V_m \sqrt{\frac{\pi - \alpha}{4\pi} + \frac{\sin 2\alpha}{8\pi}}
+$$
+
+The lab checks both against its own run, and it also keeps the real drop. With the TN1205H at 60° into 47 Ω, the current reaches IH at 179.69°, just before the voltage zero (Figure 3).
+
+<figure>
+  <img src="/images/figures/scr-phase-control.webp" alt="Three stacked plots over two 20 millisecond mains cycles at 230 volts, 50 hertz, 47 ohms, alpha 60 degrees. Top: the mains sine of plus and minus 325 volts with the load voltage following it from 60 degrees to the end of each positive half. Middle: the anode to cathode voltage, rising with the mains until firing, near zero while conducting, then following the negative half. Bottom: anode current peaking near 6.9 amps, with short gate pulses at 60 degrees." width="1440" height="1156" loading="lazy" />
+  <figcaption>Figure 3. Phase control at α = 60°: the load sees the mains only from the firing angle to the current zero.</figcaption>
+</figure>
+
+**Where the heat goes.** AN4608 gives the conduction loss and the junction temperature as below, where IAV and IRMS are the average and RMS SCR currents, IT(AV) and IT(RMS) on the datasheet:
+
+$$
+P_d = V_{T0} I_{AV} + R_D I_{RMS}^2
+$$
+
+$$
+T_j = T_A + P_d\, R_{th(j\text{-}a)}
+$$
+
+<WorkedExample
+  given={[['Mains', '230 V, 50 Hz'], ['Heater R', '47 Ω'], ['Firing angle α', '60°'], ['Vt0, Rd (TN1205H)', '0.80 V, 30 mΩ'], ['Rth(j-a), TO-220AB', '60 °C/W'], ['Ambient TA', '40 °C']]}
+  find={['Average and RMS SCR current', 'Conduction loss Pd', 'Junction temperature Tj']}
+  steps={[
+    { t: 'Peak mains voltage', math: 'V_m = 230\\sqrt{2} = 325.3\\,\\text{V}' },
+    { t: 'Average load voltage', math: ['V_{avg} = \\frac{325.3(1 + \\cos 60^\\circ)}{2\\pi}', 'V_{avg} = 77.65\\,\\text{V}'] },
+    { t: 'RMS load voltage', d: 'With α = 60°, (π − α)/(4π) is 1/6.', math: ['V_{rms} = 325.3\\sqrt{\\tfrac{1}{6} + \\tfrac{\\sin 120^\\circ}{8\\pi}}', 'V_{rms} = 145.87\\,\\text{V}'] },
+    { t: 'SCR currents', math: ['I_{T(AV)} = 77.65 / 47 = 1.6522\\,\\text{A}', 'I_{T(RMS)} = 145.87 / 47 = 3.1037\\,\\text{A}'] },
+    { t: 'Conduction loss', math: ['P_d = 0.8(1.6522) + 0.03(3.1037)^2', 'P_d = 1.3217 + 0.2890 = 1.6107\\,\\text{W}'] },
+    { t: 'Junction temperature', math: ['T_j = 40 + 1.6107 \\times 60', 'T_j = 136.6\\,^\\circ\\text{C}'] },
+  ]}
+  answer={[['IT(AV), IT(RMS)', '1.6522 A, 3.1037 A'], ['Conduction loss Pd', '1.6107 W'], ['Junction temperature', '136.6 °C'], ['Lab, with the VT drop', '1.603 W, 136.2 °C']]}
+  note="Fire at α = 0 for full power and the lab gives 2.111 W and 166.7 °C, above the 150 °C limit, so the full power case needs a heatsink."
+/>
+
+Without a heatsink, 1.833 W is the most the part can lose at 40 °C. A [heat sink calculator](https://zentacalculator.com/electronics/heat-sink/) takes it from there. Use Rth(j-c), 1.3 °C/W, plus the sink.
+
+## Dimmers and heaters on 120 V and 230 V mains
+
+The same 47 Ω heater behaves very differently on the two mains systems. The table comes from the lab with the TN1205H.
+
+| Mains, α | Average load V | RMS load V | Load power | SCR loss |
+|---|---|---|---|---|
+| 230 V, 0° | 103.07 V | 162.02 V | 558.5 W | 2.111 W |
+| 230 V, 60° | 77.34 V | 145.35 V | 449.5 W | 1.603 W |
+| 230 V, 90° | 51.54 V | 114.57 V | 279.3 W | 1.055 W |
+| 230 V, 120° | 25.73 V | 71.58 V | 109.0 W | 0.508 W |
+| 120 V, 0° | 53.58 V | 84.29 V | 151.2 W | 1.009 W |
+| 120 V, 60° | 40.22 V | 75.63 V | 121.7 W | 0.762 W |
+| 120 V, 90° | 26.79 V | 59.60 V | 75.6 W | 0.504 W |
+| 120 V, 120° | 13.36 V | 37.21 V | 29.5 W | 0.246 W |
+
+**Power falls slowly at first.** Firing at 60° still delivers 80 % of the full power, and 90° delivers half. Figure 4 shows why: the first part of each half cycle carries little voltage.
+
+<figure>
+  <img src="/images/figures/scr-voltage-vs-alpha.webp" alt="Line chart of load voltage against firing angle from 0 to 180 degrees for a 47 ohm load. 230 volt RMS starts at 162.0 volts, 230 volt average at 103.1 volts, 120 volt RMS at 84.3 volts and 120 volt average at 53.6 volts. All four fall to zero at 180 degrees, flat at first and steepest near 90 degrees. Dashed ideal formula curves lie almost on top of the lab curves." width="1440" height="880" loading="lazy" />
+  <figcaption>Figure 4. Average and RMS load voltage against α on both mains. The TN1205H drop costs well under 1 % against the ideal formula.</figcaption>
+</figure>
+
+**One SCR wastes half the mains.** On a plain resistor, 230 V across 47 Ω gives 1125.5 W, and 120 V gives 306.4 W. A single SCR passes only the positive half, so even at α = 0 the heater gets less than half of that. [All About Circuits](https://www.allaboutcircuits.com/textbook/semiconductors/chpt-7/silicon-controlled-rectifier-scr/) also notes that a simple RC trigger network only delays firing from 0 to 90°. For both halves, use two SCRs as in this [full wave controlled rectifier walkthrough](https://www.instrumentationblog.in/full-wave-controlled-rectifier-midpoint/), whose average output is twice the half wave formula. The [half wave rectifier](/analog/half-wave-rectifier/) is the α = 0 case of this circuit.
+
+**Voltage rating.** The peaks are 169.7 V on 120 V mains and 325.3 V on 230 V mains, both well inside 600 V.
+
+**A bench test.** Copy the datasheet's IGT test: 12 V, a 33 Ω load and a gate resistor. Touch the gate and the SCR fires and carries 339.1 mA, far above IL. Remove the gate and it stays on. Break the supply and it is off for good. A [MOSFET](/components/mosfet/), by contrast, switches off as soon as you let go of its gate.

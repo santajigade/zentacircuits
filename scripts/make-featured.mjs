@@ -267,6 +267,12 @@ const ART = {
 <path d="M720 430H760L790 390H850L880 430H920L950 470H1010L1040 430H1110" fill="none" stroke="#FBBF24" stroke-width="4"/>
 <path d="M720 500H780V470H860V500H940V470H1020V500H1110" fill="none" stroke="#22D3EE" stroke-width="4"/>
 <path d="M720 545H740V515H820V545H900V515H980V545H1060V515H1110" fill="none" stroke="#F472B6" stroke-width="4"/>`,
+  scr: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><path d="M915 110V180M915 236V330M925 242L970 287H1050"/><path d="M880 180H950L915 234Z" fill="#FFFFFF" fill-opacity="0.12"/><path d="M878 236H952" stroke-width="6"/></g>
+<g font-family="DejaVu Sans Mono, monospace" font-size="30" font-weight="700" fill="#FB7185"><text x="935" y="130">A</text><text x="935" y="330">K</text><text x="1062" y="298">G</text></g>
+<g stroke="#1E293B" stroke-width="2"><path d="M720 470H1110M817 380V560M915 380V560M1012 380V560"/></g>
+<path d="M720 470C745 430 770 395 800 390S860 430 915 470S990 540 1012 550S1080 500 1110 470" fill="none" stroke="#FBBF24" stroke-width="3" stroke-opacity="0.5"/>
+<path d="M720 470H785V398C800 388 830 395 860 425S900 465 915 470H1110" fill="none" stroke="#22D3EE" stroke-width="5"/>
+<rect x="781" y="530" width="8" height="30" fill="#F472B6"/>`,
   generic: `<g stroke="#1E293B" stroke-width="2"><path d="M720 200H1110M720 300H1110M720 400H1110M720 500H1110M817 150V540M915 150V540M1012 150V540"/></g>
 <path d="M720 340C760 200 800 200 840 340S920 480 960 340S1040 200 1080 340L1110 380" fill="none" stroke="#22D3EE" stroke-width="5"/>
 <path d="M720 470H790V420H880V470H960V420H1040V470H1110" fill="none" stroke="#FBBF24" stroke-width="4"/>`,

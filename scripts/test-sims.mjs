@@ -4335,3 +4335,78 @@ import * as INV from '../src/sim/inverter.js';
   console.log(`${bad ? 'FAIL' : 'PASS'}  reverse polarity: RDS(on) model on the datasheet points, TJ closed form, gate delay, blocking, design rows, ${cn} corners, ${n} checks`);
   if (bad) { console.error('Reverse polarity tests failed.'); process.exit(1); }
 }
+
+// Power switch lab (src/sim/powerswitch.js), SCR modes: DC latching against the closed forms and an independent
+// backward Euler reference, AC phase control against the textbook formulas (ideal SCR), the closed forms with the
+// TN1205H drop and IH turn off, brute force quadrature, the full wave formula halved, and a corner sweep over every
+// lab control in both modes.
+{
+  const PS = await import('../src/sim/powerswitch.js');
+  let bad = 0, n = 0;
+  const is = (ok, msg) => { n++; if (!ok) { bad++; console.error(`  FAIL power switch: ${msg}`); } };
+  const near = (a, b, rel = 1e-9, abs = 1e-12) => Math.abs(a - b) <= Math.max(abs, rel * Math.abs(b));
+  const D = PS.TN1205H;
+  is(D.IL === 0.04 && D.IH === 0.02 && D.IGT === 0.005 && D.VGT === 1.3 && D.Vt0 === 0.8 && D.Rd === 0.03, 'device constants equal the TN1205H datasheet limits');
+  // DC: typical, small and large values. Every theory row of the lab passes, and the latch and hold decisions match.
+  for (const q of [{}, { Vs: 5, R: 2200 }, { Vs: 48, R: 10, keep: 0.05 }, { L: 10e-3 }, { L: 100e-3, tw: 5e-3 }, { L: 50e-3, R: 47, keep: 0.1 }, { Vs: 6, R: 100 }, { Vgg: 3.3, Rg: 470 }, { keep: 0.5 }]) {
+    const a = PS.analyseDC(q), th = a.th, ev = a.sim.ev;
+    is(a.rows.every((r) => r.pass), `DC rows pass at ${JSON.stringify(q)}: ${a.rows.filter((r) => !r.pass).map((r) => r.name).join(', ')}`);
+    is(th.latched === ev.latched && th.holds === !!ev.onEnd, `DC latch and hold decisions at ${JSON.stringify(q)}`);
+    if (th.latched) is(near(ev.i1, th.i1, 1e-9), `DC on-state current before the step at ${JSON.stringify(q)}`);
+  }
+  // Hand values: 12 V, 220 Ω: Ion = 11.2 / 220.03 = 50.90 mA, latches; 30 % supply leaves 12.73 mA, below IH, drops out.
+  { const t = PS.theoryDC({}); is(near(t.Ion, 11.2 / 220.03) && t.latched && !t.holds && near(t.I2, (3.6 - 0.8) / 220.03), 'DC default by hand'); }
+  // Shortest latching pulse: at tw = twMin the current at the gate end equals IL.
+  for (const L of [1e-3, 10e-3, 100e-3]) { const t = PS.theoryDC({ L }); is(near(PS.theoryDC({ L, tw: t.twMin }).iGE, D.IL, 1e-9), `DC twMin gives IL at L = ${L}`); }
+  // Independent check of the exact stepping: backward Euler with a 0.2 µs step, current at the gate end and dropout time.
+  for (const q of [{ L: 10e-3 }, { L: 100e-3, tw: 2e-3 }, { L: 20e-3, R: 47, keep: 0.1 }]) {
+    const p = { ...PS.DEFAULTS, ...q }, Rt = p.R + D.Rd, h = 0.2e-6; let i = 0, t = PS.TG; const tE = PS.TG + p.tw;
+    while (t < tE - h / 2) { i = (i + (h / p.L) * (p.Vs - D.Vt0)) / (1 + (h * Rt) / p.L); t += h; }
+    const a = PS.analyseDC(q); is(near(a.sim.ev.iGateEnd, i, 2e-3), `DC gate end current vs backward Euler at ${JSON.stringify(q)} (${a.sim.ev.iGateEnd} vs ${i})`);
+    if (a.th.latched && !a.th.holds) {
+      while (t < PS.TDROP - h / 2) { i = (i + (h / p.L) * (p.Vs - D.Vt0)) / (1 + (h * Rt) / p.L); t += h; }
+      while (i >= D.IH) { i = (i + (h / p.L) * (p.keep * p.Vs - D.Vt0)) / (1 + (h * Rt) / p.L); t += h; }
+      is(Math.abs(a.sim.ev.tOff - t) < 2 * h + 2e-3 * (t - PS.TDROP), `DC dropout time vs backward Euler at ${JSON.stringify(q)} (${a.sim.ev.tOff} vs ${t})`);
+    }
+  }
+  // AC: the half wave closed forms against brute force quadrature and against the full wave formula halved.
+  const quad = (f, a, b, m = 200000) => { let s = 0; const h = (b - a) / m; for (let k = 0; k < m; k++) s += f(a + (k + 0.5) * h); return s * h; };
+  for (const src of ['120', '230']) for (const alpha of [0, 1, 30, 60, 90, 135, 179, 180]) {
+    const Vm = PS.sourceOf({ src }).Vm, al = (alpha * Math.PI) / 180, t = PS.theoryAC({ src, alpha, ideal: true });
+    is(near(t.vavg, quad((x) => Vm * Math.sin(x), al, Math.PI) / (2 * Math.PI), 1e-6, 1e-9), `ideal average by quadrature, ${src} V, α ${alpha}`);
+    is(near(t.vrms, Math.sqrt(quad((x) => (Vm * Math.sin(x)) ** 2, al, Math.PI) / (2 * Math.PI)), 1e-6, 1e-9), `ideal RMS by quadrature, ${src} V, α ${alpha}`);
+    const fwAvg = (Vm / Math.PI) * (1 + Math.cos(al)), fwRms = (Vm / Math.SQRT2) * Math.sqrt(Math.max(0, (Math.PI - al) / Math.PI + Math.sin(2 * al) / (2 * Math.PI)));
+    is(near(t.vavg, fwAvg / 2, 1e-12, 1e-12) && near(t.vrms, fwRms / Math.SQRT2, 1e-9, 1e-9), `half wave equals the full wave formulas halved (power), ${src} V, α ${alpha}`);
+    is(near(t.vavg, t.ideal.vavg, 1e-12, 1e-12) && near(t.vrms, t.ideal.vrms, 1e-9, 1e-9), `ideal closed form equals the textbook form, ${src} V, α ${alpha}`);
+    for (const Rac of [10, 100, 4700]) {
+      const r = PS.theoryAC({ src, alpha, Rac }), Rt = Rac + D.Rd, cur = (x) => (Vm * Math.sin(x) - D.Vt0) / Rt, a1 = (r.t1 * Math.PI) / 180, a2 = (r.t2 * Math.PI) / 180;
+      is(near(r.vavg, (Rac * quad(cur, a1, a2, 50000)) / (2 * Math.PI), 1e-6, 1e-9) && near(r.vrms, Rac * Math.sqrt(quad((x) => cur(x) ** 2, a1, a2, 50000) / (2 * Math.PI)), 1e-6, 1e-9), `TN1205H closed forms by quadrature, ${src} V, α ${alpha}, R ${Rac}`);
+      const a = PS.analyseAC({ src, alpha, Rac });
+      is(a.rows.every((x) => x.pass), `AC rows pass at ${src} V, α ${alpha}, R ${Rac}: ${a.rows.filter((x) => !x.pass).map((x) => x.name).join(', ')}`);
+    }
+  }
+  // Hand values: 230 V, α 60°, ideal: Vavg = 325.27 × 1.5 / 2π = 77.65 V; 120 V, α 90°: Vm/2π = 27.01 V, Vrms Vm/(2√2) = 60 V.
+  is(near(PS.theoryAC({ alpha: 60, ideal: true }).vavg, (230 * Math.SQRT2 * 1.5) / (2 * Math.PI)), '230 V, α 60° ideal average by hand');
+  { const t = PS.theoryAC({ src: '120', alpha: 90, ideal: true }); is(near(t.vavg, (120 * Math.SQRT2) / (2 * Math.PI)) && near(t.vrms, 60), '120 V, α 90° ideal by hand'); }
+  // Natural commutation: with the TN1205H the current stops where it falls to IH, just before the voltage zero.
+  { const a = PS.analyseAC({ alpha: 60, Rac: 100 }); is(a.meas.off < 180 && near(a.meas.off, 180 - (Math.asin((0.8 + 0.02 * 100.03) / (230 * Math.SQRT2)) * 180) / Math.PI, 1e-9), 'TN1205H turns off at IH before 180°'); }
+  // A weak gate fires nothing; a short pulse at α = 0 into a high resistance fails to latch.
+  is(PS.analyseAC({ Vgg: 3.3, Rg: 2200 }).meas.vrms === 0, 'gate below IGT: no output');
+  { const a = PS.analyseAC({ alpha: 0, Rac: 4700, tw: 100e-6 }); is(!a.c.latched && a.meas.cond < 3, 'α 0, 4.7 kΩ, 100 µs pulse: not latched'); }
+  // Corner sweep over every control in both modes: outputs finite and bounded, every theory row passes.
+  let cn = 0;
+  for (const Vs of [5, 48]) for (const R of [10, 2200]) for (const L of [0, 100e-3]) for (const keep of [0, 1]) for (const Vgg of [3.3, 12]) for (const Rg of [100, 2200]) for (const tw of [5e-6, 5e-3]) {
+    cn++; const q = { Vs, R, L, keep, Vgg, Rg, tw }, a = PS.analyseDC(q), o = a.sim.out;
+    const ok = [...o.ia, ...o.il, ...o.vak, ...o.ig].every(Number.isFinite) && o.ia.every((x) => x >= 0 && x <= Vs / R + 1e-12) && o.vak.every((x) => x <= Vs + 1e-9) && a.rows.every((r) => r.pass);
+    if (!ok) is(false, `DC corner ${JSON.stringify(q)}: ${a.rows.filter((r) => !r.pass).map((r) => r.name).join(', ') || 'out of bounds'}`);
+    const sw = PS.sweepDC(q); if (![...sw.ige, ...sw.igeT, ...sw.iend, ...sw.iendT].every(Number.isFinite)) is(false, `DC sweep not finite at ${JSON.stringify(q)}`);
+  }
+  for (const src of ['120', '230']) for (const alpha of [0, 180, 90]) for (const Rac of [10, 4700]) for (const ideal of [false, true]) for (const Vgg of [3.3, 12]) for (const Rg of [100, 2200]) for (const tw of [5e-6, 5e-3]) {
+    cn++; const q = { src, alpha, Rac, ideal, Vgg, Rg, tw }, a = PS.analyseAC(q), m = a.meas, Vm = a.S.Vm;
+    const ok = Object.values(m).every(Number.isFinite) && [...a.sim.v, ...a.sim.vr, ...a.sim.vak, ...a.sim.i].every(Number.isFinite) && m.vavg >= 0 && m.vavg <= Vm / Math.PI + 1e-9 && m.vrms <= Vm / 2 + 1e-9 && m.cond >= 0 && m.cond <= 180 + 1e-9 && m.ipk <= Vm / Rac + 1e-12 && a.rows.every((r) => r.pass);
+    if (!ok) is(false, `AC corner ${JSON.stringify(q)}: ${a.rows.filter((r) => !r.pass).map((r) => r.name).join(', ') || 'out of bounds'}`);
+  }
+  { const s = PS.sweepAC({ src: '120' }); is([...s.vavg, ...s.vrms, ...s.tavg, ...s.trms].every(Number.isFinite) && s.vavg.every((v, k) => near(v, s.tavg[k], 1e-6, 1e-6)), 'AC sweep matches the closed form at every angle'); }
+  console.log(`${bad ? 'FAIL' : 'PASS'}  power switch (SCR): DC latching vs closed form and backward Euler, AC phase control vs textbook, quadrature and full wave formulas, ${cn} corners, ${n} checks`);
+  if (bad) { console.error('Power switch tests failed.'); process.exit(1); }
+}
