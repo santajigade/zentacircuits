@@ -8,6 +8,8 @@
 
 export const DEFAULTS = { vin: 24, d: 0.5, fs: 100e3, L: 47e-6, C: 100e-6, R: 6, esr: 0, dcr: 0.03, rds: 0.025, vf: 0.45, sync: false, trf: 20e-9 };
 export const IDEAL = { esr: 0, dcr: 0, rds: 0, vf: 0, trf: 0 };
+// Battery charging mode of the lab (BuckSim topo="charger"): Li-ion CC-CV and lead acid three stage, in its own file.
+export * as charger from './charger.js';
 
 const N = 400; // steps per period
 

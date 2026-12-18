@@ -1,6 +1,8 @@
 ---
 // Live DC-DC converter lab (buck or boost). Runs entirely in the browser (src/sim/buck.js), no server.
-const { topo = 'buck' } = Astro.props as { topo?: 'buck' | 'boost' | 'buckboost' | 'flyback' };
+// topo="charger" is the battery charging mode (Li-ion CC-CV and lead acid three stage): see ChargeSim.astro and src/sim/charger.js.
+import ChargeSim from './ChargeSim.astro';
+const { topo = 'buck', chem } = Astro.props as { topo?: 'buck' | 'boost' | 'buckboost' | 'flyback' | 'charger'; chem?: 'li' | 'pb' };
 const boost = topo === 'boost', bb = topo === 'buckboost', fly = topo === 'flyback';
 const name = ({ buck: 'Buck converter lab', boost: 'Boost converter lab', buckboost: 'Buck-boost converter lab', flyback: 'Flyback converter lab' } as const)[topo];
 const E6 = [1, 1.5, 2.2, 3.3, 4.7, 6.8];
@@ -24,6 +26,8 @@ const parts = [
   { k: 'esr', label: 'Capacitor ESR', min: 0, max: 0.2, step: 0.005, val: 0, unit: 'Ω' },
 ];
 ---
+{topo === 'charger' && <ChargeSim chem={chem} />}
+{topo !== 'charger' && (
 <section class="sim" data-buck-sim data-topo={topo} data-pagefind-ignore aria-label={`${name} simulator`}>
   <div class="top">
     <div><p class="kick">Simulator</p><p class="ttl">{name}</p></div>
@@ -81,6 +85,7 @@ const parts = [
     : bb ? 'Inverting buck-boost model: the output is negative with respect to ground. Ideal switching with RDS(on), diode Vf, inductor DCR and capacitor ESR; switching loss estimated from tr + tf = 20 ns. Real circuits also show ringing and parasitic effects.'
     : `${boost ? 'Boost model' : 'Model'}: ideal switching with RDS(on), diode Vf, inductor DCR and capacitor ESR; switching loss estimated from tr + tf = 20 ns. Results follow textbook equations; real circuits also show ringing and parasitic effects.`}</p>
 </section>
+)}
 
 <script>
   import { fmtSI } from '../../sim/format.js';

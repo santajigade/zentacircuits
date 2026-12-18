@@ -258,6 +258,10 @@ const ART = {
 <path d="M730 520C760 520 775 470 800 470C825 470 840 540 870 546H920C950 540 965 470 990 470C1015 470 1030 540 1060 546H1100" fill="none" stroke="#22D3EE" stroke-width="5"/>`,
   pushpull: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><path d="M760 130H1090M760 470H1090M960 130V215L920 240M920 360L960 385V470M920 220V260M920 340V380M960 265L920 240M960 335L920 360M960 265V335M960 300H1060V330M1060 390V420M1040 420H1080M840 240H920M840 360H920M840 240V360"/><rect x="1045" y="330" width="30" height="60" rx="5"/></g>
 <path d="M740 520H860C880 520 885 480 905 480H940C960 480 965 560 985 560H1020C1040 560 1045 520 1065 520H1100" fill="none" stroke="#F472B6" stroke-width="5"/>`,
+  battery: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><rect x="770" y="160" width="250" height="120" rx="12"/><rect x="1020" y="196" width="22" height="48" rx="4"/></g><rect x="786" y="176" width="70" height="88" rx="6" fill="#34D399"/><rect x="864" y="176" width="70" height="88" rx="6" fill="#34D399"/><rect x="942" y="176" width="62" height="88" rx="6" fill="#34D399" opacity="0.35"/>
+<g stroke="#1E293B" stroke-width="2"><path d="M740 340H1110M740 440H1110M740 540H1110M832 320V550M925 320V550M1017 320V550"/></g>
+<path d="M740 500L760 495C800 430 830 420 925 395L960 380H1110" fill="none" stroke="#F472B6" stroke-width="5"/>
+<path d="M740 535H760V420H960C1000 470 1040 515 1090 528L1090 545H1110" fill="none" stroke="#22D3EE" stroke-width="5"/>`,
   inverter: `<g fill="none" stroke="#FFFFFF" stroke-width="4"><path d="M760 120H1090M760 330H1090M840 120V330M1010 120V330M840 225H880M970 225H1010"/><rect x="822" y="145" width="36" height="46" rx="6"/><rect x="822" y="260" width="36" height="46" rx="6"/><rect x="992" y="145" width="36" height="46" rx="6"/><rect x="992" y="260" width="36" height="46" rx="6"/><rect x="880" y="210" width="90" height="30" rx="5"/></g>
 <g stroke="#1E293B" stroke-width="2"><path d="M720 470H1110M817 380V560M915 380V560M1012 380V560"/></g>
 <path d="M720 470H760V410H880V470H915V470H950V530H1070V470H1110" fill="none" stroke="#FBBF24" stroke-width="4"/>

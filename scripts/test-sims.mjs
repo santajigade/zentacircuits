@@ -4335,3 +4335,70 @@ import * as INV from '../src/sim/inverter.js';
   console.log(`${bad ? 'FAIL' : 'PASS'}  reverse polarity: RDS(on) model on the datasheet points, TJ closed form, gate delay, blocking, design rows, ${cn} corners, ${n} checks`);
   if (bad) { console.error('Reverse polarity tests failed.'); process.exit(1); }
 }
+
+// DC-DC lab, battery charging mode (src/sim/charger.js, BuckSim topo="charger"): LTC4054 Li-ion CC-CV and UC3906 lead acid
+// three stage rules on a simple teaching battery model. Typical, small and large values against the datasheet rules and the
+// quadrature of the taper stages, the SLUA115 6 V 2.5 Ah example, the float voltage temperature compensation, and a corner
+// sweep over every lab control at both ends: every value finite and bounded, the stages in datasheet order, every row passing.
+{
+  const C = await import('../src/sim/charger.js');
+  let bad = 0, n = 0;
+  const is = (ok, msg) => { n++; if (!ok) { bad++; console.error(`  FAIL battery charging: ${msg}`); } };
+  const near = (a, b, rel = 1e-9) => Math.abs(a - b) <= rel * Math.max(1e-12, Math.abs(b));
+  const D = C.DEFAULTS;
+  // Datasheet rules.
+  is(near(C.settings({ ...D, rprog: 10000 }).ichg, 0.1) && near(C.settings({ ...D, rprog: 2000 }).ichg, 0.5) && near(C.settings({ ...D, rprog: 1250 }).ichg, 0.8), 'ICHG = 1000 × 1 V / RPROG: 10 kΩ 100 mA, 2 kΩ 500 mA, 1.25 kΩ 800 mA');
+  { const S = C.settings({ ...D, chem: 'pb' }); is(near(S.voc, 7.5) && near(S.vf, 7) && near(S.v12, 7.125) && near(S.ibulk, 0.5) && near(S.ioct, 0.05) && near(S.vfb, 6.3), 'SLUA115 6 V 2.5 Ah example: Voc 7.5, VF 7.0, 7.125 V transition, 500 mA, 50 mA, 6.3 V'); }
+  is(near(C.floatAt(2.23, 6, 30), 13.38 - 0.117, 1e-9) && Math.abs(C.floatAt(13.4 / 6, 6, 20) - 13.517) < 1e-3, 'float 13.4 V at 25 °C gives 13.28 V at 30 °C and 13.52 V at 20 °C (Wikipedia example)');
+  is(near(C.settings({ ...D, chem: 'pb', temp: 50 }).vf, 3 * (7 / 3 - 0.0039 * 25)) && near(C.settings({ ...D, chem: 'pb', temp: 50, comp: false }).vf, 7), 'compensation −3.9 mV/°C per cell, none when switched off');
+  // Model sanity: OCV rises with charge, the lead acid current tapers to zero as the cell fills.
+  let mono = true; for (let s = 0; s < 1; s += 0.01) mono = mono && C.ocvLi(s + 0.01) > C.ocvLi(s); is(mono && C.ocvLi(0) < 2.9 && near(C.ocvLi(1), 4.2, 1e-6), 'Li-ion OCV rises from below 2.9 V to 4.2 V');
+  { const p = { ...D, chem: 'pb' }; is(C.iAtV(p, 7.5, 0.999999) < C.iAtV(p, 7.5, 0.99) && C.iAtV(p, 7.5, 0.99) < C.iAtV(p, 7.5, 0.9), 'lead acid current at Voc falls as the cell fills'); }
+  // Bulk returns 70 to 90 % of capacity at C/5 and less than 80 % above C/5 (SLUA115), from empty.
+  { const f = (rate) => { const p = { ...D, chem: 'pb', rate }, S = C.settings(p); return C.sAtV(p, S.ibulk, S.v12); };
+    is(f(5) >= 0.7 && f(5) <= 0.9 && f(4) < 0.8 && f(3) < 0.8, `bulk returns ${(f(5) * 100).toFixed(1)} % at C/5, ${(f(3) * 100).toFixed(1)} % at C/3`); }
+  // Typical, small and large values: every theory row (including the taper stage quadrature) passes.
+  const cases = [
+    ['Li-ion typical: 750 mAh, RPROG 1.65 kΩ, from empty', { ...D }],
+    ['Li-ion small: 100 mAh, RPROG 10 kΩ, from 50 %', { ...D, capLi: 0.1, rprog: 10000, s0: 0.5 }],
+    ['Li-ion large: 3 Ah, RPROG 1.25 kΩ (800 mA), aged cell 3 ×', { ...D, capLi: 3, rprog: 1250, rk: 3 }],
+    ['Li-ion with a 0.1 C load after termination (recharge at 4.05 V)', { ...D, load: 0.1 }],
+    ['Lead acid typical: SLUA115 6 V 2.5 Ah at C/5', { ...D, chem: 'pb' }],
+    ['Lead acid small: 2 V 1.2 Ah at C/20, 40 °C', { ...D, chem: 'pb', cells: 1, capPb: 1.2, rate: 20, temp: 40 }],
+    ['Lead acid large: 48 V 100 Ah at C/3, 0 °C, uncompensated', { ...D, chem: 'pb', cells: 24, capPb: 100, rate: 3, temp: 0, comp: false }],
+    ['Lead acid 12 V 7 Ah at C/10, AGM float 2.27 V, 35 °C', { ...D, chem: 'pb', cells: 6, capPb: 7, rate: 10, vf: 2.27, temp: 35 }],
+  ];
+  for (const [name, p] of cases) {
+    const r = C.simulate(p), a = C.accuracy(p, r);
+    for (const row of a.rows) { console.log(`${row.pass ? 'PASS' : 'FAIL'}  Charger ${name}  ${row.name}: theory ${row.theory.toPrecision(6)} ${row.unit}, sim ${row.sim.toPrecision(6)} ${row.unit}, error ${row.err.toFixed(4)}% (limit ${row.tol}%)`); if (!row.pass) bad++; n++; }
+  }
+  is(C.simulate({ ...D, load: 0.1 }).ev.recharges >= 1, 'a 0.1 C load after termination triggers a recharge cycle');
+  // Temperature: without compensation the cold battery leaves over-charge less full, the hot one more full.
+  { const sd = (temp, comp) => C.simulate({ ...D, chem: 'pb', temp, comp }).pre.ev.sDone;
+    is(sd(0, false) < sd(25, true) && sd(50, false) > sd(25, true) && near(sd(0, true), sd(25, true), 1e-6) && near(sd(50, true), sd(25, true), 1e-6), 'uncompensated: cold undercharges, hot overcharges; compensated: the same at every temperature'); }
+  // Corner sweep over every control at both ends.
+  const order = { li: ['trickle', 'cc', 'cv', 'done'], pb: ['bulk', 'oc', 'float'] };
+  let cn = 0, cb = 0;
+  const corner = (p) => {
+    cn++;
+    const r = C.simulate(p), a = C.accuracy(p, r), S = r.S, rec = r.rec, li = p.chem === 'li';
+    const vals = [...rec.v, ...rec.i, ...rec.soc, r.qIn, r.qOut, r.sEnd, r.pre.ev.tDone];
+    let ok = vals.every(Number.isFinite) && rec.soc.every((s) => s >= 0 && s < 1) && rec.v.every((v) => v > 0);
+    ok = ok && (li ? rec.v.every((v, i) => rec.st[i] === 3 || v <= S.vcv + 1e-9) && rec.i.every((i) => i <= S.ichg + 1e-12 && i >= -S.iload - 1e-12)
+      : rec.v.every((v) => v <= S.voc + 1e-9) && rec.i.every((i) => i >= 0 && i <= S.ibulk + 1e-12));
+    // Stages follow the datasheet order in the first charge cycle (a stage may be skipped, never revisited).
+    const seq = r.pre.log.map((x) => order[p.chem].indexOf(x.stage));
+    ok = ok && seq.every((k, i) => k >= 0 && (i === 0 || k > seq[i - 1])) && r.hours <= 200;
+    ok = ok && a.rows.every((row) => row.pass);
+    if (!ok) { cb++; if (cb < 8) console.log(`FAIL  Charger corner ${JSON.stringify(p)}: ${a.rows.filter((x) => !x.pass).map((x) => `${x.name} ${x.theory} vs ${x.sim}`).join('; ') || 'out of bounds or stage order'}`); }
+  };
+  const ends = (list) => [list[0], list[list.length - 1]];
+  for (const s0 of [0, 0.9]) for (const rk of [0.5, 4]) {
+    for (const capLi of ends(C.LI_CAP_LIST)) for (const rprog of ends(C.RPROG_LIST)) for (const load of ends(C.LOAD_LIST)) corner({ ...D, chem: 'li', s0, rk, capLi, rprog, load });
+    for (const capPb of ends(C.PB_CAP_LIST)) for (const cells of ends(C.CELLS_LIST)) for (const rate of ends(C.RATE_LIST)) for (const voc of [2.4, 2.7]) for (const vf of [2.18, 2.4]) for (const temp of [0, 50]) for (const comp of [false, true])
+      corner({ ...D, chem: 'pb', s0, rk, capPb, cells, rate, voc, vf, temp, comp });
+  }
+  bad += cb;
+  console.log(`${bad ? 'FAIL' : 'PASS'}  battery charging mode: datasheet rules, SLUA115 example, float compensation, ${cases.length} value cases, ${cn} corners (${cb} bad), ${n} checks`);
+  if (bad) { console.error('Battery charging tests failed.'); process.exit(1); }
+}
