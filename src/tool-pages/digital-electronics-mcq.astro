@@ -1,0 +1,98 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import Quiz from '../components/tools/Quiz.astro';
+import { QUESTIONS, UNITS } from '../data/practice/digital-electronics-mcq';
+import { twos, negate, range, selectLines, johnsonStates, ringStates, bcd, grayOf } from '../sim/digital-electronics-mcq.js';
+import { bin } from '../sim/k-map-template.js';
+// Worked examples: every number below comes from the engine that also checks the answer keys in scripts/test-sims.mjs.
+const pos20 = twos(20, 8), inv20 = bin(~parseInt(pos20, 2) & 255, 8), neg20 = negate(pos20);
+const sp = (b: string) => b.replace(/(\d{4})(?=\d)/g, '$1 ');
+const minus = (v: number) => String(v).replace('-', '−');
+const r8 = range(8).map(minus), r6 = range(6).map(minus);
+const sel12 = selectLines(12);
+const n = QUESTIONS.length;
+const count = (u: string) => QUESTIONS.filter((q) => q.u === u).length;
+const faq = [
+  { q: 'Which topics do these digital electronics MCQs cover?', a: `${n} questions in five units: number systems and codes, Boolean algebra and gates, K maps, combinational circuits and sequential circuits. That matches the first half of most digital electronics courses.` },
+  { q: 'How do I know the answers are right?', a: 'Every numeric answer, such as a conversion, a two\'s complement value or a counter modulus, is worked out again by code each time the site builds. Expression answers are checked with a full truth table, and every wrong option is checked to really be wrong.' },
+  { q: 'Can I practise just one unit?', a: 'Yes. Tap a unit chip above the first question and pick 10, 20 or All. The address bar keeps that choice, so you can bookmark the set or send it to a friend.' },
+  { q: 'Do I need to sign up or install anything?', a: 'No. The quiz runs in your browser and nothing is sent to a server. Reload the page to start fresh, or use Copy result link to share your score.' },
+];
+---
+<ToolLayout
+  slug="digital-electronics-mcq"
+  title="Digital Electronics MCQ Quiz With Answers"
+  description={`Free digital electronics MCQ quiz: ${n} questions on number systems, gates, K maps, combinational and sequential circuits, each with a short explanation.`}
+  h1="Digital Electronics MCQ"
+  lead="Pick an answer and see why it is right straight away. Choose a unit, shuffle a new set, then retry only the questions you got wrong."
+  updated="2026-12-18"
+  faq={faq}
+>
+  <Quiz slot="tool" questions={QUESTIONS} units={UNITS} name="Digital electronics MCQ" />
+
+  <p class="g-intro">These questions test the steps you do in an exam: converting numbers, breaking a bar, reading a K map and counting states. Each answer comes with the reason.</p>
+  <p>If gates still feel shaky, read this <a href="https://www.instrumentationblog.in/digital-logic-gates-explained/">guide to the seven digital logic gates</a> on Instrumentation Blog first. It covers the truth tables and why NAND and NOR are universal.</p>
+
+  <h2>What the {n} questions cover</h2>
+  <div class="g-cards">
+    <div class="g-card c-blue"><b class="h">Number systems, {count('num')}</b><p>Binary, octal and hex, two's complement, BCD and Gray code.</p></div>
+    <div class="g-card c-green"><b class="h">Gates and algebra, {count('bool')}</b><p>XOR, universal gates, De Morgan and quick simplifications.</p></div>
+    <div class="g-card c-amber"><b class="h">K maps, {count('kmap')}</b><p>Cell positions, group sizes, wrap around and don't cares.</p></div>
+    <div class="g-card c-violet"><b class="h">Combinational, {count('comb')}</b><p>Adders, decoders, multiplexers and demultiplexers.</p></div>
+    <div class="g-card c-red"><b class="h">Sequential, {count('seq')}</b><p>SR, JK, D and T flip flops and counter moduli.</p></div>
+  </div>
+
+  <h2>Numbers worth knowing by heart</h2>
+  <div class="g-ops">
+    <div class="g-op"><b>Gray code</b><code>g = b XOR (b &gt;&gt; 1)</code></div>
+    <div class="g-op"><b>8 bit signed</b><code>{r8[0]} to +{r8[1]}</code></div>
+    <div class="g-op"><b>N bit signed</b><code>−2^(N−1) to 2^(N−1) − 1</code></div>
+    <div class="g-op"><b>Mux select lines</b><code>2^s ≥ inputs</code></div>
+    <div class="g-op"><b>Counters</b><code>binary 2^n</code><code>ring n</code><code>Johnson 2n</code></div>
+    <div class="g-op"><b>BCD digit</b><code>9 = {bcd(9)}</code></div>
+  </div>
+
+  <h2>Worked examples</h2>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">Two's complement</button><button type="button" role="tab">Select lines</button><button type="button" role="tab">Counter states</button></div>
+    <div class="g-panel" role="tabpanel">
+      <p>Write −20 in 8 bits. Start from +20, flip every bit, then add one.</p>
+      <p class="g-math">+20 = {sp(pos20)} → flip → {sp(inv20)} → +1 → {sp(neg20)}</p>
+      <p>Check: 6 bits hold only {r6[0]} to +{r6[1]}, so −20 fits there too, but −40 would not. The <a href="https://en.wikipedia.org/wiki/Two%27s_complement">two's complement</a> article has the full ranges.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>A multiplexer has 12 data inputs. Find the smallest s with 2^s at least 12.</p>
+      <p class="g-math">2^3 = 8 (too few), 2^4 = 16 → s = {sel12}</p>
+      <p>Four select lines also cover 9 to 16 inputs. Our <a href="/digital/multiplexer/">multiplexer lesson</a> shows how the select lines pick an input.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>Five flip flops can make three kinds of counter, each with a different number of states.</p>
+      <p class="g-math">binary 2^5 = 32 · Johnson 2 × 5 = {johnsonStates(5)} · ring {ringStates(5)}</p>
+      <p>The <a href="/digital/binary-counter/">binary counter lesson</a> lets you watch the states step by step.</p>
+    </div>
+  </div>
+  <div class="g-try"><span>Try the matching questions in the quiz.</span><a class="g-trybtn" data-try href="#ids=4,5,6">Two's complement ↑</a><a class="g-trybtn" data-try href="#ids=27,31,32">Mux and decoder ↑</a><a class="g-trybtn" data-try href="#u=seq&n=0">All sequential ↑</a></div>
+
+  <h2>How to prepare</h2>
+  <ol class="g-steps">
+    <li><b>Do one unit at a time.</b> Pick a unit chip and finish its retry set before you move to the next one.</li>
+    <li><b>Work it on paper first.</b> For a conversion or a K map, write the bits before you look at the options.</li>
+    <li><b>Read the explanation even when you are right.</b> It shows whether your method was sound or you guessed.</li>
+    <li><b>Draw the map.</b> Print a blank sheet from the <a href="/tools/k-map-template/">K map template</a> and place each minterm yourself.</li>
+  </ol>
+
+  <h2>Traps that cost marks</h2>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h">Forgetting the +1</b><p>Flipping the bits alone gives the one's complement. For −20 that is {sp(inv20)}, one short of the answer.</p></div>
+    <div class="g-card c-red"><b class="h">Binary instead of BCD</b><p>47 in BCD is {bcd(47)}, not the pure binary 0010 1111.</p></div>
+    <div class="g-card c-red"><b class="h">Counting order on a map</b><p>Map labels run 00, 01, 11, 10. Using 00, 01, 10, 11 puts cells in the wrong place.</p></div>
+  </div>
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>What is the Gray code for binary 0110?</p>
+    <details><summary>Show answer</summary><p>{grayOf('0110', 4)}. Shift 0110 right to get 0011, then XOR the two: 0110 XOR 0011 = {grayOf('0110', 4)}.</p></details>
+  </div>
+
+  <h2>Go further</h2>
+  <p>For long answers rather than options, try the <a href="/tools/digital-electronics-viva-questions/">digital electronics viva questions</a>. Revise the basics in our <a href="/digital/logic-gates/">logic gates lesson</a>. The <a href="https://en.wikipedia.org/wiki/Gray_code">Gray code</a> and <a href="https://en.wikipedia.org/wiki/Binary-coded_decimal">binary coded decimal</a> articles on Wikipedia go deeper into the codes in unit one.</p>
+</ToolLayout>

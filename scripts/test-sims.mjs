@@ -4335,3 +4335,136 @@ import * as INV from '../src/sim/inverter.js';
   console.log(`${bad ? 'FAIL' : 'PASS'}  reverse polarity: RDS(on) model on the datasheet points, TJ closed form, gate delay, blocking, design rows, ${cn} corners, ${n} checks`);
   if (bad) { console.error('Reverse polarity tests failed.'); process.exit(1); }
 }
+
+// K map template (src/sim/k-map-template.js): Gray code against the published 2 and 3 bit sequences, g = b XOR (b >> 1)
+// round trips, every minterm exactly once per map, every pair of touching cells one bit apart (wrap around included),
+// label terms, the URL hash, the calculator link and the worked examples on the page.
+import * as KT from '../src/sim/k-map-template.js';
+import { minimise as ktMin, kmapLayout as ktLayout } from '../src/sim/boolean.js';
+{
+  let bad = 0, n = 0;
+  const is = (ok, msg) => { n++; if (!ok) { bad++; console.error('  k-map-template: ' + msg); } };
+  // Gray code: the sequences printed on the Wikipedia Gray code page.
+  is(KT.graySeq(2).map((g) => KT.bin(g, 2)).join(' ') === '00 01 11 10', '2 bit Gray sequence');
+  is(KT.graySeq(3).map((g) => KT.bin(g, 3)).join(' ') === '000 001 011 010 110 111 101 100', '3 bit Gray sequence');
+  for (let b = 0; b < 1 << 12; b++) {
+    if (KT.grayInv(KT.gray(b)) !== b) is(false, `Gray round trip ${b}`);
+    const d = KT.gray(b) ^ KT.gray((b + 1) % (1 << 12)); if (d & (d - 1)) is(false, `Gray neighbours ${b} differ in more than one bit`);
+  }
+  is(KT.gray(6) === 5 && KT.grayInv(5) === 6, 'g(110) = 101');
+  // Layouts: every minterm 0 to 2^n − 1 exactly once; the cell number is built from the variable bits; touching cells differ in one bit.
+  let pairs = 0;
+  for (const nv of KT.SIZES) {
+    const L = KT.layout(nv), seen = new Map();
+    is(L.maps * L.rows.length * L.cols.length === 1 << nv, `${nv} variables: ${1 << nv} cells`);
+    L.grid.forEach((m, mp) => m.forEach((row, r) => row.forEach((k, c) => {
+      seen.set(k, (seen.get(k) || 0) + 1);
+      const bits = KT.bin(k, nv), want = KT.bin(mp, L.mapBits) + KT.bin(L.rows[r], L.rb) + KT.bin(L.cols[c], L.cb);
+      if (bits !== want) is(false, `${nv} vars: cell (${mp},${r},${c}) is ${k} = ${bits}, labels say ${want}`);
+      const loc = KT.locate(k, nv);
+      if (loc.map !== mp || loc.row !== r || loc.col !== c) is(false, `${nv} vars: locate(${k})`);
+      for (const nb of KT.neighbours(nv, mp, r, c)) { const x = k ^ nb; pairs++; if (!x || (x & (x - 1))) is(false, `${nv} vars: ${k} and ${nb} touch but differ in more than one bit`); }
+    })));
+    is(seen.size === 1 << nv && [...seen.values()].every((v) => v === 1) && [...seen.keys()].every((k) => k >= 0 && k < 1 << nv), `${nv} variables: each minterm once`);
+    // Neighbour count: every cell has n neighbours that differ in one bit (2 variable maps: the wrap neighbour is the same cell).
+    for (let k = 0; k < 1 << nv; k++) { const l = KT.locate(k, nv), nb = KT.neighbours(nv, l.map, l.row, l.col); if (nb.length !== nv) is(false, `${nv} vars: cell ${k} has ${nb.length} neighbours`); }
+  }
+  // The layout matches the K map calculator's (src/sim/boolean.js kmapLayout), so a filled map opens the same way there.
+  for (const nv of KT.SIZES) { const A = KT.layout(nv), B = ktLayout(nv); for (let mp = 0; mp < A.maps; mp++) for (let r = 0; r < A.rows.length; r++) for (let c = 0; c < A.cols.length; c++) if (A.cell(mp, r, c) !== B.cell(mp, r, c)) is(false, `${nv} vars: layout differs from the calculator at (${mp},${r},${c})`); }
+  // Axis variables and label terms, with one bar per complemented letter.
+  const ax = KT.axisVars(5, 'VWXYZ'); is(ax.map.join('') === 'V' && ax.row.join('') === 'WX' && ax.col.join('') === 'YZ', 'five variable axes');
+  is(KT.termText(0b01, ['A', 'B']) === 'A′B' && KT.termText(0b01, ['A', 'B'], 'pos') === '(A + B′)' && KT.termText(1, ['C']) === 'C', 'label terms');
+  is((KT.termHtml(0, ['C', 'D']).match(/kt-ov/g) || []).length === 2, 'two separate bars for C′D′');
+  // Worked examples on the page.
+  const m13 = KT.locate(13, 4); is(m13.rowCode === '11' && m13.colCode === '01' && m13.row === 2 && m13.col === 1, 'minterm 13 at row 11, column 01');
+  const m22 = KT.locate(22, 5); is(m22.map === 1 && m22.rowCode === '01' && m22.colCode === '10' && m22.row === 1 && m22.col === 3, 'minterm 22 on the A = 1 map');
+  const l6 = KT.locate(6, 4); is(KT.layout(4).cell(0, l6.row + 1, l6.col) === 14, 'cell below 6 is 14');
+  is(KT.jkOnes().join() === '2,3,4,6' && ktMin(3, KT.jkOnes(), [], ['Q', 'J', 'K']).sop.terms.length === 2, 'JK map Σm(2, 3, 4, 6)');
+  const jk = ktMin(3, KT.jkOnes(), [], ['Q', 'J', 'K']).sop.text; is(jk.split(' + ').sort().join() === ['JQ′', 'K′Q'].sort().join() || jk.split(' + ').sort().join() === ['Q′J', 'QK′'].sort().join(), `JK result ${jk}`);
+  // Hash round trips and the calculator link (its hash keys: n, m, d, k, v).
+  const st = KT.parseHash('#n=3&v=qjk&m=2,3,4,6&z=0,1&d=5&k=pos&g=0&i=0&t=1&per=6');
+  is(st.n === 3 && st.vars.slice(0, 3) === 'QJK' && st.ones.join() === '2,3,4,6' && st.zeros.join() === '0,1' && st.dcs.join() === '5' && st.kind === 'pos' && !st.gray && !st.nums && st.terms && st.per === 6, 'hash parse');
+  is(JSON.stringify(KT.parseHash('#' + KT.makeHash(st))) === JSON.stringify(st), 'hash round trip');
+  is(KT.calcLink(st) === '/tools/k-map-calculator/#n=3&m=2,3,4,6&d=5&k=pos&v=QJK', `calculator link ${KT.calcLink(st)}`);
+  const junk = KT.parseHash('#n=9&v=AA&m=1,99,x&per=5'); is(junk.n === 0 && junk.vars === 'ABCDE' && junk.ones.join() === '1' && junk.per === 4, 'bad hash falls back');
+  is(KT.makeHash(KT.parseHash('')) === '', 'default hash is empty');
+  is(KT.parseHash('').vars === 'ABCDE' && KT.parseHash('#n=4&v=WXYZ').vars === 'WXYZA' && !/kt-cv">DV/.test(KT.pageHtml(5, KT.parseHash(''))), 'names fill up to five letters (pack prints A to E)');
+  // Practice cycle blank, 1, 0, X, blank.
+  let c = { ones: [], zeros: [], dcs: [] }; const seq = [];
+  for (let i = 0; i < 4; i++) { c = KT.cycle(c, 7); seq.push(KT.valueOf(c, 7) || '-'); }
+  is(seq.join('') === '10X-', `cell cycle ${seq.join('')}`);
+  // Printed pages: the right number of maps and cells, no bad values.
+  for (const nv of KT.SIZES) for (const per of KT.PER_PAGE) for (const kind of ['sop', 'pos']) {
+    const h = KT.pageHtml(nv, { ...KT.DEFAULTS, per, kind, terms: true });
+    const maps = (h.match(/class="kts-one"/g) || []).length, cells = (h.match(/class="kt-cell/g) || []).length;
+    if (maps !== KT.mapsOnPage(nv, per) || cells !== maps * (1 << nv) || /undefined|NaN/.test(h)) is(false, `page ${nv} vars, ${per} per page, ${kind}`);
+  }
+  let threw = 0; for (const f of [() => KT.layout(6), () => KT.locate(16, 4), () => KT.locate(-1, 3)]) { try { f(); } catch { threw++; } }
+  is(threw === 3, 'invalid sizes and cells throw');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  k-map-template: Gray sequences, 4096 Gray round trips, 2 to 5 variable layouts with every minterm once, ${pairs} touching pairs one bit apart, hash and calculator link, ${n} checks`);
+  if (bad) { console.error('K map template tests failed.'); process.exit(1); }
+}
+
+// Digital electronics MCQ: every computed key recomputed, every expression key checked against its function (and every
+// distractor checked to differ), engine textbook values, shuffle round trips and edge cases.
+import * as DM from '../src/sim/digital-electronics-mcq.js';
+import { QUESTIONS as DMQ, UNITS as DMU } from '../src/data/practice/digital-electronics-mcq.ts';
+{
+  let bad = 0;
+  const check = (ok, msg) => { if (!ok) { bad++; console.error('  digital-electronics-mcq: ' + msg); } };
+  // Engine values from the facts pages: two's complement ranges, BCD digits, select lines, counter moduli.
+  check(DM.range(8).join() === '-128,127' && DM.range(4).join() === '-8,7', 'two\'s complement ranges (8 bit, 4 bit)');
+  check(DM.bcd(0) === '0000' && DM.bcd(9) === '1001' && DM.bcd(6) === '0110' && DM.bcd(91) === '1001 0001', 'BCD digits and packed 91');
+  for (let v = -128; v <= 127; v++) { const t = DM.twos(v, 8); if (DM.twosValue(t) !== v || (v !== -128 && v !== 0 && DM.negate(t) !== DM.twos(-v, 8))) check(false, `two's complement ${v}`); }
+  check([9, 16].every((k) => DM.selectLines(k) === 4) && [17, 32].every((k) => DM.selectLines(k) === 5) && DM.selectLines(8) === 3, 'select lines 9 to 16 need 4, 17 to 32 need 5');
+  check(DM.johnsonStates(4) === 8 && DM.ringStates(4) === 4 && DM.maxModulus(4) === 16, 'counter moduli');
+  check(DM.binOfGray(DM.grayOf('1011', 4), 4) === '1011', 'Gray round trip');
+  for (const [k, ins, out] of [['XOR', [0, 1], 1], ['XOR', [1, 1], 0], ['NAND', [1, 1], 0], ['NOR', [0, 0], 1], ['XNOR', [1, 0], 0]]) check(DM.gate(k, ins) === out, `${k} ${ins}`);
+  check(DM.next.JK(0, 1, 1) === 1 && DM.next.JK(1, 1, 1) === 0 && DM.next.T(1, 0) === 1 && DM.next.D(0, 1) === 1, 'flip flop next states');
+  for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let ci = 0; ci < 2; ci++) { const r = DM.fullAdder(a, b, ci); check(2 * r.c + r.s === a + b + ci, `full adder ${a}${b}${ci}`); }
+  check(DM.onesOfGate('XOR').join() === '01,10', 'XOR is 1 only when the inputs differ');
+  // Every question: shape, unit, no dashes, no repeat; keys recomputed.
+  const ids = new Set(), texts = new Set(); let nn = 0, nf = 0;
+  const norm = (s) => String(s).replace(/−/g, '-').replace(/\s+/g, '').toLowerCase();
+  const nums = (s) => (s.replace(/−/g, '-').match(/-?\d+(\.\d+)?/g) || []).map(Number);
+  for (const q of DMQ) {
+    check(!ids.has(q.id) && !texts.has(q.q), `duplicate question ${q.id}`); ids.add(q.id); texts.add(q.q);
+    check(q.o.length === 4 && new Set(q.o).size === 4 && q.a >= 0 && q.a < 4 && q.e.length > 40, `question ${q.id} shape`);
+    check(DMU.some((u) => u.id === q.u), `question ${q.id} unit`);
+    check(!/[–—]/.test(q.q + q.o.join('') + q.e), `question ${q.id} has a dash`);
+    if (q.calc) {
+      const v = DM.calc(q.calc), key = q.o[q.a];
+      let ok;
+      if (Array.isArray(v)) ok = nums(key).join() === v.join();
+      else if (typeof v === 'number') ok = nums(key).includes(v);
+      else ok = norm(key) === norm(v) || (q.fn && DM.mintermsOf(key, q.fn.v.split('')).join() === DM.mintermsOf(v, q.fn.v.split('')).join());
+      check(ok, `question ${q.id}: engine gives ${JSON.stringify(v)}, key says "${key}"`);
+      // No distractor may also match the computed value.
+      q.o.forEach((o, i) => { if (i === q.a) return; const hit = Array.isArray(v) ? nums(o).join() === v.join() : typeof v === 'number' ? /^\D{0,4}[−-]?\d+$/.test(o.trim()) && nums(o)[0] === v : norm(o) === norm(v); check(!hit, `question ${q.id}: distractor "${o}" also matches`); });
+      nn++;
+    }
+    if (q.fn) {
+      const vars = q.fn.v.split(''), target = (q.fn.m || DM.mintermsOf(q.fn.e, vars)).join();
+      q.o.forEach((o, i) => { const same = DM.mintermsOf(o, vars).join() === target; check(i === q.a ? same : !same, `question ${q.id}: option "${o}" ${i === q.a ? 'is not' : 'is also'} equal to the function`); });
+      nf++;
+    }
+  }
+  check(DMQ.length >= 30 && DMU.every((u) => DMQ.filter((q) => q.u === u.id).length >= 5), 'at least 30 questions, 5 or more per unit');
+  // No question copied from another live practice page.
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const other = readdirSync('src/data/practice').filter((f) => f !== 'digital-electronics-mcq.ts').map((f) => readFileSync('src/data/practice/' + f, 'utf8')).join('\n').toLowerCase();
+  for (const q of DMQ) check(!other.includes(q.q.toLowerCase()), `question ${q.id} also appears on another practice page`);
+  // Shuffle round trips.
+  let ns = 0;
+  for (const seed of [1, 3, 77, 9001]) {
+    const set = DM.buildSet(DMQ, { seed });
+    check(set.length === DMQ.length && new Set(set.map((q) => q.id)).size === DMQ.length, `set seed ${seed} is a permutation`);
+    for (const q of set) { const o = DMQ.find((x) => x.id === q.id); check(q.o[q.a] === o.o[o.a] && [...q.o].sort().join('|') === [...o.o].sort().join('|'), `options round trip ${q.id}`); ns++; }
+  }
+  const pos = [0, 0, 0, 0]; DM.buildSet(DMQ).forEach((q) => pos[q.a]++); check(pos.every((c) => c >= 5), `default order spreads keys: ${pos}`);
+  check(DM.buildSet(DMQ, { unit: 'kmap' }).every((q) => q.u === 'kmap') && DM.buildSet(DMQ, { unit: 'none' }).length === 0, 'unit filter');
+  let threw = 0; for (const f of [() => DM.twos(128, 8), () => DM.twos(-129, 8), () => DM.fromBase('12', 2), () => DM.next.SR(0, 1, 1), () => DM.calc(['wrapCol', 5, 3])]) { try { f(); } catch { threw++; } }
+  check(threw === 5, 'invalid inputs throw');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  digital-electronics-mcq: ${DMQ.length} questions, ${nn} computed keys and ${nf} expression keys checked, 256 two's complement round trips, ${ns} shuffle round trips`);
+  if (bad) { console.error('Digital electronics MCQ tests failed.'); process.exit(1); }
+}

@@ -1,0 +1,261 @@
+---
+// K map template: a dark tool (sizes, SOP or POS, variable names, label switches, maps per page, a practice map you can
+// fill with 1, 0 and X, a link to the K map calculator) over the light printable sheet (a reference page with the Gray
+// code and the numbered maps, then pages of blank maps). Maps and numbers come from src/sim/k-map-template.js.
+import '../../styles/tool.css';
+import { DEFAULTS, SIZES, PER_PAGE, mapHtml, pageHtml, sheetSizes, grayRows, layout } from '../../sim/k-map-template.js';
+const s = { ...DEFAULTS };
+const pages = sheetSizes(s.n).map((n) => pageHtml(n, s)).join('');
+const practice = mapHtml(4, { live: true });
+const g2 = grayRows(2), g3 = grayRows(3);
+const L4 = layout(4);
+---
+<section class="tool kt-tool" data-kt-tool data-pagefind-ignore aria-label="K map template maker">
+  <div class="t-top"><div><p class="t-kick">Free download</p><p class="t-ttl">K map template maker</p></div><span class="pill" data-kt-pill>All sizes</span></div>
+  <div class="inrow" style="gap:18px">
+    <div><p class="grp">Print</p><div class="seg"><button type="button" class="tb" data-n="0">All sizes</button>{SIZES.map((n) => <button type="button" class="tb" data-n={n}>{n} var</button>)}</div></div>
+    <div><p class="grp">Form</p><div class="seg"><button type="button" class="tb" data-kind="sop">SOP, group 1s</button><button type="button" class="tb" data-kind="pos">POS, group 0s</button></div></div>
+    <div><p class="grp">Maps per page</p><div class="seg">{PER_PAGE.map((p) => <button type="button" class="tb" data-per={p}>{p}</button>)}</div></div>
+  </div>
+  <div class="inrow" style="margin-top:10px;align-items:flex-end">
+    <label style="flex:0 1 220px"><span class="grp" style="display:block">Variable names</span><input class="inp sm" data-kt-vars type="text" maxlength="5" autocomplete="off" spellcheck="false" style="width:100%" /></label>
+    <div class="opts" style="margin:0 0 8px">
+      <label class="chk"><input type="checkbox" data-opt="gray" /> Gray code labels</label>
+      <label class="chk"><input type="checkbox" data-opt="nums" /> Cell numbers</label>
+      <label class="chk"><input type="checkbox" data-opt="terms" /> Term labels</label>
+    </div>
+  </div>
+  <p class="err" data-kt-err role="alert"></p>
+  <div class="card2" style="margin-top:12px">
+    <p class="grp">Practice map: click a cell to cycle blank, 1, 0, X</p>
+    <div class="kt-dark" data-kt-practice set:html={practice} />
+    <p class="res sm" data-kt-sum>Nothing filled yet.</p>
+    <p class="meta" data-kt-hint></p>
+  </div>
+  <div class="btns">
+    <a class="tb go" data-kt-calc href="/tools/k-map-calculator/">Solve it in the K map calculator</a>
+    <button type="button" class="tb" data-kt-clear>Clear the practice map</button>
+    <button type="button" class="tb" data-kt-share>Copy link</button>
+    <a class="tb" href="/downloads/k-map-template.pdf" download="k-map-template.pdf">Download PDF</a>
+  </div>
+  <p class="note">The sheet below follows these settings. Press Print this page above it to print exactly what you see, or take the ready made PDF with every size.</p>
+</section>
+
+<div class="kts" data-print>
+  <div class="kts-head">
+    <p class="kts-brand">ZentaCircuits · K map template</p>
+    <p class="kts-sub" data-kt-sub>Blank Karnaugh maps for 2, 3, 4 and 5 variables with Gray code labels and the minterm number in every cell.</p>
+  </div>
+  <section class="kts-ref" data-kt-ref>
+    <h2 class="kts-h">How to read the maps</h2>
+    <div class="kts-rgrid">
+      <div class="kts-box">
+        <h3 class="kts-h3">Cell numbers</h3>
+        <p>Write the inputs in order, A first, and read them as a binary number. That number is the minterm, and it is printed in the corner of its cell. In a four variable map, A and B pick the row and C and D pick the column.</p>
+        <p>Example: 1101 is minterm 13. Row 11, column 01.</p>
+      </div>
+      <div class="kts-box">
+        <h3 class="kts-h3">Gray code order</h3>
+        <p>Rows and columns run in Gray code, g = b XOR (b &gt;&gt; 1), so neighbours differ in one bit.</p>
+        <div class="kts-gt">
+          <div><p class="kts-cap">2 bit</p><div class="kts-tab"><span class="h">b</span><span class="h">g</span>{g2.map((r) => <Fragment><span>{r.bin}</span><span class="g">{r.gray}</span></Fragment>)}</div></div>
+          <div><p class="kts-cap">3 bit</p><div class="kts-tab"><span class="h">b</span><span class="h">g</span>{g3.map((r) => <Fragment><span>{r.bin}</span><span class="g">{r.gray}</span></Fragment>)}</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="kts-rgrid kts-r3">
+      <div class="kts-box"><h3 class="kts-h3">2 variables</h3><Fragment set:html={mapHtml(2, { terms: true })} /></div>
+      <div class="kts-box"><h3 class="kts-h3">3 variables</h3><Fragment set:html={mapHtml(3, { terms: true })} /></div>
+      <div class="kts-box"><h3 class="kts-h3">4 variables</h3><Fragment set:html={mapHtml(4, { terms: true })} /></div>
+    </div>
+    <div class="kts-box kts-five"><h3 class="kts-h3">5 variables: one map for A = 0, one for A = 1</h3><Fragment set:html={mapHtml(5, { terms: true })} /><p>A cell and the cell in the same place on the other map are neighbours too, so a group can sit on both maps at once.</p></div>
+    <div class="kts-box">
+      <h3 class="kts-h3">Grouping rules</h3>
+      <ul class="kts-rules">
+        <li>Groups are rectangles of 1, 2, 4, 8 or {L4.rows.length * L4.cols.length} cells, always a power of two.</li>
+        <li>Make each group as large as you can. Groups may overlap.</li>
+        <li>For SOP, group only 1s. For POS, group only 0s.</li>
+        <li>The edges wrap around: the left edge touches the right, and the top touches the bottom.</li>
+        <li>A don't care (X) may join a group if it makes the group bigger. Leave it out otherwise.</li>
+      </ul>
+    </div>
+  </section>
+  <div data-kt-pages set:html={pages} />
+  <p class="kts-foot">ZentaCircuits.com · Free to print and share</p>
+</div>
+
+<script>
+  import { parseHash, makeHash, calcLink, cycle, valueOf, mapHtml, pageHtml, sheetSizes, cleanVars, mapsOnPage, padVars } from '../../sim/k-map-template.js';
+  document.querySelectorAll<HTMLElement>('[data-kt-tool]').forEach((root) => {
+    const sheet = root.nextElementSibling as HTMLElement;
+    const $ = <T extends Element = HTMLElement>(sel: string, el: Element = root) => el.querySelector(sel) as unknown as T;
+    const vIn = $<HTMLInputElement>('[data-kt-vars]'), err = $('[data-kt-err]'), prac = $('[data-kt-practice]');
+    let s = parseHash(location.hash);
+    const pn = () => s.n || 4;
+
+    function drawPractice() {
+      prac.innerHTML = mapHtml(pn(), { vars: s.vars, kind: s.kind, gray: s.gray, nums: s.nums, terms: s.terms, live: true, value: (k: number) => valueOf(s, k) });
+      prac.querySelectorAll<HTMLElement>('.kt-cell').forEach((c) => {
+        const hit = () => { const k = +c.dataset.k!; s = { ...s, ...cycle(s, k) }; drawPractice(); summary(); save(); prac.querySelector<HTMLElement>(`[data-k="${k}"]`)?.focus(); };
+        c.addEventListener('click', hit);
+        c.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); hit(); } });
+      });
+    }
+    function summary() {
+      const fn = s.kind === 'pos' ? 'ΠM' : 'Σm', list = s.kind === 'pos' ? s.zeros : s.ones, v = s.vars.slice(0, pn()).split('').join(', ');
+      const filled = s.ones.length + s.zeros.length + s.dcs.length;
+      $('[data-kt-sum]').textContent = filled ? `F(${v}) = ${fn}(${list.join(', ') || 'none'})${s.dcs.length ? ` + d(${s.dcs.join(', ')})` : ''}` : 'Nothing filled yet.';
+      $('[data-kt-hint]').textContent = filled ? `${s.ones.length} ones, ${s.zeros.length} zeros, ${s.dcs.length} don't cares, ${(1 << pn()) - filled} blank. The calculator treats blank cells as 0.` : 'Fill the cells from a truth table, then check your grouping in the calculator.';
+      $<HTMLAnchorElement>('[data-kt-calc]').href = calcLink({ ...s, n: pn() });
+    }
+    function drawSheet() {
+      $('[data-kt-pages]', sheet).innerHTML = sheetSizes(s.n).map((n: number) => pageHtml(n, s)).join('');
+      $('[data-kt-ref]', sheet).classList.toggle('kts-off', s.n !== 0);
+      $('[data-kt-sub]', sheet).textContent = s.n
+        ? `${mapsOnPage(s.n, s.per)} blank ${s.n} variable Karnaugh map${s.n === 5 ? ' pairs' : 's'} with ${s.gray ? 'Gray code labels' : 'no labels'}${s.nums ? ' and the minterm number in every cell' : ''}.`
+        : 'Blank Karnaugh maps for 2, 3, 4 and 5 variables with Gray code labels and the minterm number in every cell.';
+    }
+    function sync() {
+      root.querySelectorAll<HTMLElement>('[data-n]').forEach((b) => b.classList.toggle('on', +b.dataset.n! === s.n));
+      root.querySelectorAll<HTMLElement>('[data-kind]').forEach((b) => b.classList.toggle('on', b.dataset.kind === s.kind));
+      root.querySelectorAll<HTMLElement>('[data-per]').forEach((b) => b.classList.toggle('on', +b.dataset.per! === s.per));
+      root.querySelectorAll<HTMLInputElement>('[data-opt]').forEach((c) => (c.checked = (s as any)[c.dataset.opt!]));
+      if (document.activeElement !== vIn) vIn.value = s.vars.slice(0, pn());
+      $('[data-kt-pill]').textContent = s.n ? `${s.n} variables, ${1 << s.n} cells` : 'All sizes';
+    }
+    function all() { sync(); drawPractice(); summary(); drawSheet(); }
+    const save = () => { const h = makeHash(s); history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); };
+    const reset = { ones: [], zeros: [], dcs: [] };
+
+    root.querySelectorAll<HTMLElement>('[data-n]').forEach((b) => b.addEventListener('click', () => {
+      const n = +b.dataset.n!, keep = (n || 4) === pn();
+      s = { ...s, n, vars: padVars(cleanVars(s.vars.slice(0, n || 4), n || 4)), ...(keep ? {} : reset) };
+      err.textContent = ''; all(); save();
+    }));
+    root.querySelectorAll<HTMLElement>('[data-kind]').forEach((b) => b.addEventListener('click', () => { s = { ...s, kind: b.dataset.kind as any }; all(); save(); }));
+    root.querySelectorAll<HTMLElement>('[data-per]').forEach((b) => b.addEventListener('click', () => { s = { ...s, per: +b.dataset.per! }; all(); save(); }));
+    root.querySelectorAll<HTMLInputElement>('[data-opt]').forEach((c) => c.addEventListener('change', () => { s = { ...s, [c.dataset.opt!]: c.checked }; all(); save(); }));
+    vIn.addEventListener('input', () => {
+      const raw = vIn.value.toUpperCase().replace(/[^A-Z]/g, ''), n = pn();
+      if (raw.length !== n || new Set(raw).size !== n) { err.textContent = `Type ${n} different letters, one for each variable, first variable first.`; return; }
+      err.textContent = ''; s = { ...s, vars: padVars(raw) }; all(); save();
+    });
+    $('[data-kt-clear]').addEventListener('click', () => { s = { ...s, ...reset }; all(); save(); });
+    $('[data-kt-share]').addEventListener('click', async (e) => {
+      const b = e.currentTarget as HTMLElement, h = makeHash(s);
+      try { await navigator.clipboard.writeText(location.origin + location.pathname + (h ? '#' + h : '')); b.textContent = 'Link copied'; } catch { b.textContent = 'Copy failed'; }
+      setTimeout(() => (b.textContent = 'Copy link'), 1400);
+    });
+    window.addEventListener('hashchange', () => { s = parseHash(location.hash); err.textContent = ''; all(); root.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    all();
+  });
+</script>
+
+<style is:global>
+  /* The map: a CSS grid of boxes, shared by the dark practice map and the light printed sheet. */
+  .kt-map { --cell: 58px; --hd: 34px; }
+  .kt-grid { display: grid; grid-template-columns: var(--hdw, 52px) repeat(var(--cols), var(--cell)); grid-auto-rows: var(--cell); grid-template-rows: var(--hd); width: max-content; font-family: var(--mono); }
+  .kt-corner { position: relative; border-bottom: 1.5px solid currentColor; border-right: 1.5px solid currentColor; overflow: hidden; background: linear-gradient(to top right, transparent calc(50% - 0.75px), currentColor calc(50% - 0.75px), currentColor calc(50% + 0.75px), transparent calc(50% + 0.75px)); }
+  .kt-cv, .kt-rv { position: absolute; font-size: 12px; font-weight: 700; line-height: 1; }
+  .kt-cv { top: 3px; right: 4px; }
+  .kt-rv { bottom: 3px; left: 4px; }
+  .kt-ch, .kt-rh { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 13px; line-height: 1.15; }
+  .kt-ch { border-bottom: 1.5px solid currentColor; }
+  .kt-rh { border-right: 1.5px solid currentColor; }
+  .kt-g { font-weight: 600; }
+  .kt-t { font-family: var(--sans); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+  .kt-ov, .kt-lt { display: inline-block; padding-top: 1px; margin: 0 1px; line-height: 1.1; }
+  .kt-ov { border-top: 1.2px solid currentColor; }
+  .kt-cell { position: relative; border-right: 1px solid; border-bottom: 1px solid; display: flex; align-items: center; justify-content: center; }
+  .kt-cell i { position: absolute; left: 4px; top: 2px; font-style: normal; font-size: 10.5px; }
+  .kt-cell b { font-size: 22px; font-weight: 700; }
+  .kt-n5 { display: flex; gap: 18px; flex-wrap: wrap; }
+  .kt-sel { margin: 0 0 4px; font: 700 13px var(--mono); }
+  .kt-n2 { --hdw: 40px; }
+  /* Dark practice map */
+  .kt-dark { overflow-x: auto; padding: 4px 0 8px; color: #94a3b8; }
+  .kt-dark .kt-map { --cell: 64px; }
+  .kt-dark .kt-ch, .kt-dark .kt-rh, .kt-dark .kt-cv, .kt-dark .kt-rv, .kt-dark .kt-sel { color: #fda4af; }
+  .kt-dark .kt-g { color: #e2e8f0; }
+  .kt-dark .kt-t { color: #cbd5e1; }
+  .kt-dark .kt-cell { background: #0e1828; border-color: #334155; cursor: pointer; color: #e2e8f0; }
+  .kt-dark .kt-cell:hover, .kt-dark .kt-cell:focus { background: #1b2740; outline: none; }
+  .kt-dark .kt-cell:focus-visible { outline: 2px solid var(--red-light); outline-offset: -2px; }
+  .kt-dark .kt-cell i { color: #64748b; }
+  .kt-dark .v1 b { color: #fb7185; } .kt-dark .v0 b { color: #94a3b8; } .kt-dark .vx b { color: #fbbf24; }
+  /* Light printable sheet */
+  .kts { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin: 0 0 30px; color: var(--ink); }
+  .kts-head { border-bottom: 2px solid var(--red); padding-bottom: 10px; margin-bottom: 10px; }
+  .kts-brand { margin: 0; font: 700 18px var(--sans); color: var(--red-dark); }
+  .kts-sub { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+  .kts-off { display: none !important; }
+  .kts-h { font-size: 20px; margin: 18px 0 2px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+  .kts-h small { font: 500 13px var(--sans); color: var(--muted); }
+  .kts-h3 { font-size: 15px; margin: 0 0 6px; }
+  .kts-lay { margin: 0 0 10px; font-size: 13.5px; color: var(--muted); }
+  .kts-rgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+  .kts-r3 { grid-template-columns: repeat(3, auto); justify-content: start; }
+  .kts-box { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-width: 0; overflow-x: auto; break-inside: avoid; }
+  .kts-box p { margin: 6px 0; font-size: 14px; }
+  .kts-five { margin-top: 12px; }
+  .kts-gt { display: flex; gap: 22px; }
+  .kts-cap { margin: 0 0 2px !important; font: 700 12px var(--sans) !important; color: var(--red-dark); }
+  .kts-tab { display: grid; grid-template-columns: auto auto; gap: 1px 14px; font: 500 13px var(--mono); }
+  .kts-tab .h { font-weight: 700; color: var(--muted); }
+  .kts-tab .g { color: var(--red-dark); font-weight: 600; }
+  .kts-rules { margin: 0; padding-left: 18px; font-size: 14px; }
+  .kts-rules li { margin: 2px 0; }
+  .kts .kt-map { color: var(--ink); }
+  .kts .kt-cell { border-color: #94a3b8; }
+  .kts .kt-cell i { color: #94a3b8; }
+  .kts .kt-sel { color: var(--red-dark); }
+  .kts .kt-g { color: var(--ink); }
+  .kts .kt-t { color: var(--red-dark); }
+  .kts-box .kt-map { --cell: 46px; --hd: 40px; --hdw: 58px; }
+  .kts-box .kt-n2 { --hdw: 46px; }
+  .kts-maps { display: grid; grid-template-columns: repeat(2, max-content); gap: 18px 34px; justify-content: start; }
+  .kts-maps.kts-p2:not(.kts-wide) .kt-map { --cell: 76px; --hd: 40px; --hdw: 64px; }
+  .kts-wide { grid-template-columns: max-content; }
+  .kts-one { break-inside: avoid; min-width: 0; }
+  .kts-no { margin: 0 0 4px; font: 700 13px var(--sans); color: var(--red-dark); }
+  .kts-one .kt-map { --cell: 56px; --hd: 38px; --hdw: 58px; }
+  .kts-wide .kt-map { --cell: 46px; }
+  .kts-one .kt-n2 { --cell: 64px; }
+  .kt-line { display: flex; gap: 6px; align-items: flex-end; margin: 8px 0 0; font: 500 13px var(--mono); width: 100%; }
+  .kt-fill { flex: 1; border-bottom: 1px solid #94a3b8; min-width: 60px; height: 14px; }
+  .kts-one { display: flex; flex-direction: column; }
+  .kts-foot { margin: 20px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-align: center; }
+  @media (max-width: 700px) {
+    .kts { padding: 14px; margin-left: -8px; margin-right: -8px; }
+    .kts-rgrid, .kts-r3, .kts-maps { grid-template-columns: minmax(0, 1fr); }
+    .kts-one, .kts-box, .kts-page { overflow-x: auto; }
+    .kts-one .kt-map, .kts-maps.kts-p2:not(.kts-wide) .kt-map { --cell: 52px; --hdw: 54px; }
+    .kts-gt { gap: 14px; }
+    .kt-dark .kt-map { --cell: 56px; --hdw: 48px; }
+  }
+  @media print {
+    .kts { border: 0; padding: 0; border-radius: 0; }
+    .kts-one .kt-map, .kts-maps.kts-p2:not(.kts-wide) .kt-map, .kts-wide .kt-map, .kts-one .kt-n2 { --cell: var(--pc); --hd: 36px; }
+    .kts-maps { gap: 14px 26px; }
+    .kts-p2.kts-wide, .kts-wide { gap: 10px; }
+    .kts-one .kt-cell i { font-size: 10px; }
+    .kts-box { padding: 7px 10px; border-radius: 8px; }
+    .kts-box p, .kts-rules { font-size: 11.5px; margin: 3px 0; }
+    .kts-box .kt-map { --cell: 34px; --hd: 32px; --hdw: 48px; }
+    .kts-box .kt-n2 { --hdw: 40px; }
+    .kts-box .kt-cell i { font-size: 8.5px; left: 2px; top: 1px; }
+    .kts-box .kt-ch, .kts-box .kt-rh { font-size: 11px; }
+    .kts-box .kt-t { font-size: 9.5px; }
+    .kts-rgrid { gap: 8px; margin-top: 8px; }
+    .kts-five { margin-top: 8px; }
+    .kts-tab { font-size: 11px; gap: 0 10px; }
+    .kts-h3 { font-size: 13px; margin-bottom: 3px; }
+    .kts-sub { font-size: 12px; }
+    .kts-foot { display: none; }
+    .kts-page { break-before: page; }
+    .kts-ref + div .kts-page:first-child { break-before: page; }
+    .kts-ref.kts-off + div .kts-page:first-child { break-before: auto; }
+    .kts-h { margin-top: 0; }
+    .kts-head + .kts-ref .kts-h { margin-top: 4px; }
+  }
+</style>

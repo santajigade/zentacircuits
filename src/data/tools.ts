@@ -109,6 +109,12 @@ export const TOOLS: Tool[] = [
   { slug: 'op-amp-cheat-sheet', name: 'Op Amp Cheat Sheet', short: 'Op amp cheat sheet', sub: '11 circuits, formulas, limits', group: 'downloads', live: '2026-12-17T00:00:00+05:30', fmt: 'PDF',
     blurb: 'Eleven op amp circuits with schematics and formulas, real op amp limits and a calculator that shows the working, plus a PDF.',
     icon: 'M6 4v16l13-8zM2 8h4M2 16h4M19 12h3M8 8h2M8 16h2M9 15v2' },
+  { slug: 'k-map-template', name: 'K Map Template', short: 'K map template', sub: 'Printable 2 to 5 variable', group: 'downloads', live: '2026-12-18T00:00:00+05:30', fmt: 'PDF',
+    blurb: 'Blank Karnaugh maps for 2 to 5 variables with Gray code labels and cell numbers, a practice map and a free PDF.',
+    icon: 'M5 3h14v18H5zM8 7h8v8H8zM12 7v8M8 11h8M8 18h8' },
+  { slug: 'digital-electronics-mcq', name: 'Digital Electronics MCQ', short: 'Digital electronics MCQ', sub: 'Scored quiz with explanations', group: 'practice', live: '2026-12-18T00:00:00+05:30',
+    blurb: '42 questions from number systems to counters, scored in your browser with a short explanation for every answer.',
+    icon: 'M4 4h16v16H4zM7 8h2M11 8h6M7 12h2M11 12h6M7 16h2M11 16h6' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live
