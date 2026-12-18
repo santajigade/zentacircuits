@@ -1,0 +1,249 @@
+---
+title: '12V to 5V Converter: a 2 A Buck Design with Parts and Files'
+seoTitle: '12V to 5V Converter: 2 A Buck Design with the TPS563200'
+description: '12V to 5V converter for 2 A from a 9 to 16 V supply: buck vs linear, TPS563200 parts from datasheets, 243 corner worst case, live lab, BOM and SPICE.'
+focusKeyword: '12v to 5v converter'
+group: power-supplies
+menuSub: 'TPS563200 buck, 9 to 16 V in, 2 A'
+lead: 'A small synchronous buck converter that turns a 9 to 16 V supply into 5 V at 2 A, with every part picked from its datasheet and checked at 243 worst case corners.'
+level: Intermediate
+author: santaji-gadepatil
+pubDate: '2026-12-18T00:00:00+05:30'
+partsChecked: '2026-12-18T00:00:00+05:30'
+parts: 7
+engine: 'buck-12v-5v'
+related: ['reverse-polarity-protection']
+featured:
+  line1: '12V to 5V Converter'
+  line2: '2 A buck, TPS563200'
+  icon: 'M13 2L4 14h7l-1 8 9-12h-7z'
+imageAlt: '12V to 5V converter design walkthrough: a 2 A synchronous buck with the TPS563200, with a lightning bolt icon.'
+spec:
+  - { k: 'Input voltage', v: '9 V to 16 V (12 V supply)' }
+  - { k: 'Output voltage', v: '5 V ±4 % (4.80 to 5.20 V, ripple included)' }
+  - { k: 'Output current', v: '2 A continuous' }
+  - { k: 'Output ripple', v: 'under 50 mV peak to peak' }
+  - { k: 'Output after a full 2 A load release', v: 'under 5.25 V' }
+  - { k: 'Ambient temperature', v: '−40 °C to 85 °C' }
+files:
+  - { label: 'Bill of materials', sub: 'Parts, values, alternates', href: '/downloads/designs/12v-to-5v-converter-bom.csv', fmt: 'CSV' }
+  - { label: 'SPICE netlist', sub: 'Switching model, LTspice and ngspice', href: '/downloads/designs/12v-to-5v-converter.cir', fmt: 'CIR' }
+  - { label: 'Design sheet', sub: 'Two page summary', href: '/downloads/designs/12v-to-5v-converter.pdf', fmt: 'PDF' }
+references:
+  - text: 'Texas Instruments, TPS563200 4.5 V to 17 V input, 3 A synchronous step-down converter datasheet (SLVSCB0E)'
+    url: 'https://www.ti.com/lit/gpn/TPS563200'
+  - text: 'Texas Instruments, TPS563200 product page'
+    url: 'https://www.ti.com/product/TPS563200'
+  - text: 'Texas Instruments, TPS54320 4.5 V to 17 V input, 3 A synchronous step-down converter datasheet (SLVS982C)'
+    url: 'https://www.ti.com/lit/gpn/TPS54320'
+  - text: 'Texas Instruments, SLVA477C: Basic Calculation of a Buck Converter''s Power Stage'
+    url: 'https://ti.com/lit/pdf/SLVA477'
+  - text: 'Coilcraft, XAL40xx shielded power inductors datasheet (document 806-1)'
+    url: 'https://www.coilcraft.com/en-us/files/datasheet/XAL40xx'
+  - text: 'Murata, GRM31CR61C226ME15 (22 µF, 16 V, X5R, 1206) chip capacitor datasheet'
+  - text: 'Murata, GRM31CR71E106KA12 (10 µF, 25 V, X7R, 1206) chip capacitor datasheet'
+---
+
+import Decision from '../../../components/design/Decision.astro';
+import PartsTable from '../../../components/design/PartsTable.astro';
+import SpecResult from '../../../components/design/SpecResult.astro';
+import DesignFiles from '../../../components/design/DesignFiles.astro';
+import BenchNote from '../../../components/design/BenchNote.astro';
+import Callout from '../../../components/mdx/Callout.astro';
+import BuckDesignSim from '../../../components/sims/BuckDesignSim.astro';
+import { design, IC, IC_ALT, L1, COUT, CIN, ASSUME, SPEC } from '../../../sim/buck-12v-5v.js';
+import { fmtSI } from '../../../sim/format.js';
+
+export const D = design();
+export const f = (v, u) => fmtSI(v, u).replace(/(\.\d*?)0+( |$)/, '$1$2').replace(/\.( |$)/, '$1').replace(/^-/, '−');
+export const mv = (v) => `${(v * 1000).toFixed(1)} mV`;
+export const v3 = (v) => `${v.toFixed(3)} V`;
+export const c1 = (v) => `${v.toFixed(1)} °C`;
+export const pc = (v) => `${(v * 100).toFixed(0)} %`;
+export const L = Object.fromEntries(D.lin.map((x) => [x.vin, x]));
+export const I = D.inds, C = D.caps, K = D.ics;
+
+A 12V to 5V converter takes the 9 to 16 V of a 12 V supply and gives a steady 5 V for logic, a USB port or a small single board computer. This one delivers 2 A. It is a synchronous buck converter: a switch chops the input, and an inductor and capacitors smooth the pulses back into DC. The design below picks every part from its datasheet, proves the output stays inside 4.80 to 5.20 V at 243 worst case corners, and lets you push it around in a lab.
+
+## Linear regulator or buck converter?
+
+<Decision
+  q="How do we drop 9 to 16 V down to 5 V at 2 A?"
+  options={[
+    { t: 'Linear regulator', d: `Burns the difference as heat: ${f(L[16].pLin, 'W')} at 16 V in, ${f(L[9].pLin, 'W')} even at 9 V. Efficiency ${pc(L[16].effLin)} at 16 V.` },
+    { t: 'Buck converter', d: `About ${f(L[16].pBuck, 'W')} of loss at 16 V and ${f(L[9].pBuck, 'W')} at 9 V, with our 2 × margin on the IC.`, win: true },
+  ]}
+  choice="Synchronous buck converter"
+>
+
+A linear regulator would have to get rid of up to {f(L[16].pLin, 'W')} as heat. The buck loses less than a watt across the whole input range.
+
+</Decision>
+
+**Why the linear part loses.** A linear regulator is a variable resistor in series with the load. The whole 2 A flows through it, and it drops whatever voltage is left over. At 16 V in that is 11 V × 2 A, a small heater. Its efficiency can never beat VOUT divided by VIN.
+
+**Why the buck wins.** A buck converter switches the input on and off very fast and lets an inductor average the pulses. Ideally nothing in it burns power, so the input current is less than the output current. If you want the full story of how the switch, inductor and diode share the work, the [buck converter working principle and duty cycle guide](https://www.instrumentationblog.in/buck-converter-working-principle/) on InstrumentationBlog walks through a 12 V to 5 V, 2 A example at 300 kHz. Our own [buck converter](/power-electronics/buck-converter/) article has a simulator for the basic circuit.
+
+**What a buck costs.** It is noisier, it needs more parts and its layout matters. At 16 V in it saves {f(L[16].pLin - L[16].pBuck, 'W')} of heat, which pays for all of that. The [switched mode power supply](/power-electronics/switched-mode-power-supply/) article explains where the switching noise comes from.
+
+## Which converter chip?
+
+<Decision
+  q="Which synchronous buck IC runs the power stage?"
+  options={[
+    { t: `TI ${IC.part}`, d: `SOT-23 with 6 pins, fixed 650 kHz, nothing to set the frequency. Junction ${c1(K[0].tj)} at 85 °C, 12 V, 2 A.`, win: true },
+    { t: `TI ${IC_ALT.part}`, d: `VQFN-14, frequency set by a resistor (100 kΩ gives 480 kHz). Cooler: junction ${c1(K[1].tj)}, thanks to ${IC_ALT.rthJA} °C/W.` },
+  ]}
+  choice="TPS563200, with the TPS54320 as the alternate"
+>
+
+Both take 4.5 to 17 V and deliver 3 A, so both cover our 2 A with room. The TPS563200 is smaller and needs fewer parts, and it still stays under our 135 °C design limit.
+
+</Decision>
+
+**What the datasheets say.** The TPS563200 has both switches inside, a 68 mΩ high side MOSFET and a 39 mΩ low side one. Because the low side is a MOSFET and not a diode, the converter is called synchronous, and it wastes less power while the inductor current freewheels. It runs at a quasi fixed 650 kHz, and its feedback pin regulates to 758 to 772 mV, 765 mV typical. The TPS54320 is a little stronger at 57 and 50 mΩ, with a 4.2 A minimum high side current limit, but it needs a frequency resistor and comes in a 14 pin package against 6.
+
+**Heat.** At 12 V and 2 A the two chips lose almost the same conduction power, {f(K[0].pCond, 'W')} against {f(K[1].pCond, 'W')}. The difference is the package. The TPS563200 has a thermal resistance of {IC.rthJA} °C/W to the air, so each watt raises its junction by 87.9 °C. We double the conduction loss to cover what the datasheet numbers we used do not give: the rise of on resistance with temperature, switching loss and gate drive. That doubling is our assumption, and it still leaves the junction at {c1(K[0].tj)} in an 85 °C box, against a thermal shutdown of {IC.tsd} °C.
+
+**Setting 5 V.** The output is set by two resistors from VOUT to the feedback pin. The datasheet gives the formula and the values:
+
+$$
+V_{\text{OUT}} = V_{\text{FB}} \left(1 + \frac{R_2}{R_3}\right) = 0.765 \times \left(1 + \frac{54.9\ \text{k}\Omega}{10.0\ \text{k}\Omega}\right)
+$$
+
+That is {v3(D.vDc.typ)}, a little under 5 V, because 54.9 kΩ is the nearest standard 1 % value. With the feedback voltage at its limits and both resistors 1 % off in the worst direction, the set point lands anywhere from {v3(D.vDc.min)} to {v3(D.vDc.max)}. Those feedback limits are given at 25 °C, so that is the tolerance this design can prove.
+
+<figure>
+  <img src="/images/figures/12v-to-5v-converter-circuit.webp" alt="Circuit of the 12V to 5V converter: VIN 9 to 16 V with C1 and C2, 2 × 10 µF, into the TPS563200. C6 0.1 µF from VBST to SW, L1 4.7 µH XAL4030-472ME from SW to VOUT, R2 54.9 kilohms and R3 10.0 kilohms from VOUT to VFB to ground, C3 to C5, 3 × 22 µF at the output. VOUT 4.965 V nominal." width="1520" height="632" loading="lazy" />
+  <figcaption>Figure 1. The circuit. Nine parts around the TPS563200: two input capacitors, the boot capacitor, the inductor, the divider and three output capacitors.</figcaption>
+</figure>
+
+## How big an inductor?
+
+<Decision
+  q="Which inductor value, at 16 V in and 2 A, with L 20 % low?"
+  options={[
+    { t: '3.3 µH', d: `Ripple current ${f(I[0].dIL, 'A')}, ${pc(I[0].ratio)} of the load. Peak ${f(I[0].ipk, 'A')}.` },
+    { t: `4.7 µH ${L1.part}`, d: `Ripple ${f(I[1].dIL, 'A')} (${pc(I[1].ratio)}). Peak ${f(I[1].ipk, 'A')}, under the ${L1.isat} A saturation current.`, win: true },
+    { t: '6.8 µH XAL4030-682ME', d: `Ripple ${f(I[2].dIL, 'A')} (${pc(I[2].ratio)}), but outside the 3.3 to 4.7 µH the datasheet lists for 5 V out.` },
+  ]}
+  choice="4.7 µH, Coilcraft XAL4030-472ME"
+>
+
+The datasheet allows 3.3 to 4.7 µH for a 5 V output. The top of that range gives the least ripple current and the lowest peak.
+
+</Decision>
+
+**Ripple current.** While the high side switch is on, the inductor sees VIN minus VOUT and its current ramps up. TI's SLVA477 note gives the peak to peak ripple:
+
+$$
+\Delta I_L = \frac{(V_{\text{IN}} - V_{\text{OUT}})\, D}{L\, f_S}
+$$
+
+D is the duty cycle, the fraction of each period the high side switch is on, roughly VOUT over VIN. The ripple is largest at the highest input, 16 V. SLVA477 calls 20 % to 40 % of the output current a good estimate. Even our 4.7 µH gives {pc(I[1].ratio12)} at 12 V with a nominal inductor. We stay with the chip's own table, which is the tighter rule here, rather than go past 4.7 µH.
+
+**Saturation.** An inductor's core can only store so much energy. Above its saturation current Isat, the inductance falls away and the current peaks climb fast. Coilcraft rates the XAL4030-472ME at {L1.isat} A for a 30 % drop in inductance. Our worst peak at 2 A is {f(D.wPk.ipk, 'A')}, so there is margin. The [inductor saturation current guide](https://www.instrumentationblog.in/inductor-saturation-current/) on InstrumentationBlog shows how to read those curves, and our [inductor](/components/inductor/) article covers the basics.
+
+<Callout type="warning">
+In an overload the TPS563200 limits the valley of the inductor current at 3.5 A minimum and 5.3 A maximum, not the peak. The peak can then reach the valley limit plus the ripple, which is above the 4.6 A Isat. The chip goes into hiccup mode when the output falls into undervoltage, which should keep that short, but do not count on this inductor for long overloads.
+</Callout>
+
+**Copper loss.** The inductor's winding resistance, its DCR, is 44.1 mΩ at most. The worst RMS current is {f(D.wRms.irms, 'A')}, well under the {L1.irms20} A that raises the part by 20 °C. So in an 85 °C box the inductor stays under {D.inductorTemp} °C, inside its 125 °C rating.
+
+## How many output capacitors?
+
+<Decision
+  q="How many 22 µF, 16 V X5R capacitors at the output?"
+  options={[
+    { t: 'Two (44 µF)', d: `Ripple ${mv(C[0].ripple)}, but a full load release peaks at ${v3(C[0].release)}, just over the 5.25 V limit.` },
+    { t: 'Three (66 µF)', d: `Ripple ${mv(C[1].ripple)}. Load release peak ${v3(C[1].release)}.`, win: true },
+    { t: 'Four (88 µF)', d: `Ripple ${mv(C[2].ripple)}, but 88 µF is above the 68 µF the datasheet allows.` },
+  ]}
+  choice="Three Murata GRM31CR61C226ME15"
+>
+
+Two capacitors would meet the ripple limit but not the load release limit. Four would break the chip's own capacitance range.
+
+</Decision>
+
+**Ripple voltage.** The ripple current flows into the output capacitors. SLVA477 gives the voltage it makes in two parts, one from the capacitance and one from the capacitor's internal resistance, the ESR:
+
+$$
+\Delta V_{\text{OUT}} = \frac{\Delta I_L}{8\, f_S\, C_{\text{OUT}}} + \text{ESR} \cdot \Delta I_L
+$$
+
+**What capacitance do we really get?** A 22 µF ceramic capacitor gives less than 22 µF in a real circuit. Murata gives ±20 % tolerance and up to ±15 % change over temperature. Ceramic capacitors also lose capacitance with DC voltage across them, and the sheet we used has no curve for that. So we assume, as our own margin, that a worst case part keeps only half its value at 5 V. We also assume 10 mΩ of ESR per capacitor. With all of that, three capacitors give {f(C[1].cWorst, 'F')} in the worst case.
+
+**The load release.** When the 2 A load suddenly disconnects, the energy still in the inductor pours into the output capacitors and the voltage jumps. SLVA477 gives the capacitance for an allowed overshoot; turned around, the overshoot is:
+
+$$
+V_{\text{OS}} = \frac{\Delta I_{\text{OUT}}^2\, L}{2\, V_{\text{OUT}}\, C_{\text{OUT}}}
+$$
+
+With three capacitors that is {mv(C[1].os)} on top of the highest set point and half the ripple. Two capacitors give {mv(C[0].os)}, which puts the output just over the limit.
+
+## Picking the parts from datasheets
+
+<PartsTable rows={[
+  { ref: 'U1', part: `${IC.mfr} ${IC.part}, ${IC.pkg}`, why: `4.5 to 17 V in, 3 A, 650 kHz. RDS(on) 68 and 39 mΩ. VFB 758 to 772 mV. Valley limit 3.5 A min.`, alt: `${IC_ALT.part}: 57 and 50 mΩ, ${IC_ALT.rthJA} °C/W, needs RT and a new L and C calculation` },
+  { ref: 'L1', part: `${L1.mfr} ${L1.part}, 4.7 µH ±20 %, shielded`, why: `Isat ${L1.isat} A, Irms ${L1.irms20} A (20 °C rise), DCR 40.1 typ and 44.1 mΩ max. AEC-Q200.`, alt: 'Any shielded 4.7 µH with Isat over 4.6 A and Irms over 3.9 A. No other value in the XAL4030 table we used fits the 3.3 to 4.7 µH range.' },
+  { ref: 'C1, C2', part: `${CIN.mfr} ${CIN.part}, 10 µF, 25 V, X7R, 1206`, why: 'The datasheet asks for over 10 µF of ceramic at the input, so two. 25 V covers the 16 V input.', alt: 'Any 10 µF, 25 V, X7R in 1206' },
+  { ref: 'C3 to C5', part: `${COUT.mfr} ${COUT.part}, 22 µF, 16 V, X5R, 1206`, why: '66 µF nominal, inside the 20 to 68 µF range. X5R or better, as SLVA477 advises.', alt: 'Any 22 µF, 16 V, X5R or X7R in 1206' },
+  { ref: 'C6', part: '0.1 µF ceramic, 0603', why: 'Boot capacitor from VBST to SW, the value the datasheet gives.', alt: 'Same value in 0402' },
+  { ref: 'R2, R3', part: '54.9 kΩ and 10.0 kΩ, 1 %, 0603', why: 'The datasheet values for 5 V out.', alt: 'Same values in 0402' },
+]} />
+
+## Worst case: does it still pass?
+
+**The corner sweep.** The engine runs every combination of 3 input voltages (9, 12 and 16 V), the inductor at −20 %, nominal and +20 %, the feedback voltage at its minimum, typical and maximum, the divider ratio at its two extremes and nominal, and 3 ambients (−40, 25 and 85 °C). That is {D.cs.length} corners, all at 2 A with the worst case capacitance and the maximum DCR.
+
+<figure>
+  <img src="/images/figures/12v-to-5v-converter-corners.webp" alt="Dot chart of the highest and lowest output, set point plus and minus half the ripple, for all 243 corners, sorted by set point. The points form steps from 4.829 V to 5.104 V, all inside the 4.80 V and 5.20 V spec lines." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 2. The output window for every corner. The set point moves the most; the ripple adds only a few millivolts on each side.</figcaption>
+</figure>
+
+**What decides the window.** The steps in Figure 2 are the feedback voltage and resistor tolerances. The ripple barely shows. The lowest output is {v3(D.wLo.vLo)} and the highest is {v3(D.wHi.vHi)}, both inside 4.80 to 5.20 V. The worst ripple, {mv(D.wRip.ripple)}, comes at 16 V with the inductor 20 % low, as Figure 3 shows.
+
+<figure>
+  <img src="/images/figures/12v-to-5v-converter-ripple.webp" alt="Line chart of output ripple at 2 A from 7 to 17 V input. Three 22 µF capacitors with typical parts stay under 8 mV; worst case reaches about 17 mV at 16 V; two capacitors in the worst case reach about 25 mV. All under the 50 mV limit." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 3. Ripple rises with input voltage. Even two capacitors would pass the ripple limit; the load release is what needs the third.</figcaption>
+</figure>
+
+**Timing limits.** The chip cannot make its on time shorter than 150 ns or its off time shorter than 310 ns at most. At 16 V the shortest on time is {f(D.wTon.ton, 's')}, and at 9 V the shortest off time is {f(D.wToff.toff, 's')}. Both have room.
+
+**Heat.** The hottest corner is 9 V at 85 °C, with the junction at {c1(D.wTj.tj)}. Figure 4 shows where the watts go at 12 V. The inductor's copper is the biggest single loss, which is why a low DCR part matters.
+
+<figure>
+  <img src="/images/figures/12v-to-5v-converter-losses.webp" alt="Line chart of losses against load current at 12 V with worst case parts. At 2 A the total with our 2 times margin is about 0.60 W, with the inductor DCR loss the largest single part, then the high side and low side MOSFET conduction losses." width="1440" height="832" loading="lazy" />
+  <figcaption>Figure 4. Losses against load at 12 V. The grey line is our margin: one more copy of the MOSFET conduction loss.</figcaption>
+</figure>
+
+## Try it in the buck lab
+
+<BuckDesignSim />
+
+The lab opens at 12 V and 2 A with typical parts. Press **Worst case parts** and watch the ripple window on the first tab grow. Then slide the input to 16 V and pick the 10 µH inductor: the badge tells you it is outside the chip's range and the peak current line gets close to its lower Isat. On **Losses and heat**, set 85 °C and push the load to 3 A to see the junction close in on our 135 °C line.
+
+## Spec vs result
+
+<SpecResult rows={D.results} />
+
+**What this table does not cover.** The control loop, start up and light load behaviour come from the datasheet, not from our model: the lab keeps both switches running every cycle. The TPS563200 input is rated 17 V, with 19 V absolute maximum, so a vehicle supply needs protection in front of it against reverse battery and load dump.
+
+## Take the design with you
+
+<DesignFiles files={props.files} />
+
+The SPICE netlist is an idealised switching model, labelled as such in the file. Two ideal switches with the datasheet on resistances replace the chip and run at a fixed duty cycle, so there is no control loop. The inductor has its typical DCR, and the output capacitors use our assumed ESR. Before publishing it was run in ngspice at 12 V and 2 A: the output average, the ripple current and the output ripple all matched the engine's exact simulation within 0.1 %. The site build repeats that check whenever ngspice is installed.
+
+## Bench bring-up
+
+1. **Start gently.** Set a bench supply to 12 V with a 200 mA current limit and connect it with no load. Drive EN as the datasheet shows. The output should read about {v3(D.vDc.typ)}, and anywhere from {v3(D.vDc.min)} to {v3(D.vDc.max)} is inside tolerance.
+2. **Sweep the input.** Raise the limit to 1 A and turn the supply from 9 V to 16 V. The output should stay inside the same {v3(D.vDc.min)} to {v3(D.vDc.max)} window.
+3. **Load it.** Put 2 A through an electronic load. At 12 V the input current should be about {f(D.typ.pout / D.typ.eff / 12, 'A')}, our estimate with the loss margin.
+4. **Look at the ripple.** Probe right across an output capacitor with the short ground spring, not the long clip lead. Expect around {mv(D.typ.s.ripple)} at 12 V with typical parts, and never more than 50 mV.
+5. **Feel the heat.** After a few minutes at 2 A, the chip and the inductor should be warm, not hot. A hot inductor with a falling output often means it is saturating: check that you fitted 4.7 µH and not a smaller part.
+
+To put this converter on a car or truck supply, put the [reverse polarity protection](/designs/reverse-polarity-protection/) design in front of it.
+
+<BenchNote>This design is a verified starting point, not a certified product. Check it on your own bench against your own supply, wiring and load, and against the standards your product must meet.</BenchNote>

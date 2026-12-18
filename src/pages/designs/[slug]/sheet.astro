@@ -6,12 +6,14 @@ import { liveDesigns, designSlug } from '../../../lib/content';
 import { IS_PREVIEW } from '../../../data/site';
 import { fmtSI } from '../../../sim/format.js';
 import * as RP from '../../../sim/reverse-polarity.js';
+import * as BK from '../../../sim/buck-12v-5v.js';
 export async function getStaticPaths() {
   if (!IS_PREVIEW) return [];
-  return (await liveDesigns()).filter((d) => designSlug(d) === 'reverse-polarity-protection').map((d) => ({ params: { slug: designSlug(d) }, props: { d } }));
+  return (await liveDesigns()).filter((d) => ['reverse-polarity-protection', '12v-to-5v-converter'].includes(designSlug(d))).map((d) => ({ params: { slug: designSlug(d) }, props: { d } }));
 }
 const { d } = Astro.props as any;
-const data = d.data, D = RP.design(), bom = RP.bom();
+const data = d.data, slug = designSlug(d), isBuck = slug === '12v-to-5v-converter';
+const D: any = isBuck ? BK.design() : RP.design(), bom = isBuck ? BK.bom() : RP.bom();
 const f = (v: number, u: string) => (u === '°C' ? `${v.toFixed(1)} °C` : fmtSI(v, u)).replace(/^-/, '−');
 ---
 <html lang="en"><head><meta charset="utf-8" /><meta name="robots" content="noindex" /><title>{data.title} · design sheet</title></head>
@@ -27,7 +29,7 @@ const f = (v: number, u: string) => (u === '°C' ? `${v.toFixed(1)} °C` : fmtSI
     </div>
     <div>
       <h2>Circuit</h2>
-      <img src="/images/figures/reverse-polarity-protection-circuit.svg" alt="Circuit" width="640" height="390" />
+      <img src={`/images/figures/${slug}-circuit.svg`} alt="Circuit" width="640" height="390" />
     </div>
   </div>
   <h2>Bill of materials</h2>
@@ -37,6 +39,7 @@ const f = (v: number, u: string) => (u === '°C' ? `${v.toFixed(1)} °C` : fmtSI
   <h2>Spec vs result</h2>
   <table class="bom"><thead><tr><th>Requirement</th><th>Target</th><th>This design</th><th>Status</th></tr></thead>
     <tbody>{D.results.map((r) => <tr><td>{r.req}</td><td>{r.target}</td><td><b>{f(r.value, r.unit)}</b></td><td class={r.pass ? 'ok' : 'no'}>{r.pass ? 'Pass' : 'Fail'}</td></tr>)}</tbody></table>
+{!isBuck && (<>
   <h2>Key equations</h2>
   <p class="eq">Drop = I × RDS(on)(25 °C) × k(TJ), with TJ = TA + I² × RDS(on) × RθJA (50 °C/W, one inch copper pad).</p>
   <p class="eq">Zener current IZ = (VBAT − VZ(min)) / R1, power PZ = IZ × VZ(max). Turn on time ton = R1 × CG × ln(VBAT / (VBAT − Vth)), CG = Qg / 10 V.</p>
@@ -50,6 +53,23 @@ const f = (v: number, u: string) => (u === '°C' ? `${v.toFixed(1)} °C` : fmtSI
     <li>Q1 dissipates about {f(D.typ.P, 'W')} at 3 A. A hot Q1 means the body diode is doing the work: check R1, D1 and the pins.</li>
   </ol>
   <p class="warn">Not covered: ISO 7637-2 Pulse 1 (−75 to −150 V, 2 ms) exceeds Q1's 40 V rating; add an input TVS for vehicle builds. This design is a verified starting point: check it on your own bench.</p>
+  </>)}
+{isBuck && (<>
+  <h2>Key equations (TI SLVA477)</h2>
+  <p class="eq">VOUT = VFB × (1 + R2 / R3) = 0.765 V × (1 + 54.9 kΩ / 10.0 kΩ) = {f(D.vDc.typ, 'V')}; worst case {f(D.vDc.min, 'V')} to {f(D.vDc.max, 'V')} (VFB 758 to 772 mV, 1 % resistors).</p>
+  <p class="eq">ΔIL = (VIN − VOUT) × D / (L × fs). ΔVOUT = ΔIL / (8 × fs × COUT) + ESR × ΔIL. Load release VOS = ΔIOUT² × L / (2 × VOUT × COUT).</p>
+  <p class="eq">Worst of {D.cs.length} corners (VIN 9, 12, 16 V × L ±20 % × VFB × divider × −40, 25, 85 °C): ripple {f(D.wRip.ripple, 'V')}, peak iL {f(D.wPk.ipk, 'A')}, IC junction {f(D.wTj.tj, '°C')}.</p>
+  <p class="eq">Our assumptions (not datasheet values): 10 mΩ ESR per output capacitor; worst case capacitors keep 50 % at 5 V DC bias; IC loss = 2 × conduction loss at 25 °C RDS(on).</p>
+  <h2>Bench bring-up</h2>
+  <ol>
+    <li>Bench supply at 12 V with a 200 mA limit, no load: VOUT about {f(D.vDc.typ, 'V')} (between {f(D.vDc.min, 'V')} and {f(D.vDc.max, 'V')}).</li>
+    <li>Raise the limit to 1 A, step the supply from 9 V to 16 V: VOUT stays inside the same window.</li>
+    <li>Load 2 A with an electronic load: input current at 12 V about {f(D.typ.pout / D.typ.eff / 12, 'A')} (estimate).</li>
+    <li>Scope the output with a short ground spring: ripple about {f(D.typ.s.ripple, 'V')} at 12 V, typical parts; under 50 mV in every case.</li>
+    <li>Thermal check at 2 A: U1 should run well below the {f(D.wTj.tj, '°C')} our worst case predicts at 85 °C ambient.</li>
+  </ol>
+  <p class="warn">Not covered: the D-CAP2 control loop, start up and light load behaviour are taken from the datasheet, not simulated. A vehicle supply also needs input protection (reverse battery, load dump) ahead of U1, whose input is rated 17 V. This design is a verified starting point: check it on your own bench.</p>
+  </>)}
 </div>
 </body></html>
 <style>
