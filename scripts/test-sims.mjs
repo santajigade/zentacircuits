@@ -4678,3 +4678,42 @@ import { QUESTIONS as DMQ, UNITS as DMU } from '../src/data/practice/digital-ele
   console.log(`${bad ? 'FAIL' : 'PASS'}  digital-electronics-mcq: ${DMQ.length} questions, ${nn} computed keys and ${nf} expression keys checked, 256 two's complement round trips, ${ns} shuffle round trips`);
   if (bad) { console.error('Digital electronics MCQ tests failed.'); process.exit(1); }
 }
+
+// How It Works: DC motor engine (src/sim/dcmotor.js), fitted to the Mabuchi FK-280PM-12300 datasheet at 12 V.
+// Datasheet points, the closed form steady state against the time stepped model, and a corner sweep over both sliders.
+{
+  const M = await import('../src/sim/dcmotor.js');
+  let bad = 0;
+  const check = (ok, msg) => { if (!ok) { bad++; console.error('  dcmotor: ' + msg); } };
+  const near = (a, b, tol) => Math.abs(a - b) <= tol;
+  const D = M.DATA;
+  // Datasheet rows at 12 V
+  const s0 = M.steady(12, 0); check(near(s0.n, D.n0, 1) && near(s0.i, D.i0, 1e-6), `no load ${s0.n} r/min ${s0.i} A`);
+  const s1 = M.steady(12, D.tMax); check(near(s1.n, D.nMax, 15) && near(s1.i, D.iMax, 0.01) && near(s1.pout, D.pMax, 0.02), `max efficiency point ${s1.n} ${s1.i} ${s1.pout}`);
+  check(near(M.stallTorque(12), D.ts, 1e-9), 'stall torque at 12 V');
+  const st = M.steady(12, D.ts + 1); check(st.stalled && st.n === 0 && near(st.i, D.is, 1e-9) && st.pout === 0, 'stall current at 12 V');
+  const me = M.maxEff(12); check(near(me.t, D.tMax, 0.1) && me.eff > 0.6 && me.eff < 0.66, `best efficiency ${me.t} ${me.eff}`);
+  // Speed against voltage: n0 = (V − I0 R)/ke, a straight line
+  for (const v of [3, 6, 9, 15]) check(near(M.noLoadSpeed(v), ((v - D.i0 * M.R) / (12 - D.i0 * M.R)) * D.n0, 1e-6), `no load speed at ${v} V`);
+  // Time stepping settles to the closed form steady state for typical, small and large settings
+  for (const [v, tl] of [[12, 3.4], [2, 0.5], [15, 30], [15, 0], [6, 10], [1, 0]]) {
+    let n = 0; for (let k = 0; k < 2000; k++) n = M.stepSpeed(n, v, tl, 1 / 60);
+    const s = M.steady(v, tl); check(near(n, s.n, 0.5), `steps settle at ${v} V ${tl} mN·m: ${n} vs ${s.n}`);
+    const L = M.live(v, tl, n); check(near(L.i, s.i, 1e-3) && (s.stalled || near(L.t, tl, 1e-3)), `live at steady ${v} V ${tl}`);
+  }
+  // Start up current equals V/R, then falls
+  check(near(M.live(12, 3.4, 0).i, 12 / M.R, 1e-9), 'start current V/R');
+  // Corner sweep: every voltage and load step, all values finite, power balance and efficiency bounds
+  let nc = 0;
+  for (let v = 0; v <= M.V_MAX + 1e-9; v += 0.5) for (let t = 0; t <= M.T_MAX + 1e-9; t += 0.1) {
+    const s = M.steady(v, t); nc++;
+    for (const k of ['n', 'i', 'e', 'pin', 'pout', 'cu', 'eff']) check(Number.isFinite(s[k]) && s[k] >= 0, `finite ${k} at ${v} V ${t}`);
+    check(s.eff <= 1 && s.pout <= s.pin + 1e-9 && s.cu <= s.pin + 1e-9, `power bounds at ${v} V ${t}`);
+    check(s.n <= M.noLoadSpeed(v) + 1e-6 && s.n <= M.AX.nMax && s.i <= M.AX.iMax, `axes at ${v} V ${t}`);
+    // Input = output + copper loss + other losses (friction and iron, from the fitted constants); the rest is never negative
+    check(s.pin - s.pout - s.cu >= -1e-9, `losses not negative at ${v} V ${t}`);
+    if (!s.stalled && v > 0) check(near(v * s.i, s.cu + s.e * s.i, 1e-9), `electrical balance V·I = I²R + E·I at ${v} V ${t}`);
+  }
+  console.log(`${bad ? 'FAIL' : 'PASS'}  dcmotor: datasheet rows, 6 settling cases, ${nc} corner points`);
+  if (bad) { console.error('DC motor tests failed.'); process.exit(1); }
+}

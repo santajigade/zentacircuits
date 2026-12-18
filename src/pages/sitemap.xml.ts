@@ -4,6 +4,7 @@ import { CATEGORIES } from '../data/categories';
 import { liveArticles, articleUrl, featuredSrc, liveDesigns, designUrl, designImg } from '../lib/content';
 import { liveTools } from '../data/tools';
 import { EBOOKS, ebookUrl, ebookCover } from '../data/ebooks';
+import { liveHiw, hiwUrl, hiwImg } from '../data/howitworks';
 
 export async function GET() {
   const all = await liveArticles();
@@ -17,6 +18,9 @@ export async function GET() {
   const designs = await liveDesigns();
   if (designs.length) urls.push({ loc: '/designs/' });
   designs.forEach((d) => urls.push({ loc: designUrl(d), mod: d.data.partsChecked > d.data.pubDate ? d.data.partsChecked : d.data.pubDate, img: designImg(d) }));
+  const hw = liveHiw();
+  if (hw.length) urls.push({ loc: '/how-it-works/' });
+  hw.forEach((h) => urls.push({ loc: hiwUrl(h), mod: new Date(h.updated ?? h.live), img: hiwImg(h) }));
   if (EBOOKS.length) urls.push({ loc: '/ebooks/' });
   EBOOKS.forEach((b) => urls.push({ loc: ebookUrl(b), img: ebookCover(b) }));
   Object.values(AUTHORS).forEach((au) => { if (all.some((a) => a.data.author === au.slug)) urls.push({ loc: `/author/${au.slug}/` }); });

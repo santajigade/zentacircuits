@@ -5,6 +5,7 @@ import { liveArticles, articleUrl, liveDesigns, designUrl } from '../lib/content
 import { DESIGN_GROUPS } from '../data/designs';
 import { LABS, GROUPS, liveTools, isNew } from '../data/tools';
 import { EBOOKS } from '../data/ebooks';
+import { HIW_GROUPS, liveHiw, hiwUrl } from '../data/howitworks';
 const all = await liveArticles();
 const live = new Set(all.map((a) => `${a.data.category}/${a.data.subcategory}`));
 const nCat = (c: string) => all.filter((a) => a.data.category === c).length;
@@ -32,6 +33,8 @@ const cols = GROUPS.map((g) => {
 // Designs menu: live designs only, grouped; empty groups are hidden (docs/DESIGNS-GUIDE.md).
 const designs = await liveDesigns();
 const dcols = DESIGN_GROUPS.map((g) => ({ ...g, items: designs.filter((d) => d.data.group === g.id).slice(0, 5), more: designs.filter((d) => d.data.group === g.id).length > 5 })).filter((g) => g.items.length);
+const hiw = liveHiw();
+const hcols = HIW_GROUPS.map((g) => ({ ...g, items: hiw.filter((h) => h.group === g.id).slice(0, 5), more: hiw.filter((h) => h.group === g.id).length > 5 })).filter((g) => g.items.length);
 const subHref = (c: string, s: string) => (live.has(`${c}/${s}`) ? `/${c}/${s}/` : `/${c}/`);
 ---
 <header class="hdr">
@@ -73,6 +76,27 @@ const subHref = (c: string, s: string) => (live.has(`${c}/${s}`) ? `/${c}/${s}/`
                   ))}
                 </div>
                 <div class="tp-foot"><span>Each design: spec, part choices, worst case check, lab proof, BOM, SPICE netlist and PDF sheet.</span><a href="/designs/">All designs →</a></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {hcols.length > 0 && (
+        <div class="mm" data-mm>
+          <button type="button" class="mm-btn" aria-expanded="false" aria-controls="mm-hiw">How It Works <span aria-hidden="true">▾</span></button>
+          <div class="mm-panel tp-panel" id="mm-hiw">
+            <div class="wrap">
+              <div class="tp dz-tp">
+                <div class="dz-cols" style={`--n:${Math.min(Math.max(hcols.length, 1), 4)}`}>
+                  {hcols.map((c) => (
+                    <div class="dz-col">
+                      <p class="dz-h" style={`--c:${c.color}`}>{c.name}</p>
+                      <ul>{c.items.map((h) => <li><a href={hiwUrl(h)}><span class="tp-t">{h.name}<small>{h.menuSub}</small></span></a></li>)}</ul>
+                      {c.more && <a class="tp-all" href={`/how-it-works/#${c.id}`}>All {c.name.toLowerCase()} →</a>}
+                    </div>
+                  ))}
+                </div>
+                <div class="tp-foot"><span>Live animations you control, with real datasheet numbers, formulas and a worked example.</span><a href="/how-it-works/">All animations →</a></div>
               </div>
             </div>
           </div>

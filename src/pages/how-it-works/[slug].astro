@@ -5,75 +5,71 @@ import Base from '../../layouts/Base.astro';
 import Toc from '../../components/Toc.astro';
 import AuthorBox from '../../components/AuthorBox.astro';
 import ShareBar from '../../components/ShareBar.astro';
-import { HOW_IT_WORKS, type Hiw } from '../../data/howitworks';
+import { HOW_IT_WORKS, isHiwLive, liveHiw, hiwUrl, hiwImg, hiwGroup, type Hiw } from '../../data/howitworks';
 import { liveArticles, articleUrl } from '../../lib/content';
-import { AUTHORS, SITE, IS_PREVIEW } from '../../data/site';
-import DCMotor from '../../hiw-pages/dc-motor.astro';
+import { AUTHORS, SITE } from '../../data/site';
 
-const BODIES: Record<string, any> = { 'dc-motor': DCMotor };
-const TOCS: Record<string, { slug: string; text: string }[]> = {
-  'dc-motor': [
-    { slug: 'dc-motor-animation', text: 'DC motor animation' }, { slug: 'what-happens-inside', text: 'What happens inside' },
-    { slug: 'dc-motor-formulas', text: 'Three equations' }, { slug: 'dc-motor-parts', text: 'Parts and what they do' },
-    { slug: 'types-of-dc-motor', text: 'Brushed DC motor types' }, { slug: 'driving-a-dc-motor', text: 'Bench tips' },
-    { slug: 'dc-motor-faq', text: 'FAQ' }, { slug: 'references', text: 'References' },
-  ],
-};
-const REFS: Record<string, { text: string; url: string }[]> = {
-  'dc-motor': [
-    { text: 'Microchip Technology, AN905: Brushed DC Motor Fundamentals', url: 'https://www.microchip.com/en-us/application-notes/an905' },
-    { text: 'Mabuchi FK-280PM-12300 performance data, Caltech ME72 motor resources', url: 'https://robotics.caltech.edu/~me72/resources/motors.html' },
-  ],
-};
-const RELATED: Record<string, string[]> = { 'dc-motor': ['bldc-motor', 'pulse-width-modulation', 'mosfet', 'relay'] };
+// Page bodies are src/hiw-pages/<slug>.astro
+const BODIES = import.meta.glob('../../hiw-pages/*.astro', { eager: true }) as Record<string, { default: any }>;
 
 export function getStaticPaths() {
-  return HOW_IT_WORKS.filter((h) => h.live || IS_PREVIEW).map((h) => ({ params: { slug: h.slug }, props: { h } }));
+  return HOW_IT_WORKS.filter(isHiwLive).map((h) => ({ params: { slug: h.slug }, props: { h } }));
 }
 const { h } = Astro.props as { h: Hiw };
-const Body = BODIES[h.slug];
+const Body = BODIES[`../../hiw-pages/${h.slug}.astro`]?.default;
+if (!Body) throw new Error(`How it works page body missing: src/hiw-pages/${h.slug}.astro`);
+const g = hiwGroup(h.group);
 const arts = await liveArticles();
 const links: Record<string, string> = {};
 arts.forEach((x) => { const s = x.id.split('/').pop()!; links[s] = articleUrl(x); });
-const related = (RELATED[h.slug] ?? []).map((s) => arts.find((x) => x.id.split('/').pop() === s)).filter(Boolean) as typeof arts;
+const related = h.related.map((s) => arts.find((x) => x.id.split('/').pop() === s)).filter(Boolean) as typeof arts;
+const more = liveHiw().filter((x) => x.slug !== h.slug).sort((a, b) => (a.group === h.group ? -1 : 0) - (b.group === h.group ? -1 : 0)).slice(0, 5);
 const author = AUTHORS['santaji-gadepatil'];
-const url = `/how-it-works/${h.slug}/`;
+const url = hiwUrl(h), img = hiwImg(h);
 const abs = (p: string) => new URL(p, SITE.url).href;
 const schema = [
-  { '@context': 'https://schema.org', '@type': 'TechArticle', headline: h.title, description: h.description, image: [abs(h.img)],
+  { '@context': 'https://schema.org', '@type': 'TechArticle', headline: h.title, description: h.description, image: [abs(img)], datePublished: new Date(h.live).toISOString(), dateModified: new Date(h.updated ?? h.live).toISOString(),
     author: { '@type': 'Person', name: author.name, url: abs(`/author/${author.slug}/`) },
     publisher: { '@type': 'Organization', name: SITE.name, logo: { '@type': 'ImageObject', url: abs('/icon-512.png') } },
     mainEntityOfPage: abs(url), isAccessibleForFree: true, inLanguage: 'en' },
   { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
     { '@type': 'ListItem', position: 1, name: 'Home', item: abs('/') },
     { '@type': 'ListItem', position: 2, name: 'How It Works', item: abs('/how-it-works/') },
-    { '@type': 'ListItem', position: 3, name: h.name, item: abs(url) } ] },
+    { '@type': 'ListItem', position: 3, name: g.name, item: abs(`/how-it-works/#${g.id}`) },
+    { '@type': 'ListItem', position: 4, name: h.name, item: abs(url) } ] },
 ];
 ---
-<Base title={`${h.seoTitle} | ${SITE.name}`} description={h.description} image={h.img} imageAlt={h.title} type="article" schema={schema}>
+<Base title={`${h.seoTitle} | ${SITE.name}`} description={h.description} image={img} imageAlt={h.title} type="article" schema={schema}>
   <div class="wrap crumbs-wrap">
-    <nav aria-label="Breadcrumb" class="crumbs"><a href="/">Home</a><span>›</span><span>How It Works</span><span>›</span><span>{h.name}</span></nav>
+    <nav aria-label="Breadcrumb" class="crumbs"><a href="/">Home</a><span>›</span><a href="/how-it-works/">How It Works</a><span>›</span><a href={`/how-it-works/#${g.id}`}>{g.name}</a><span>›</span><span>{h.name}</span></nav>
   </div>
   <div class="wrap layout">
     <article class="main" data-pagefind-body>
-      <p class="eyebrow hz">{h.group} · How it works</p>
+      <p class="eyebrow hz" style={`color:${g.color}`}>{g.name} · How it works</p>
       <h1>{h.title}</h1>
       <p class="lead">{h.lead}</p>
       <div class="chips">{h.tags.map((t) => <span class="chip2">{t}</span>)}</div>
       <p class="by">By <a href={`/author/${author.slug}/`}>{author.name}</a></p>
-      <ShareBar url={abs(url)} title={h.title} image={abs(h.img)} />
+      <ShareBar url={abs(url)} title={h.title} image={abs(img)} />
       <div class="prose"><Body links={links} />
         <h2 id="references">References</h2>
-        <ol class="refs">{(REFS[h.slug] ?? []).map((r) => <li><a href={r.url} target="_blank" rel="noopener nofollow">{r.text}</a></li>)}</ol>
+        <ol class="refs">{h.references.map((r) => <li><a href={r.url} target="_blank" rel="noopener nofollow">{r.text}</a></li>)}</ol>
       </div>
       <AuthorBox au={author} />
     </article>
     <aside class="side" aria-label="Sidebar">
-      <Toc items={TOCS[h.slug] ?? []} />
+      <Toc items={h.toc} />
       {related.length > 0 && (
         <div class="card sbox">
           <p class="sh">Learn the circuits behind it</p>
           {related.map((r) => <a class="sfile" href={articleUrl(r)}><span>{r.data.title.split(':')[0]}</span><b aria-hidden="true">→</b></a>)}
+        </div>
+      )}
+      {more.length > 0 && (
+        <div class="card sbox">
+          <p class="sh">More how it works</p>
+          {more.map((m) => <a class="sfile" href={hiwUrl(m)}><span>{m.name}</span><b aria-hidden="true">→</b></a>)}
+          <a class="sfile" href="/how-it-works/"><span>All animations</span><b aria-hidden="true">→</b></a>
         </div>
       )}
     </aside>

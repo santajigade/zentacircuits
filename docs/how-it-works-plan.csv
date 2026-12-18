@@ -1,0 +1,45 @@
+date,slug,name,group,focus_keyword,status
+2026-12-18,dc-motor,DC Motor,motors-and-actuators,how does a dc motor work,published
+2026-12-19,ultrasonic-sensor,Ultrasonic Sensor,sensors,how does an ultrasonic sensor work,planned
+2026-12-20,transformer,Transformer,power-and-energy,how does a transformer work,planned
+2026-12-21,crystal-oscillator,Crystal Oscillator,chips-and-signal-circuits,how does a crystal oscillator work,planned
+2026-12-22,capacitive-touchscreen,Capacitive Touchscreen,displays-and-input,how does a touchscreen work,planned
+2026-12-23,digital-multimeter,Digital Multimeter,test-and-measurement,how does a multimeter work,planned
+2026-12-24,stepper-motor,Stepper Motor,motors-and-actuators,how does a stepper motor work,planned
+2026-12-25,rfid,RFID and NFC,wireless-and-communication,how does rfid work,planned
+2026-12-26,smoke-detector,Smoke Detector,home-electronics,how does a smoke detector work,planned
+2026-12-27,pir-sensor,PIR Sensor,sensors,how does a pir sensor work,planned
+2026-12-28,solar-cell,Solar Cell,power-and-energy,how does a solar cell work,planned
+2026-12-29,analog-to-digital-converter,ADC,chips-and-signal-circuits,how does an adc work,planned
+2026-12-30,lcd-display,LCD Display,displays-and-input,how does an lcd work,planned
+2026-12-31,oscilloscope,Oscilloscope,test-and-measurement,how does an oscilloscope work,planned
+2027-01-01,servo-motor,Servo Motor,motors-and-actuators,how does a servo motor work,planned
+2027-01-02,bluetooth,Bluetooth,wireless-and-communication,how does bluetooth work,planned
+2027-01-03,microwave-oven,Microwave Oven,home-electronics,how does a microwave oven work,planned
+2027-01-04,hall-effect-sensor,Hall Effect Sensor,sensors,how does a hall effect sensor work,planned
+2027-01-05,lithium-ion-battery,Lithium-Ion Battery,power-and-energy,how does a lithium ion battery work,planned
+2027-01-06,digital-to-analog-converter,DAC,chips-and-signal-circuits,how does a dac work,planned
+2027-01-07,oled-display,OLED Display,displays-and-input,how does an oled display work,planned
+2027-01-08,clamp-meter,Clamp Meter,test-and-measurement,how does a clamp meter work,planned
+2027-01-09,solenoid,Solenoid,motors-and-actuators,how does a solenoid work,planned
+2027-01-10,gps-receiver,GPS Receiver,wireless-and-communication,how does gps work,planned
+2027-01-11,induction-cooktop,Induction Cooktop,home-electronics,how does an induction cooktop work,planned
+2027-01-12,rotary-encoder,Rotary Encoder,sensors,how does a rotary encoder work,planned
+2027-01-13,ups,UPS,power-and-energy,how does a ups work,planned
+2027-01-14,optocoupler,Optocoupler,chips-and-signal-circuits,how does an optocoupler work,planned
+2027-01-15,led-matrix,LED Matrix,displays-and-input,how does an led matrix work,planned
+2027-01-16,function-generator,Function Generator,test-and-measurement,how does a function generator work,planned
+2027-01-17,loudspeaker,Loudspeaker,motors-and-actuators,how does a speaker work,planned
+2027-01-18,antenna,Antenna,wireless-and-communication,how does an antenna work,planned
+2027-01-19,motion-sensor-light,Motion Sensor Light,home-electronics,how does a motion sensor light work,planned
+2027-01-20,load-cell,Load Cell,sensors,how does a load cell work,planned
+2027-01-21,wireless-charger,Wireless Charger,power-and-energy,how does wireless charging work,planned
+2027-01-22,solid-state-relay,Solid State Relay,chips-and-signal-circuits,how does a solid state relay work,planned
+2027-01-23,ir-remote-control,IR Remote Control,displays-and-input,how does an ir remote work,planned
+2027-01-24,vibration-motor,Vibration Motor,motors-and-actuators,how does a vibration motor work,planned
+2027-01-25,optical-fiber,Optical Fiber,wireless-and-communication,how does optical fiber work,planned
+2027-01-26,mems-accelerometer,MEMS Accelerometer,sensors,how does an accelerometer work,planned
+2027-01-27,phone-charger,Phone Charger,power-and-energy,how does a phone charger work,planned
+2027-01-28,microcontroller,Microcontroller,chips-and-signal-circuits,how does a microcontroller work,planned
+2027-01-29,keypad-matrix,Keypad Matrix,displays-and-input,how does a keypad matrix work,planned
+2027-01-30,gas-sensor,Gas Sensor,sensors,how does a gas sensor work,planned
