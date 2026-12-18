@@ -1,0 +1,31 @@
+---
+// Download button for an e-book file. Sends a GA4 "ebook_download" event (book, file type) so we can see which books people want.
+import type { Ebook } from '../data/ebooks';
+interface Props { book: Ebook; kind: 'pdf' | 'xlsx'; small?: boolean }
+const { book, kind, small = false } = Astro.props;
+const f = kind === 'pdf' ? book.pdf.file : book.xlsx!.file;
+const name = f.split('/').pop();
+const label = kind === 'pdf' ? (small ? 'Download PDF' : `Download PDF (${book.pdf.mb} MB)`) : `${book.xlsxLabel} (Excel, ${book.xlsx!.kb} KB)`;
+---
+<a class:list={['dl', kind, { small }]} href={f} download={name} data-ebook={book.slug} data-kind={kind}>
+  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
+  {label}
+</a>
+<script>
+  document.querySelectorAll<HTMLAnchorElement>('a.dl[data-ebook]').forEach((a) => {
+    if (a.dataset.bound) return;
+    a.dataset.bound = '1';
+    a.addEventListener('click', () => {
+      const g = (window as unknown as { gtag?: (...args: unknown[]) => void }).gtag;
+      if (g) g('event', 'ebook_download', { ebook: a.dataset.ebook, file_type: a.dataset.kind, link_url: a.href });
+    });
+  });
+</script>
+<style>
+  .dl { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 18px; border-radius: 10px; font-weight: 600; font-size: 15.5px; text-decoration: none; border: 1.5px solid transparent; }
+  .dl.pdf { background: var(--red); color: #fff; }
+  .dl.pdf:hover { background: var(--red-dark); }
+  .dl.xlsx { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+  .dl.xlsx:hover { border-color: #047857; }
+  .dl.small { min-height: 38px; padding: 0 14px; font-size: 14px; border-radius: 9px; }
+</style>

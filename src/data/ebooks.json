@@ -1,0 +1,2833 @@
+[
+ {
+  "no": 1,
+  "slug": "electronics-fundamentals-in-practice",
+  "title": "Electronics Fundamentals in Practice",
+  "sub": "From Ohm's law to logic gates, with worked examples, exercises and free online simulators",
+  "kicker": "A practical guide for students and engineers",
+  "pages": 373,
+  "chapters": 51,
+  "pdf": {
+   "file": "/ebooks/files/Electronics-Fundamentals-in-Practice.pdf",
+   "mb": 2.9
+  },
+  "xlsx": {
+   "file": "/ebooks/files/Electronics-Fundamentals-Calculators.xlsx",
+   "kb": 16
+  },
+  "parts": [
+   {
+    "n": "I",
+    "title": "Getting Started",
+    "blurb": "Before any circuit analysis, you need the language of electronics: what current and voltage really are, how to handle units, how to read a schematic, and how to work safely.",
+    "chapters": [
+     {
+      "n": 1,
+      "title": "What Electronics Is and How to Learn It",
+      "sims": []
+     },
+     {
+      "n": 2,
+      "title": "Charge, Current, Voltage and Power",
+      "sims": []
+     },
+     {
+      "n": 3,
+      "title": "Units, Prefixes and Engineering Notation",
+      "sims": []
+     },
+     {
+      "n": 4,
+      "title": "Reading Schematics and Electronic Symbols",
+      "sims": [
+       "/tools/electronic-symbols/"
+      ]
+     },
+     {
+      "n": 5,
+      "title": "Safety at the Bench",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "II",
+    "title": "DC Circuits",
+    "blurb": "Direct current circuits are where circuit analysis begins. The laws and theorems in this part work for every circuit in the rest of the book, including AC circuits once resistance is replaced by impedance.",
+    "chapters": [
+     {
+      "n": 6,
+      "title": "Ohm's Law and Power",
+      "sims": [
+       "/basics/ohms-law/"
+      ]
+     },
+     {
+      "n": 7,
+      "title": "Resistors in Practice",
+      "sims": [
+       "/tools/resistor-color-code-chart/"
+      ]
+     },
+     {
+      "n": 8,
+      "title": "Series and Parallel Circuits",
+      "sims": [
+       "/basics/series-and-parallel-circuits/"
+      ]
+     },
+     {
+      "n": 9,
+      "title": "Voltage and Current Dividers",
+      "sims": [
+       "/basics/voltage-divider/"
+      ]
+     },
+     {
+      "n": 10,
+      "title": "Kirchhoff's Laws",
+      "sims": [
+       "/basics/kirchhoffs-law/"
+      ]
+     },
+     {
+      "n": 11,
+      "title": "Nodal and Mesh Analysis",
+      "sims": []
+     },
+     {
+      "n": 12,
+      "title": "The Superposition Theorem",
+      "sims": [
+       "/basics/superposition-theorem/"
+      ]
+     },
+     {
+      "n": 13,
+      "title": "Thevenin, Norton and Maximum Power Transfer",
+      "sims": [
+       "/basics/thevenins-theorem/"
+      ]
+     },
+     {
+      "n": 14,
+      "title": "Batteries and DC Sources",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "III",
+    "title": "Capacitors, Inductors and Transients",
+    "blurb": "Capacitors and inductors store energy, so circuits that contain them take time to respond. This part covers the parts themselves and the transients they create.",
+    "chapters": [
+     {
+      "n": 15,
+      "title": "Capacitors: Types, Codes and Selection",
+      "sims": [
+       "/components/capacitor/"
+      ]
+     },
+     {
+      "n": 16,
+      "title": "RC Circuits and the Time Constant",
+      "sims": [
+       "/basics/rc-circuit/"
+      ]
+     },
+     {
+      "n": 17,
+      "title": "Inductors and Magnetic Cores",
+      "sims": [
+       "/components/inductor/"
+      ]
+     },
+     {
+      "n": 18,
+      "title": "RL Circuits and Inductive Kickback",
+      "sims": [
+       "/basics/rl-circuit/"
+      ]
+     },
+     {
+      "n": 19,
+      "title": "Testing Capacitors and Inductors",
+      "sims": [
+       "/measurement/how-to-test-a-capacitor/"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "IV",
+    "title": "AC Circuits",
+    "blurb": "Mains power, audio and radio are all alternating signals. This part extends the DC methods to sine waves with reactance, impedance and phasors.",
+    "chapters": [
+     {
+      "n": 20,
+      "title": "AC Fundamentals: Frequency, RMS and Phase",
+      "sims": []
+     },
+     {
+      "n": 21,
+      "title": "Reactance, Impedance and Phasors",
+      "sims": []
+     },
+     {
+      "n": 22,
+      "title": "AC Power and Power Factor",
+      "sims": []
+     },
+     {
+      "n": 23,
+      "title": "RLC Circuits and Resonance",
+      "sims": [
+       "/basics/rlc-circuit/"
+      ]
+     },
+     {
+      "n": 24,
+      "title": "Passive Filters and Bode Plots",
+      "sims": [
+       "/analog/low-pass-filter/",
+       "/analog/high-pass-filter/",
+       "/analog/band-pass-filter/"
+      ]
+     },
+     {
+      "n": 25,
+      "title": "Transformers",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "V",
+    "title": "Diodes and Rectifiers",
+    "blurb": "The diode is the first semiconductor most engineers meet. This part follows it from the PN junction to rectifiers, regulators and light emitting parts.",
+    "chapters": [
+     {
+      "n": 26,
+      "title": "Semiconductors and the PN Junction",
+      "sims": []
+     },
+     {
+      "n": 27,
+      "title": "The Diode",
+      "sims": [
+       "/components/diode/"
+      ]
+     },
+     {
+      "n": 28,
+      "title": "Rectifiers: Half Wave, Full Wave and Bridge",
+      "sims": [
+       "/analog/half-wave-rectifier/",
+       "/analog/full-wave-rectifier/",
+       "/analog/bridge-rectifier/"
+      ]
+     },
+     {
+      "n": 29,
+      "title": "Smoothing Capacitors and Voltage Multipliers",
+      "sims": [
+       "/analog/smoothing-capacitor/",
+       "/analog/voltage-multiplier/"
+      ]
+     },
+     {
+      "n": 30,
+      "title": "Zener Diodes and Simple Regulators",
+      "sims": [
+       "/components/zener-diode/"
+      ]
+     },
+     {
+      "n": 31,
+      "title": "LEDs, Photodiodes and Schottky Diodes",
+      "sims": [
+       "/components/light-emitting-diode/",
+       "/components/photodiode/",
+       "/components/schottky-diode/"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "VI",
+    "title": "Transistors",
+    "blurb": "Transistors switch and amplify. This part covers the bipolar transistor and the MOSFET, both as switches and as amplifiers.",
+    "chapters": [
+     {
+      "n": 32,
+      "title": "The Bipolar Junction Transistor",
+      "sims": []
+     },
+     {
+      "n": 33,
+      "title": "The Transistor as a Switch",
+      "sims": [
+       "/components/relay/"
+      ]
+     },
+     {
+      "n": 34,
+      "title": "The Common Emitter Amplifier",
+      "sims": [
+       "/analog/transistor-amplifier/"
+      ]
+     },
+     {
+      "n": 35,
+      "title": "MOSFETs: Threshold, Regions and Gate Drive",
+      "sims": [
+       "/components/mosfet/"
+      ]
+     },
+     {
+      "n": 36,
+      "title": "MOSFET Amplifiers and Switching Loss",
+      "sims": [
+       "/analog/mosfet-amplifier/"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "VII",
+    "title": "Operational Amplifiers",
+    "blurb": "The operational amplifier turns analog design into a set of reliable building blocks. This part covers the ideal model, its limits and the standard circuits.",
+    "chapters": [
+     {
+      "n": 37,
+      "title": "The Op Amp: Ideal and Real",
+      "sims": [
+       "/analog/op-amp/"
+      ]
+     },
+     {
+      "n": 38,
+      "title": "Inverting, Non Inverting and Follower Circuits",
+      "sims": [
+       "/analog/inverting-amplifier/",
+       "/analog/non-inverting-amplifier/",
+       "/analog/voltage-follower/"
+      ]
+     },
+     {
+      "n": 39,
+      "title": "Summing, Difference and Integrator Circuits",
+      "sims": [
+       "/analog/summing-amplifier/",
+       "/analog/differential-amplifier/",
+       "/analog/op-amp-integrator/"
+      ]
+     },
+     {
+      "n": 40,
+      "title": "Comparators and Schmitt Triggers",
+      "sims": [
+       "/analog/comparator-circuit/",
+       "/analog/schmitt-trigger/"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "VIII",
+    "title": "Digital Fundamentals",
+    "blurb": "Digital circuits work with two levels instead of a continuous range. This part runs from number systems and gates to counters, registers and real logic families.",
+    "chapters": [
+     {
+      "n": 41,
+      "title": "Number Systems and Codes",
+      "sims": []
+     },
+     {
+      "n": 42,
+      "title": "Logic Gates",
+      "sims": [
+       "/digital/logic-gates/"
+      ]
+     },
+     {
+      "n": 43,
+      "title": "Boolean Algebra and Karnaugh Maps",
+      "sims": [
+       "/digital/de-morgans-law/",
+       "/tools/k-map-calculator/"
+      ]
+     },
+     {
+      "n": 44,
+      "title": "Adders and Multiplexers",
+      "sims": [
+       "/digital/half-adder/",
+       "/digital/full-adder/",
+       "/digital/multiplexer/"
+      ]
+     },
+     {
+      "n": 45,
+      "title": "Flip Flops, Counters and Shift Registers",
+      "sims": [
+       "/digital/flip-flop/",
+       "/digital/binary-counter/",
+       "/digital/shift-register/"
+      ]
+     },
+     {
+      "n": 46,
+      "title": "Logic Families, CMOS and Interfacing",
+      "sims": [
+       "/vlsi/cmos-inverter/",
+       "/embedded/gpio/"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "IX",
+    "title": "Practical Skills",
+    "blurb": "The last part is about building real circuits: powering them, measuring them, simulating them, putting them together and finding faults.",
+    "chapters": [
+     {
+      "n": 47,
+      "title": "Power Supplies: Linear and Switching",
+      "sims": [
+       "/power-electronics/switched-mode-power-supply/",
+       "/power-electronics/buck-converter/"
+      ]
+     },
+     {
+      "n": 48,
+      "title": "Multimeters and Oscilloscopes",
+      "sims": []
+     },
+     {
+      "n": 49,
+      "title": "Simulating Circuits with LTspice",
+      "sims": [
+       "/pcb-design/ltspice/"
+      ]
+     },
+     {
+      "n": 50,
+      "title": "Breadboards, Soldering and Your First Build",
+      "sims": [
+       "/projects/automatic-street-light/"
+      ]
+     },
+     {
+      "n": 51,
+      "title": "A Method for Troubleshooting",
+      "sims": []
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 2,
+  "slug": "analog-electronics-in-practice",
+  "title": "Analog Electronics in Practice",
+  "sub": "Transistor biasing, amplifiers, op amps and active filters, designed step by step with real part values",
+  "kicker": "Transistors and op amps for students and engineers",
+  "pages": 245,
+  "chapters": 32,
+  "pdf": {
+   "file": "/ebooks/files/Analog-Electronics-in-Practice.pdf",
+   "mb": 1.8
+  },
+  "xlsx": {
+   "file": "/ebooks/files/Analog-Electronics-Calculators.xlsx",
+   "kb": 17
+  },
+  "parts": [
+   {
+    "n": "I",
+    "title": "Foundations for Analog Design",
+    "blurb": "Before designing amplifiers, it helps to think clearly about signals, sources, loads and frequency response, and about how a curved device characteristic can be treated as a straight line for small signals.",
+    "chapters": [
+     {
+      "n": 1,
+      "title": "Analog Signals, Sources and Loads",
+      "sims": []
+     },
+     {
+      "n": 2,
+      "title": "Decibels, Frequency Response and Bode Plots",
+      "sims": [
+       "/analog/low-pass-filter/"
+      ]
+     },
+     {
+      "n": 3,
+      "title": "Small Signal Thinking",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "II",
+    "title": "BJT Amplifiers",
+    "blurb": "The bipolar transistor is still the most precise and predictable analog building block. This part takes it from a simple model to complete multistage amplifiers.",
+    "chapters": [
+     {
+      "n": 4,
+      "title": "BJT Models for Design",
+      "sims": [
+       "/analog/transistor-amplifier/"
+      ]
+     },
+     {
+      "n": 5,
+      "title": "Biasing for Stability",
+      "sims": [
+       "/analog/transistor-amplifier/"
+      ]
+     },
+     {
+      "n": 6,
+      "title": "Common Emitter Amplifier Design Step by Step",
+      "sims": [
+       "/analog/transistor-amplifier/"
+      ]
+     },
+     {
+      "n": 7,
+      "title": "Emitter Follower and Common Base Stages",
+      "sims": []
+     },
+     {
+      "n": 8,
+      "title": "Current Sources and Current Mirrors",
+      "sims": []
+     },
+     {
+      "n": 9,
+      "title": "The Differential Pair",
+      "sims": []
+     },
+     {
+      "n": 10,
+      "title": "Multistage Amplifiers",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "III",
+    "title": "FET Amplifiers and Switches",
+    "blurb": "Field effect transistors offer very high input impedance and make excellent switches. This part covers JFET and MOSFET amplifiers and the analog switches built from them.",
+    "chapters": [
+     {
+      "n": 11,
+      "title": "JFETs: Biasing and Uses",
+      "sims": []
+     },
+     {
+      "n": 12,
+      "title": "MOSFET Small Signal Amplifiers",
+      "sims": [
+       "/analog/mosfet-amplifier/"
+      ]
+     },
+     {
+      "n": 13,
+      "title": "Analog Switches and Multiplexers",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "IV",
+    "title": "Power Stages",
+    "blurb": "Power stages deliver current into real loads such as speakers and motors. Efficiency, heat and protection become as important as gain.",
+    "chapters": [
+     {
+      "n": 14,
+      "title": "Amplifier Classes A, B and AB",
+      "sims": [
+       "/analog/power-amplifier/"
+      ]
+     },
+     {
+      "n": 15,
+      "title": "Output Stages, Heat and Protection",
+      "sims": []
+     },
+     {
+      "n": 16,
+      "title": "Design Example: a 10 W Audio Amplifier",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "V",
+    "title": "Feedback, Stability and Oscillators",
+    "blurb": "Feedback makes amplifiers precise, but it can also make them oscillate. This part explains both, and then puts oscillation to work in sine wave oscillators.",
+    "chapters": [
+     {
+      "n": 17,
+      "title": "Negative Feedback in Depth",
+      "sims": []
+     },
+     {
+      "n": 18,
+      "title": "Stability, Phase Margin and Compensation",
+      "sims": []
+     },
+     {
+      "n": 19,
+      "title": "Sine Wave Oscillators",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "VI",
+    "title": "Op Amp Design",
+    "blurb": "Op amps make analog design faster, but only if you read their specifications carefully. This part covers real op amp limits and the circuits that work around them.",
+    "chapters": [
+     {
+      "n": 20,
+      "title": "Reading Op Amp Specifications",
+      "sims": [
+       "/analog/op-amp/"
+      ]
+     },
+     {
+      "n": 21,
+      "title": "Single Supply Op Amp Design",
+      "sims": [
+       "/analog/non-inverting-amplifier/"
+      ]
+     },
+     {
+      "n": 22,
+      "title": "Difference and Instrumentation Amplifiers",
+      "sims": [
+       "/analog/differential-amplifier/"
+      ]
+     },
+     {
+      "n": 23,
+      "title": "Integrators, Differentiators and Precision Rectifiers",
+      "sims": [
+       "/analog/op-amp-integrator/"
+      ]
+     },
+     {
+      "n": 24,
+      "title": "Transimpedance Amplifiers and Photodiodes",
+      "sims": [
+       "/components/photodiode/"
+      ]
+     },
+     {
+      "n": 25,
+      "title": "References, Current Sources and Driving Loads",
+      "sims": [
+       "/analog/voltage-follower/"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "VII",
+    "title": "Active Filters",
+    "blurb": "Active filters shape the frequency content of a signal with op amps, resistors and capacitors. This part covers the standard responses and how to design them to a specification.",
+    "chapters": [
+     {
+      "n": 26,
+      "title": "Filter Responses: Butterworth, Chebyshev and Bessel",
+      "sims": [
+       "/analog/low-pass-filter/"
+      ]
+     },
+     {
+      "n": 27,
+      "title": "Sallen-Key Filters",
+      "sims": [
+       "/analog/low-pass-filter/",
+       "/analog/high-pass-filter/"
+      ]
+     },
+     {
+      "n": 28,
+      "title": "Multiple Feedback and Band Pass Filters",
+      "sims": [
+       "/analog/band-pass-filter/"
+      ]
+     },
+     {
+      "n": 29,
+      "title": "Anti-aliasing Filters and ADC Drivers",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "VIII",
+    "title": "Real World Analog",
+    "blurb": "Real analog circuits live with noise, ground currents and interference. This part covers where noise comes from, how layout controls it and how to find faults.",
+    "chapters": [
+     {
+      "n": 30,
+      "title": "Noise in Analog Circuits",
+      "sims": []
+     },
+     {
+      "n": 31,
+      "title": "Layout, Grounding and Shielding",
+      "sims": []
+     },
+     {
+      "n": 32,
+      "title": "Testing and Troubleshooting Analog Circuits",
+      "sims": [
+       "/pcb-design/ltspice/"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 3,
+  "slug": "digital-electronics-in-practice",
+  "title": "Digital Electronics in Practice",
+  "sub": "Logic gates, flip flops, counters, converters and microcontrollers, explained with real parts and timing",
+  "kicker": "From gates to microcontrollers",
+  "pages": 174,
+  "chapters": 28,
+  "pdf": {
+   "file": "/ebooks/files/Digital-Electronics-in-Practice.pdf",
+   "mb": 1.1
+  },
+  "xlsx": {
+   "file": "/ebooks/files/Digital-Electronics-Calculators.xlsx",
+   "kb": 17
+  },
+  "parts": [
+   {
+    "n": "I",
+    "title": "Foundations",
+    "blurb": "Digital circuits represent information with two voltage levels. This part covers what those levels really are, how numbers and codes are represented in binary, and the basic logic gates.",
+    "chapters": [
+     {
+      "n": 1,
+      "title": "Digital Signals and Logic Levels",
+      "sims": [
+       "/digital/logic-gates/"
+      ]
+     },
+     {
+      "n": 2,
+      "title": "Number Systems, Codes and Binary Arithmetic",
+      "sims": []
+     },
+     {
+      "n": 3,
+      "title": "Logic Gates and Truth Tables",
+      "sims": [
+       "/digital/logic-gates/"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "II",
+    "title": "Combinational Logic",
+    "blurb": "Combinational logic computes outputs from present inputs alone. This part covers Boolean algebra, minimisation and the standard building blocks, and ends with the timing that makes real circuits different from truth tables.",
+    "chapters": [
+     {
+      "n": 4,
+      "title": "Boolean Algebra and De Morgan's Laws",
+      "sims": [
+       "/digital/de-morgans-law/"
+      ]
+     },
+     {
+      "n": 5,
+      "title": "Karnaugh Maps and Minimisation",
+      "sims": []
+     },
+     {
+      "n": 6,
+      "title": "Adders and Arithmetic Circuits",
+      "sims": [
+       "/digital/half-adder/",
+       "/digital/full-adder/"
+      ]
+     },
+     {
+      "n": 7,
+      "title": "Multiplexers, Decoders and Encoders",
+      "sims": [
+       "/digital/multiplexer/"
+      ]
+     },
+     {
+      "n": 8,
+      "title": "Comparators, Parity and Code Converters",
+      "sims": []
+     },
+     {
+      "n": 9,
+      "title": "Propagation Delay and Hazards",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "III",
+    "title": "Sequential Logic",
+    "blurb": "Sequential logic remembers. This part covers latches, flip flops, clocking rules, counters, shift registers, state machines and memory.",
+    "chapters": [
+     {
+      "n": 10,
+      "title": "Latches and Flip Flops",
+      "sims": [
+       "/digital/sr-flip-flop/",
+       "/digital/d-flip-flop/",
+       "/digital/jk-flip-flop/"
+      ]
+     },
+     {
+      "n": 11,
+      "title": "Clocking, Setup, Hold and Metastability",
+      "sims": []
+     },
+     {
+      "n": 12,
+      "title": "Counters",
+      "sims": [
+       "/digital/binary-counter/"
+      ]
+     },
+     {
+      "n": 13,
+      "title": "Shift Registers and LFSRs",
+      "sims": [
+       "/digital/shift-register/"
+      ]
+     },
+     {
+      "n": 14,
+      "title": "Finite State Machines",
+      "sims": []
+     },
+     {
+      "n": 15,
+      "title": "Memory: SRAM, DRAM, Flash and EEPROM",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "IV",
+    "title": "Logic Hardware",
+    "blurb": "Real logic is made of transistors with voltages, currents and delays. This part covers CMOS circuits, logic families, clocks and programmable logic.",
+    "chapters": [
+     {
+      "n": 16,
+      "title": "Inside CMOS Logic",
+      "sims": [
+       "/vlsi/cmos-inverter/"
+      ]
+     },
+     {
+      "n": 17,
+      "title": "Logic Families and Interfacing",
+      "sims": []
+     },
+     {
+      "n": 18,
+      "title": "Clocks, Oscillators and the 555 Timer",
+      "sims": []
+     },
+     {
+      "n": 19,
+      "title": "Programmable Logic: CPLDs, FPGAs and HDLs",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "V",
+    "title": "Data Converters",
+    "blurb": "Data converters connect the digital world to the analog one. This part covers how DACs and ADCs work and how to read their specifications.",
+    "chapters": [
+     {
+      "n": 20,
+      "title": "Digital to Analog Converters",
+      "sims": []
+     },
+     {
+      "n": 21,
+      "title": "Analog to Digital Converters",
+      "sims": []
+     },
+     {
+      "n": 22,
+      "title": "Converter Specifications and Sampling",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "VI",
+    "title": "Microcontrollers",
+    "blurb": "Most digital designs today are built around a microcontroller. This part covers what is inside one and how to connect it safely and reliably to the outside world.",
+    "chapters": [
+     {
+      "n": 23,
+      "title": "Inside a Microcontroller",
+      "sims": [
+       "/embedded/gpio/"
+      ]
+     },
+     {
+      "n": 24,
+      "title": "GPIO, Interrupts and Timers",
+      "sims": [
+       "/embedded/gpio/"
+      ]
+     },
+     {
+      "n": 25,
+      "title": "Serial Interfaces: UART, SPI and I2C",
+      "sims": []
+     },
+     {
+      "n": 26,
+      "title": "PWM and Analog Input on a Microcontroller",
+      "sims": [
+       "/power-electronics/pulse-width-modulation/"
+      ]
+     },
+     {
+      "n": 27,
+      "title": "Inputs, Outputs and Protection",
+      "sims": [
+       "/embedded/gpio/"
+      ]
+     },
+     {
+      "n": 28,
+      "title": "Debugging Digital Systems",
+      "sims": []
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 4,
+  "slug": "power-supply-design-in-practice",
+  "title": "Power Supply Design in Practice",
+  "sub": "Linear regulators, switching converters, protection and layout, designed step by step with real parts",
+  "kicker": "From mains to clean DC",
+  "pages": 165,
+  "chapters": 28,
+  "pdf": {
+   "file": "/ebooks/files/Power-Supply-Design-in-Practice.pdf",
+   "mb": 1.0
+  },
+  "xlsx": {
+   "file": "/ebooks/files/Power-Supply-Calculators.xlsx",
+   "kb": 18
+  },
+  "parts": [
+   {
+    "n": "I",
+    "title": "Foundations",
+    "blurb": "A supply starts with a specification and an input. This part covers what a supply must deliver, how mains is transformed and rectified, and how smoothing capacitors are sized.",
+    "chapters": [
+     {
+      "n": 1,
+      "title": "Power Supply Requirements and Specifications",
+      "sims": []
+     },
+     {
+      "n": 2,
+      "title": "Transformers and the Mains Input",
+      "sims": []
+     },
+     {
+      "n": 3,
+      "title": "Rectifiers and Smoothing Capacitors",
+      "sims": [
+       "/analog/bridge-rectifier/",
+       "/analog/smoothing-capacitor/"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "II",
+    "title": "Linear Regulation",
+    "blurb": "Linear regulators are simple, quiet and forgiving. This part covers Zener and linear regulators, adjustable regulators and current sources, the heat they produce, and precision references.",
+    "chapters": [
+     {
+      "n": 4,
+      "title": "Zener and Shunt Regulators",
+      "sims": [
+       "/components/zener-diode/"
+      ]
+     },
+     {
+      "n": 5,
+      "title": "Linear Regulators and LDOs",
+      "sims": []
+     },
+     {
+      "n": 6,
+      "title": "Adjustable Regulators and Current Sources",
+      "sims": []
+     },
+     {
+      "n": 7,
+      "title": "Thermal Design and Heat Sinks",
+      "sims": []
+     },
+     {
+      "n": 8,
+      "title": "Voltage References and Precision Rails",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "III",
+    "title": "Switching Converters",
+    "blurb": "Switching converters move energy efficiently with inductors, capacitors and fast switches. This part covers buck, boost and buck-boost designs, their components, control loops and charge pumps.",
+    "chapters": [
+     {
+      "n": 9,
+      "title": "Switching Regulator Principles",
+      "sims": [
+       "/power-electronics/pulse-width-modulation/"
+      ]
+     },
+     {
+      "n": 10,
+      "title": "Buck Converter Design",
+      "sims": [
+       "/power-electronics/buck-converter/"
+      ]
+     },
+     {
+      "n": 11,
+      "title": "Boost Converter Design",
+      "sims": [
+       "/power-electronics/boost-converter/"
+      ]
+     },
+     {
+      "n": 12,
+      "title": "Buck-Boost, SEPIC and Inverting Converters",
+      "sims": [
+       "/power-electronics/buck-boost-converter/"
+      ]
+     },
+     {
+      "n": 13,
+      "title": "Inductors and Capacitors for Switchers",
+      "sims": []
+     },
+     {
+      "n": 14,
+      "title": "Control Loops and Stability",
+      "sims": [
+       "/signals-systems/pid-controller/"
+      ]
+     },
+     {
+      "n": 15,
+      "title": "Charge Pumps and Voltage Multipliers",
+      "sims": [
+       "/analog/voltage-multiplier/"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "IV",
+    "title": "Isolated and Offline Supplies",
+    "blurb": "Supplies that run from mains need isolation. This part covers flyback and forward converters and the practical design of offline supplies.",
+    "chapters": [
+     {
+      "n": 16,
+      "title": "Flyback Converters",
+      "sims": [
+       "/power-electronics/flyback-converter/"
+      ]
+     },
+     {
+      "n": 17,
+      "title": "Forward, Push-Pull and Bridge Converters",
+      "sims": []
+     },
+     {
+      "n": 18,
+      "title": "Offline SMPS Design and Power Factor",
+      "sims": [
+       "/power-electronics/switched-mode-power-supply/"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "V",
+    "title": "Protection and Batteries",
+    "blurb": "A supply must survive faults and protect what it powers. This part covers protection circuits, inrush and sequencing, and battery powered supplies.",
+    "chapters": [
+     {
+      "n": 19,
+      "title": "Overcurrent, Overvoltage and Reverse Protection",
+      "sims": []
+     },
+     {
+      "n": 20,
+      "title": "Inrush, Soft Start and Sequencing",
+      "sims": []
+     },
+     {
+      "n": 21,
+      "title": "Battery Powered Supplies and Charging",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "VI",
+    "title": "Quiet, Reliable Supplies",
+    "blurb": "A supply is only finished when it is quiet, well laid out and tested. This part covers filtering and EMI, PCB layout and testing.",
+    "chapters": [
+     {
+      "n": 22,
+      "title": "Filtering, Noise and EMI",
+      "sims": [
+       "/analog/low-pass-filter/"
+      ]
+     },
+     {
+      "n": 23,
+      "title": "PCB Layout for Power Supplies",
+      "sims": [
+       "/pcb-design/ltspice/"
+      ]
+     },
+     {
+      "n": 24,
+      "title": "Testing and Troubleshooting Power Supplies",
+      "sims": [
+       "/measurement/how-to-test-a-capacitor/"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "VII",
+    "title": "Complete Supply Designs",
+    "blurb": "Four complete designs bring the book together: a variable bench supply, an industrial 24 V rail converter, an offline flyback adapter and the power tree of a battery handheld.",
+    "chapters": [
+     {
+      "n": 25,
+      "title": "Design: 0 to 30 V, 2 A Linear Bench Supply",
+      "sims": []
+     },
+     {
+      "n": 26,
+      "title": "Design: 24 V Industrial Input to 5 V and 3.3 V Rails",
+      "sims": []
+     },
+     {
+      "n": 27,
+      "title": "Design: 60 W Offline Flyback Adapter",
+      "sims": []
+     },
+     {
+      "n": 28,
+      "title": "Design: Power Tree for a Li-ion Handheld",
+      "sims": []
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 5,
+  "slug": "power-electronics-in-practice",
+  "title": "Power Electronics in Practice",
+  "sub": "Power semiconductors, gate drivers, converters, inverters and motor drives, explained with real parts and worked designs",
+  "kicker": "MOSFETs, IGBTs and converters",
+  "pages": 161,
+  "chapters": 28,
+  "pdf": {
+   "file": "/ebooks/files/Power-Electronics-in-Practice.pdf",
+   "mb": 1.0
+  },
+  "xlsx": {
+   "file": "/ebooks/files/Power-Electronics-Calculators.xlsx",
+   "kb": 18
+  },
+  "parts": [
+   {
+    "n": "I",
+    "title": "Power Semiconductors",
+    "blurb": "Everything in power electronics depends on switches. This part covers power diodes, MOSFETs, IGBTs, wide bandgap devices and thyristors, and how to compare them.",
+    "chapters": [
+     {
+      "n": 1,
+      "title": "What Power Electronics Does",
+      "sims": []
+     },
+     {
+      "n": 2,
+      "title": "Power Diodes",
+      "sims": [
+       "/components/diode/",
+       "/components/schottky-diode/"
+      ]
+     },
+     {
+      "n": 3,
+      "title": "Power MOSFETs",
+      "sims": [
+       "/components/mosfet/"
+      ]
+     },
+     {
+      "n": 4,
+      "title": "IGBTs",
+      "sims": []
+     },
+     {
+      "n": 5,
+      "title": "SiC and GaN Wide Bandgap Devices",
+      "sims": []
+     },
+     {
+      "n": 6,
+      "title": "Thyristors, Triacs and AC Switching",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "II",
+    "title": "Switching, Driving and Protecting",
+    "blurb": "A switch is only as good as the way it is driven and protected. This part covers switching losses, gate drivers, snubbers, protection and cooling.",
+    "chapters": [
+     {
+      "n": 7,
+      "title": "Switching Waveforms and Losses",
+      "sims": [
+       "/power-electronics/pulse-width-modulation/"
+      ]
+     },
+     {
+      "n": 8,
+      "title": "Gate Drivers",
+      "sims": []
+     },
+     {
+      "n": 9,
+      "title": "Snubbers and Clamps",
+      "sims": []
+     },
+     {
+      "n": 10,
+      "title": "Protecting Power Switches",
+      "sims": []
+     },
+     {
+      "n": 11,
+      "title": "Cooling Power Devices",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "III",
+    "title": "Bridges and Converters",
+    "blurb": "Switches combine into half bridges, full bridges and three phase bridges. This part covers bridge circuits, PWM methods and DC to DC converters at higher power.",
+    "chapters": [
+     {
+      "n": 12,
+      "title": "Half Bridges and Dead Time",
+      "sims": []
+     },
+     {
+      "n": 13,
+      "title": "Full Bridges and H Bridges",
+      "sims": []
+     },
+     {
+      "n": 14,
+      "title": "PWM Methods",
+      "sims": [
+       "/power-electronics/pulse-width-modulation/"
+      ]
+     },
+     {
+      "n": 15,
+      "title": "Higher Power DC to DC Converters",
+      "sims": [
+       "/power-electronics/buck-converter/"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "IV",
+    "title": "Motor Drives",
+    "blurb": "Motors are the largest users of electrical energy. This part covers brushed DC, brushless DC and induction motor drives.",
+    "chapters": [
+     {
+      "n": 16,
+      "title": "Brushed DC Motor Drives",
+      "sims": []
+     },
+     {
+      "n": 17,
+      "title": "Brushless DC Motor Drives",
+      "sims": [
+       "/power-electronics/bldc-motor/"
+      ]
+     },
+     {
+      "n": 18,
+      "title": "Induction Motors and Variable Frequency Drives",
+      "sims": []
+     },
+     {
+      "n": 19,
+      "title": "Stepper and Servo Drives",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "V",
+    "title": "Grid and Energy Systems",
+    "blurb": "Power electronics connects to the grid and to batteries. This part covers rectifiers, inverters, solar and battery systems.",
+    "chapters": [
+     {
+      "n": 20,
+      "title": "Controlled Rectifiers and Phase Control",
+      "sims": []
+     },
+     {
+      "n": 21,
+      "title": "Inverters",
+      "sims": [
+       "/power-electronics/inverter/"
+      ]
+     },
+     {
+      "n": 22,
+      "title": "Solar, Battery and EV Charging Systems",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "VI",
+    "title": "Practice",
+    "blurb": "This part brings the design together: measurement, simulation and a structured approach to building power hardware safely.",
+    "chapters": [
+     {
+      "n": 23,
+      "title": "Measuring Power Electronics",
+      "sims": [
+       "/measurement/how-to-test-a-capacitor/"
+      ]
+     },
+     {
+      "n": 24,
+      "title": "Simulating and Building Power Hardware Safely",
+      "sims": [
+       "/pcb-design/ltspice/"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "VII",
+    "title": "Design Examples",
+    "blurb": "Four worked designs apply the book to real hardware: a BLDC drive, a full bridge DC to DC stage, a phase angle heater controller and a small three phase inverter for an induction motor.",
+    "chapters": [
+     {
+      "n": 25,
+      "title": "Design: 24 V, 500 W BLDC Motor Drive",
+      "sims": []
+     },
+     {
+      "n": 26,
+      "title": "Design: 1 kW Phase Shifted Full Bridge Stage",
+      "sims": []
+     },
+     {
+      "n": 27,
+      "title": "Design: Phase Angle Heater and Lamp Controller",
+      "sims": []
+     },
+     {
+      "n": 28,
+      "title": "Design: 0.75 kW Three Phase Inverter for an Induction Motor",
+      "sims": []
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 6,
+  "slug": "circuit-protection-design",
+  "title": "Circuit Protection Design",
+  "sub": "Fuses, TVS diodes, varistors, ESD, surge, reverse polarity and isolation, designed with real parts and real test levels",
+  "kicker": "Make circuits survive the real world",
+  "pages": 163,
+  "chapters": 30,
+  "pdf": {
+   "file": "/ebooks/files/Circuit-Protection-Design.pdf",
+   "mb": 0.9
+  },
+  "xlsx": {
+   "file": "/ebooks/files/Circuit-Protection-Calculators.xlsx",
+   "kb": 18
+  },
+  "parts": [
+   {
+    "n": "I",
+    "title": "Threats and Strategy",
+    "blurb": "Protection starts with knowing what to protect against. This part covers the threats, the standards and test levels that define them, and the components available.",
+    "chapters": [
+     {
+      "n": 1,
+      "title": "Why Circuits Fail",
+      "sims": []
+     },
+     {
+      "n": 2,
+      "title": "Standards and Test Levels",
+      "sims": []
+     },
+     {
+      "n": 3,
+      "title": "The Protection Toolbox",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "II",
+    "title": "Overcurrent Protection",
+    "blurb": "Too much current causes fires and destroys parts. This part covers fuses, polyfuses, breakers, electronic current limits and inrush.",
+    "chapters": [
+     {
+      "n": 4,
+      "title": "Fuses",
+      "sims": []
+     },
+     {
+      "n": 5,
+      "title": "Resettable PTC Fuses",
+      "sims": []
+     },
+     {
+      "n": 6,
+      "title": "Circuit Breakers",
+      "sims": []
+     },
+     {
+      "n": 7,
+      "title": "Electronic Current Limiting and eFuses",
+      "sims": [
+       "/components/mosfet/"
+      ]
+     },
+     {
+      "n": 8,
+      "title": "Inrush Current Limiting",
+      "sims": [
+       "/basics/rc-circuit/"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "III",
+    "title": "Overvoltage and Transients",
+    "blurb": "Overvoltage arrives as surges, transients and faults. This part covers TVS diodes, varistors, gas tubes, crowbars, mains surge protection and automotive transients.",
+    "chapters": [
+     {
+      "n": 9,
+      "title": "TVS Diodes",
+      "sims": [
+       "/components/zener-diode/"
+      ]
+     },
+     {
+      "n": 10,
+      "title": "Varistors",
+      "sims": []
+     },
+     {
+      "n": 11,
+      "title": "Gas Discharge Tubes and Spark Gaps",
+      "sims": []
+     },
+     {
+      "n": 12,
+      "title": "Crowbars and Overvoltage Cut-off",
+      "sims": []
+     },
+     {
+      "n": 13,
+      "title": "Surge Protection for Mains Equipment",
+      "sims": []
+     },
+     {
+      "n": 14,
+      "title": "Automotive Transients and Load Dump",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "IV",
+    "title": "Interface Protection",
+    "blurb": "Every connector is a door for trouble. This part covers ESD and the protection of digital, communication, analog and industrial interfaces.",
+    "chapters": [
+     {
+      "n": 15,
+      "title": "ESD Protection",
+      "sims": []
+     },
+     {
+      "n": 16,
+      "title": "Protecting Microcontroller I/O",
+      "sims": [
+       "/embedded/gpio/"
+      ]
+     },
+     {
+      "n": 17,
+      "title": "Protecting Communication Lines",
+      "sims": []
+     },
+     {
+      "n": 18,
+      "title": "Protecting Analog and Sensor Inputs",
+      "sims": [
+       "/analog/voltage-follower/"
+      ]
+     },
+     {
+      "n": 19,
+      "title": "Protecting Industrial I/O and 4 to 20 mA Loops",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "V",
+    "title": "Polarity, Isolation and Heat",
+    "blurb": "Some threats come from wiring mistakes, earth faults and heat. This part covers reverse polarity, isolation, residual current protection and thermal protection.",
+    "chapters": [
+     {
+      "n": 20,
+      "title": "Reverse Polarity Protection",
+      "sims": [
+       "/components/diode/"
+      ]
+     },
+     {
+      "n": 21,
+      "title": "Isolation and Galvanic Barriers",
+      "sims": []
+     },
+     {
+      "n": 22,
+      "title": "Earth Faults, RCDs and Leakage Current",
+      "sims": []
+     },
+     {
+      "n": 23,
+      "title": "Thermal Protection",
+      "sims": [
+       "/components/temperature-sensor/"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "VI",
+    "title": "Design Practice",
+    "blurb": "Protection works only when it is laid out, coordinated and tested. This part puts it together.",
+    "chapters": [
+     {
+      "n": 24,
+      "title": "Layout and Grounding for Protection",
+      "sims": []
+     },
+     {
+      "n": 25,
+      "title": "Coordinating Layers of Protection",
+      "sims": []
+     },
+     {
+      "n": 26,
+      "title": "Testing Protection: ESD, Surge and EFT",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "VII",
+    "title": "Protection Case Studies",
+    "blurb": "Four products show how layers of protection are chosen and tested together: a PLC input module, an automotive control unit, a smart plug and an outdoor sensor on long cables.",
+    "chapters": [
+     {
+      "n": 27,
+      "title": "Case Study: 24 V PLC Digital Input Module",
+      "sims": []
+     },
+     {
+      "n": 28,
+      "title": "Case Study: Automotive ECU Power Input",
+      "sims": []
+     },
+     {
+      "n": 29,
+      "title": "Case Study: Mains Powered Smart Plug",
+      "sims": []
+     },
+     {
+      "n": 30,
+      "title": "Case Study: Outdoor Sensor Node on Long Cables",
+      "sims": []
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 7,
+  "slug": "pcb-design-in-practice",
+  "title": "PCB Design in Practice",
+  "sub": "Stackups, placement, routing, grounding, signal integrity, EMC and manufacturing, from schematic to working board",
+  "kicker": "From schematic to working board",
+  "pages": 148,
+  "chapters": 28,
+  "pdf": {
+   "file": "/ebooks/files/PCB-Design-in-Practice.pdf",
+   "mb": 0.8
+  },
+  "xlsx": {
+   "file": "/ebooks/files/PCB-Design-Calculators.xlsx",
+   "kb": 17
+  },
+  "parts": [
+   {
+    "n": "I",
+    "title": "Foundations",
+    "blurb": "A board design starts with a workflow, materials and a stackup, and parts that fit their footprints. This part covers the foundations.",
+    "chapters": [
+     {
+      "n": 1,
+      "title": "The PCB Design Workflow",
+      "sims": []
+     },
+     {
+      "n": 2,
+      "title": "Materials, Stackups and Copper",
+      "sims": []
+     },
+     {
+      "n": 3,
+      "title": "Footprints, Libraries and Packages",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "II",
+    "title": "Placement, Routing and Power",
+    "blurb": "Placement and routing turn a schematic into copper. This part covers placement, trace widths, clearances, vias, current capacity, heat and power distribution.",
+    "chapters": [
+     {
+      "n": 4,
+      "title": "Component Placement",
+      "sims": []
+     },
+     {
+      "n": 5,
+      "title": "Routing: Widths, Clearances and Vias",
+      "sims": []
+     },
+     {
+      "n": 6,
+      "title": "Current Capacity and Thermal Design",
+      "sims": []
+     },
+     {
+      "n": 7,
+      "title": "Power Distribution and Decoupling",
+      "sims": [
+       "/components/capacitor/"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "III",
+    "title": "Grounding and Signal Integrity",
+    "blurb": "Every signal needs a return path. This part covers ground planes, mixed signal layout, reflections, impedance control, high speed interfaces and crosstalk.",
+    "chapters": [
+     {
+      "n": 8,
+      "title": "Ground Planes and Return Paths",
+      "sims": []
+     },
+     {
+      "n": 9,
+      "title": "Mixed Signal Layout",
+      "sims": []
+     },
+     {
+      "n": 10,
+      "title": "Reflections and Termination",
+      "sims": [
+       "/basics/rlc-circuit/"
+      ]
+     },
+     {
+      "n": 11,
+      "title": "Controlled Impedance and Differential Pairs",
+      "sims": []
+     },
+     {
+      "n": 12,
+      "title": "High Speed Interfaces",
+      "sims": []
+     },
+     {
+      "n": 13,
+      "title": "Crosstalk",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "IV",
+    "title": "EMC by Design",
+    "blurb": "Boards emit and pick up noise through loops and cables. This part covers EMC by design, filtering at the board edge and the layout of switching converters.",
+    "chapters": [
+     {
+      "n": 14,
+      "title": "How Boards Emit and Pick Up Noise",
+      "sims": []
+     },
+     {
+      "n": 15,
+      "title": "Layout for Low Emissions and High Immunity",
+      "sims": []
+     },
+     {
+      "n": 16,
+      "title": "Filtering and Shielding at the Board Edge",
+      "sims": [
+       "/analog/low-pass-filter/"
+      ]
+     },
+     {
+      "n": 17,
+      "title": "Laying Out Switching Converters",
+      "sims": [
+       "/power-electronics/buck-converter/"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "V",
+    "title": "Manufacturing",
+    "blurb": "A board must be built, assembled and tested at a good price. This part covers manufacturing, assembly, test and documentation.",
+    "chapters": [
+     {
+      "n": 18,
+      "title": "Design for Fabrication",
+      "sims": []
+     },
+     {
+      "n": 19,
+      "title": "Design for Assembly",
+      "sims": []
+     },
+     {
+      "n": 20,
+      "title": "Design for Test",
+      "sims": []
+     },
+     {
+      "n": 21,
+      "title": "Manufacturing Files and Documentation",
+      "sims": []
+     },
+     {
+      "n": 22,
+      "title": "Flex, Rigid-Flex, HDI and Special Boards",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "VI",
+    "title": "Practice",
+    "blurb": "Reviews and bring-up close the loop. This part covers checklists and debugging new boards.",
+    "chapters": [
+     {
+      "n": 23,
+      "title": "Design Review Checklists",
+      "sims": []
+     },
+     {
+      "n": 24,
+      "title": "Board Bring-Up and Debugging",
+      "sims": [
+       "/pcb-design/ltspice/"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "VII",
+    "title": "Design Case Studies",
+    "blurb": "Four complete layouts show how the rules of this book combine in real boards: a mixed-signal logger, a four layer MCU board with USB and Ethernet, a high current buck converter, and the repair of an EMC failure.",
+    "chapters": [
+     {
+      "n": 25,
+      "title": "Case Study: Mixed-Signal Data Logger",
+      "sims": []
+     },
+     {
+      "n": 26,
+      "title": "Case Study: Four Layer MCU Board with USB and Ethernet",
+      "sims": []
+     },
+     {
+      "n": 27,
+      "title": "Case Study: 48 V to 12 V Buck Converter Layout",
+      "sims": []
+     },
+     {
+      "n": 28,
+      "title": "Case Study: Fixing a Radiated Emissions Failure",
+      "sims": []
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 8,
+  "slug": "sensors-and-signal-conditioning",
+  "title": "Sensors and Signal Conditioning",
+  "sub": "Temperature, pressure, force, flow, level and position sensors, with the bridges, amplifiers, filters and ADC front ends that read them",
+  "kicker": "From sensor to trustworthy data",
+  "pages": 159,
+  "chapters": 30,
+  "pdf": {
+   "file": "/ebooks/files/Sensors-and-Signal-Conditioning.pdf",
+   "mb": 0.8
+  },
+  "xlsx": {
+   "file": "/ebooks/files/Sensor-Conditioning-Calculators.xlsx",
+   "kb": 18
+  },
+  "parts": [
+   {
+    "n": "I",
+    "title": "Measurement Fundamentals",
+    "blurb": "A measurement is only as good as its weakest error. This part covers measurement systems, specifications and the noise and interference that limit every reading.",
+    "chapters": [
+     {
+      "n": 1,
+      "title": "Sensors and Measurement Systems",
+      "sims": []
+     },
+     {
+      "n": 2,
+      "title": "Specifications: Accuracy, Resolution and Drift",
+      "sims": []
+     },
+     {
+      "n": 3,
+      "title": "Noise and Interference in Measurement",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "II",
+    "title": "Signal Conditioning Building Blocks",
+    "blurb": "Signal conditioning turns small sensor signals into clean, scaled voltages. This part covers op amps, instrumentation amplifiers, bridges, filters, excitation and isolation.",
+    "chapters": [
+     {
+      "n": 4,
+      "title": "Op Amp Circuits for Sensors",
+      "sims": [
+       "/analog/non-inverting-amplifier/"
+      ]
+     },
+     {
+      "n": 5,
+      "title": "Instrumentation Amplifiers",
+      "sims": [
+       "/analog/differential-amplifier/"
+      ]
+     },
+     {
+      "n": 6,
+      "title": "Bridge Circuits",
+      "sims": [
+       "/basics/voltage-divider/"
+      ]
+     },
+     {
+      "n": 7,
+      "title": "Filtering and Anti-Aliasing",
+      "sims": [
+       "/analog/low-pass-filter/"
+      ]
+     },
+     {
+      "n": 8,
+      "title": "Excitation: Voltage and Current Sources",
+      "sims": []
+     },
+     {
+      "n": 9,
+      "title": "Isolation Amplifiers",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "III",
+    "title": "Temperature",
+    "blurb": "Temperature is the most measured quantity in industry. This part covers thermocouples, RTDs, thermistors and IC sensors.",
+    "chapters": [
+     {
+      "n": 10,
+      "title": "Thermocouples",
+      "sims": []
+     },
+     {
+      "n": 11,
+      "title": "RTDs",
+      "sims": [
+       "/components/temperature-sensor/"
+      ]
+     },
+     {
+      "n": 12,
+      "title": "Thermistors and IC Temperature Sensors",
+      "sims": [
+       "/components/temperature-sensor/"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "IV",
+    "title": "Force, Pressure, Flow and Level",
+    "blurb": "Industrial processes run on force, pressure, flow and level. This part covers the sensors and principles behind each.",
+    "chapters": [
+     {
+      "n": 13,
+      "title": "Strain Gauges and Load Cells",
+      "sims": []
+     },
+     {
+      "n": 14,
+      "title": "Pressure Sensors",
+      "sims": []
+     },
+     {
+      "n": 15,
+      "title": "Flow Measurement",
+      "sims": []
+     },
+     {
+      "n": 16,
+      "title": "Level Measurement",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "V",
+    "title": "Position, Motion, Light and Chemistry",
+    "blurb": "Products and machines sense position, motion, light, humidity, gases and pH. This part covers these sensors and their interfaces.",
+    "chapters": [
+     {
+      "n": 17,
+      "title": "Position and Displacement Sensors",
+      "sims": []
+     },
+     {
+      "n": 18,
+      "title": "Accelerometers and Vibration",
+      "sims": []
+     },
+     {
+      "n": 19,
+      "title": "Light Sensors and Photodiodes",
+      "sims": [
+       "/components/photodiode/"
+      ]
+     },
+     {
+      "n": 20,
+      "title": "Humidity, Gas and pH Sensors",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "VI",
+    "title": "From Sensor to Data",
+    "blurb": "The last steps decide whether a reading can be trusted: conversion, transmission, calibration and compensation. This part ends with a complete channel design.",
+    "chapters": [
+     {
+      "n": 21,
+      "title": "ADC Front End Design",
+      "sims": []
+     },
+     {
+      "n": 22,
+      "title": "4 to 20 mA Transmitters and Loops",
+      "sims": []
+     },
+     {
+      "n": 23,
+      "title": "Digital and Smart Sensor Interfaces",
+      "sims": []
+     },
+     {
+      "n": 24,
+      "title": "Calibration and Error Budgets",
+      "sims": []
+     },
+     {
+      "n": 25,
+      "title": "Linearisation and Compensation",
+      "sims": []
+     },
+     {
+      "n": 26,
+      "title": "Designing a Complete Measurement Channel",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "VII",
+    "title": "Application Designs",
+    "blurb": "Four further channel designs apply the book end to end: a multichannel thermocouple logger, a two wire pressure transmitter, an RTD temperature controller and a machine vibration monitor.",
+    "chapters": [
+     {
+      "n": 27,
+      "title": "Design: Multichannel Thermocouple Logger",
+      "sims": []
+     },
+     {
+      "n": 28,
+      "title": "Design: Two Wire Pressure Transmitter",
+      "sims": []
+     },
+     {
+      "n": 29,
+      "title": "Design: RTD Temperature Controller",
+      "sims": []
+     },
+     {
+      "n": 30,
+      "title": "Design: Machine Vibration Monitor",
+      "sims": []
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 9,
+  "slug": "embedded-systems-arduino-esp32",
+  "title": "Embedded Systems with Arduino and ESP32",
+  "sub": "Microcontroller fundamentals, peripherals, sensors, communication, Wi-Fi and real projects with working code",
+  "kicker": "From blinking LED to connected device",
+  "pages": 155,
+  "chapters": 28,
+  "pdf": {
+   "file": "/ebooks/files/Embedded-Systems-Arduino-ESP32.pdf",
+   "mb": 0.7
+  },
+  "xlsx": {
+   "file": "/ebooks/files/Embedded-Systems-Calculators.xlsx",
+   "kb": 17
+  },
+  "parts": [
+   {
+    "n": "I",
+    "title": "Getting Started",
+    "blurb": "Before writing useful code you need to know what is inside a microcontroller and how the tools turn code into a running program. This part covers architecture, the boards, the toolchain and program structure.",
+    "chapters": [
+     {
+      "n": 1,
+      "title": "Microcontrollers and Embedded Systems",
+      "sims": []
+     },
+     {
+      "n": 2,
+      "title": "Arduino and ESP32 Boards",
+      "sims": []
+     },
+     {
+      "n": 3,
+      "title": "Tools, Toolchain and Program Structure",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "II",
+    "title": "Inputs, Outputs and Timing",
+    "blurb": "Inputs and outputs are how a microcontroller meets the world. This part covers digital I/O, analog inputs, PWM, timers and interrupts.",
+    "chapters": [
+     {
+      "n": 4,
+      "title": "Digital Inputs and Outputs",
+      "sims": [
+       "/embedded/gpio/"
+      ]
+     },
+     {
+      "n": 5,
+      "title": "Analog Inputs",
+      "sims": []
+     },
+     {
+      "n": 6,
+      "title": "PWM and Analog Outputs",
+      "sims": [
+       "/power-electronics/pulse-width-modulation/"
+      ]
+     },
+     {
+      "n": 7,
+      "title": "Timers, millis() and Non-Blocking Code",
+      "sims": []
+     },
+     {
+      "n": 8,
+      "title": "Interrupts",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "III",
+    "title": "Communication, Sensors and Actuators",
+    "blurb": "Most sensors and modules talk over serial buses. This part covers UART, I2C and SPI, then sensors, displays and motors.",
+    "chapters": [
+     {
+      "n": 9,
+      "title": "UART Serial Communication",
+      "sims": []
+     },
+     {
+      "n": 10,
+      "title": "I2C",
+      "sims": []
+     },
+     {
+      "n": 11,
+      "title": "SPI",
+      "sims": []
+     },
+     {
+      "n": 12,
+      "title": "Working with Sensors",
+      "sims": [
+       "/components/temperature-sensor/"
+      ]
+     },
+     {
+      "n": 13,
+      "title": "Displays",
+      "sims": []
+     },
+     {
+      "n": 14,
+      "title": "Motors, Relays and Actuators",
+      "sims": [
+       "/components/relay/"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "IV",
+    "title": "Power, Storage and Robust Firmware",
+    "blurb": "Real devices need reliable power, low power modes, storage and robust firmware structure. This part covers those foundations.",
+    "chapters": [
+     {
+      "n": 15,
+      "title": "Power Supply and Battery Design",
+      "sims": []
+     },
+     {
+      "n": 16,
+      "title": "Low Power and Sleep Modes",
+      "sims": []
+     },
+     {
+      "n": 17,
+      "title": "Storage: EEPROM, Flash and SD Cards",
+      "sims": []
+     },
+     {
+      "n": 18,
+      "title": "Firmware Structure, State Machines and Debugging",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "V",
+    "title": "Connectivity with ESP32",
+    "blurb": "The ESP32 brings Wi-Fi and Bluetooth. This part covers networking, web servers, MQTT, BLE and over the air updates.",
+    "chapters": [
+     {
+      "n": 19,
+      "title": "Wi-Fi and Web Servers",
+      "sims": []
+     },
+     {
+      "n": 20,
+      "title": "MQTT and Cloud Connectivity",
+      "sims": []
+     },
+     {
+      "n": 21,
+      "title": "Bluetooth Low Energy",
+      "sims": []
+     },
+     {
+      "n": 22,
+      "title": "FreeRTOS on the ESP32",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "VI",
+    "title": "Projects",
+    "blurb": "The last part puts everything together in complete projects, with wiring, code and testing notes.",
+    "chapters": [
+     {
+      "n": 23,
+      "title": "Projects I: Sensing and Control",
+      "sims": [
+       "/projects/automatic-street-light/"
+      ]
+     },
+     {
+      "n": 24,
+      "title": "Projects II: Connected Devices",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "VII",
+    "title": "More Projects",
+    "blurb": "Four further projects extend the techniques of the book: an energy monitor, a stand-alone data logger, a closed loop motor speed controller and a keypad door lock.",
+    "chapters": [
+     {
+      "n": 25,
+      "title": "Project: Mains Energy Monitor",
+      "sims": []
+     },
+     {
+      "n": 26,
+      "title": "Project: SD Card Data Logger with RTC",
+      "sims": []
+     },
+     {
+      "n": 27,
+      "title": "Project: DC Motor Speed Control with PID",
+      "sims": []
+     },
+     {
+      "n": 28,
+      "title": "Project: Keypad Door Lock with Relay",
+      "sims": []
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 10,
+  "slug": "electronics-testing-and-troubleshooting",
+  "title": "Electronics Testing and Troubleshooting",
+  "sub": "Multimeters, oscilloscopes and probes, component testing, systematic fault finding and repair of real circuits",
+  "kicker": "Find the fault, fix it, prove it",
+  "pages": 144,
+  "chapters": 28,
+  "pdf": {
+   "file": "/ebooks/files/Electronics-Testing-and-Troubleshooting.pdf",
+   "mb": 0.7
+  },
+  "xlsx": {
+   "file": "/ebooks/files/Testing-Troubleshooting-Calculators.xlsx",
+   "kb": 18
+  },
+  "parts": [
+   {
+    "n": "I",
+    "title": "Foundations",
+    "blurb": "Good troubleshooting rests on safe working and trustworthy measurements. This part covers lab safety, measurement basics and how instruments disturb the circuits they measure.",
+    "chapters": [
+     {
+      "n": 1,
+      "title": "Testing and Troubleshooting Basics",
+      "sims": []
+     },
+     {
+      "n": 2,
+      "title": "Safety in the Electronics Lab",
+      "sims": []
+     },
+     {
+      "n": 3,
+      "title": "Measurement Accuracy and Loading",
+      "sims": [
+       "/basics/voltage-divider/"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "II",
+    "title": "Instruments",
+    "blurb": "Instruments are only useful when you know their limits. This part covers multimeters, oscilloscopes, probes, sources, logic analysers and specialist testers.",
+    "chapters": [
+     {
+      "n": 4,
+      "title": "Digital Multimeters",
+      "sims": [
+       "/basics/ohms-law/"
+      ]
+     },
+     {
+      "n": 5,
+      "title": "Oscilloscope Fundamentals",
+      "sims": []
+     },
+     {
+      "n": 6,
+      "title": "Probes and Probing Techniques",
+      "sims": []
+     },
+     {
+      "n": 7,
+      "title": "Signal Generators and Power Supplies",
+      "sims": []
+     },
+     {
+      "n": 8,
+      "title": "Logic Analysers and Protocol Decoding",
+      "sims": [
+       "/digital/shift-register/"
+      ]
+     },
+     {
+      "n": 9,
+      "title": "LCR Meters, Component Testers and Other Instruments",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "III",
+    "title": "Testing Components",
+    "blurb": "Most repairs end with a faulty component. This part shows how to test passive parts, semiconductors and electromechanical parts in and out of circuit.",
+    "chapters": [
+     {
+      "n": 10,
+      "title": "Testing Passive Components",
+      "sims": [
+       "/measurement/how-to-test-a-capacitor/"
+      ]
+     },
+     {
+      "n": 11,
+      "title": "Testing Diodes, Transistors and ICs",
+      "sims": [
+       "/components/diode/"
+      ]
+     },
+     {
+      "n": 12,
+      "title": "Testing Electromechanical Parts and Cables",
+      "sims": [
+       "/components/relay/"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "IV",
+    "title": "Fault Finding Method",
+    "blurb": "Fault finding is a method, not a talent. This part sets out a systematic approach, signal tracing, inspection and the hunt for intermittent faults.",
+    "chapters": [
+     {
+      "n": 13,
+      "title": "A Systematic Fault Finding Method",
+      "sims": []
+     },
+     {
+      "n": 14,
+      "title": "Signal Tracing and Half Splitting",
+      "sims": []
+     },
+     {
+      "n": 15,
+      "title": "Visual Inspection and Thermal Methods",
+      "sims": []
+     },
+     {
+      "n": 16,
+      "title": "Intermittent Faults",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "V",
+    "title": "Troubleshooting Circuits",
+    "blurb": "Each type of circuit fails in its own ways. This part applies the method to power supplies, analog, digital, switching and communication circuits.",
+    "chapters": [
+     {
+      "n": 17,
+      "title": "Troubleshooting Linear Power Supplies",
+      "sims": [
+       "/analog/full-wave-rectifier/"
+      ]
+     },
+     {
+      "n": 18,
+      "title": "Troubleshooting Analog and Amplifier Circuits",
+      "sims": [
+       "/analog/op-amp/"
+      ]
+     },
+     {
+      "n": 19,
+      "title": "Troubleshooting Digital and Microcontroller Circuits",
+      "sims": [
+       "/digital/logic-gates/"
+      ]
+     },
+     {
+      "n": 20,
+      "title": "Troubleshooting Switching Power Supplies and Drives",
+      "sims": [
+       "/power-electronics/switched-mode-power-supply/"
+      ]
+     },
+     {
+      "n": 21,
+      "title": "Troubleshooting Communication Interfaces",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "VI",
+    "title": "Repair and Practice",
+    "blurb": "The last part covers repair and rework, testing in production, reliability, and a collection of troubleshooting case studies.",
+    "chapters": [
+     {
+      "n": 22,
+      "title": "Soldering, Rework and Repair",
+      "sims": []
+     },
+     {
+      "n": 23,
+      "title": "Production Testing and Reliability",
+      "sims": []
+     },
+     {
+      "n": 24,
+      "title": "Troubleshooting Case Studies",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "VII",
+    "title": "Workshops",
+    "blurb": "Four step by step workshops apply the book's methods from start to finish: repairing a switching adapter, repairing an audio amplifier, bringing up a new prototype and building an automated test fixture.",
+    "chapters": [
+     {
+      "n": 25,
+      "title": "Workshop: Repairing a Switching Adapter",
+      "sims": []
+     },
+     {
+      "n": 26,
+      "title": "Workshop: Repairing an Audio Amplifier",
+      "sims": []
+     },
+     {
+      "n": 27,
+      "title": "Workshop: Bringing Up a New Prototype",
+      "sims": []
+     },
+     {
+      "n": 28,
+      "title": "Workshop: Building an Automated Test Fixture",
+      "sims": []
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 11,
+  "slug": "electronics-interview-guide",
+  "title": "Electronics Interview Guide",
+  "sub": "Questions and model answers on circuits, components, analog, digital, embedded, power, PCB and testing, with numerical and design problems",
+  "kicker": "Prepare, practise, perform",
+  "pages": 125,
+  "chapters": 24,
+  "pdf": {
+   "file": "/ebooks/files/Electronics-Interview-Guide.pdf",
+   "mb": 0.6
+  },
+  "xlsx": {
+   "file": "/ebooks/files/Interview-Practice-Calculators.xlsx",
+   "kb": 18
+  },
+  "parts": [
+   {
+    "n": "I",
+    "title": "Preparing for the Interview",
+    "blurb": "Interviews reward preparation and clear communication. This part explains how electronics interviews are structured and how to answer technical questions well.",
+    "chapters": [
+     {
+      "n": 1,
+      "title": "How Electronics Interviews Work",
+      "sims": []
+     },
+     {
+      "n": 2,
+      "title": "Answering Technical Questions Well",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "II",
+    "title": "Fundamentals",
+    "blurb": "Fundamentals appear in every interview. This part covers circuit theory, passive components, semiconductors, op amps and filters.",
+    "chapters": [
+     {
+      "n": 3,
+      "title": "Circuit Theory Questions",
+      "sims": [
+       "/basics/thevenins-theorem/"
+      ]
+     },
+     {
+      "n": 4,
+      "title": "Passive Component Questions",
+      "sims": [
+       "/basics/rc-circuit/"
+      ]
+     },
+     {
+      "n": 5,
+      "title": "Semiconductor Questions",
+      "sims": [
+       "/components/mosfet/"
+      ]
+     },
+     {
+      "n": 6,
+      "title": "Op Amp and Analog Circuit Questions",
+      "sims": [
+       "/analog/inverting-amplifier/"
+      ]
+     },
+     {
+      "n": 7,
+      "title": "Filter and Signal Questions",
+      "sims": [
+       "/analog/low-pass-filter/"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "III",
+    "title": "Digital and Embedded",
+    "blurb": "Digital design and embedded systems dominate many hardware roles. This part covers logic, timing, microcontrollers and communication interfaces.",
+    "chapters": [
+     {
+      "n": 8,
+      "title": "Digital Logic Questions",
+      "sims": [
+       "/digital/de-morgans-law/"
+      ]
+     },
+     {
+      "n": 9,
+      "title": "Sequential Logic and Timing Questions",
+      "sims": [
+       "/digital/d-flip-flop/"
+      ]
+     },
+     {
+      "n": 10,
+      "title": "Microcontroller and Embedded C Questions",
+      "sims": [
+       "/embedded/gpio/"
+      ]
+     },
+     {
+      "n": 11,
+      "title": "Communication Interface Questions",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "IV",
+    "title": "Power, PCB and Measurement",
+    "blurb": "Power, PCB, measurement and testing questions separate experienced candidates. This part covers supplies, power electronics, layout, EMC, sensors and troubleshooting.",
+    "chapters": [
+     {
+      "n": 12,
+      "title": "Power Supply Questions",
+      "sims": [
+       "/power-electronics/buck-converter/"
+      ]
+     },
+     {
+      "n": 13,
+      "title": "Power Electronics and Motor Questions",
+      "sims": [
+       "/power-electronics/inverter/"
+      ]
+     },
+     {
+      "n": 14,
+      "title": "PCB Design and EMC Questions",
+      "sims": []
+     },
+     {
+      "n": 15,
+      "title": "Sensors and Instrumentation Questions",
+      "sims": []
+     },
+     {
+      "n": 16,
+      "title": "Testing and Troubleshooting Questions",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "V",
+    "title": "Putting It Together",
+    "blurb": "The last part brings it together: numerical problems, open design questions, practical lab questions and the behavioural questions every interview includes.",
+    "chapters": [
+     {
+      "n": 17,
+      "title": "Numerical Problems",
+      "sims": []
+     },
+     {
+      "n": 18,
+      "title": "Design Questions",
+      "sims": []
+     },
+     {
+      "n": 19,
+      "title": "Practical and Lab Questions",
+      "sims": []
+     },
+     {
+      "n": 20,
+      "title": "Behavioural and Career Questions",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "VI",
+    "title": "Mock Interviews",
+    "blurb": "Four complete mock interviews show how questions build on each other in real technical rounds, with notes on what the interviewer is looking for at each step.",
+    "chapters": [
+     {
+      "n": 21,
+      "title": "Mock Interview: Graduate Hardware Engineer",
+      "sims": []
+     },
+     {
+      "n": 22,
+      "title": "Mock Interview: Embedded Firmware Engineer",
+      "sims": []
+     },
+     {
+      "n": 23,
+      "title": "Mock Interview: Power Electronics Engineer",
+      "sims": []
+     },
+     {
+      "n": 24,
+      "title": "Mock Interview: Test and Validation Engineer",
+      "sims": []
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 12,
+  "slug": "electronics-engineers-toolkit",
+  "title": "Electronics Engineer's Toolkit",
+  "sub": "Quick reference formulas, typical values and design rules, with a companion workbook of 115 Excel calculators",
+  "kicker": "Every formula at your fingertips",
+  "pages": 76,
+  "chapters": 12,
+  "pdf": {
+   "file": "/ebooks/files/Electronics-Engineers-Toolkit.pdf",
+   "mb": 0.3
+  },
+  "xlsx": {
+   "file": "/ebooks/files/Electronics-Engineers-Toolkit.xlsx",
+   "kb": 126
+  },
+  "parts": [
+   {
+    "n": "I",
+    "title": "Using the Toolkit",
+    "blurb": "The first part explains how the reference and the workbook are organised and how to use them safely.",
+    "chapters": [
+     {
+      "n": 1,
+      "title": "How to Use the Toolkit",
+      "sims": [
+       "/tools/electronics-formulas/"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "II",
+    "title": "Reference by Area",
+    "blurb": "The core of the book: one compact reference chapter per area, each with formulas, typical values, design rules and the matching calculators.",
+    "chapters": [
+     {
+      "n": 2,
+      "title": "Circuit Fundamentals Reference",
+      "sims": [
+       "/basics/ohms-law/"
+      ]
+     },
+     {
+      "n": 3,
+      "title": "Analog Reference",
+      "sims": [
+       "/analog/op-amp/"
+      ]
+     },
+     {
+      "n": 4,
+      "title": "Digital Reference",
+      "sims": [
+       "/tools/k-map-calculator/"
+      ]
+     },
+     {
+      "n": 5,
+      "title": "Power Supply Reference",
+      "sims": [
+       "/power-electronics/buck-converter/"
+      ]
+     },
+     {
+      "n": 6,
+      "title": "Power Electronics Reference",
+      "sims": [
+       "/power-electronics/inverter/"
+      ]
+     },
+     {
+      "n": 7,
+      "title": "Circuit Protection Reference",
+      "sims": []
+     },
+     {
+      "n": 8,
+      "title": "PCB Design Reference",
+      "sims": []
+     },
+     {
+      "n": 9,
+      "title": "Sensors and Measurement Reference",
+      "sims": []
+     },
+     {
+      "n": 10,
+      "title": "Embedded Systems Reference",
+      "sims": [
+       "/embedded/gpio/"
+      ]
+     },
+     {
+      "n": 11,
+      "title": "Test and Troubleshooting Reference",
+      "sims": []
+     }
+    ]
+   },
+   {
+    "n": "III",
+    "title": "Data",
+    "blurb": "The final part collects units, constants, conversions and wire data used across every area.",
+    "chapters": [
+     {
+      "n": 12,
+      "title": "Units, Constants, Conversions and Wire Data",
+      "sims": []
+     }
+    ]
+   }
+  ]
+ }
+]

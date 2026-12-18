@@ -4,6 +4,7 @@ import { CATEGORIES } from '../data/categories';
 import { liveArticles, articleUrl, liveDesigns, designUrl } from '../lib/content';
 import { DESIGN_GROUPS } from '../data/designs';
 import { LABS, GROUPS, liveTools, isNew } from '../data/tools';
+import { EBOOKS } from '../data/ebooks';
 const all = await liveArticles();
 const live = new Set(all.map((a) => `${a.data.category}/${a.data.subcategory}`));
 const nCat = (c: string) => all.filter((a) => a.data.category === c).length;
@@ -112,6 +113,7 @@ const subHref = (c: string, s: string) => (live.has(`${c}/${s}`) ? `/${c}/${s}/`
           </div>
         </div>
       </div>
+      {EBOOKS.length > 0 && <a href="/ebooks/">E-Books <b class="new free">FREE</b></a>}
       <a href="/about/">About</a>
     </nav>
     <a href="/search/" class="icon" aria-label="Search">
@@ -162,6 +164,7 @@ const subHref = (c: string, s: string) => (live.has(`${c}/${s}`) ? `/${c}/${s}/`
   .mm-all { font-weight: 600; }
   .mm-n { margin-left: 4px; font-weight: 400; color: var(--faint); font-size: 13px; }
   .new { font: 700 9px var(--sans); color: #fff; background: var(--red); border-radius: 999px; padding: 2px 6px; vertical-align: 2px; letter-spacing: .04em; }
+  .new.free { background: #047857; }
   .mm.open .mm-btn { background: var(--red-tint); border-radius: 8px; padding: 8px 12px; margin: 0 -12px; }
   .tp-panel { background: transparent; border: 0; box-shadow: none; padding: 8px 0 24px; }
   .tp { background: #fff; border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 24px 60px rgba(15, 23, 42, .16); overflow: hidden; }
