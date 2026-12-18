@@ -1,0 +1,300 @@
+---
+// Battery charging mode of the DC-DC lab: <BuckSim topo="charger" /> renders this. Engine src/sim/charger.js (browser only).
+// Tabs: Li-ion CC-CV (LTC4054-4.2 rules) and lead acid three stage (UC3906 rules). The battery is a simple teaching model.
+import { RPROG_LIST, LI_CAP_LIST, PB_CAP_LIST, RATE_LIST, CELLS_LIST, LOAD_LIST, DEFAULTS as D } from '../../sim/charger.js';
+const { chem = 'li' } = Astro.props as { chem?: 'li' | 'pb' };
+const VF_LIST = [2.18, 2.23, 2.27, 2.3, 7 / 3, 2.35, 2.4];
+const RK_LIST = [0.5, 1, 1.5, 2, 3, 4];
+const LI_TIP = 'Applies to the Li-ion tab only';
+const PB_TIP = 'Applies to the lead acid tab only';
+type S = { k: string; label: string; unit: string; val: number; list?: number[]; min?: number; max?: number; step?: number; only?: 'li' | 'pb'; tip?: string };
+const groups: [string, S[]][] = [
+  ['Battery (both tabs)', [
+    { k: 's0', label: 'Starting state of charge', unit: '%', min: 0, max: 0.9, step: 0.05, val: D.s0 },
+    { k: 'rk', label: 'Internal resistance, × model value', unit: '×', list: RK_LIST, val: D.rk },
+  ]],
+  ['Li-ion charger (LTC4054 rules)', [
+    { k: 'capLi', label: 'Cell capacity', unit: 'Ah', list: LI_CAP_LIST, val: D.capLi, only: 'li' },
+    { k: 'rprog', label: 'Program resistor RPROG', unit: 'Ω', list: RPROG_LIST, val: D.rprog, only: 'li' },
+    { k: 'load', label: 'Load after the charge ends', unit: 'C', list: LOAD_LIST, val: D.load, only: 'li' },
+  ]],
+  ['Lead acid charger (UC3906 rules)', [
+    { k: 'capPb', label: 'Battery capacity', unit: 'Ah', list: PB_CAP_LIST, val: D.capPb, only: 'pb' },
+    { k: 'cells', label: 'Cells in series (2 V each)', unit: '', list: CELLS_LIST, val: D.cells, only: 'pb', tip: 'The LTC4054 charges one Li-ion cell, so the cell count applies to the lead acid tab only' },
+    { k: 'rate', label: 'Bulk current', unit: 'C', list: RATE_LIST, val: D.rate, only: 'pb' },
+    { k: 'voc', label: 'Over-charge voltage Voc per cell at 25 °C', unit: 'V', min: 2.4, max: 2.7, step: 0.01, val: D.voc, only: 'pb' },
+    { k: 'vf', label: 'Float voltage VF per cell at 25 °C', unit: 'V', list: VF_LIST, val: D.vf, only: 'pb' },
+    { k: 'temp', label: 'Battery temperature', unit: '°C', min: 0, max: 50, step: 5, val: D.temp, only: 'pb', tip: 'The LTC4054 4.2 V limit has no temperature compensation, so temperature applies to the lead acid tab only' },
+  ]],
+];
+---
+<section class="sim" data-charge-sim data-chem={chem} data-pagefind-ignore aria-label="DC-DC lab battery charging mode simulator">
+  <div class="top">
+    <div><p class="kick">Simulator · DC-DC lab, charging mode</p><p class="ttl">Battery charger lab</p></div>
+    <div class="topr"><span class="badge" data-stage>Trickle</span><button type="button" class="tb" data-fs>Full screen</button></div>
+  </div>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" class={`tb${chem === 'li' ? ' on' : ''}`} data-tab="li" aria-selected={String(chem === 'li')}>Li-ion CC-CV</button>
+    <button type="button" role="tab" class={`tb${chem === 'pb' ? ' on' : ''}`} data-tab="pb" aria-selected={String(chem === 'pb')}>Lead acid three stage</button>
+  </div>
+  <div class="body">
+    <div class="panel">
+      {groups.map(([g, list]) => (
+        <>
+          <p class="grp">{g}</p>
+          {list.map((s) => (
+            <label class="ctl" data-only={s.only} data-tip={s.tip ?? (s.only === 'li' ? LI_TIP : s.only === 'pb' ? PB_TIP : '')}>
+              <span class="row"><span>{s.label}</span><output data-out={s.k}></output></span>
+              {s.list
+                ? <input type="range" data-k={s.k} data-scale="list" data-list={JSON.stringify(s.list)} data-unit={s.unit} data-def={s.list.indexOf(s.val)} min="0" max={s.list.length - 1} step="1" value={s.list.indexOf(s.val)} />
+                : <input type="range" data-k={s.k} data-scale="lin" data-unit={s.unit} data-def={s.val} min={s.min} max={s.max} step={s.step} value={s.val} />}
+            </label>
+          ))}
+        </>
+      ))}
+      <label class="chk" data-only="pb" data-tip={PB_TIP}><input type="checkbox" data-k="comp" checked /> Temperature compensation, −3.9 mV/°C per cell</label>
+      <div class="btns"><button type="button" class="tb" data-reset>Reset</button><button type="button" class="tb" data-share>Copy link</button><button type="button" class="tb" data-csv>Export CSV</button></div>
+    </div>
+    <div class="scopewrap">
+      <div class="chs" data-legend></div>
+      <canvas class="scope" aria-label="Battery voltage, charge current and state of charge against time" role="img"></canvas>
+      <p class="hint" data-hint>Drag the orange cursors C1 and C2 to read the curves.</p>
+      <div class="reads" data-reads></div>
+    </div>
+  </div>
+  <div class="lower">
+    <div class="card2">
+      <p class="grp">Theory vs simulated</p>
+      <div class="tblw"><table><thead><tr><th>Quantity</th><th>Theory</th><th>Simulated</th><th>Error</th><th>Test</th></tr></thead><tbody data-acc></tbody></table></div>
+    </div>
+    <div class="card2">
+      <p class="grp">Stages of this charge</p>
+      <div class="tblw"><table><thead><tr><th>Stage</th><th>Time</th><th>Charge in</th><th>SOC at end</th></tr></thead><tbody data-stages></tbody></table></div>
+    </div>
+  </div>
+  <p class="note">Illustrative teaching model, not datasheet data. Li-ion cell: open circuit voltage 3.5 + 0.7 s − 0.8 e^(−s/0.04) volts at state of charge s, plus 0.15 Ω·Ah divided by capacity of internal resistance. Lead acid cell: 1.95 + 0.18 s volts, 0.035 Ω·Ah divided by capacity, and a charge acceptance term 0.06 ln(1 + C rate / (0.01 (1 − s))) volts that makes the current taper near full; the model assumes this cell voltage moves by −3.9 mV/°C. The charger rules (thresholds, currents, temperature compensation) follow the LTC4054-4.2 and UC3906 datasheets.</p>
+</section>
+
+<script>
+  import { fmtSI } from '../../sim/format.js';
+  import { simulate, accuracy, axes, settings, stageTimes, STAGES } from '../../sim/charger.js';
+
+  const fmt = (v: number, unit = '') => fmtSI(v, unit, 0);
+  // Time in minutes below one hour, otherwise in hours.
+  const hrs = (s: number) => (Math.abs(s) < 60 ? fmt(s, 's') : Math.abs(s) < 3600 ? fmt(s / 60, 'min') : fmt(s / 3600, 'h'));
+  const tick = (h: number) => (h === 0 ? '0' : h < 1 ? `${Math.round(h * 60)} min` : `${+h.toFixed(2)} h`);
+  const NAMES = Object.keys(STAGES) as (keyof typeof STAGES)[];
+
+  document.querySelectorAll<HTMLElement>('[data-charge-sim]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const $$ = <T extends Element>(s: string) => [...root.querySelectorAll<T>(s)];
+    const inputs = $$<HTMLInputElement>('input[data-k]');
+    const canvas = $<HTMLCanvasElement>('canvas');
+    const ctx = canvas.getContext('2d')!;
+    let chem = (root.dataset.chem as 'li' | 'pb') ?? 'li';
+    let cur = [0.25, 0.6];
+    let res: any = null, P: any = null;
+
+    const valOf = (el: HTMLInputElement) => {
+      if (el.type === 'checkbox') return el.checked;
+      const v = +el.value;
+      if (el.dataset.scale === 'list') return JSON.parse(el.dataset.list!)[v];
+      return v;
+    };
+    const params = () => {
+      const p: any = { chem };
+      inputs.forEach((el) => (p[el.dataset.k!] = valOf(el)));
+      return p;
+    };
+    const showVals = (p: any) => {
+      const S: any = settings({ ...p, chem: 'li' }), Sp: any = settings({ ...p, chem: 'pb' });
+      const txt: Record<string, string> = {
+        s0: `${Math.round(p.s0 * 100)} %`, rk: `${p.rk} ×`, capLi: fmt(p.capLi, 'Ah'), rprog: `${fmt(p.rprog, 'Ω')} (${fmt(S.ichg, 'A')})`,
+        load: p.load ? `${p.load} C (${fmt(S.iload, 'A')})` : 'none', capPb: fmt(p.capPb, 'Ah'), cells: `${p.cells} (${p.cells * 2} V)`,
+        rate: `C/${p.rate} (${fmt(Sp.ibulk, 'A')})`, voc: fmt(p.voc, 'V'), vf: fmt(p.vf, 'V'), temp: `${p.temp} °C`,
+      };
+      inputs.forEach((el) => { const o = root.querySelector(`[data-out="${el.dataset.k}"]`); if (o) o.textContent = txt[el.dataset.k!] ?? ''; });
+    };
+    // Controls of the other chemistry are disabled, with a tooltip that says where they act.
+    const applyTab = () => {
+      $$<HTMLElement>('[data-only]').forEach((l) => {
+        const off = l.dataset.only !== chem;
+        l.classList.toggle('off', off);
+        l.title = off ? l.dataset.tip ?? '' : '';
+        l.querySelectorAll('input').forEach((i) => ((i as HTMLInputElement).disabled = off));
+      });
+      $$<HTMLButtonElement>('[data-tab]').forEach((x) => { const on = x.dataset.tab === chem; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); });
+    };
+
+    const fromHash = () => {
+      const m = location.hash.match(/charger=([^&]+)/);
+      if (!m) return;
+      const q = new URLSearchParams(decodeURIComponent(m[1]));
+      if (q.get('chem') === 'li' || q.get('chem') === 'pb') chem = q.get('chem') as any;
+      inputs.forEach((el) => { const v = q.get(el.dataset.k!); if (v == null) return; if (el.type === 'checkbox') el.checked = v === '1'; else el.value = v; });
+    };
+
+    const CH = [['v', '#F472B6', 'Battery voltage'], ['i', '#22D3EE', 'Charge current'], ['soc', '#34D399', 'State of charge']] as const;
+    $('[data-legend]').innerHTML = CH.map(([, c, n]) => `<span style="color:${c}">● ${n}</span>`).join('') + '<span style="color:#94A3B8">Top bar: charger stage</span>';
+
+    function draw() {
+      const dpr = Math.min(2, devicePixelRatio || 1);
+      const W = canvas.clientWidth, H = canvas.clientHeight;
+      canvas.width = W * dpr; canvas.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = '#0E1828'; ctx.fillRect(0, 0, W, H);
+      if (!res) return;
+      const r = res.rec, n = r.t.length, T = res.hours * 3600, ax = axes(P), S = res.S;
+      const left = 64, right = 12, top = 26, bottom = 22, pw = W - left - right;
+      const X = (t: number) => left + (t / T) * pw;
+      // Stage ribbon
+      for (let k = 0; k < n - 1; k++) { ctx.fillStyle = STAGES[NAMES[r.st[k]]].c; ctx.fillRect(X(r.t[k]), 6, X(r.t[k + 1]) - X(r.t[k]) + 0.5, 12); }
+      const gap = 16, bandH = (H - top - bottom - 2 * gap) / 3;
+      ctx.font = '11px "IBM Plex Mono", monospace';
+      CH.forEach(([k, col], ci) => {
+        const y0 = top + ci * (bandH + gap);
+        const [lo, hi] = k === 'v' ? ax.v : k === 'i' ? ax.i : [0, 1];
+        const Y = (v: number) => y0 + 4 + (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (bandH - 8);
+        ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1; ctx.beginPath();
+        for (let g = 0; g <= 8; g++) { const x = left + g * pw / 8; ctx.moveTo(x, y0); ctx.lineTo(x, y0 + bandH); }
+        for (let g = 0; g <= 4; g++) { const y = Y(lo + (hi - lo) * g / 4); ctx.moveTo(left, y); ctx.lineTo(left + pw, y); }
+        ctx.stroke();
+        // Threshold lines of the charger
+        const marks: [number, string][] = k === 'v'
+          ? (P.chem === 'li' ? [[S.vcv, '4.2 V'], [S.vre, '4.05 V'], [S.vtr, '2.9 V']] : [[S.voc, 'Voc'], [S.v12, '0.95 Voc'], [S.vf, 'VF']])
+          : k === 'i' ? [[P.chem === 'li' ? S.iterm : S.ioct, P.chem === 'li' ? 'ICHG/10' : 'IOCT']] : [];
+        ctx.setLineDash([4, 4]); ctx.strokeStyle = '#475569';
+        marks.forEach(([v, lab], mi) => {
+          if (v < lo || v > hi) return;
+          const y = Y(v), xr = left + pw - 4 - mi * 84, tw = ctx.measureText(lab).width, ty = mi % 2 ? y + 12 : y - 3;
+          ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(left + pw, y); ctx.stroke();
+          ctx.fillStyle = '#0E1828'; ctx.fillRect(xr - tw - 3, ty - 10, tw + 6, 13);
+          ctx.fillStyle = '#94A3B8'; ctx.textAlign = 'right'; ctx.fillText(lab, xr, ty);
+        });
+        ctx.setLineDash([]);
+        if (k === 'i' && lo < 0) { ctx.strokeStyle = '#64748B'; ctx.beginPath(); ctx.moveTo(left, Y(0)); ctx.lineTo(left + pw, Y(0)); ctx.stroke(); }
+        ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath();
+        for (let i = 0; i < n; i++) { const x = X(r.t[i]), y = Y((r as any)[k][i]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+        ctx.stroke();
+        ctx.fillStyle = '#94A3B8'; ctx.textAlign = 'left';
+        const lab = k === 'soc' ? ['100 %', '0 %'] : [fmt(hi, k === 'v' ? 'V' : 'A'), lo === 0 ? `0 ${k === 'v' ? 'V' : 'A'}` : fmt(lo, k === 'v' ? 'V' : 'A')];
+        ctx.fillText(lab[0], 4, Y(hi) + 4); ctx.fillText(lab[1], 4, Y(lo) + 4);
+      });
+      ctx.fillStyle = '#64748B'; ctx.textAlign = 'center';
+      for (let g = 0; g <= 4; g++) ctx.fillText(tick(res.hours * g / 4), Math.min(W - 26, Math.max(left + 8, left + g * pw / 4)), H - 6);
+      ctx.strokeStyle = '#FB923C'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
+      cur.forEach((c, i) => { const x = left + c * pw; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, H - bottom); ctx.stroke(); ctx.fillStyle = '#FDBA74'; ctx.textAlign = 'left'; ctx.fillText(`C${i + 1}`, x + 6, top + 12); });
+      ctx.setLineDash([]);
+      reads();
+    }
+
+    const at = (c: number) => { const r = res.rec, i = Math.min(r.t.length - 1, Math.round(c * (r.t.length - 1))); return { t: r.t[i], v: r.v[i], i: r.i[i], soc: r.soc[i], st: STAGES[NAMES[r.st[i]]].name }; };
+    function reads() {
+      if (!res) return;
+      const a = at(cur[0]), b = at(cur[1]), ev = res.pre.ev, S = res.S, times = stageTimes(res.pre.log);
+      const items: [string, string, string?][] = [
+        ['C1 → C2 Δt', hrs(b.t - a.t)],
+        ['C1: voltage / current', `${fmt(a.v, 'V')} / ${fmt(a.i, 'A')}`, '#F472B6'],
+        ['C2: voltage / current', `${fmt(b.v, 'V')} / ${fmt(b.i, 'A')}`, '#F472B6'],
+        ['SOC at C1 / C2', `${(a.soc * 100).toFixed(1)} % / ${(b.soc * 100).toFixed(1)} %`, '#34D399'],
+        ['Stage at C2', b.st, '#FDBA74'],
+        [P.chem === 'li' ? 'Time to termination' : 'Time to float', hrs(ev.tDone), '#fff'],
+        ['Charge delivered', fmt(res.pre.qIn / 3600, 'Ah'), '#22D3EE'],
+        ['SOC when it ends', `${(ev.sDone * 100).toFixed(1)} %`, '#34D399'],
+      ];
+      if (P.chem === 'li') items.push(['Charge current set', `${fmt(S.ichg, 'A')} (RPROG ${fmt(P.rprog, 'Ω')})`]);
+      else items.push(['Float setting', `${fmt(S.vf, 'V')} ${P.comp ? 'compensated' : 'fixed'}`], ['Bulk time', hrs(times.bulk ?? 0)]);
+      if (P.chem === 'li' && res.ev.recharges) items.push(['Recharge cycles', String(res.ev.recharges)]);
+      $('[data-reads]').innerHTML = items.map(([x, y, c]) => `<div><span>${x}</span><b style="color:${c ?? '#fff'}">${y}</b></div>`).join('');
+    }
+
+    function run() {
+      P = params();
+      showVals(P);
+      applyTab();
+      res = simulate(P);
+      const acc = accuracy(P, res);
+      const unitOf = (u: string, v: number) => (u === 's' ? hrs(v) : fmt(v, u));
+      $('[data-acc]').innerHTML = acc.rows.map((r: any) => `<tr><td>${r.name}</td><td>${unitOf(r.unit, r.theory)}</td><td>${unitOf(r.unit, r.sim)}</td><td>${r.err.toFixed(2)}%</td><td class="${r.pass ? 'sim-ok' : 'sim-bad'}">${r.pass ? '✓ Pass' : '✗ Fail'}</td></tr>`).join('');
+      // Stage table from the full charge cycle (the run that stops when the charge ends).
+      const Q = res.S.cap * 3600;
+      $('[data-stages]').innerHTML = res.pre.log.filter((x: any) => x.stage !== 'done' && x.stage !== 'float').map((x: any) => `<tr><td style="color:${STAGES[x.stage as keyof typeof STAGES].c}">${STAGES[x.stage as keyof typeof STAGES].name}</td><td>${hrs(x.t1 - x.t0)}</td><td>${fmt((x.s1 - x.s0) * Q / 3600, 'Ah')}</td><td>${(x.s1 * 100).toFixed(1)} %</td></tr>`).join('')
+        + `<tr><td style="color:${P.chem === 'li' ? STAGES.done.c : STAGES.float.c}">${P.chem === 'li' ? 'Then: standby, charger off' : 'Then: float, held at VF'}</td><td>${hrs(res.hours * 3600 - res.pre.ev.tDone)}</td><td>${P.chem === 'li' ? (P.load ? `${fmt(-res.qOut / 3600, 'Ah')} (load)` : '0 Ah') : fmt(((res.sEnd - res.pre.ev.sDone) * Q) / 3600, 'Ah')}</td><td>${(res.sEnd * 100).toFixed(1)} %</td></tr>`;
+      const end = at(cur[1]);
+      const b = $('[data-stage]'); b.textContent = `C2: ${end.st}`;
+      $('[data-hint]').textContent = `Time axis ${tick(res.hours)}, stepped so the whole charge fits. Drag the orange cursors C1 and C2 to read the curves.`;
+      draw();
+      const q = new URLSearchParams({ chem, ...Object.fromEntries(inputs.map((el) => [el.dataset.k!, el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value])) });
+      history.replaceState(null, '', `#charger=${encodeURIComponent(q.toString())}`);
+    }
+
+    let pending = 0;
+    const schedule = () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(run); };
+    inputs.forEach((el) => el.addEventListener('input', schedule));
+    $$<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { chem = b.dataset.tab as any; cur = [0.25, 0.6]; schedule(); }));
+    $('[data-reset]').addEventListener('click', () => {
+      inputs.forEach((el) => { if (el.type === 'checkbox') { el.checked = true; return; } el.value = el.dataset.def!; });
+      schedule();
+    });
+    $('[data-share]').addEventListener('click', async (e) => { const b = e.currentTarget as HTMLButtonElement; try { await navigator.clipboard.writeText(location.href); b.textContent = 'Link copied'; } catch { b.textContent = 'Copy failed'; } setTimeout(() => (b.textContent = 'Copy link'), 2000); });
+    $('[data-csv]').addEventListener('click', () => {
+      const r = res.rec;
+      const rows = ['time_h,battery_V,current_A,soc_percent,stage', ...r.t.map((t: number, i: number) => [(t / 3600).toPrecision(6), r.v[i].toPrecision(6), r.i[i].toPrecision(6), (r.soc[i] * 100).toPrecision(6), STAGES[NAMES[r.st[i]]].name].join(','))];
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })); a.download = `battery-charging-${chem === 'li' ? 'li-ion' : 'lead-acid'}.csv`; a.click();
+    });
+    $('[data-fs]').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.()));
+    root.addEventListener('fullscreenchange', () => setTimeout(draw, 50));
+
+    let drag = -1;
+    const posOf = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left - 64) / (r.width - 76))); };
+    canvas.addEventListener('pointerdown', (e) => { const p = posOf(e); drag = Math.abs(p - cur[0]) < Math.abs(p - cur[1]) ? 0 : 1; cur[drag] = p; canvas.setPointerCapture(e.pointerId); draw(); });
+    canvas.addEventListener('pointermove', (e) => { if (drag < 0) return; cur[drag] = posOf(e); draw(); });
+    canvas.addEventListener('pointerup', () => { drag = -1; if (res) { const b = $('[data-stage]'); b.textContent = `C2: ${at(cur[1]).st}`; } });
+
+    new ResizeObserver(() => draw()).observe(canvas);
+    fromHash();
+    applyTab();
+    const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); run(); } }, { rootMargin: '200px' });
+    io.observe(root);
+  });
+</script>
+
+<style>
+  .sim { background: var(--bench); color: #e2e8f0; border-radius: 20px; padding: 22px; margin: 24px 0 16px; font-size: 15px; line-height: 1.5; }
+  .sim:fullscreen { overflow-y: auto; border-radius: 0; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kick { margin: 0; font-family: var(--mono); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: #fda4af; }
+  .ttl { margin: 2px 0 0; font-size: 22px; font-weight: 600; color: #fff; }
+  .topr { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .badge { background: #064e3b; color: #6ee7b7; padding: 6px 10px; border-radius: 999px; font-family: var(--mono); font-size: 12px; }
+  .tb { min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #334155; background: var(--bench-2); color: #e2e8f0; font: 500 13px var(--sans); cursor: pointer; }
+  .tb.on { background: var(--red); border-color: var(--red); color: #fff; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .body { display: flex; flex-wrap: wrap; gap: 16px; }
+  .panel { flex: 1 1 260px; background: var(--bench-2); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .grp { margin: 4px 0 0; font-family: var(--mono); font-size: 12px; color: #94a3b8; text-transform: uppercase; }
+  .ctl { display: flex; flex-direction: column; gap: 2px; }
+  .ctl.off, .chk.off { opacity: 0.4; }
+  .row { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+  output { font-family: var(--mono); color: #fff; text-align: right; }
+  input[type='range'] { width: 100%; accent-color: var(--red); height: 24px; }
+  .chk { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+  .chk input { width: 18px; height: 18px; accent-color: var(--red); flex: none; }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .scopewrap { flex: 3 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .chs { display: flex; gap: 14px; flex-wrap: wrap; font-family: var(--mono); font-size: 12px; }
+  .scope { width: 100%; height: 460px; border-radius: 12px; touch-action: none; cursor: ew-resize; display: block; }
+  .hint { margin: 0; font-size: 12px; color: #64748b; }
+  .reads { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; font-family: var(--mono); font-size: 13px; }
+  .reads :global(div) { background: var(--bench-2); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; }
+  .reads :global(span) { color: #94a3b8; font-size: 12px; }
+  .lower { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
+  .card2 { flex: 1 1 100%; min-width: 0; background: var(--bench-2); border-radius: 12px; padding: 14px 16px; }
+  .tblw { overflow-x: auto; }
+  .sim :global(table) { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 13px; margin-top: 8px; }
+  .sim :global(th) { text-align: left; color: #94a3b8; font-weight: 400; padding: 6px 8px; background: none; }
+  .sim :global(td) { padding: 6px 8px; border-top: 1px solid var(--bench-line); color: #e2e8f0; white-space: nowrap; }
+  .sim :global(.sim-ok) { color: #34d399; }
+  .sim :global(.sim-bad) { color: #f87171; }
+  .note { margin: 12px 0 0; font-size: 12px; color: #64748b; }
+  @media (max-width: 700px) { .scopewrap { order: -1; } .scope { height: 380px; } .sim { padding: 14px; margin-left: -8px; margin-right: -8px; } }
+</style>

@@ -1,0 +1,191 @@
+---
+title: 'Battery Charging: CC-CV, Lead Acid Stages and Float Voltage'
+seoTitle: 'Battery Charging: Li-ion CC-CV, Lead Acid Stages, Float Voltage'
+description: 'Battery charging step by step: Li-ion CC-CV to the LTC4054 rules, lead acid bulk, over-charge and float, and how float voltage changes with temperature.'
+focusKeyword: 'battery charging'
+category: power-electronics
+subcategory: batteries
+level: Intermediate
+author: santaji-gadepatil
+pubDate: '2026-12-18T00:00:00+05:30'
+readMinutes: 11
+shape: timeline
+ending: decision-table
+simulator: two-hours-of-a-750-mah-cell-in-the-charger-lab
+shortAnswer: 'Battery charging is the controlled flow of current into a battery until it is full, without pushing its voltage past a safe limit. Li-ion gets constant current, then 4.2 V per cell, and stops when the current falls to one tenth. Lead acid gets a bulk current, an over-charge at a raised voltage, then a float voltage that drops about 3.9 mV per °C per cell.'
+featured:
+  kicker: 'Power Electronics'
+  line1: 'Battery Charging'
+  line2: 'CC-CV, three stage and float'
+  art: battery
+image:
+  alt: 'Battery charging featured image with a battery outline filling up in green, a pink voltage curve that rises and flattens, and a cyan current curve that stays flat and then tapers'
+prerequisites:
+  - name: 'Buck converter'
+    href: '/power-electronics/buck-converter/'
+learn:
+  - How a Li-ion charger moves from trickle to constant current to constant voltage and then stops
+  - How one resistor on the PROG pin sets the charge current, ICHG = 1000 × 1 V / RPROG
+  - Why lead acid gets a bulk stage, an over-charge stage and a float stage
+  - How to correct a float voltage for temperature at −3.9 mV/°C per cell
+  - How to charge from a bench supply safely, and which setting fits which battery
+interview:
+  - q: 'What is CC-CV charging?'
+    a: 'The charger first holds the current constant while the battery voltage rises. When the voltage reaches its limit, 4.2 V for one Li-ion cell, the charger holds that voltage and the current falls by itself as the cell fills. The LTC4054 ends the charge when the current has fallen to one tenth of the set value.'
+  - q: 'How do you set the charge current of an LTC4054?'
+    a: 'With one resistor from the PROG pin to ground. The datasheet says the charge current is 1000 times the current out of the PROG pin, and PROG sits at about 1 V, so ICHG = 1000 × 1 V / RPROG. 2 kΩ gives 500 mA and 10 kΩ gives 100 mA.'
+  - q: 'Why does a Li-ion charger start with a trickle current?'
+    a: 'A deeply discharged cell below about 2.9 V gets only about one tenth of the programmed current. The full current starts once the cell voltage has climbed above that threshold.'
+  - q: 'Why should a Li-ion cell not be float charged?'
+    a: 'Holding a Li-ion cell even a little above its optimum voltage damages it. The charger or battery management system must stop at full and only restart when the voltage has dropped, which the LTC4054 does below 4.05 V.'
+  - q: 'What are the three stages of a UC3906 lead acid charger?'
+    a: 'Bulk, a constant current that returns most of the capacity. Over-charge, a constant raised voltage Voc held until the current falls to a transition current such as C/50. Float, a lower constant voltage VF that keeps the battery full.'
+  - q: 'Why does a lead acid float charger need temperature compensation?'
+    a: 'The right float voltage falls as the battery warms, by about 3.9 mV/°C per cell. A charger that is perfect at 25 °C may undercharge at 0 °C and overcharge at 50 °C, and errors of just five percent can halve the expected life.'
+references:
+  - text: 'Analog Devices, LTC4054-4.2 datasheet'
+    url: 'https://www.analog.com/media/en/technical-documentation/data-sheets/405442xf.pdf'
+  - text: 'Texas Instruments (Unitrode), SLUA115 U-104: Improved Charging Methods for Lead-Acid Batteries Using the UC3906'
+    url: 'https://ti.com/lit/pdf/slua115'
+  - text: 'Texas Instruments, BQ21040 0.8 A single cell Li-ion and Li-Pol charger datasheet (SLUSCE2D)'
+    url: 'https://ti.com/document-viewer/bq21040/datasheet'
+  - text: 'Wikipedia, Float voltage'
+    url: 'https://en.wikipedia.org/wiki/Float_voltage'
+prev:
+  name: 'BLDC motor'
+  href: '/power-electronics/bldc-motor/'
+---
+
+import BuckSim from '../../../../components/sims/BuckSim.astro';
+import Cards from '../../../../components/mdx/Cards.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+Battery charging is the controlled flow of current into a battery until it is full, without letting its voltage run past a safe limit. A good charger does not push one fixed current or one fixed voltage. It moves through stages, and each stage has a clear start and end.
+
+We take one charge from flat to full twice: a single Li-ion cell on an LTC4054, then a sealed lead acid battery on a UC3906. The charging mode of our DC-DC lab runs both.
+
+## From flat cell to full: the timeline of one charge
+
+**Minute zero, the trickle.** The charger in the [LTC4054-4.2 datasheet](https://www.analog.com/media/en/technical-documentation/data-sheets/405442xf.pdf) starts gently: a cell below 2.9 V gets only about one tenth of the programmed current.
+
+**Constant current (CC).** Above 2.9 V the full current flows and the cell voltage climbs. You set this current with one resistor from the PROG pin to ground. The datasheet says the charge current is 1000 times the current out of the PROG pin, and PROG sits at about 1 V:
+
+$$
+I_{CHG} = \frac{1000 \times V_{PROG}}{R_{PROG}} = \frac{1000 \times 1\,\text{V}}{R_{PROG}}
+$$
+
+So 10 kΩ gives 100 mA and 2 kΩ gives 500 mA. The chip allows up to 800 mA.
+
+**Constant voltage (CV).** At 4.2 V the charger stops raising the voltage and holds it. The current now falls by itself as the cell fills.
+
+**Termination and recharge.** When the current has dropped to ICHG/10, the charge ends and the chip goes to standby. If the cell later sags below 4.05 V, a new cycle starts.
+
+The time spent in CC is just charge divided by current. In CC the current never changes, so:
+
+$$
+t_{CC} = \frac{\Delta Q}{I_{CHG}}
+$$
+
+Here ΔQ is the charge in ampere hours (Ah) that goes in before the voltage reaches 4.2 V.
+
+<Callout type="warning">
+Never float charge a Li-ion cell. The Wikipedia page on [float voltage](https://en.wikipedia.org/wiki/Float_voltage) warns that holding one even a little above its best voltage damages it. The charger, or a battery management system, has to stop at full. That is the reason for the C/10 cut off and the 4.05 V restart.
+</Callout>
+
+Lead acid runs a different timeline. The Unitrode note [SLUA115 on the UC3906](https://ti.com/lit/pdf/slua115) calls its circuit a dual level float charger, with three stages:
+
+<Cards items={[
+  { t: 'Bulk', c: 'blue', d: 'A constant current that returns most of the charge quickly.', specs: [['Current', 'C/20 to C/3'], ['Returns', '70 to 90 % of capacity'], ['Ends at', '0.95 × Voc']] },
+  { t: 'Over-charge', c: 'red', d: 'A raised, constant voltage that finishes the job.', specs: [['Voc per cell', '2.4 to 2.7 V'], ['Ends at', 'current = IOCT, for example C/50']] },
+  { t: 'Float', c: 'green', d: 'A lower voltage held for as long as the charger stays on.', specs: [['VF per cell', '2.3 to 2.40 V at 25 °C'], ['Back to bulk', 'below 90 % of VF']] },
+]} />
+
+Here C means the capacity in Ah, so C/5 on a 2.5 Ah battery is 500 mA. IOCT is the over-charge transition current, the current at which over-charge hands over to float. The note's own example is a 6 V, 2.5 Ah battery (3 cells). It uses a 500 mA bulk current, switches at 7.125 V, holds 7.5 V, moves to float at 50 mA and then floats at 7.0 V.
+
+Both float limits shift with temperature. For n cells:
+
+$$
+V_F(T) = n \left[ V_{F25} - 3.9\,\text{mV/°C} \times (T - 25\,°\text{C}) \right]
+$$
+
+<figure>
+  <img src="/images/figures/battery-charging-block-diagram.webp" alt="Two charger block diagrams. Top: a 4.25 to 6.5 V USB or 5 V input feeds the LTC4054, whose BAT pin drives the charge current ICHG into one Li-ion cell. A resistor RPROG from the PROG pin to ground sets ICHG equal to 1000 times 1 volt divided by RPROG. Bottom: a 9 to 13 V DC input feeds a UC3906 controller with bulk, over-charge and float stages and a temperature compensated reference of minus 3.9 millivolts per degree per cell, charging a 3 cell 6 V 2.5 Ah sealed battery." width="1440" height="1052" loading="lazy" />
+  <figcaption>Figure 1. The two chargers followed in this article. The Li-ion charger needs only RPROG, while the lead acid one adds temperature compensation.</figcaption>
+</figure>
+
+## Two hours of a 750 mAh cell in the charger lab
+
+<BuckSim topo="charger" />
+
+Start on the Li-ion tab with the default 750 mAh cell and RPROG at 1.65 kΩ, and drag C2 across the purple CV part of the top bar. Then raise the internal resistance to 4 × and watch CV grow while CC shrinks. On the lead acid tab, set 0 °C, untick temperature compensation, and see the over-charge stage stretch out.
+
+The lab's battery is a simple teaching model, not data from a datasheet. It uses an open circuit voltage curve against state of charge, plus an internal resistance. The charger rules are the real ones from the LTC4054 and UC3906 documents.
+
+**The Li-ion run.** Figure 2 is the default setup, the same 750 mAh cell and 600 mA charger the LTC4054 datasheet uses for its own charge cycle. RPROG of 1.65 kΩ gives 606.1 mA. Trickle lasts 7.60 min, until the cell passes 2.9 V. CC runs for 60.63 min, and CV for 29.60 min, before the current hits 60.61 mA and the charge ends at 98.27 % state of charge.
+
+CV is the slow part: about 30 % of the total time for only 0.1169 Ah of the 0.7370 Ah delivered, around 16 %.
+
+<figure>
+  <img src="/images/figures/battery-charging-li-ion-cc-cv.webp" alt="Three stacked plots against time from 0 to 2 hours for a 750 mAh Li-ion cell charged at 606 mA. A stage bar shows trickle, CC, CV and done. Voltage starts at 2.7 V, jumps above 2.9 V, rises to 4.2 V at about 1.1 hours and stays there. Current is 60.6 mA during trickle, 606 mA during CC, then falls along a curve to 60.61 mA at about 1.63 hours and drops to zero. State of charge rises in a straight line, bends over during CV and stops at 98.3 percent." width="1440" height="1040" loading="lazy" />
+  <figcaption>Figure 2. A Li-ion charge to the LTC4054 rules, from the lab engine. The current only starts to fall once the voltage reaches 4.2 V.</figcaption>
+</figure>
+
+**The lead acid run.** Figure 3 copies the SLUA115 example: 6 V, 2.5 Ah, bulk at C/5. Bulk lasts 238.2 min and puts in 1.985 Ah, or 79.4 % of capacity. That sits inside the note's 70 to 90 % range. Over-charge at 7.5 V adds the last 0.5049 Ah in 78.19 min, until the current falls to 50 mA. Then the charger drops to 7.0 V and floats.
+
+<figure>
+  <img src="/images/figures/battery-charging-lead-acid-three-stage.webp" alt="Three stacked plots against time from 0 to 8 hours for a 6 V 2.5 Ah lead acid battery. A stage bar shows bulk, over-charge and float. Voltage rises slowly from about 6.4 V, passes 7.125 V near 4 hours, holds 7.5 V, then steps down to 7.0 V at about 5.3 hours. Current stays at 500 mA, then tapers to 50 mA and drops near zero in float. State of charge climbs in a straight line to about 79 percent, then levels off near 100 percent." width="1440" height="1040" loading="lazy" />
+  <figcaption>Figure 3. A three stage lead acid charge to the UC3906 rules, from the lab engine. Bulk stops at 0.95 × Voc, and over-charge stops at IOCT.</figcaption>
+</figure>
+
+**Temperature without compensation.** SLUA115 warns that a charger perfect at 25 °C may undercharge at 0 °C and overcharge at 50 °C. The lab shows the cold half of that. With compensation off at 0 °C, over-charge stretches from 78.19 min to 208.0 min and still ends at 97.95 % state of charge instead of 99.58 %. Tick compensation again and the stages go back to normal.
+
+**What the table under the plots checks.** Each row puts a datasheet rule next to the run. CC time must equal charge needed divided by current. The CV or over-charge time is checked against a separate sum of ΔQ/I over the taper. Termination, Voc and float are compared at the moment each stage ends.
+
+Bulk at a higher rate returns less before over-charge begins. In the lab, C/20 reaches 92.9 % but C/3 only 71.1 %. SLUA115 also notes that above C/5, less than 80 % comes back before over-charge starts.
+
+## RPROG, a CC phase and a hot battery room, worked by hand
+
+Say you want 500 mA into a 1 Ah cell from empty. And in the same plant, a 12 V AGM battery floats in a battery room at 35 °C. The CC start and end points come from the lab with the same settings.
+
+<WorkedExample
+  given={[['Wanted charge current', '500 mA'], ['VPROG', '1.0 V'], ['Cell capacity (lab model)', '1 Ah'], ['SOC at CC start (lab)', '1.053 %'], ['SOC at CC end (lab)', '89.286 %'], ['AGM float at 25 °C', '2.27 V per cell'], ['Battery room temperature', '35 °C']]}
+  find={['RPROG', 'Trickle and termination current', 'Time in constant current', 'Float voltage of 6 cells at 35 °C']}
+  steps={[
+    { t: 'Size RPROG', math: ['R_{PROG} = \\frac{1000 \\times 1\\,\\text{V}}{0.5\\,\\text{A}}', 'R_{PROG} = 2\\,\\text{k}\\Omega'] },
+    { t: 'Trickle and end current', d: 'Both are one tenth of the charge current.', math: 'I_{CHG}/10 = 50\\,\\text{mA}' },
+    { t: 'Charge needed in CC', math: ['\\Delta Q = (0.89286 - 0.01053) \\times 1\\,\\text{Ah}', '\\Delta Q = 0.8823\\,\\text{Ah}'] },
+    { t: 'Time in CC', math: ['t_{CC} = 0.8823 / 0.5 = 1.765\\,\\text{h}', 't_{CC} = 105.9\\,\\text{min}'] },
+    { t: 'Float at 25 °C', math: 'V_{F25} = 6 \\times 2.27 = 13.62\\,\\text{V}' },
+    { t: 'Correct for 35 °C', d: 'Six cells at −3.9 mV/°C over 10 °C.', math: ['\\Delta V = 6 \\times (-3.9\\,\\text{mV}) \\times 10', '\\Delta V = -234\\,\\text{mV}', 'V_F = 13.39\\,\\text{V}'] },
+  ]}
+  answer={[['RPROG', '2 kΩ'], ['Trickle and termination', '50 mA'], ['Time in CC', '1.765 h (105.9 min)'], ['Float at 35 °C', '13.39 V']]}
+  note="The lab with 1 Ah and RPROG 2 kΩ shows 105.88 min of CC, then another 29.60 min of CV."
+/>
+
+Figure 4 draws the same rule for gel, flooded and AGM float values. The Wikipedia page gives 13.4 V for a flooded 12 V battery at 25 °C; the rule puts it at 13.28 V at 30 °C and 13.52 V at 20 °C.
+
+<figure>
+  <img src="/images/figures/battery-charging-float-temperature.webp" alt="Line chart of float voltage for a 6 cell 12 V battery from 0 to 50 degrees Celsius. Three falling straight lines: AGM from 14.21 V at 0 degrees through 13.62 V at 25 to 13.04 V at 50, flooded from 13.96 through 13.38 to 12.79 V, gel from 13.67 through 13.08 to 12.50 V. A circle marks 13.39 V at 35 degrees on the AGM line." width="1440" height="840" loading="lazy" />
+  <figcaption>Figure 4. Float voltage of a 12 V battery against temperature at −3.9 mV/°C per cell. A 25 °C setting is about 0.1 V too high on a 30 °C day.</figcaption>
+</figure>
+
+**Charging from a lab supply.** A bench supply in CC/CV mode does the first two Li-ion stages for you. Set the current limit to your charge current and the voltage to 4.2 V for one cell. It will never terminate, though, so watch the ammeter and switch off at ICHG/10.
+
+**Heat in a small charger.** The LTC4054 drops (VCC − VBAT) × IBAT as heat. At 5 V in, a 3.6 V cell and 606 mA, that is 0.848 W. With θJA of 130 °C/W, the datasheet formula puts the start of thermal regulation at an ambient of only 9.7 °C. On a warm bench the chip trims its own current, so a real CC stage can run longer than the lab shows.
+
+**Standby and UPS float.** SLUA115 gives sealed cells a standby life of 6 to 10 years, but warns that "errors of just five percent in a float charger's characteristics can halve this expected life." Plant DC systems use the same idea at a larger scale; see this [guide to sizing float and boost chargers for plant DC systems](https://www.instrumentationblog.in/industrial-battery-charger-float-boost/). For a quick estimate of hours from current and capacity, use the [battery charge time calculator](https://zentacalculator.com/electronics/battery-charge-time/).
+
+## Which charge profile and setting for which battery
+
+| Battery and job | Charge method | Settings | Watch out for |
+|---|---|---|---|
+| One Li-ion cell from USB or 5 V, up to 800 mA | CC-CV with C/10 stop (LTC4054) | ICHG = 1000 × 1 V / RPROG, 4.2 V | Thermal regulation trims current on a warm board |
+| One Li-ion cell, rough input or a pack with a thermistor | CC-CV with protection ([BQ21040](https://ti.com/document-viewer/bq21040/datasheet)) | Up to 800 mA by resistor, 4.2 V ±1 % | Has 30 V input rating, 6.6 V OVP, NTC sensing and a 10 hour safety timer |
+| Li-ion on a bench supply | CC-CV by hand | Current limit = ICHG, 4.2 V per cell | Switch off at ICHG/10; never leave it floating |
+| Sealed lead acid that is cycled | Three stage (UC3906) | Bulk C/20 to C/3, Voc 2.4 to 2.7 V per cell, IOCT about C/50 | Above C/5, bulk returns less than 80 % |
+| Lead acid on standby or UPS | Float with temperature compensation | VF 2.3 to 2.40 V per cell, −3.9 mV/°C per cell | A 5 % error can halve the life |
+| 12 V standby battery at 25 °C | Float by type | Gel 13.05 V, flooded 13.4 V, AGM 13.6 V | Correct for the battery's own temperature |
+| Flooded plant battery | Float cum boost charger | Float 2.20 to 2.25 V, boost 2.30 to 2.40 V per cell | Ni-Cd floats lower, at 1.40 to 1.42 V per cell |
+
+On a UPS, the battery feeds an [inverter](/power-electronics/inverter/) when the mains fails, so the float row is the one that decides its life. For the converter side of a charger, the [buck converter](/power-electronics/buck-converter/) article runs the same DC-DC lab in its first mode.
