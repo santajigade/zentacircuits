@@ -11,7 +11,8 @@ export const SITE = {
   launched: LAUNCHED && !IS_PREVIEW,
   categoryMinItems: 3, // a category hub is indexable from this many live articles
   ga4: IS_PREVIEW ? '' : 'G-TVXCKNHN81', // Google Analytics 4 measurement ID (live site only)
-  adsenseClient: '', // fill after AdSense approval
+  adsenseClient: IS_PREVIEW ? '' : 'ca-pub-3931314195561246', // AdSense site script in <head> (verification and Auto ads)
+  adSlots: false, // turn on in-article ad units once AdSense is approved and slot IDs exist
   showAdPlaceholders: false,
   newsletterAction: '', // MailerLite or Brevo form URL; signup boxes hide while empty
 };
