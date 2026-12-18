@@ -1,0 +1,21 @@
+{
+  "slug": "dc-motor",
+  "name": "DC motor",
+  "setup": [{ "set": "v", "value": 12 }, { "set": "tl", "value": 3.4 }],
+  "thumb": { "line1": "How a DC motor", "line2": "really", "grad": "works", "cards": [["Live", "animation you control"], ["Real", "12 V datasheet numbers"], ["6", "things to try"]] },
+  "demos": [
+    { "h": ["Current + magnetic field", "makes a ", "force", ""], "s": "Opposite forces on the two coil sides turn the rotor.",
+      "steps": [{ "at": 0.3, "move": { "canvas": [0.276, 0.319] }, "dur": 1.2 }, { "at": 3.0, "move": { "canvas": [0.355, 0.702] }, "dur": 1.4 }, { "at": 5.6, "move": { "sel": "[data-show=\"force\"]" }, "dur": 1.0 }, { "at": 6.7, "click": "[data-show=\"force\"]" }, { "at": 7.2, "click": "[data-show=\"force\"]" }] },
+    { "h": ["The commutator", "", "flips", " the current"], "s": "Every half turn, so the push never changes direction.",
+      "steps": [{ "at": 0.3, "move": { "canvas": [0.737, 0.426] }, "dur": 1.3 }, { "at": 2.6, "move": { "canvas": [0.737, 0.298] }, "dur": 0.9 }, { "at": 4.0, "move": { "canvas": [0.737, 0.557] }, "dur": 0.9 }, { "at": 5.6, "move": { "canvas": [0.921, 0.417] }, "dur": 1.0 }] },
+    { "h": ["Add load and the", "speed ", "drops", ""], "s": "More torque needs more current, so back EMF falls.",
+      "steps": [{ "at": 0.2, "move": { "thumb": ["tl", 3.4] }, "dur": 1.0 }, { "at": 1.4, "drag": "tl", "from": 3.4, "to": 18, "dur": 3.2 }, { "at": 5.4, "move": { "sel": "[data-reads] div:nth-child(1)" }, "dur": 1.0 }] },
+    { "h": ["Stall it:", "", "45x", " the current"], "s": "No back EMF, only 3.53 Ω of winding: 3.40 A.",
+      "steps": [{ "at": 0.3, "move": { "sel": "[data-load=\"stall\"]" }, "dur": 1.1 }, { "at": 1.6, "click": "[data-load=\"stall\"]" }, { "at": 3.2, "move": { "sel": "[data-reads] div:nth-child(2)" }, "dur": 1.1 }] },
+    { "h": ["Voltage sets", "the ", "speed", ""], "s": "Speed follows the supply almost in a straight line.",
+      "steps": [{ "at": 0.2, "move": { "sel": "[data-load=\"0\"]" }, "dur": 0.9 }, { "at": 1.2, "click": "[data-load=\"0\"]" }, { "at": 1.8, "move": { "thumb": ["v", 12] }, "dur": 0.8 }, { "at": 2.8, "drag": "v", "from": 12, "to": 5, "dur": 1.6 }, { "at": 4.8, "drag": "v", "from": 5, "to": 15, "dur": 2.0 }] },
+    { "h": ["Swap the wires,", "it ", "reverses", ""], "s": "Current flips in the coil, so the forces flip too.",
+      "steps": [{ "at": 0.2, "move": { "thumb": ["v", 15] }, "dur": 0.1 }, { "at": 0.4, "drag": "v", "from": 15, "to": 12, "dur": 0.8 }, { "at": 1.5, "move": { "sel": "[data-rev]" }, "dur": 1.0 }, { "at": 2.7, "click": "[data-rev]" }, { "at": 4.4, "move": { "canvas": [0.309, 0.064] }, "dur": 1.2 }] }
+  ],
+  "end": { "button": "Open the DC motor animation", "benefits": ["Live animation you control", "Real 12 V motor datasheet numbers", "Formulas, worked example and FAQ"] }
+}
