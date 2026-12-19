@@ -1,0 +1,21 @@
+{
+  "slug": "ultrasonic-sensor",
+  "name": "Ultrasonic sensor",
+  "setup": [{ "set": "d", "value": 100 }, { "set": "t", "value": 20 }],
+  "thumb": { "line1": "How ultrasonic", "line2": "sensors", "grad": "work", "cards": [["Live", "animation you control"], ["Real", "HC-SR04 datasheet numbers"], ["6", "things to try"]] },
+  "demos": [
+    { "h": ["Sound goes out,", "the ", "echo", " comes back"], "s": "Eight cycles at 40 kHz, too high to hear.",
+      "steps": [{ "at": 0.3, "move": { "canvas": [0.076, 0.256] }, "dur": 1.1 }, { "at": 2.0, "move": { "canvas": [0.278, 0.3] }, "dur": 1.2 }, { "at": 3.7, "move": { "canvas": [0.076, 0.41] }, "dur": 1.1 }, { "at": 5.2, "move": { "sel": "[data-show=\"beam\"]" }, "dur": 1.0 }, { "at": 6.4, "click": "[data-show=\"beam\"]" }, { "at": 7.1, "click": "[data-show=\"beam\"]" }] },
+    { "h": ["Twice the distance,", "", "twice", " the time"], "s": "Echo pulse: 5.83 ms at 1 m, 11.66 ms at 2 m.",
+      "steps": [{ "at": 0.2, "move": { "thumb": ["d", 100] }, "dur": 1.0 }, { "at": 1.4, "drag": "d", "from": 100, "to": 200, "dur": 2.6 }, { "at": 4.8, "move": { "sel": "[data-reads] div:nth-child(3)" }, "dur": 1.0 }] },
+    { "h": ["A hand at 15 cm,", "echo in ", "0.87 ms", ""], "s": "Distance is half of 343 m/s times that time.",
+      "steps": [{ "at": 0.2, "move": { "sel": "[data-dist=\"15\"]" }, "dur": 1.0 }, { "at": 1.4, "click": "[data-dist=\"15\"]" }, { "at": 2.2, "move": { "canvas": [0.13, 0.36] }, "dur": 1.1 }, { "at": 4.6, "move": { "sel": "[data-reads] div:nth-child(3)" }, "dur": 1.2 }] },
+    { "h": ["Under 2 cm it", "goes ", "blind", ""], "s": "The echo is back before the 200 µs burst ends.",
+      "steps": [{ "at": 0.2, "move": { "sel": "[data-dist=\"1\"]" }, "dur": 1.0 }, { "at": 1.4, "click": "[data-dist=\"1\"]" }, { "at": 2.4, "move": { "canvas": [0.4, 0.36] }, "dur": 1.2 }, { "at": 4.8, "move": { "sel": "[data-reads] div:nth-child(4)" }, "dur": 1.2 }] },
+    { "h": ["Past 4 m the echo", "is too ", "weak", ""], "s": "It never rises above the detection threshold.",
+      "steps": [{ "at": 0.2, "move": { "sel": "[data-dist=\"430\"]" }, "dur": 1.0 }, { "at": 1.4, "click": "[data-dist=\"430\"]" }, { "at": 2.4, "move": { "canvas": [0.68, 0.36] }, "dur": 1.3 }, { "at": 4.8, "move": { "sel": "[data-reads] div:nth-child(3)" }, "dur": 1.2 }] },
+    { "h": ["Cold air makes it", "read ", "long", ""], "s": "1 m wall at 0 °C reads 104.2 cm, 4.18 % long.",
+      "steps": [{ "at": 0.2, "move": { "sel": "[data-reset]" }, "dur": 0.9 }, { "at": 1.2, "click": "[data-reset]" }, { "at": 1.6, "move": { "sel": "[data-temp=\"0\"]" }, "dur": 0.9 }, { "at": 2.7, "click": "[data-temp=\"0\"]" }, { "at": 3.6, "move": { "sel": "[data-reads] div:nth-child(4)" }, "dur": 1.0 }, { "at": 5.4, "move": { "sel": "[data-reads] div:nth-child(6)" }, "dur": 1.0 }] }
+  ],
+  "end": { "button": "Open the ultrasonic sensor animation", "benefits": ["Live animation you control", "Real HC-SR04 datasheet numbers", "Formulas, worked example and FAQ"] }
+}
