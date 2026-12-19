@@ -4411,6 +4411,103 @@ import * as INV from '../src/sim/inverter.js';
   if (bad) { console.error('Power switch tests failed.'); process.exit(1); }
 }
 
+// Power switch lab (src/sim/powerswitch.js), controlled rectifier and IGBT vs MOSFET modes. Rectifier: every case
+// (half wave R, R-L, R-L with freewheel diode, full bridge R, R-L continuous and discontinuous) at small, typical and
+// large R and L against the Williams chapter 14 closed forms written out again here, an independent backward Euler
+// run, the analytic periodic current of the continuous bridge, and a corner sweep. IGBT: datasheet points, closed
+// forms written out again, exact per segment integrals of the waveforms, the crossover, and a corner sweep.
+{
+  const PS = await import('../src/sim/powerswitch.js');
+  let bad = 0, n = 0, cn = 0;
+  const is = (ok, msg) => { n++; if (!ok) { bad++; console.error(`  FAIL power switch (rect, igbt): ${msg}`); } };
+  const near = (a, b, rel = 1e-9, abs = 1e-12) => Math.abs(a - b) <= Math.max(abs, rel * Math.abs(b));
+  const R2D = 180 / Math.PI;
+  // Closed forms, written independently of the engine.
+  const ref = (q) => {
+    const src = q.src ?? '230', Vrms = src === '120' ? 120 : 230, f = src === '120' ? 60 : 50, Vm = Vrms * Math.SQRT2, w = 2 * Math.PI * f;
+    const R = q.Rr, L = q.Lr, al = (q.alpha * Math.PI) / 180, phi = Math.atan((w * L) / R), full = q.topo === 'full', fwd = !full && q.fwd;
+    if (q.alpha >= 180) return { Vm, vo: 0, beta: NaN, cont: false };
+    if (L === 0 || fwd) return { Vm, phi, vo: ((full ? 1 : 0.5) * Vm * (1 + Math.cos(al))) / Math.PI, beta: L === 0 ? Math.PI : NaN, cont: L > 0, vrms: Vm * Math.sqrt((Math.PI - al) / ((full ? 2 : 4) * Math.PI) + Math.sin(2 * al) / ((full ? 4 : 8) * Math.PI)) };
+    if (full && al <= phi) return { Vm, phi, vo: ((2 * Vm) / Math.PI) * Math.cos(al), beta: NaN, cont: true };
+    // β: march the current formula in 0.01° steps from α + 0.01°, then bisect the sign change.
+    const t = Math.tan(phi), i = (th) => Math.sin(th - phi) - Math.sin(al - phi) * Math.exp(-(th - al) / t);
+    let a = al + 1e-4, b = a; while (i(b + 1e-4) > 0) b += 1e-4; a = b; b += 1e-4;
+    for (let k = 0; k < 60; k++) { const m = (a + b) / 2; if (i(m) > 0) a = m; else b = m; }
+    const beta = (a + b) / 2;
+    return { Vm, phi, vo: ((full ? 1 : 0.5) * Vm * (Math.cos(al) - Math.cos(beta))) / Math.PI, beta, cont: false };
+  };
+  // Every case at small, typical and large R and L, both mains.
+  for (const src of ['120', '230']) for (const topo of ['half', 'full']) for (const fwd of topo === 'half' ? [false, true] : [false]) for (const Rr of [10, 22, 470]) for (const Lr of [0, 10e-3, 100e-3, 1]) for (const alpha of [0, 30, 60, 90, 150, 179]) {
+    const q = { src, topo, fwd, Rr, Lr, alpha }, a = PS.analyseRect(q), r = ref(q), m = a.meas, tag = JSON.stringify(q);
+    is(a.rows.every((x) => x.pass), `rect rows pass at ${tag}: ${a.rows.filter((x) => !x.pass).map((x) => x.name).join(', ')}`);
+    is(near(m.vavg, r.vo, 1e-5, 1e-6 * r.Vm), `rect average voltage vs closed form at ${tag} (${m.vavg} vs ${r.vo})`);
+    is(near(m.iavg, r.vo / Rr, 1e-5, 1e-6 * r.Vm / Rr), `rect average current Vo/R at ${tag}`);
+    if (Lr > 0 && !Number.isNaN(r.beta)) is(near(m.beta, r.beta * R2D, 1e-6), `rect extinction angle at ${tag} (${m.beta} vs ${r.beta * R2D})`);
+    if (Lr > 0 && !(topo === 'half' && fwd)) is(m.cont === r.cont, `rect conduction mode at ${tag}`);
+    if (Lr === 0) is(near(m.vrms, r.vrms, 1e-5, 1e-6 * r.Vm), `rect RMS voltage at ${tag}`);
+    is(m.resid < 1e-6, `rect periodic steady state at ${tag} (residual ${m.resid})`);
+  }
+  // Hand values: 230 V, R only, α 60°: half wave 325.27 × 1.5/2π = 77.65 V, full bridge twice that.
+  { const Vm = 230 * Math.SQRT2; is(near(PS.analyseRect({ topo: 'half', Lr: 0, alpha: 60 }).meas.vavg, (Vm * 1.5) / (2 * Math.PI), 1e-6) && near((Vm * 1.5) / (2 * Math.PI), 77.65, 1e-4), '230 V half wave R, α 60°: 77.65 V');
+    is(near(PS.analyseRect({ topo: 'full', Lr: 0, alpha: 60 }).meas.vavg, (Vm * 1.5) / Math.PI, 1e-6), '230 V full bridge R, α 60°: 155.3 V'); }
+  // Continuous full bridge: Vo = 2Vm cos α/π, and the start current equals the analytic periodic value
+  // I0 = −(Vm/Z) sin(α − φ)(1 + e^(−π/tan φ))/(1 − e^(−π/tan φ)).
+  for (const [src, Rr, Lr, alpha] of [['230', 10, 1, 30], ['120', 22, 0.47, 45], ['230', 22, 0.1, 0]]) {
+    const a = PS.analyseRect({ src, topo: 'full', Rr, Lr, alpha }), c = a.c, al = (alpha * Math.PI) / 180, E = Math.exp(-Math.PI / Math.tan(c.phi));
+    const I0 = (-(c.Vm / c.Z) * Math.sin(al - c.phi) * (1 + E)) / (1 - E);
+    is(a.meas.cont && near(a.meas.vavg, ((2 * c.Vm) / Math.PI) * Math.cos(al), 1e-5), `continuous bridge 2Vm cos α/π at ${src} V, ${Rr} Ω, ${Lr} H, α ${alpha}`);
+    is(near(a.meas.i0, I0, 1e-6), `continuous bridge periodic current at α (${a.meas.i0} vs ${I0})`);
+  }
+  // Independent backward Euler run (0.002° steps) of the half wave R-L from zero current over one cycle.
+  for (const [Rr, Lr, alpha] of [[22, 0.1, 60], [10, 1, 30], [470, 0.47, 90]]) {
+    const Vm = 230 * Math.SQRT2, w = 100 * Math.PI, h = (0.002 * Math.PI) / 180, X = w * Lr, al = (alpha * Math.PI) / 180;
+    let i = 0, sv = 0, on = true, th = al;
+    while (th < al + 2 * Math.PI - h / 2) { th += h; if (on) { i = (i + (h / X) * Vm * Math.sin(th)) / (1 + (h * Rr) / X); if (i <= 0) { i = 0; on = false; } } sv += on ? Vm * Math.sin(th) * h : 0; }
+    const a = PS.analyseRect({ topo: 'half', Rr, Lr, alpha });
+    is(near(a.meas.vavg, sv / (2 * Math.PI), 2e-4, 1e-3), `half wave R-L vs backward Euler at ${Rr} Ω, ${Lr} H, α ${alpha} (${a.meas.vavg} vs ${sv / (2 * Math.PI)})`);
+  }
+  // Freewheel diode: the load voltage never goes negative and the average equals the R load value.
+  { const a = PS.analyseRect({ topo: 'half', fwd: true, Rr: 10, Lr: 1, alpha: 45 }); is(Math.min(...a.sim.vo) >= -1e-9 && a.meas.dAvg > 0, 'freewheel diode clamps the load voltage at zero'); }
+  // Corner sweep over every rectifier control: extremes plus midpoints.
+  for (const src of ['120', '230']) for (const topo of ['half', 'full']) for (const fwd of [false, true]) for (const Rr of [10, 47, 470]) for (const Lr of [0, 0.1, 1]) for (const alpha of [0, 45, 90, 135, 180]) {
+    cn++; const q = { src, topo, fwd, Rr, Lr, alpha }, a = PS.analyseRect(q), m = a.meas, Vm = a.c.Vm, s = a.sim;
+    const ok = [m.vavg, m.vrms, m.iavg, m.irms, m.p, m.ripple, m.scrAvg, m.scrRms, m.dAvg, m.cond].every(Number.isFinite) && [...s.vo, ...s.i, ...s.v, ...s.th].every(Number.isFinite)
+      && m.vavg >= -1e-9 && Math.abs(m.vavg) <= (2 * Vm) / Math.PI + 1e-9 && m.vrms <= Vm / Math.SQRT2 + 1e-9 && m.iavg >= -1e-12 && Math.min(...s.i) >= -1e-12 && Math.max(...s.i) <= Vm / Rr + 1e-9
+      && m.cond >= 0 && m.cond <= 360 + 1e-9 && m.resid < 1e-6 && a.rows.every((r) => r.pass);
+    if (!ok) is(false, `rect corner ${JSON.stringify(q)}: ${a.rows.filter((r) => !r.pass).map((r) => r.name).join(', ') || 'out of bounds'}`);
+  }
+  for (const topo of ['half', 'full']) { const s = PS.sweepRect({ topo, Rr: 10, Lr: 1 }); is([...s.vavg, ...s.tavg, ...s.cond, ...s.tcond].every(Number.isFinite) && s.vavg.every((v, k) => near(v, s.tavg[k], 1e-4, 1e-3)), `rect sweep matches the closed form, ${topo}`); }
+
+  // IGBT vs MOSFET: datasheet points reproduced.
+  is(near(PS.igbtEts(25, 40, 400), 1.39e-3) && near(PS.igbtEts(175, 40, 400), 2.19e-3), 'IGBT Ets at 40 A, 400 V: 1.39 mJ at 25 °C, 2.19 mJ at 175 °C');
+  is(near(PS.vceSat(25), 1.4) && near(PS.vceSat(175), 1.6), 'IGBT VCE(sat) at 40 A: 1.4 V at 25 °C, 1.6 V at 175 °C');
+  is(near(PS.rdsOn(25), 0.04) && near(PS.rdsOn(150), 0.096), 'MOSFET RDS(on): 40 mΩ at 25 °C, 96 mΩ at 150 °C');
+  is(near(PS.mosEsw(24.9, 400), 0.5 * 400 * 24.9 * 21e-9 + 11.7e-6), 'MOSFET switching energy at the datasheet point');
+  // Exact integral of a product of two linear ramps over each segment.
+  const segInt = (w) => { const E = { c: 0, s: 0, o: 0 }; for (const [t0, t1, v0, v1, i0, i1, k] of w.segs) E[k] += (t1 - t0) * (v0 * i0 / 3 + v0 * i1 / 6 + v1 * i0 / 6 + v1 * i1 / 3); return E; };
+  for (const Vbus of [100, 300, 450]) for (const Iload of [2, 15, 40]) for (const fsw of [1e3, 20e3, 200e3]) for (const duty of [0.1, 0.5, 0.9]) for (const Tj of [25, 90, 150]) {
+    cn++; const q = { Vbus, Iload, fsw, duty, Tj }, a = PS.analyseIGBT(q), t = a.th, s = a.sim, tag = JSON.stringify(q);
+    // Closed forms written out again.
+    const lin = (Tj - 25) / 150, vce = 1.4 + 0.2 * lin, ets = (1.39e-3 + 0.8e-3 * lin) * (Iload / 40) * (Vbus / 400), rds = 0.04 * 2.4 ** ((Tj - 25) / 125);
+    const pI = vce * duty * Iload + ets * fsw, pM = rds * duty * Iload ** 2 + (0.5 * Vbus * Iload * 21e-9 + 11.7e-6 * (Vbus / 400)) * fsw;
+    const ok1 = near(t.igbt.tot, pI, 1e-12) && near(t.mos.tot, pM, 1e-12);
+    const eI = segInt(a.wI), eM = segInt(a.wM);
+    const ok2 = near(s.igbt.cond, eI.c * fsw, 1e-9) && near(s.igbt.sw, eI.s * fsw, 1e-9) && near(s.mos.cond, eM.c * fsw, 1e-9) && near(s.mos.sw, eM.s * fsw, 1e-9) && eI.o === 0 && eM.o === 0;
+    const fits = a.wI.segs.every((g) => g[1] >= g[0] - 1e-18) && a.wM.segs.every((g) => g[1] >= g[0] - 1e-18);
+    const fin = [t.igbt.cond, t.igbt.sw, t.mos.cond, t.mos.sw, s.igbt.tot, s.mos.tot, s.igbt.dT, s.mos.dT, t.iCross].every((x) => Number.isFinite(x) && x >= 0);
+    const fx = Number.isFinite(t.fstar) ? near(t.igbt.cond + t.igbt.E * t.fstar, t.mos.cond + t.mos.E * t.fstar, 1e-9) : true;
+    if (!(ok1 && ok2 && fits && fin && fx && a.rows.every((r) => r.pass))) is(false, `IGBT corner ${tag}: closed ${ok1}, integral ${ok2}, fits ${fits}, finite ${fin}, crossover ${fx}, rows ${a.rows.filter((r) => !r.pass).map((r) => r.name).join(', ')}`);
+  }
+  // Hand values at 400 V, 20 A, D 0.5, Tj 125 °C: IGBT 15.33 W conduction, 0.9683 mJ per period; MOSFET 16.12 W,
+  // 95.7 µJ; f* = (15.333 − 16.116)/(95.7 µJ − 968.3 µJ) = 897 Hz.
+  { const a = PS.analyseIGBT({ Vbus: 400, Iload: 20, duty: 0.5, Tj: 125, fsw: 20e3 }), t = a.th;
+    const fs = (1.4 + 0.2 * (100 / 150)) * 10 - 0.04 * 2.4 ** 0.8 * 0.5 * 400, fd = 0.5 * 400 * 20 * 21e-9 + 11.7e-6 - (1.39e-3 + 0.8e-3 * (100 / 150)) * 0.5;
+    is(near(t.fstar, fs / fd, 1e-12) && near(a.sim.fstar, t.fstar, 1e-6) && t.lowBelow === 'igbt', `crossover by hand ${t.fstar} Hz`); }
+  { const s = PS.sweepIGBT({}); is([...s.si, ...s.sm, ...s.ti, ...s.tm, ...s.csi, ...s.csm].every(Number.isFinite) && s.si.every((v, k) => near(v, s.ti[k], 1e-9)) && s.csm.every((v, k) => near(v, s.cm[k], 1e-9, 1e-12)), 'IGBT sweeps match the closed form'); }
+  console.log(`${bad ? 'FAIL' : 'PASS'}  power switch (controlled rectifier, IGBT vs MOSFET): Williams closed forms, backward Euler, periodic current, datasheet points, waveform integrals, crossover, ${cn} corners, ${n} checks`);
+  if (bad) { console.error('Power switch (rect, igbt) tests failed.'); process.exit(1); }
+}
+
 // DC-DC lab, battery charging mode (src/sim/charger.js, BuckSim topo="charger"): LTC4054 Li-ion CC-CV and UC3906 lead acid
 // three stage rules on a simple teaching battery model. Typical, small and large values against the datasheet rules and the
 // quadrature of the taper stages, the SLUA115 6 V 2.5 Ah example, the float voltage temperature compensation, and a corner
@@ -4755,4 +4852,92 @@ import { QUESTIONS as DMQ, UNITS as DMU } from '../src/data/practice/digital-ele
   }
   console.log(`${bad ? 'FAIL' : 'PASS'}  ultrasonic: datasheet and app note points, typical and edge distances, ${nc} corner points`);
   if (bad) { console.error('Ultrasonic sensor tests failed.'); process.exit(1); }
+}
+
+// VLSI interview questions (src/sim/vlsi-interview-questions.js with src/sim/qalist.js):
+// 42 or more questions in six units, none repeated from the basic electronics, digital viva or embedded pages,
+// every answer filled, ids unique, units valid, every quoted number recomputed here without the engine
+// (setup and hold slack, fmax, skew, α C V² f, voltage scaling, floorplan sites, quadratic cost, IR drop,
+// JESD78 supply stress), and the page's Try it links opening real questions.
+import * as VLE from '../src/sim/vlsi-interview-questions.js';
+import { QUESTIONS as VLQ, UNITS as VLU, V as VLV } from '../src/data/practice/vlsi-interview-questions.ts';
+{
+  let bad = 0, n = 0;
+  const check = (ok, msg) => { n++; if (!ok) { bad++; fail++; console.error('  vlsi interview questions: ' + msg); } };
+  const DASH_EMOJI = /[–—]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+  const text = (q) => QL.answerText(q);
+  const near = (a, b, tol = 1e-9) => Math.abs(a - b) <= tol * Math.max(1e-30, Math.abs(b));
+  const f4 = (v) => String(Number(v.toPrecision(4))).replace(/^-/, '−');
+  check(VLQ.length >= 42, `42 or more questions (found ${VLQ.length})`);
+  check(new Set(VLQ.map((q) => q.id)).size === VLQ.length, 'question ids are unique');
+  check(VLU.length === 6 && new Set(VLU.map((u) => u.id)).size === 6 && VLU.every((u) => u.name.trim()), 'six units with unique ids and names');
+  for (const u of VLU) check(VLQ.filter((q) => q.u === u.id).length >= 6, `unit ${u.id} has 6 or more questions`);
+  check(new Set(VLQ.map((q) => QL.norm(q.q))).size === VLQ.length, 'no duplicate questions');
+  const other = [...BEQ, ...DVQ, ...EMQ], oIds = new Set(other.map((q) => q.id)), oQ = new Set(other.map((q) => QL.norm(q.q)));
+  for (const q of VLQ) check(!oIds.has(q.id) && !oQ.has(QL.norm(q.q)), `${q.id}: not repeated from another practice page`);
+  for (const q of VLQ) {
+    const t = q.id, js = JSON.stringify(q);
+    check(/^[a-z0-9]+(-[a-z0-9]+)*$/.test(q.id), `${t}: id is lowercase with hyphens`);
+    check(VLU.some((u) => u.id === q.u), `${t}: has a known unit`);
+    check(typeof q.q === 'string' && q.q.length >= 10 && /[?.]$/.test(q.q), `${t}: question is a full sentence`);
+    check(Array.isArray(q.a) && q.a.length >= 2 && q.a.every((b) => (typeof b === 'string' ? b.trim().length >= 10 : typeof b.m === 'string' && b.m.trim().length >= 3)), `${t}: has a filled answer`);
+    const words = text(q).split(/\s+/).filter(Boolean).length;
+    check(words >= 30 && words <= 170, `${t}: answer of real length (${words} words)`);
+    check(!DASH_EMOJI.test(js), `${t}: no en or em dash or emoji`);
+    check(!/\bundefined\b|NaN|Infinity|\[object Object\]|\bnull\b/.test(js), `${t}: no bad values`);
+    check(!/[<>]/.test(text(q)), `${t}: no angle brackets in the answer`);
+    check(!/(^|[\s(=])-\d/.test(text(q)), `${t}: negative numbers use the minus sign`);
+    for (const b of q.a) if (typeof b !== 'string') check(b.m.length <= 32, `${t}: formula line fits a phone (${b.m})`);
+  }
+  const has = (id, s) => { const q = VLQ.find((x) => x.id === id); check(q && text(q).includes(s), `${id}: answer quotes "${s}"`); };
+  // Timing (UBC ELEX 2117): tSU(avail) = T − tCO − tPD, slack = avail − tSU, fmax at zero slack.
+  const avail = 2 - 0.3 - 1.4, slack = avail - 0.1, tmin = 0.3 + 1.4 + 0.1;
+  check(near(VLV.avail * 1e9, avail) && near(VLV.slack * 1e9, slack) && f4(slack) === '0.2' && near(VLV.tmin * 1e9, 1.8), 'setup slack 0.2 ns');
+  check(near(VLV.fmax, 1 / 1.8e-9) && f4(1000 / 1.8) === '555.6', 'fmax 555.6 MHz');
+  check(Math.abs(VLE.setupSlack({ T: VLV.tmin, tco: 0.3e-9, tpd: 1.4e-9, tsu: 0.1e-9 })) < 1e-21, 'slack is zero at the minimum period');
+  check(f4(2 - 0.3 - 1.7 - 0.1) === '−0.1' && near(VLV.slackSlow * 1e9, -0.1, 1e-6) && f4(1000 / 2.1) === '476.2' && near(VLV.fmaxSlow, 1 / 2.1e-9) && near(1 / 2e-9, 500e6), 'negative slack example');
+  has('setup-slack', 'tSU(avail) = 0.3 ns'); has('setup-slack', 'slack = 0.2 ns'); has('max-clock-frequency', 'fmax = 555.6 MHz'); has('max-clock-frequency', '1.8 ns');
+  has('negative-slack-fix', '−0.1 ns'); has('negative-slack-fix', '476.2 MHz'); has('negative-slack-fix', '500 MHz');
+  check(near(VLV.holdSlack * 1e9, 0.2 + 0.05 - 0.1) && f4(0.15) === '0.15' && VLE.holdSlack({ tcoMin: 0, tpdMin: 0, th: 0.1 }) < 0, 'hold slack 0.15 ns'); has('hold-check', '0.15 ns');
+  check(near(VLV.skew * 1e9, 0.15) && VLE.skew([5]) === 0, 'skew 0.15 ns'); has('clock-skew', '= 0.15 ns');
+  // Power (UMBC CMPE 413): P = α C VDD² f, Q = C VDD.
+  const pData = 0.1 * 1.5e-9 * 0.81 * 800e6, pClk = 1 * 150e-12 * 0.81 * 800e6;
+  check(near(VLV.pData, pData) && f4(pData * 1e3) === '97.2' && near(VLV.pClk, pClk) && f4(pClk * 1e3) === '97.2', 'dynamic power 97.2 mW for logic and clock');
+  check(near(VLV.pWorst, 5 * pData) && f4(VLV.pWorst * 1e3) === '486', 'worst case data activity 486 mW');
+  check(near(VLV.qClk, 135e-12) && near(VLV.qClk * 0.9 * 800e6, pClk), 'charge per cycle times VDD times f is the clock power');
+  const r = (0.8 / 0.9) ** 2;
+  check(near(VLV.ratio, r) && f4(r) === '0.7901' && f4(pData * r * 1e3) === '76.8' && near(VLV.pLow, pData * r) && Number((1 - r) * 100).toPrecision(2) === '21', 'voltage scaling 0.9 V to 0.8 V');
+  check(near(VLV.pTotal, 20e-3 + pData) && f4(VLV.pTotal * 1e3) === '117.2', 'total power');
+  check(near(VLV.quiz, 0.064) && near(VLV.quizRef, 0.1), 'quick check 100 mW at 1.0 V gives 64 mW at 0.8 V');
+  has('dynamic-power-calculation', 'P = 97.2 mW'); has('clock-power', 'P(clock) = 97.2 mW'); has('voltage-scaling', '= 0.7901'); has('voltage-scaling', '76.8 mW'); has('voltage-scaling', 'about 21 %');
+  has('activity-factor', 'α is 1'); has('activity-factor', 'at most 0.5'); has('activity-factor', 'about 0.1'); has('activity-factor', '486 mW'); has('total-power-static', '117.2 mW');
+  // Physical design (Cornell ECE 6745): sites, automatic core size, quadratic cost, IR drop.
+  check(VLV.grid.rows === 50 && VLV.grid.perRow === 1000 && VLV.grid.sites === 50000 && VLE.siteGrid({ width: 1, height: 1.9, rowHeight: 2, siteWidth: 0.2 }).rows === 0, 'site grid');
+  has('floorplan-sites', 'rows = 100 / 2 = 50'); has('floorplan-sites', 'sites per row = 1000'); has('floorplan-sites', 'total = 50000 sites');
+  check(near(VLV.core.area, 12000 / 0.7) && Number(VLV.core.area.toPrecision(3)) === 17100 && Number(Math.sqrt(12000 / 0.7).toPrecision(3)) === 131 && near(VLE.autoCore({ cellArea: 100, density: 1, aspect: 4 }).height, 20), 'automatic core size');
+  has('fixed-auto-floorplan', '17100 µm²'); has('fixed-auto-floorplan', '131 µm');
+  check(VLV.quadStart === 4 ** 2 + 3 ** 2 && VLV.quadAt.join() === '2,1.5' && VLV.quadEnd === 2 * (2 ** 2 + 1.5 ** 2) && VLV.quadEnd === 12.5, 'quadratic placement cost');
+  for (let i = 0; i < 200; i++) { const pins = [[Math.random() * 10, Math.random() * 10], [Math.random() * 10, Math.random() * 10], [Math.random() * 10, Math.random() * 10]]; const b = VLE.quadBest(pins), c = VLE.quadCost(pins.map((p) => [b, p])); const d = [b[0] + (Math.random() - 0.5), b[1] + (Math.random() - 0.5)]; check(c <= VLE.quadCost(pins.map((p) => [d, p])) + 1e-12, `quadratic cost is lowest at the mean (${i})`); }
+  has('global-detailed-placement', 'cost = 16 + 9 = 25'); has('global-detailed-placement', 'at (2, 1.5): cost = 12.5');
+  check(near(VLV.veff, 0.855) && near(VLV.dropPct, 5), 'IR drop 45 mV on 0.9 V'); has('ir-drop', '0.855 V'); has('ir-drop', '5 % loss');
+  // Latch-up (TI SCAA124, JESD78): supply pins stressed at 1.5 × VMAX.
+  check(near(VLV.lu36, 5.4) && f4(1.5 * 1.98) === '2.97' && VLE.LATCHUP.ioPulse === 0.1 && VLE.LATCHUP.pulseMin === 2e-3 && VLE.LATCHUP.pulseMax === 10e-3, 'JESD78 stress levels');
+  has('latchup-test', 'VMAX 3.6 V: 5.4 V pulse'); has('latchup-test', 'VMAX 1.98 V: 2.97 V pulse'); has('latchup-test', '100 mA'); has('latchup-test', '2 ms to 10 ms');
+  let threw = false; try { VLE.num(NaN); } catch { threw = true; } check(threw, 'num refuses NaN');
+  // Search, unit filter and hash through the shared QAList engine.
+  const cnt = (st) => QL.filterQA(VLQ, st, VLU).length, ids = (st) => QL.filterQA(VLQ, st, VLU).map((q) => q.id);
+  check(cnt({}) === VLQ.length && VLU.reduce((t, x) => t + cnt({ u: x.id }), 0) === VLQ.length, 'units cover every question once');
+  check(ids({ q: 'latch-up' }).includes('what-is-latchup') && ids({ q: 'slack' }).includes('setup-slack') && ids({ q: 'DME' }).includes('clock-tree-synthesis'), 'search finds key words');
+  check(cnt({ q: 'zzqx nonsense' }) === 0, 'search with no match');
+  const opts = { units: VLU, ids: VLQ.map((q) => q.id) };
+  for (const q of VLQ) check(QL.parseHash(QL.buildHash({ id: q.id }), opts).id === q.id, `hash round trip for ${q.id}`);
+  const page = efRead('src/tool-pages/vlsi-interview-questions.astro', 'utf8');
+  const tries = [...page.matchAll(/data-try href="#([^"]+)"/g)];
+  check(tries.length >= 4, 'four or more Try it links');
+  for (const m of tries) { const st = QL.parseHash(m[1], opts), raw = new URLSearchParams(m[1]); check((!raw.get('u') || st.u === raw.get('u')) && (!raw.get('id') || st.id === raw.get('id')) && cnt(st) > 0, `Try it link #${m[1]} opens something`); }
+  check(!DASH_EMOJI.test(page), 'page has no en or em dash or emoji');
+  const tl = efRead('src/data/tools.ts', 'utf8').split('\n'), row = tl.findIndex((l) => l.includes("slug: 'vlsi-interview-questions', name: 'VLSI"));
+  check(row >= 0 && tl[row + 1].includes(`'${VLQ.length} interview questions`), 'tool blurb states the real question count');
+  console.log(`${bad ? 'FAIL' : 'PASS'}  vlsi interview questions: ${VLQ.length} questions in ${VLU.length} units, numbers recomputed (slack, fmax, α C V² f, sites, quadratic cost, IR drop, 1.5 × VMAX), ${n} checks`);
+  if (bad) { console.error('VLSI interview questions tests failed.'); process.exit(1); }
 }

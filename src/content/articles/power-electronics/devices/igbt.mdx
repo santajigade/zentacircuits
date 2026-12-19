@@ -1,0 +1,177 @@
+---
+title: 'IGBT: Conduction Loss, Switching Loss and When It Beats a MOSFET'
+seoTitle: 'IGBT vs MOSFET: Conduction Loss, Switching Loss, Crossover'
+description: 'What an IGBT is, how its conduction and switching losses compare with a 650 V MOSFET from real datasheets, and where the crossover lies, with a live loss lab.'
+focusKeyword: 'igbt'
+category: power-electronics
+subcategory: devices
+level: Intermediate
+author: santaji-gadepatil
+pubDate: '2026-12-19T00:00:00+05:30'
+readMinutes: 11
+shape: data-led
+ending: advice
+simulator: put-your-own-operating-point-in-the-lab
+shortAnswer: 'An IGBT (insulated gate bipolar transistor) is a power switch with a MOSFET style insulated gate driving a bipolar output stage. When on it drops a nearly fixed collector to emitter voltage, VCE(sat), instead of acting like a resistor. It is efficient at high current but slower to switch, so it suits high voltage, high current work at lower frequencies, such as motor drives.'
+featured:
+  kicker: 'Power Electronics'
+  line1: 'IGBT'
+  line2: 'Conduction vs switching loss'
+  art: mosfet
+image:
+  alt: 'IGBT featured image with a transistor symbol and a gate drive waveform, for an article comparing IGBT and MOSFET losses'
+prerequisites:
+  - name: 'MOSFET'
+    href: '/components/mosfet/'
+  - name: 'Pulse width modulation'
+    href: '/power-electronics/pulse-width-modulation/'
+learn:
+  - What an IGBT is and how its on-state differs from a MOSFET
+  - How to split switch loss into conduction loss and switching loss with datasheet values
+  - Why the IGBT wins at high current and the MOSFET wins at high frequency
+  - How to find the crossover frequency between two devices
+  - How to turn a loss figure into a junction temperature rise
+interview:
+  - q: 'What is an IGBT?'
+    a: 'An insulated gate bipolar transistor. It has a MOSFET style insulated gate, so it is voltage driven, and a bipolar output stage, so it conducts heavy current with a low, nearly constant drop VCE(sat). It has a gate, a collector and an emitter.'
+  - q: 'Why does an IGBT switch more slowly than a MOSFET?'
+    a: 'An IGBT conducts with minority carriers that flood the drift region, which is what lowers its on-state voltage. At turn off those carriers have to clear out, so current keeps flowing for a while. This tail current adds turn off energy. A MOSFET is a unipolar device and has no tail.'
+  - q: 'How do you calculate the conduction loss of an IGBT?'
+    a: 'Infineon writes it as P = uCE0·ICav + rC·ICrms², from the on-state model uCE = uCE0 + rC·iC. A quick estimate uses VCE(sat) at the operating current times the average current.'
+  - q: 'How do you calculate switching loss from a datasheet?'
+    a: 'Add the turn on and turn off energies, Eon + Eoff, and multiply by the switching frequency. Scale the energies to your current, bus voltage and junction temperature, because the datasheet gives them at one test point.'
+  - q: 'When would you choose an IGBT over a MOSFET?'
+    a: 'At high current and modest switching frequency, where the fixed VCE(sat) drop beats a resistance that grows with I². Motor drives and inverters at a few kilohertz to around 20 kHz are the typical case. At high frequency the MOSFET usually wins on switching loss.'
+  - q: 'What is the crossover frequency between two switches?'
+    a: 'The frequency at which their total losses are equal. Below it the device with lower conduction loss wins, above it the one with lower switching energy wins. It equals the difference in conduction loss divided by the difference in switching energy per cycle.'
+references:
+  - text: 'Infineon, IGBT power losses calculation using the data sheet parameters (application note)'
+    url: 'https://www.infineon.com/assets/row/public/documents/faq/igbt-power-losses-calculation-using-the-data-sheet-parameters.pdf'
+  - text: 'Infineon, IKWH40N65EH7 650 V TRENCHSTOP IGBT7 H7 datasheet'
+    url: 'https://mouser.com/datasheet/2/196/Infineon_IKWH40N65EH7_DataSheet_v01_10_EN-3235574.pdf'
+  - text: 'Infineon, IPW65R045C7 650 V CoolMOS C7 power MOSFET datasheet'
+    url: 'https://www.infineon.com/assets/row/public/documents/24/49/infineon-ipw65r045c7-datasheet-cn.pdf'
+  - text: 'Toshiba, What is the difference between MOSFETs and IGBTs?'
+    url: 'https://toshiba.semicon-storage.com/ap-en/semiconductor/knowledge/faq/mosfet_igbt/igbt-002.html'
+  - text: 'Infineon, AIGB40N65H5 650 V TRENCHSTOP 5 IGBT datasheet'
+    url: 'https://www.infineon.com/assets/row/public/documents/10/49/infineon-aigb40n65h5-datasheet-en.pdf'
+prev:
+  name: 'Controlled rectifier'
+  href: '/power-electronics/controlled-rectifier/'
+next:
+  name: 'Inverter'
+  href: '/power-electronics/inverter/'
+---
+
+import PowerSwitchSim from '../../../../components/sims/PowerSwitchSim.astro';
+import Cards from '../../../../components/mdx/Cards.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+An IGBT (insulated gate bipolar transistor) is a power switch that pairs a MOSFET style insulated gate with a bipolar output stage. You drive it with a gate voltage, like a [MOSFET](/components/mosfet/). When it is on, it drops a nearly fixed voltage from collector to emitter instead of behaving like a resistor. Whether that makes it better than a MOSFET depends on two numbers: your current and your switching frequency.
+
+## Two 650 V switches, one datasheet each
+
+The [Instrumentation Blog guide to IGBT working and applications](https://www.instrumentationblog.in/igbt-working-principle-applications/) describes the IGBT as a MOSFET gate driving a bipolar stage, and lists where it works: drives, solar and wind inverters, EV motor drives and welders. To compare it fairly, pick one IGBT and one MOSFET in the same TO-247 package and voltage class.
+
+<Cards items={[
+  { t: 'IGBT: Infineon IKWH40N65EH7', c: 'amber', d: 'A 650 V, 40 A TRENCHSTOP IGBT7 part.', specs: [['VCE(sat) at 40 A', '1.4 V at 25 °C, 1.6 V at 175 °C'], ['Ets at 400 V, 40 A', '1.39 mJ at 25 °C, 2.19 mJ at 175 °C'], ['Rth(j-c)', '0.71 K/W max'], ['Tvj max', '175 °C']] },
+  { t: 'MOSFET: Infineon IPW65R045C7', c: 'blue', d: 'A 650 V CoolMOS C7 superjunction part.', specs: [['RDS(on)', '40 mΩ at 25 °C, 96 mΩ at 150 °C'], ['tr, tf at 400 V', '14 ns, 7 ns'], ['ID at TC 100 °C', '29 A'], ['Tj max', '150 °C']] },
+]} />
+
+**How they differ inside.** [Toshiba's note on MOSFETs and IGBTs](https://toshiba.semicon-storage.com/ap-en/semiconductor/knowledge/faq/mosfet_igbt/igbt-002.html) gives the reason for both strengths. In an IGBT, minority carriers flood the drift region, which is called conductivity modulation. That lowers the on-state voltage at high current. The same carriers must clear out at turn off, so a tail current keeps flowing. A MOSFET carries only majority carriers, so it has no tail and switches faster.
+
+<figure>
+  <img src="/images/figures/igbt-structure.webp" alt="Two symbols side by side. Left: an n-channel IGBT with gate G, collector C and emitter E, labelled on-state about constant VCE(sat). Right: an n-channel power MOSFET with gate G, drain D and source S and its body diode, labelled on-state a resistance RDS(on)." width="1440" height="756" loading="lazy" />
+  <figcaption>Figure 1. The IGBT and the power MOSFET. Same gate idea, different on-state behaviour.</figcaption>
+</figure>
+
+**The loss model.** Infineon's application note on [IGBT power losses from datasheet parameters](https://www.infineon.com/assets/row/public/documents/faq/igbt-power-losses-calculation-using-the-data-sheet-parameters.pdf) splits the loss of one switch into conduction and switching parts:
+
+$$
+P_T = u_{CE0} I_{Cav} + r_C I_{Crms}^2 + (E_{on} + E_{off}) f_{sw}
+$$
+
+For a switch that is on for a duty D of each period with a load current Io, the same note gives ICav = D·Io and ICrms² = D·Io². For the MOSFET the conduction part is RDS(on)·Irms².
+
+**What this lab assumes.** The IKWH40N65EH7 sheet gives VCE(sat) only at 40 A, so the lab holds that value at every current. That overstates the IGBT's loss below 40 A. The switching energy is scaled in proportion to current and bus voltage from the 400 V, 40 A test point. For the MOSFET, each edge costs ½·V·I·t with the datasheet tr and tf, plus Eoss = 11.7 µJ at turn on. The model leaves out body diode recovery, so it favours the MOSFET in a hard switched bridge.
+
+**Read the test conditions next to Eon and Eoff.** The IKWH40N65EH7 energies were measured at 400 V and 40 A with a 12.5 Ω gate resistor on and off, 8 nH of stray inductance and a 0 V to 15 V gate swing. Under the same conditions the rise time is 25 ns at 25 °C and the fall time 34 ns, growing to 28 ns and 52 ns at 175 °C. Your board will not match that loop exactly, which is one more reason to treat scaled energies as estimates.
+
+**IGBT families trade one loss for the other.** The older Infineon [AIGB40N65H5](https://www.infineon.com/assets/row/public/documents/10/49/infineon-aigb40n65h5-datasheet-en.pdf), a TRENCHSTOP 5 H5 part, is built for speed. Its VCE(sat) is 1.65 V at 40 A and 25 °C, higher than the IGBT7 part, but its total switching energy at 20 A is only 0.53 mJ at 25 °C and 0.72 mJ at 150 °C. So picking an IGBT is not one decision. Within one maker's range you choose where on the conduction versus switching line you want to sit.
+
+## Where 20 A at 400 V loses its watts
+
+Take one operating point: 400 V bus, 20 A load, duty 0.5, junction at 125 °C. At that temperature the model gives the IGBT a VCE(sat) of 1.533 V and the MOSFET an RDS(on) of 80.58 mΩ.
+
+| Switching frequency | IGBT conduction | IGBT switching | IGBT total | MOSFET conduction | MOSFET switching | MOSFET total |
+|---|---|---|---|---|---|---|
+| 10 kHz | 15.33 W | 9.62 W | 24.95 W | 16.12 W | 0.957 W | 17.07 W |
+| 20 kHz | 15.33 W | 19.23 W | 34.57 W | 16.12 W | 1.914 W | 18.03 W |
+| 100 kHz | 15.33 W | 96.17 W | 111.5 W | 16.12 W | 9.57 W | 25.69 W |
+
+**Conduction is almost a tie.** At 20 A and 125 °C the two conduction losses sit within 1 W of each other, because 20 A is close to the break even current. Figure 2 shows where the IGBT's fixed drop and the MOSFET's growing I·R line cross: 19.03 A at 125 °C and 35.0 A at 25 °C.
+
+<figure>
+  <img src="/images/figures/igbt-vce-vs-rds.webp" alt="On-state voltage against switch current from 0 to 40 amps. The IGBT model is a flat line at 1.40 volts at 25 degrees and 1.533 volts at 125 degrees. The MOSFET is a straight line from zero, 40 milliohms at 25 degrees and 80.6 milliohms at 125 degrees. The lines cross at 35.0 amps at 25 degrees and 19.0 amps at 125 degrees." width="1440" height="984" loading="lazy" />
+  <figcaption>Figure 2. Conduction break even. Above the green points the IGBT drops less voltage than the hot MOSFET.</figcaption>
+</figure>
+
+**Switching is where they part.** The IGBT spends 0.9617 mJ per cycle switching, the MOSFET 95.70 µJ, about ten times less. Each extra kilohertz adds to that gap, so the IGBT's total climbs steeply (Figure 3).
+
+<figure>
+  <img src="/images/figures/igbt-loss-vs-frequency.webp" alt="Total loss per switch against switching frequency from 100 hertz to 200 kilohertz on log axes, at 400 volts, 20 amps, duty 0.5 and 125 degrees. The two curves are nearly flat and equal near 16 watts at low frequency and cross at 904 hertz. Above that the IGBT rises to 24.9 watts at 10 kilohertz and 111.5 watts at 100 kilohertz, while the MOSFET reaches 17.1 and 25.7 watts." width="1440" height="960" loading="lazy" />
+  <figcaption>Figure 3. Total loss against frequency. At 20 A the crossover is 904 Hz, so the MOSFET wins almost everywhere.</figcaption>
+</figure>
+
+**The crossover moves with current.** Setting the two totals equal gives the crossover frequency:
+
+$$
+f^{*} = \frac{P_{cond,IGBT} - P_{cond,MOS}}{E_{sw,MOS} - E_{sw,IGBT}}
+$$
+
+At 20 A it lands at 903.9 Hz. Raise the load and the MOSFET's I² term catches up. At 10 A there is no crossover at all. At 30 A it rises to 10.16 kHz, and at 40 A to 19.38 kHz. That is why big drives at a few kilohertz still use IGBTs.
+
+<Callout type="warning">
+Check the current rating at temperature, not just the loss. The IPW65R045C7 is rated for 46 A only with the case at 25 °C, and 29 A at 100 °C. At 40 A it may lose less than the IGBT on paper and still be past its continuous rating on a real heatsink.
+</Callout>
+
+<WorkedExample
+  given={[['Bus voltage V', '400 V'], ['Load current Io', '20 A'], ['Duty D', '0.5'], ['Switching frequency', '20 kHz'], ['Junction Tj', '125 °C'], ['Rth(j-c) IGBT', '0.71 K/W']]}
+  find={['IGBT conduction and switching loss', 'IGBT total loss', 'Junction rise above the case']}
+  steps={[
+    { t: 'VCE(sat) at 125 °C', d: 'Linear between the 25 °C and 175 °C datasheet points.', math: 'V_{CE(sat)} = 1.4 + 0.2 \\times \\tfrac{100}{150} = 1.533\\,\\text{V}' },
+    { t: 'Conduction loss', math: ['P_{cond} = V_{CE(sat)} \\, D \\, I_o', 'P_{cond} = 1.533 \\times 0.5 \\times 20', 'P_{cond} = 15.33\\,\\text{W}'] },
+    { t: 'Switching energy at 125 °C', d: 'Scale the 40 A, 400 V test value to 20 A.', math: ['E_{ts} = 1.39 + 0.8 \\times \\tfrac{100}{150} = 1.923\\,\\text{mJ}', 'E_{sw} = 1.923 \\times \\tfrac{20}{40} = 0.9617\\,\\text{mJ}'] },
+    { t: 'Switching loss', math: 'P_{sw} = 0.9617\\,\\text{mJ} \\times 20\\,\\text{kHz} = 19.23\\,\\text{W}' },
+    { t: 'Total loss', math: 'P_T = 15.33 + 19.23 = 34.57\\,\\text{W}' },
+    { t: 'Junction rise', math: '\\Delta T_{jc} = 34.57 \\times 0.71 = 24.5\\,\\text{K}' },
+  ]}
+  answer={[['Conduction loss', '15.33 W'], ['Switching loss', '19.23 W'], ['Total loss', '34.57 W'], ['ΔTjc', '24.5 K']]}
+  note="The MOSFET at the same point loses 18.03 W and rises 9.9 K above its case."
+/>
+
+## Put your own operating point in the lab
+
+<PowerSwitchSim mode="igbt" Vbus={400} Iload={20} fsw={20000} duty={0.5} Tj={125} tab="scope" />
+
+Start at the defaults and open the Sweep tab to see the crossover. Then raise the load current to 40 A and watch f* move up toward 20 kHz. Finally drop the bus to 200 V and check how much of each device's loss was switching.
+
+Figure 4 shows the same split as bars. The conduction parts barely change with frequency. The IGBT's switching part goes from 9.6 W to 96.2 W between 10 kHz and 100 kHz.
+
+<figure>
+  <img src="/images/figures/igbt-loss-breakdown.webp" alt="Stacked bar chart at 400 volts, 20 amps, duty 0.5 and 125 degrees. At 10 kilohertz the IGBT loses 15.3 watts in conduction and 9.6 watts switching, 24.9 watts in total, and the MOSFET 16.1 plus 0.96, 17.1 watts. At 100 kilohertz the IGBT loses 15.3 plus 96.2, 111.5 watts, and the MOSFET 16.1 plus 9.6, 25.7 watts." width="1440" height="940" loading="lazy" />
+  <figcaption>Figure 4. Conduction and switching loss of each device at 10 kHz and 100 kHz.</figcaption>
+</figure>
+
+## Advice for picking one
+
+**Start from current and frequency, not habit.** Work out both losses at your real operating point, hot. The table above took four datasheet numbers per device. For a quick MOSFET check, the [MOSFET power loss calculator](https://zentacalculator.com/electronics/mosfet-power-loss/) does the conduction and switching sums for you.
+
+**Use the hot values.** The MOSFET's RDS(on) more than doubles from 25 °C to 150 °C. The IGBT's VCE(sat) rises only from 1.4 V to 1.6 V across its range. A comparison done at 25 °C flatters the MOSFET.
+
+**Scale switching energy with care.** Datasheet Eon and Eoff come from one test point, with a stated gate resistor and stray inductance. A larger gate resistor, a different diode or a longer loop changes them. Treat proportional scaling as a first estimate and measure on the bench with a double pulse test.
+
+**Turn loss into temperature before you pick a heatsink.** Multiply by Rth(j-c) for the rise to the case, then add the case to ambient path. The [heat sink calculator](https://zentacalculator.com/electronics/heat-sink/) handles the rest. For the bridge circuits that use these switches, see the [inverter](/power-electronics/inverter/) and [controlled rectifier](/power-electronics/controlled-rectifier/) articles.
+
+**Know the usual split.** Toshiba places MOSFETs in low to medium voltage, high speed work such as switching power supplies and DC-DC converters, and IGBTs in high voltage, high current work at relatively low frequency, such as inverters and motor drives. The numbers here agree: at 20 A the MOSFET wins above 904 Hz, while at 40 A the IGBT holds on to nearly 20 kHz.

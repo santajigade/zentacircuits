@@ -1,0 +1,187 @@
+---
+title: 'Controlled Rectifier: Firing Angle, R and RL Loads, Half and Full Wave'
+seoTitle: 'Controlled Rectifier: SCR Firing Angle, R and RL Loads'
+description: 'How a controlled rectifier sets DC output with the SCR firing angle, why an RL load changes the average, and the half wave and bridge formulas, with a live lab.'
+focusKeyword: 'controlled rectifier'
+category: power-electronics
+subcategory: rectifiers
+level: Intermediate
+author: santaji-gadepatil
+pubDate: '2026-12-19T00:00:00+05:30'
+readMinutes: 11
+shape: story
+ending: checklist
+simulator: fire-both-circuits-in-the-power-switch-lab
+shortAnswer: 'A controlled rectifier is a rectifier built with SCRs instead of diodes, so you choose when each half cycle starts to conduct. Delaying the gate pulse by a firing angle α lowers the average DC output: (Vm/2π)(1 + cos α) for a half wave circuit with a resistor and (2Vm/π)cos α for a full bridge with continuous inductive current.'
+featured:
+  kicker: 'Power Electronics'
+  line1: 'Controlled Rectifier'
+  line2: 'Firing angle, R and RL loads'
+  art: scr
+image:
+  alt: 'Controlled rectifier featured image with a thyristor symbol above a mains sine wave and a load voltage that starts at the firing angle'
+prerequisites:
+  - name: 'SCR'
+    href: '/components/scr/'
+  - name: 'Bridge rectifier'
+    href: '/analog/bridge-rectifier/'
+learn:
+  - What a controlled rectifier is and how the firing angle sets its DC output
+  - Why an inductor keeps the SCR on past 180° and lowers the half wave average
+  - How to find the extinction angle β and use it in the average voltage formula
+  - When a full bridge runs in continuous conduction, and the 2Vm cos α/π result
+  - What a freewheel diode changes, and how to check a build on the bench
+interview:
+  - q: 'What is a controlled rectifier?'
+    a: 'A rectifier that uses SCRs, or SCRs and diodes, instead of plain diodes. Each SCR only conducts after its gate is fired, so delaying the gate pulse by a firing angle α controls the average DC output voltage.'
+  - q: 'What is the average output of a single phase half wave controlled rectifier with a resistive load?'
+    a: 'Vo = (Vm/2π)(1 + cos α), where Vm is the peak supply voltage. At α = 0 it equals the plain half wave value Vm/π, and it falls to zero at α = 180°.'
+  - q: 'What is the extinction angle?'
+    a: 'The angle β at which the load current falls back to zero with an inductive load. The inductor keeps the SCR on after the supply reverses, so β is beyond 180°. It comes from sin(β − φ) = sin(α − φ)·e^(−(β − α)/tan φ).'
+  - q: 'When does a single phase full bridge with an RL load conduct continuously?'
+    a: 'When the firing angle is no larger than the load angle φ = tan⁻¹(ωL/R). Then the current never reaches zero and the average output is (2Vm/π)cos α.'
+  - q: 'Why use a freewheel diode across an inductive load?'
+    a: 'It gives the load current a path when the supply goes negative, so the load voltage is clamped at zero instead of following the negative mains. The SCR turns off at 180° and the average output goes back up to (Vm/2π)(1 + cos α).'
+  - q: 'How can a fully controlled bridge return power to the AC supply?'
+    a: 'With α above 90° and a source in the load, such as a DC machine, that keeps the current flowing, the average output voltage goes negative while the current stays positive. Power then flows from DC to AC. This is inverter operation.'
+references:
+  - text: 'B. W. Williams, Power Electronics, Chapter 14: Naturally commutating AC to DC converters (University of Strathclyde)'
+    url: 'https://personal.eee.strath.ac.uk/barry.williams/Book/Chapter%2014.pdf'
+  - text: 'MIT OpenCourseWare 6.334 Power Electronics, Chapter 4: Phase-controlled rectifiers'
+    url: 'https://ocw.mit.edu/courses/6-334-power-electronics-spring-2007/b723de93cdebf0553e39becf39e16f08_ch4.pdf'
+  - text: 'Southern Illinois University, EE483 Experiment 3: Thyristor rectifiers'
+    url: 'https://www.engr.siu.edu/staff1/hatz/EE483/LABS/Exp3.html'
+  - text: 'Instrumentation Blog, VFD working principle: how a drive actually controls motor speed'
+    url: 'https://www.instrumentationblog.in/vfd-working-principle-explained/'
+prev:
+  name: 'SCR'
+  href: '/components/scr/'
+next:
+  name: 'IGBT'
+  href: '/power-electronics/igbt/'
+---
+
+import PowerSwitchSim from '../../../../components/sims/PowerSwitchSim.astro';
+import Cards from '../../../../components/mdx/Cards.astro';
+import Callout from '../../../../components/mdx/Callout.astro';
+import WorkedExample from '../../../../components/mdx/WorkedExample.astro';
+
+A controlled rectifier is a rectifier built with SCRs instead of diodes. A diode conducts the moment its anode goes positive. An [SCR](/components/scr/) waits for a gate pulse, so you pick where in each half cycle conduction starts. That delay is the firing angle α, and it sets the DC output.
+
+## Same 60°, two very different answers
+
+Picture a 230 V, 50 Hz supply and a single SCR feeding a 22 Ω resistor. You fire it at 60°. A meter on the load reads an average of 77.65 V, exactly what the textbook formula promises.
+
+Now you add a 100 mH coil in series, the way a motor winding or a field coil would sit there. Same mains, same 22 Ω, same 60°. The average drops to 56.02 V. Nothing failed. The inductor did something the resistor never could: it kept the SCR on after the mains went negative.
+
+**Why the coil changes the average.** An inductor resists any change in its current. When the supply crosses zero at 180°, the current is still flowing, so the SCR stays forward biased by the coil's own voltage. The load now sees a slice of the negative half cycle, and that slice pulls the average down. Figure 2 shows the dip.
+
+**Where the current finally stops.** It keeps flowing until the angle β, the extinction angle. For this load β is 234.40°, more than 54° past the zero crossing. This one number explains the 21.63 V you lost.
+
+## Half wave, full bridge and the freewheel diode
+
+Three circuits cover most single phase work. The [B. W. Williams chapter on naturally commutating converters](https://personal.eee.strath.ac.uk/barry.williams/Book/Chapter%2014.pdf) derives each one. All values below are for ideal SCRs on 230 V mains, where Vm = 325.27 V.
+
+<Cards items={[
+  { t: 'Half wave', c: 'blue', d: 'One SCR in series with the load, fired once per cycle.', specs: [['R load', 'Vm(1 + cos α)/2π'], ['RL load', 'Vm(cos α − cos β)/2π'], ['Max at α = 0', '103.5 V']] },
+  { t: 'Half wave with freewheel diode', c: 'green', d: 'A diode across the load carries the current once the mains goes negative.', specs: [['Any RL load', 'Vm(1 + cos α)/2π'], ['SCR stops', 'at 180°']] },
+  { t: 'Full bridge', c: 'violet', d: 'Four SCRs: T1 and T2 fire at α, T3 and T4 at α + 180°.', specs: [['R load', 'Vm(1 + cos α)/π'], ['RL, continuous', '2Vm cos α/π'], ['Max at α = 0', '207.1 V']] },
+]} />
+
+<figure>
+  <img src="/images/figures/controlled-rectifier-circuits.webp" alt="Two circuits. Left: a half wave controlled rectifier, an AC source vs, SCR T1 with its gate G, and a series R and L load with output vo, plus an optional freewheel diode D drawn dashed across the load. Right: a single phase full bridge with SCRs T1 and T3 on top and T4 and T2 at the bottom, the source between the two legs and the R and L load across the DC side. T1 and T2 fire at alpha, T3 and T4 at alpha plus 180 degrees." width="1440" height="652" loading="lazy" />
+  <figcaption>Figure 1. The half wave circuit with its optional freewheel diode, and the single phase full bridge.</figcaption>
+</figure>
+
+**Finding β.** With an RL load, the load angle φ and the impedance Z come from the coil's reactance:
+
+$$
+\varphi = \tan^{-1}\frac{\omega L}{R}
+$$
+
+The current returns to zero at the angle β that solves Williams' equation 14.44:
+
+$$
+\sin(\beta - \varphi) = \sin(\alpha - \varphi)\, e^{-(\beta - \alpha)/\tan\varphi}
+$$
+
+There is no neat closed form, so you solve it numerically. A few steps of bisection on a calculator are enough.
+
+**Continuous conduction in the bridge.** In a full bridge the next pair fires before the current can die if α is no larger than φ. Williams gives the boundary as α = φ. Below it the current never touches zero and the output is:
+
+$$
+V_o = \frac{2 V_m}{\pi} \cos\alpha
+$$
+
+**The average current is the easy part.** An inductor's average voltage over a cycle is zero, so the average load current is always Vo/R, whatever the waveform looks like.
+
+| Case (230 V, 22 Ω, α = 60°) | φ | Conduction | Average Vo | Average Io |
+|---|---|---|---|---|
+| Half wave, R | 0° | ends at 180° | 77.65 V | 3.530 A |
+| Half wave, 100 mH | 55.00° | ends at β = 234.40° | 56.02 V | 2.546 A |
+| Half wave, 100 mH, freewheel diode | 55.00° | SCR ends at 180° | 77.65 V | 3.530 A |
+| Full bridge, 100 mH | 55.00° | discontinuous, β = 234.40° | 112.03 V | 5.092 A |
+| Full bridge, 220 mH | 72.34° | continuous | 103.54 V | 4.706 A |
+
+Look at the last two rows. More inductance gave a lower average, because once the current flows all the time, the negative slice after 180° is always there. The bridge needs at least 121.3 mH to stay continuous at 60°.
+
+**How the current splits between the parts.** In a full bridge each pair of SCRs carries the load for half of every cycle, so each SCR averages half the load current. With 220 mH that is 2.353 A per device against 4.706 A in the load. In the half wave circuit with a freewheel diode, the diode carries 1.476 A of the 3.530 A average, and the SCR carries the rest. Size each part for its own share, not for the load current.
+
+**What your meters will say.** A moving coil or a DC range on a digital meter reads the average, which is what the formulas give. A true RMS meter reads higher. On the half wave resistor case it shows 145.87 V across the load while the average is 77.65 V. Mixing the two readings is the most common reason a student thinks the lab circuit "does not match theory".
+
+## Fire both circuits in the power switch lab
+
+<PowerSwitchSim mode="rect" topo="half" Rr={22} Lr={0.1} alpha={60} src="230" tab="scope" />
+
+Start in half wave with 22 Ω and 100 mH, and watch the load voltage dip below zero before the current stops. Tick Freewheel diode and the dip disappears. Then switch to Full bridge, raise L to 220 mH and slide α from 0 to 90° on the Sweep tab.
+
+<figure>
+  <img src="/images/figures/controlled-rectifier-waveforms.webp" alt="Six stacked plots over 40 milliseconds of 230 volt, 50 hertz mains, all fired at 60 degrees with 22 ohms. Half wave with a resistor: the load voltage follows the mains from 60 to 180 degrees, average 77.65 volts, current average 3.530 amps. Half wave with 100 millihenries: the load voltage continues into the negative half cycle until 234.4 degrees, average 56.02 volts, current average 2.546 amps. Full bridge with 220 millihenries: the load voltage jumps up at each firing and dips negative before the next, average 103.54 volts, with a current that never reaches zero, average 4.706 amps." width="1440" height="1520" loading="lazy" />
+  <figcaption>Figure 2. Three controlled rectifiers on the same mains, load and firing angle, from the lab engine.</figcaption>
+</figure>
+
+Here is the half wave RL case worked by hand, the way you would in a viva.
+
+<WorkedExample
+  given={[['Supply', '230 V, 50 Hz'], ['Load R', '22 Ω'], ['Load L', '100 mH'], ['Firing angle α', '60°']]}
+  find={['Load angle φ', 'Extinction angle β', 'Average load voltage and current']}
+  steps={[
+    { t: 'Peak supply voltage', math: 'V_m = 230\\sqrt{2} = 325.27\\,\\text{V}' },
+    { t: 'Reactance of the coil', math: 'X_L = 2\\pi (50)(0.1) = 31.416\\,\\Omega' },
+    { t: 'Load angle', math: ['\\varphi = \\tan^{-1}(31.416/22)', '\\varphi = 55.00^\\circ'] },
+    { t: 'Solve for β', d: 'Bisect the extinction equation between 180° and 360°.', math: '\\beta = 234.40^\\circ' },
+    { t: 'Average load voltage', math: ['V_o = \\frac{325.27}{2\\pi}(\\cos 60^\\circ - \\cos 234.40^\\circ)', 'V_o = 51.768 \\times 1.0821', 'V_o = 56.02\\,\\text{V}'] },
+    { t: 'Average load current', math: 'I_o = 56.02 / 22 = 2.546\\,\\text{A}' },
+  ]}
+  answer={[['φ', '55.00°'], ['β', '234.40°'], ['Average Vo', '56.02 V'], ['Average Io', '2.546 A']]}
+  note="The same load on a freewheel diode gives 77.65 V, so the diode buys back 21.63 V of average output."
+/>
+
+**What happens past 90°.** Figure 3 puts the curves side by side. The continuous formula goes negative above 90°. The [MIT notes on phase controlled rectifiers](https://ocw.mit.edu/courses/6-334-power-electronics-spring-2007/b723de93cdebf0553e39becf39e16f08_ch4.pdf) point out that power can then flow from the DC side back to the AC side, as long as the DC current stays above zero. The [SIU thyristor rectifier lab](https://www.engr.siu.edu/staff1/hatz/EE483/LABS/Exp3.html) says the same thing in one line: inverter operation starts when the ignition delay exceeds 90°.
+
+<figure>
+  <img src="/images/figures/controlled-rectifier-transfer.webp" alt="Average output voltage against firing angle from 0 to 180 degrees on 230 volt mains. Half wave with a resistor falls from 103.5 volts to zero. Full bridge with a resistor falls from about 207 volts to zero. The continuous full bridge formula, 2Vm cos alpha over pi, falls from 207.1 volts through zero at 90 degrees to minus 207 volts at 180 degrees. A full bridge with 22 ohms and 220 millihenries follows the continuous curve up to phi = 72.3 degrees, then stays above zero. The region above 90 degrees is shaded as needing a source in the load." width="1440" height="1016" loading="lazy" />
+  <figcaption>Figure 3. Average output against firing angle. A passive RL load leaves the continuous curve once α passes φ.</figcaption>
+</figure>
+
+<Callout type="insight">
+A passive RL load can never hold a negative average. Once α passes φ the current goes discontinuous and the average stays above zero. To run a bridge as an inverter you need something in the load that pushes current, such as a DC machine.
+</Callout>
+
+## A checklist before you fire a bridge
+
+This is where controlled rectifiers live in real work: DC motor drives, battery chargers and the front ends of drives. The [VFD working principle guide](https://www.instrumentationblog.in/vfd-working-principle-explained/) shows the input stage of a drive as a diode bridge or an SCR bridge, and the [guide to electronic switch types](https://www.instrumentationblog.in/types-of-electronic-switches/) puts the SCR next to the other power switches. Before you power one on the bench, run through these.
+
+**Know your load angle.** Work out φ from R and L first. It tells you whether the bridge runs continuous at your firing angle, and so which formula your meter should agree with.
+
+**Expect the average to fall with inductance.** On a half wave circuit without a freewheel diode, adding L lowers the DC output. If a motor seems weak, check β on the scope before you blame the gate drive.
+
+**Fit the freewheel diode where you can.** It lifts the half wave average back to the resistive value and lets the SCR turn off at 180°.
+
+**Probe with isolation.** The load sits at mains potential. Use a differential probe or an isolated scope channel, never the ground clip on a bridge output.
+
+**Fire every SCR with margin.** Size each gate drive for the cold limit of its gate current, as the [SCR article](/components/scr/) works out for the TN1205H, and fire T3 and T4 exactly 180° after T1 and T2.
+
+**Rate each SCR for RMS current as well as average.** In the 220 mH bridge each SCR averages 2.353 A but carries 3.450 A RMS, while the load sees 4.879 A RMS. An SCR heats up from both, as the conduction loss formula in the SCR article shows, so check both against the datasheet ratings.
+
+**Check the average against the formula.** A meter on DC volts reads the average. Compare it with the table above for your α before you trust any other reading.

@@ -1,7 +1,6 @@
 date,slug,url,focus_keyword,group,lab,notes,status
 2026-12-17,reverse-polarity-protection,/designs/reverse-polarity-protection/,reverse polarity protection,protection,Reverse polarity lab (new),"P-MOSFET with Zener gate clamp, 12 V, 3 A, 9 to 16 V vehicle input",published
 2026-12-18,12v-to-5v-converter,/designs/12v-to-5v-converter/,12v to 5v converter,power-supplies,Buck lab,"Buck converter from a 9 to 16 V input to 5 V, 2 A",published
-2026-12-19,inrush-current-limiter,/designs/inrush-current-limiter/,inrush current limiter,protection,RC / RL / RLC lab,"NTC or active limiter on a 24 V rail with a large input capacitor",planned
 2026-12-20,h-bridge-motor-driver,/designs/h-bridge-motor-driver/,h bridge motor driver,motors-and-loads,Inverter lab,"24 V DC motor, PWM speed and direction, current limit",planned
 2026-12-21,rtd-circuit,/designs/rtd-circuit/,rtd circuit,sensors-and-signals,Temperature sensor lab,"Pt100 to a 3.3 V ADC, excitation current, gain, lead resistance",planned
 2026-12-22,current-sense-resistor,/designs/current-sense-resistor/,current sense resistor,sensors-and-signals,DC circuit lab,"Shunt value, power, Kelvin connection and amplifier for a known current range",planned
@@ -14,3 +13,4 @@ date,slug,url,focus_keyword,group,lab,notes,status
 2026-12-29,relay-driver-circuit,/designs/relay-driver-circuit/,relay driver circuit,motors-and-loads,RC / RL / RLC lab,"Any MCU pin to a 12 V relay coil, flyback clamp",planned
 2026-12-30,power-supply-design,/designs/power-supply-design/,power supply design,power-supplies,Rectifier lab,"120 V or 230 V mains to 12 V",planned
 2026-12-31,lithium-battery-charger-circuit,/designs/lithium-battery-charger-circuit/,lithium battery charger circuit,power-supplies,DC-DC lab,"Single cell Li-ion CC CV charger",planned
+2027-01-01,inrush-current-limiter,/designs/inrush-current-limiter/,inrush current limiter,protection,RC / RL / RLC lab,"NTC or active limiter on a 24 V rail with a large input capacitor",planned

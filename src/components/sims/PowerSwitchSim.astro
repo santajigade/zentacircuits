@@ -1,36 +1,63 @@
 ---
-// Power switch lab: SCR modes (DC latching and holding, AC half wave phase control). Built around a mode list so later
-// labs can add devices and circuits. Runs in the browser (src/sim/powerswitch.js).
-import { DEFAULTS, VSS, RS, LS, VGGS, RGS, TWS, RACS, MODES, SOURCES } from '../../sim/powerswitch.js';
-type Mode = 'dc' | 'ac';
-const props = Astro.props as { mode?: Mode; tab?: string; src?: '120' | '230'; alpha?: number; Rac?: number; Vs?: number; R?: number; L?: number; keep?: number; tw?: number; ideal?: boolean };
+// Power switch lab: SCR modes (DC latching and holding, AC half wave phase control), the single phase controlled
+// rectifier (half wave with optional freewheel diode, full bridge, ideal SCRs into R-L) and IGBT against MOSFET losses
+// in a hard switched leg. Built around a mode list. Runs in the browser (src/sim/powerswitch.js).
+import { DEFAULTS, VSS, RS, LS, VGGS, RGS, TWS, RACS, MODES, SOURCES, RRS, LRS, TOPOS, VBUSS, ILOADS, FSWS } from '../../sim/powerswitch.js';
+type Mode = 'dc' | 'ac' | 'rect' | 'igbt';
+const props = Astro.props as {
+  mode?: Mode; tab?: string; src?: '120' | '230'; alpha?: number; Rac?: number; Vs?: number; R?: number; L?: number; keep?: number; tw?: number; ideal?: boolean;
+  topo?: 'half' | 'full'; Rr?: number; Lr?: number; fwd?: boolean; Vbus?: number; Iload?: number; fsw?: number; duty?: number; Tj?: number;
+};
 const mode: Mode = props.mode ?? 'dc';
 const tab = props.tab ?? 'scope';
 const near = (list: number[], v: number) => list.reduce((b, x, i) => (Math.abs(x - v) < Math.abs(list[b] - v) ? i : b), 0);
 const d = { ...DEFAULTS, ...Object.fromEntries(Object.entries(props).filter(([k, v]) => v !== undefined && k !== 'mode' && k !== 'tab')) } as any;
-// Sliders: list sliders step through an index; plain sliders carry min, max and step. only: the mode where it acts.
+// Sliders: list sliders step through an index; plain sliders carry min, max and step. only: the modes where a group
+// acts (space separated); why: the tooltip when it is disabled.
+const GATE_WHY = 'The gate drive applies to the TN1205H modes (DC latching and AC phase control); the rectifier and the switching leg assume an ideal gate drive';
 const groups = [
-  { name: 'DC supply and load', items: [
-    { k: 'Vs', name: 'Supply voltage Vs', list: VSS, unit: 'V', i: near(VSS, d.Vs), only: 'dc', why: 'The DC supply applies to the DC latching mode' },
-    { k: 'R', name: 'Load resistance R', list: RS, unit: 'Ω', i: near(RS, d.R), only: 'dc', why: 'This load applies to the DC latching mode' },
-    { k: 'L', name: 'Load inductance L', list: LS, unit: 'H', i: near(LS, d.L), only: 'dc', why: 'Load inductance applies to the DC latching mode' },
-    { k: 'keep', name: 'Supply left after 10 ms', min: 0, max: 1, step: 0.05, v: d.keep, unit: '', only: 'dc', why: 'The supply step applies to the DC latching mode' },
+  { name: 'Firing', only: 'ac rect', items: [
+    { k: 'alpha', name: 'Firing angle α', min: 0, max: 180, step: 1, v: d.alpha, unit: '°', why: 'The firing angle applies to AC phase control and the controlled rectifier' },
   ] },
-  { name: 'Mains and heater', items: [
-    { k: 'alpha', name: 'Firing angle α', min: 0, max: 180, step: 1, v: d.alpha, unit: '°', only: 'ac', why: 'The firing angle applies to the AC phase control mode' },
-    { k: 'Rac', name: 'Load resistance R', list: RACS, unit: 'Ω', i: near(RACS, d.Rac), only: 'ac', why: 'This load applies to the AC phase control mode' },
+  { name: 'Rectifier load', only: 'rect', items: [
+    { k: 'Rr', name: 'Load resistance R', list: RRS, unit: 'Ω', i: near(RRS, d.Rr), why: 'This load applies to the controlled rectifier mode' },
+    { k: 'Lr', name: 'Load inductance L', list: LRS, unit: 'H', i: near(LRS, d.Lr), why: 'This load applies to the controlled rectifier mode' },
   ] },
-  { name: 'Gate drive', items: [
-    { k: 'Vgg', name: 'Gate drive voltage VGG', list: VGGS, unit: 'V', i: near(VGGS, d.Vgg) },
-    { k: 'Rg', name: 'Gate resistor RG', list: RGS, unit: 'Ω', i: near(RGS, d.Rg) },
-    { k: 'tw', name: 'Gate pulse width tw', list: TWS, unit: 's', i: near(TWS, d.tw) },
+  { name: 'Heater', only: 'ac', items: [
+    { k: 'Rac', name: 'Load resistance R', list: RACS, unit: 'Ω', i: near(RACS, d.Rac), why: 'This load applies to the AC phase control mode' },
+  ] },
+  { name: 'Switching leg', only: 'igbt', items: [
+    { k: 'Vbus', name: 'Bus voltage V', list: VBUSS, unit: 'V', i: near(VBUSS, d.Vbus), why: 'The bus voltage applies to the IGBT vs MOSFET mode' },
+    { k: 'Iload', name: 'Load current I', list: ILOADS, unit: 'A', i: near(ILOADS, d.Iload), why: 'The load current applies to the IGBT vs MOSFET mode' },
+    { k: 'fsw', name: 'Switching frequency fsw', list: FSWS, unit: 'Hz', i: near(FSWS, d.fsw), why: 'The switching frequency applies to the IGBT vs MOSFET mode' },
+    { k: 'duty', name: 'Duty D', min: 0.1, max: 0.9, step: 0.05, v: d.duty, unit: '', why: 'The duty applies to the IGBT vs MOSFET mode' },
+    { k: 'Tj', name: 'Junction temperature Tj', min: 25, max: 150, step: 5, v: d.Tj, unit: '°C', why: 'The junction temperature applies to the IGBT vs MOSFET mode' },
+  ] },
+  { name: 'DC supply and load', only: 'dc', items: [
+    { k: 'Vs', name: 'Supply voltage Vs', list: VSS, unit: 'V', i: near(VSS, d.Vs), why: 'The DC supply applies to the DC latching mode' },
+    { k: 'R', name: 'Load resistance R', list: RS, unit: 'Ω', i: near(RS, d.R), why: 'This load applies to the DC latching mode' },
+    { k: 'L', name: 'Load inductance L', list: LS, unit: 'H', i: near(LS, d.L), why: 'Load inductance applies to the DC latching mode' },
+    { k: 'keep', name: 'Supply left after 10 ms', min: 0, max: 1, step: 0.05, v: d.keep, unit: '', why: 'The supply step applies to the DC latching mode' },
+  ] },
+  { name: 'Gate drive', only: 'dc ac', items: [
+    { k: 'Vgg', name: 'Gate drive voltage VGG', list: VGGS, unit: 'V', i: near(VGGS, d.Vgg), why: GATE_WHY },
+    { k: 'Rg', name: 'Gate resistor RG', list: RGS, unit: 'Ω', i: near(RGS, d.Rg), why: GATE_WHY },
+    { k: 'tw', name: 'Gate pulse width tw', list: TWS, unit: 's', i: near(TWS, d.tw), why: GATE_WHY },
   ] },
 ];
-const title = 'Power switch lab · SCR';
+const TITLES: Record<Mode, string> = { dc: 'Power switch lab · SCR', ac: 'Power switch lab · SCR', rect: 'Power switch lab · Controlled rectifier', igbt: 'Power switch lab · IGBT vs MOSFET' };
+const title = TITLES[mode];
+const on = (only: string) => only.split(' ').includes(mode);
+const SCR_NOTE = 'Device: ST TN1205H at its datasheet limits, taken as a worst case part: IGT 5 mA, VGT 1.3 V, IL 40 mA, IH 20 mA, on-state voltage Vt0 + Rd·I with Vt0 0.80 V and Rd 30 mΩ. Gate current is (VGG − 1.3 V)/RG; the SCR fires when that reaches IGT and the anode is above Vt0. DC mode: gate pulse at 1 ms, supply step at 10 ms; each step uses the exact exponential solution of the R-L loop, and an ideal diode freewheels the load current once the SCR is off. AC mode: an event driven run over each mains cycle, with turn on, the latch test at the end of the gate pulse and turn off below IH located by bisection; averages and RMS values are integrated numerically.';
+const NOTES: Record<string, string> = {
+  dc: SCR_NOTE, ac: SCR_NOTE,
+  rect: 'Ideal SCRs and diode: no drop, instant turn on at the gate pulse, turn off when the current reaches zero. Each 0.05° step solves ωL di/dθ = vo − R·i exactly for a load voltage that is linear across the step, so any L/R is stable; extinction is found by bisection inside its step. The periodic steady state comes from shooting on the start current (secant steps on one simulated cycle) and its residual is under 1e-9 of Vm/R. Over the last cycle the current and its square are integrated exactly with the same step solution; the load voltage by trapezoid sums. Closed forms from B. W. Williams, Power Electronics, chapter 14.',
+  igbt: 'Our approximation from datasheet points. IGBT Infineon IKWH40N65EH7: VCE(sat) at 40 A of 1.4 V at 25 °C and 1.6 V at 175 °C, used at every current (conservative below 40 A); Ets 1.39 mJ at 25 °C and 2.19 mJ at 175 °C at 400 V, 40 A, scaled by (I/40 A)(V/400 V); both linear in Tj. MOSFET Infineon IPW65R045C7: RDS(on) 40 mΩ at 25 °C and 96 mΩ at 150 °C, fitted as 40 mΩ·2.4^((Tj − 25)/125); switching ½·V·I·(tr + tf) with tr 14 ns and tf 7 ns, plus Eoss 11.7 µJ·V/400 V. Gate drive, dead time, diode recovery and the current dependence of VCE(sat) are left out. ΔTj uses Rth(j-c) 0.71 K/W (IGBT) and 0.55 K/W (MOSFET).',
+};
 ---
-<section class="sim" data-ps-sim data-mode0={mode} data-tab0={tab} data-src0={d.src} data-pagefind-ignore aria-label={`${title} simulator`}>
+<section class="sim" data-ps-sim data-mode0={mode} data-tab0={tab} data-src0={d.src} data-topo0={d.topo} data-pagefind-ignore aria-label={`${title} simulator`}>
   <div class="top">
-    <div><p class="kick">Simulator</p><p class="ttl">{title}</p></div>
+    <div><p class="kick">Simulator</p><p class="ttl" data-ttl>{title}</p></div>
     <div class="topr"><span class="badge" data-badge>Latched</span><button type="button" class="tb" data-fs>Full screen</button></div>
   </div>
   <div class="tabs modes">
@@ -42,48 +69,130 @@ const title = 'Power switch lab · SCR';
   </div>
   <div class="body">
     <div class="panel">
-      <p class="grp">Mains source</p>
-      <div class="opts">
-        {Object.entries(SOURCES).map(([k, s]) => <button type="button" class="tb" data-src={k}>{s.name}</button>)}
+      <div class="gp" data-gp="ac rect" style={on('ac rect') ? '' : 'order:60'}>
+        <p class="grp">Mains source</p>
+        <div class="opts">
+          {Object.entries(SOURCES).map(([k, s]) => <button type="button" class="tb" data-src={k}>{s.name}</button>)}
+        </div>
+      </div>
+      <div class="gp" data-gp="rect" style={on('rect') ? '' : 'order:60'}>
+        <p class="grp">Rectifier circuit</p>
+        <div class="opts">
+          {Object.entries(TOPOS).map(([k, s]) => <button type="button" class="tb" data-topo={k}>{s}</button>)}
+        </div>
       </div>
       {groups.map((g) => (
-        <>
+        <div class="gp" data-gp={g.only} style={on(g.only) ? '' : 'order:60'}>
           <p class="grp">{g.name}</p>
           {g.items.map((s: any) => (
             <label class="ctl" data-wrap={s.k}>
               <span class="row"><span>{s.name}</span><output data-out={s.k}></output></span>
               {s.list
-                ? <input type="range" data-k={s.k} data-list={JSON.stringify(s.list)} data-unit={s.unit} data-only={s.only ?? ''} data-why={s.why ?? ''} data-def={s.i} min="0" max={s.list.length - 1} step="1" value={s.i} />
-                : <input type="range" data-k={s.k} data-unit={s.unit} data-only={s.only ?? ''} data-why={s.why ?? ''} data-def={s.v} min={s.min} max={s.max} step={s.step} value={s.v} />}
+                ? <input type="range" data-k={s.k} data-list={JSON.stringify(s.list)} data-unit={s.unit} data-only={g.only} data-why={s.why ?? ''} data-def={s.i} min="0" max={s.list.length - 1} step="1" value={s.i} />
+                : <input type="range" data-k={s.k} data-unit={s.unit} data-only={g.only} data-why={s.why ?? ''} data-def={s.v} min={s.min} max={s.max} step={s.step} value={s.v} />}
             </label>
           ))}
-        </>
+          {g.only === 'ac' && <label class="chk" data-wrap="ideal"><input type="checkbox" data-k="ideal" data-only="ac" data-why="The ideal switch option applies to the AC phase control mode" checked={!!d.ideal} data-def={d.ideal ? '1' : '0'} /> Ideal SCR (no drop, no IL or IH)</label>}
+          {g.only === 'rect' && <label class="chk" data-wrap="fwd"><input type="checkbox" data-k="fwd" data-only="rect" data-why="The freewheel diode applies to the half wave controlled rectifier" checked={!!d.fwd} data-def={d.fwd ? '1' : '0'} /> Freewheel diode across the load</label>}
+        </div>
       ))}
-      <label class="chk" data-wrap="ideal"><input type="checkbox" data-k="ideal" data-only="ac" data-why="The ideal switch option applies to the AC phase control mode" checked={!!d.ideal} data-def={d.ideal ? '1' : '0'} /> Ideal SCR (no drop, no IL or IH)</label>
-      <svg class="sch" viewBox="0 0 300 140" role="img" aria-label="Circuit: a supply feeds the load resistor and the SCR in series; a gate drive VGG through RG fires the SCR">
-        <g fill="none" stroke="#94A3B8" stroke-width="2">
-          <path d="M30 20H200V40M200 70V84M200 112V126H30V92M30 48V20" />
-          <circle cx="30" cy="70" r="20" fill="#16233A" />
-          <path d="M130 118H150L176 104" />
-        </g>
-        <rect x="190" y="40" width="20" height="30" rx="3" fill="#16233A" stroke="#E2E8F0" stroke-width="1.6" />
-        <path d="M188 84H212L200 104Z" fill="#16233A" stroke="#E2E8F0" stroke-width="1.6" />
-        <path d="M188 104H212M200 104L176 104" stroke="#E2E8F0" stroke-width="1.6" />
-        <rect x="102" y="111" width="28" height="14" rx="2" fill="#16233A" stroke="#E2E8F0" stroke-width="1.4" />
-        <g font-family="IBM Plex Mono, monospace" font-size="11">
-          <text x="30" y="74" text-anchor="middle" fill="#FBBF24" data-s="srcsym">DC</text>
-          <text x="58" y="14" fill="#E2E8F0" data-s="src">12 V</text>
-          <text x="218" y="52" fill="#22D3EE" data-s="load">220 Ω</text>
-          <text x="218" y="66" fill="#22D3EE" data-s="load2"></text>
-          <text x="218" y="98" fill="#E2E8F0">A to K</text>
-          <text x="96" y="104" fill="#F472B6">RG, VGG</text>
-          <text x="218" y="122" fill="#94A3B8" data-s="state">off</text>
-        </g>
-      </svg>
+      <div class="schw">
+        <svg class="sch" data-sch="scr" viewBox="0 0 300 140" role="img" aria-label="Circuit: a supply feeds the load resistor and the SCR in series; a gate drive VGG through RG fires the SCR">
+          <g fill="none" stroke="#94A3B8" stroke-width="2">
+            <path d="M30 20H200V40M200 70V84M200 112V126H30V92M30 48V20" />
+            <circle cx="30" cy="70" r="20" fill="#16233A" />
+            <path d="M130 118H150L176 104" />
+          </g>
+          <rect x="190" y="40" width="20" height="30" rx="3" fill="#16233A" stroke="#E2E8F0" stroke-width="1.6" />
+          <path d="M188 84H212L200 104Z" fill="#16233A" stroke="#E2E8F0" stroke-width="1.6" />
+          <path d="M188 104H212M200 104L176 104" stroke="#E2E8F0" stroke-width="1.6" />
+          <rect x="102" y="111" width="28" height="14" rx="2" fill="#16233A" stroke="#E2E8F0" stroke-width="1.4" />
+          <g font-family="IBM Plex Mono, monospace" font-size="11">
+            <text x="30" y="74" text-anchor="middle" fill="#FBBF24" data-s="srcsym">DC</text>
+            <text x="58" y="14" fill="#E2E8F0" data-s="src">12 V</text>
+            <text x="218" y="52" fill="#22D3EE" data-s="load">220 Ω</text>
+            <text x="218" y="66" fill="#22D3EE" data-s="load2"></text>
+            <text x="218" y="98" fill="#E2E8F0">A to K</text>
+            <text x="96" y="104" fill="#F472B6">RG, VGG</text>
+            <text x="218" y="122" fill="#94A3B8" data-s="state">off</text>
+          </g>
+        </svg>
+        <svg class="sch" data-sch="half" viewBox="0 0 300 140" role="img" aria-label="Circuit: the mains feeds an SCR T1 in series with the R-L load; an optional freewheel diode D sits across the load" hidden>
+          <g fill="none" stroke="#94A3B8" stroke-width="2">
+            <path d="M34 52V22H98M118 22H230V32M230 58V66M230 104V122H34V88" />
+            <circle cx="34" cy="70" r="18" fill="#16233A" />
+            <path d="M24 70q5 -9 10 0t10 0" stroke="#FBBF24" />
+          </g>
+          <path d="M98 12V32L116 22Z" fill="#16233A" stroke="#E2E8F0" stroke-width="1.6" />
+          <path d="M118 12V32M114 28L124 38" stroke="#E2E8F0" stroke-width="1.6" fill="none" />
+          <rect x="221" y="32" width="18" height="26" rx="2" fill="#16233A" stroke="#E2E8F0" stroke-width="1.6" />
+          <path d="M230 66a6 6 0 0 1 0 12a6 6 0 0 1 0 12a6 6 0 0 1 0 12V104" fill="none" stroke="#E2E8F0" stroke-width="1.6" />
+          <g data-s="fwd">
+            <path d="M186 22V62M186 80V122" stroke="#94A3B8" stroke-width="2" />
+            <path d="M176 80H196L186 62Z" fill="#16233A" stroke="#34D399" stroke-width="1.6" />
+            <path d="M176 62H196" stroke="#34D399" stroke-width="1.6" />
+            <circle cx="186" cy="22" r="3" fill="#94A3B8" /><circle cx="186" cy="122" r="3" fill="#94A3B8" />
+            <text x="160" y="76" fill="#34D399" font-family="IBM Plex Mono, monospace" font-size="11">D</text>
+          </g>
+          <g font-family="IBM Plex Mono, monospace" font-size="11">
+            <text x="100" y="50" fill="#F472B6">T1</text>
+            <text x="246" y="50" fill="#22D3EE" data-s="hR">22 Ω</text>
+            <text x="246" y="90" fill="#22D3EE" data-s="hL">100 mH</text>
+            <text x="62" y="66" fill="#E2E8F0" data-s="hsrc">230 V 50 Hz</text>
+            <text x="62" y="84" fill="#F472B6" data-s="ha">α 60°</text>
+            <text x="34" y="138" fill="#94A3B8" data-s="hst"></text>
+          </g>
+        </svg>
+        <svg class="sch" data-sch="full" viewBox="0 0 300 140" role="img" aria-label="Circuit: single phase full bridge of four SCRs, T1 and T2 fired at α, T3 and T4 at α plus 180°, feeding an R-L load" hidden>
+          <g fill="none" stroke="#94A3B8" stroke-width="2">
+            <path d="M90 36V20H240V30M170 36V20M90 52V86M170 52V86M90 102V120H240V104M170 102V120M240 56V64" />
+            <path d="M90 70H116M144 70H170" />
+            <circle cx="130" cy="70" r="14" fill="#16233A" />
+            <path d="M122 70q4 -8 8 0t8 0" stroke="#FBBF24" />
+          </g>
+          <g fill="#16233A" stroke="#E2E8F0" stroke-width="1.6">
+            <path d="M80 52H100L90 36Z" /><path d="M160 52H180L170 36Z" /><path d="M80 102H100L90 86Z" /><path d="M160 102H180L170 86Z" />
+          </g>
+          <path d="M80 36H100M160 36H180M80 86H100M160 86H180M96 40L104 32M176 40L184 32M96 90L104 82M176 90L184 82" stroke="#E2E8F0" stroke-width="1.6" fill="none" />
+          <g fill="#94A3B8"><circle cx="90" cy="70" r="3" /><circle cx="170" cy="70" r="3" /><circle cx="170" cy="20" r="3" /><circle cx="170" cy="120" r="3" /></g>
+          <rect x="231" y="30" width="18" height="26" rx="2" fill="#16233A" stroke="#E2E8F0" stroke-width="1.6" />
+          <path d="M240 64a6 6 0 0 1 0 12a6 6 0 0 1 0 12a6 6 0 0 1 0 12V104" fill="none" stroke="#E2E8F0" stroke-width="1.6" />
+          <g font-family="IBM Plex Mono, monospace" font-size="11">
+            <text x="60" y="48" fill="#F472B6">T1</text><text x="190" y="98" fill="#F472B6">T2</text>
+            <text x="190" y="48" fill="#A78BFA">T3</text><text x="60" y="98" fill="#A78BFA">T4</text>
+            <text x="256" y="46" fill="#22D3EE" data-s="fR">22 Ω</text>
+            <text x="256" y="86" fill="#22D3EE" data-s="fL">100 mH</text>
+            <text x="4" y="138" fill="#E2E8F0" data-s="fsrc">230 V 50 Hz</text>
+            <text x="120" y="138" fill="#94A3B8" data-s="fst">α 60°</text>
+          </g>
+        </svg>
+        <svg class="sch" data-sch="leg" viewBox="0 0 300 140" role="img" aria-label="Circuit: a bus voltage V feeds the switch under test, IGBT or MOSFET, with a clamp diode below it and an inductive load carrying a constant current I" hidden>
+          <g fill="none" stroke="#94A3B8" stroke-width="2">
+            <path d="M30 58V18H130V30M130 58V88M130 104V124H30V74M130 72H170M230 72H262" />
+            <path d="M18 58H42M24 66H36M18 74H42" />
+          </g>
+          <rect x="116" y="30" width="28" height="28" rx="3" fill="#16233A" stroke="#E2E8F0" stroke-width="1.6" />
+          <path d="M120 104H140L130 88Z" fill="#16233A" stroke="#E2E8F0" stroke-width="1.6" />
+          <path d="M120 88H140" stroke="#E2E8F0" stroke-width="1.6" />
+          <path d="M170 72a7.5 7.5 0 0 1 15 0a7.5 7.5 0 0 1 15 0a7.5 7.5 0 0 1 15 0a7.5 7.5 0 0 1 15 0" fill="none" stroke="#E2E8F0" stroke-width="1.6" />
+          <path d="M262 72L252 67V77Z" fill="#22D3EE" />
+          <circle cx="130" cy="72" r="3" fill="#94A3B8" />
+          <g font-family="IBM Plex Mono, monospace" font-size="11">
+            <text x="130" y="48" text-anchor="middle" fill="#FBBF24">S</text>
+            <text x="150" y="40" fill="#E2E8F0">IGBT or</text>
+            <text x="150" y="54" fill="#E2E8F0">MOSFET</text>
+            <text x="146" y="100" fill="#94A3B8">clamp diode</text>
+            <text x="48" y="50" fill="#FBBF24" data-s="lgV">400 V</text>
+            <text x="200" y="62" text-anchor="middle" fill="#E2E8F0">L</text>
+            <text x="262" y="92" text-anchor="end" fill="#22D3EE" data-s="lgI">I 20 A</text>
+            <text x="4" y="138" fill="#94A3B8" data-s="lgF">20 kHz, D 0.50</text>
+          </g>
+        </svg>
+      </div>
       <div class="btns"><button type="button" class="tb" data-reset>Reset</button><button type="button" class="tb" data-share>Copy link</button><button type="button" class="tb" data-csv>Export CSV</button></div>
     </div>
     <div class="scopewrap">
-      <canvas class="scope" aria-label="Plot of the supply, gate and anode waveforms of the SCR, or a sweep" role="img"></canvas>
+      <canvas class="scope" aria-label="Plot of the waveforms of the power switch circuit, or a sweep" role="img"></canvas>
       <p class="hint" data-hint></p>
       <div class="reads" data-reads></div>
     </div>
@@ -95,12 +204,12 @@ const title = 'Power switch lab · SCR';
       <div class="tblw"><table><thead><tr><th>Quantity</th><th>Theory</th><th>Simulated</th><th>Error</th><th>Test</th></tr></thead><tbody data-acc></tbody></table></div>
     </div>
   </div>
-  <p class="note">Device: ST TN1205H at its datasheet limits, taken as a worst case part: IGT 5 mA, VGT 1.3 V, IL 40 mA, IH 20 mA, on-state voltage Vt0 + Rd·I with Vt0 0.80 V and Rd 30 mΩ. Gate current is (VGG − 1.3 V)/RG; the SCR fires when that reaches IGT and the anode is above Vt0. DC mode: gate pulse at 1 ms, supply step at 10 ms; each step uses the exact exponential solution of the R-L loop, and an ideal diode freewheels the load current once the SCR is off. AC mode: an event driven run over each mains cycle, with turn on, the latch test at the end of the gate pulse and turn off below IH located by bisection; averages and RMS values are integrated numerically.</p>
+  {Object.entries(NOTES).filter(([k]) => k !== 'ac').map(([k, t]) => <p class="note" data-note={k === 'dc' ? 'dc ac' : k} hidden={!(k === mode || (k === 'dc' && mode === 'ac'))}>{t}</p>)}
 </section>
 
 <script>
   import { fmtSI } from '../../sim/format.js';
-  import { analyse, sweepAC, sweepDC, TN1205H, TDC, TG, TDROP, sourceOf, gateCurrent } from '../../sim/powerswitch.js';
+  import { analyse, sweepAC, sweepDC, sweepRect, sweepIGBT, waveAt, TN1205H, TDC, TG, TDROP, sourceOf, gateCurrent, IGBT, MOSFET } from '../../sim/powerswitch.js';
 
   const fmt = (v: number, u = '') => fmtSI(v, u, 1e-12).replace(/^-/, '−');
   const dec = (v: number, u: string) => fmtSI(v, u).replace(/(\.\d*?)0+( |$)/, '$1$2').replace(/\.( |$)/, '$1').replace(/^-/, '−');
@@ -114,14 +223,17 @@ const title = 'Power switch lab · SCR';
     const $$ = <T extends Element>(s: string) => [...root.querySelectorAll<T>(s)];
     const inputs = $$<HTMLInputElement>('input[data-k]');
     const canvas = $<HTMLCanvasElement>('canvas'), ctx = canvas.getContext('2d')!;
-    const D = { mode: root.dataset.mode0!, tab: root.dataset.tab0!, src: root.dataset.src0! };
-    let mode = D.mode, tab = D.tab, src = D.src, cur = [0.25, 0.75], A: any = null, P: any = null, SW: any = null, SWkey = '';
-    const TABS = ['scope', 'sweep'], MODEIDS = ['dc', 'ac'];
+    const D = { mode: root.dataset.mode0!, tab: root.dataset.tab0!, src: root.dataset.src0!, topo: root.dataset.topo0! };
+    let mode = D.mode, tab = D.tab, src = D.src, topo = D.topo, cur = [0.25, 0.75], A: any = null, P: any = null, SW: any = null, SWkey = '';
+    const TABS = ['scope', 'sweep'], MODEIDS = ['dc', 'ac', 'rect', 'igbt'], D2R = Math.PI / 180;
+    const TITLES: Record<string, string> = { dc: 'Power switch lab · SCR', ac: 'Power switch lab · SCR', rect: 'Power switch lab · Controlled rectifier', igbt: 'Power switch lab · IGBT vs MOSFET' };
 
     const valOf = (el: HTMLInputElement) => (el.type === 'checkbox' ? el.checked : el.dataset.list ? JSON.parse(el.dataset.list)[+el.value] : +el.value);
-    const params = () => { const p: any = { mode, src }; inputs.forEach((el) => (p[el.dataset.k!] = valOf(el))); return p; };
+    const params = () => { const p: any = { mode, src, topo }; inputs.forEach((el) => (p[el.dataset.k!] = valOf(el))); return p; };
     const outText = (k: string, v: number, unit: string) => {
-      if (k === 'L' && v === 0) return '0 (resistive)';
+      if ((k === 'L' || k === 'Lr') && v === 0) return '0 (resistive)';
+      if (k === 'duty') return v.toFixed(2);
+      if (k === 'Tj') return `${v} °C`;
       if (k === 'keep') return `${Math.round(v * 100)} % of Vs`;
       if (k === 'alpha') return `${v}°`;
       return dec(v, unit);
@@ -133,6 +245,7 @@ const title = 'Power switch lab · SCR';
       if (TABS.includes(q.get('tab') || '')) tab = q.get('tab')!;
       if (MODEIDS.includes(q.get('mode') || '')) mode = q.get('mode')!;
       if (['120', '230'].includes(q.get('src') || '')) src = q.get('src')!;
+      if (['half', 'full'].includes(q.get('topo') || '')) topo = q.get('topo')!;
       inputs.forEach((el) => { const v = q.get(el.dataset.k!); if (v == null) return; if (el.type === 'checkbox') el.checked = v === '1'; else if (Number.isFinite(+v)) el.value = v; });
     };
 
@@ -259,13 +372,135 @@ const title = 'Power switch lab · SCR';
       return [['C1', atA(cur[0])], ['C2', atA(cur[1])]] as [string, string][];
     }
 
+    // ---------- Controlled rectifier ----------
+    const rectIdx = (s: any, th: number) => { let lo = 0, hi = s.th.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (s.th[m] <= th) lo = m; else hi = m; } return lo; };
+    function drawRectScope(g0: any) {
+      const s = A.sim, n = s.th.length, Vm = A.S.Vm, X = (th: number) => g0.left + (th / (4 * Math.PI)) * g0.pw, full = P.topo === 'full';
+      const g1 = part(g0, 0, 0.42), g2 = part(g0, 0.48, 0.86), g3 = part(g0, 0.9, 1);
+      grid(g1, 8, 4); grid(g2, 8, 4); grid(g3, 8, 1);
+      const Y1 = axis(g1, niceMax(Vm * 1.05), 'V', true);
+      const ser = (Y: any, arr: number[]) => { const o: [number, number][] = []; for (let c = 0; c < 2; c++) for (let k = 0; k < n; k++) o.push([X(s.th[k] + 2 * Math.PI * c), Y(arr[k])]); return o; };
+      line(ser(Y1, s.v), 'rgba(251,191,36,0.55)', 1.3, [], g1);
+      line(ser(Y1, s.vo), COL.i, 2.3, [], g1);
+      const Y2 = axis(g2, niceMax((Vm / P.Rr) * 1.05), 'A');
+      if (A.meas.iavg > 0) line([[g2.left, Y2(A.meas.iavg)], [g2.left + g2.pw, Y2(A.meas.iavg)]], COL.th, 1.1, [6, 5], g2);
+      line(ser(Y2, s.i), COL.v, 2.3, [], g2);
+      const al = P.alpha * D2R;
+      if (A.c.fires) for (let c = 0; c < 2; c++) {
+        const x1 = X(al + 2 * Math.PI * c); ctx.fillStyle = COL.g; ctx.fillRect(x1 - 1.5, g3.top + 2, 3, g3.ph - 4);
+        if (full) { const x2 = X(al + Math.PI + 2 * Math.PI * c); ctx.fillStyle = COL.k; ctx.fillRect(x2 - 1.5, g3.top + 2, 3, g3.ph - 4); }
+      }
+      label('gates', g3.left - 6, g3.top + g3.ph - 3, '#94A3B8', 'right');
+      label(`${dec(2 * s.T / 8, 's')}/div`, g0.left + g0.pw, g0.H - 10, '#94A3B8', 'right'); label('0', g0.left, g0.H - 10, '#94A3B8', 'left');
+      tag(g0.pw < 420 ? 'source (yellow), load voltage (cyan)' : 'source voltage (yellow) and load voltage vo (cyan)', g1.left + 8, g1.top + 16, '#E2E8F0');
+      tag(g0.pw < 420 ? 'load current; dashed: average' : 'load current io; dashed: its average', g2.left + 8, g2.top + 16, COL.v);
+      cursors(g0);
+      const rd = (c: number) => { const th = c * 4 * Math.PI, k = rectIdx(s, th % (2 * Math.PI)); return `${dec(th / D2R, '°')}, ${fmt(s.vo[k], 'V')}, ${fmt(s.i[k], 'A')}`; };
+      return [['C1 angle, vo, io', rd(cur[0])], ['C2 angle, vo, io', rd(cur[1])], ['C1 → C2 Δt', fmt((Math.abs(cur[1] - cur[0]) * 2) * s.T, 's')]] as [string, string][];
+    }
+    function drawRectSweep(g0: any) {
+      const Vm = A.S.Vm, full = P.topo === 'full', g1 = part(g0, 0, 0.46), g2 = part(g0, 0.54, 1), X = (a: number) => g0.left + (a / 180) * g0.pw;
+      grid(g1, 6, 4); grid(g2, 6, 4);
+      const Y1 = axis(g1, niceMax(((full ? 2 : 1) * Vm / Math.PI) * 1.05), 'V'), Y2 = axis(g2, 360, '°');
+      const pl = (Y: any, ys: number[], c: string, w: number, dash: number[], g: any) => line(SW.xs.map((x: number, k: number) => [X(x), Y(ys[k])] as [number, number]), c, w, dash, g);
+      pl(Y1, SW.vavg, COL.i, 2.4, [], g1); pl(Y1, SW.tavg, COL.th, 1.4, [6, 5], g1);
+      pl(Y2, SW.cond, COL.v, 2.4, [], g2); pl(Y2, SW.tcond, COL.th, 1.4, [6, 5], g2);
+      dot(X(P.alpha), Y1(A.meas.vavg), COL.g); dot(X(P.alpha), Y2(A.meas.cond), COL.g);
+      if (full && A.c.L > 0 && A.c.phi > 0) { const xp = X(A.c.phi / D2R); line([[xp, g1.top], [xp, g1.top + g1.ph]], COL.il, 1.2, [3, 4], g1); tag('α = φ', xp + 4, g1.top + g1.ph - 8, COL.il); }
+      const ax = g0.pw < 420 ? [0, 60, 120, 180] : [0, 30, 60, 90, 120, 150, 180];
+      ax.forEach((x, j) => label(`${x}°`, X(x), g0.H - 10, '#94A3B8', j === 0 ? 'left' : j === ax.length - 1 ? 'right' : 'center'));
+      tag(g0.pw < 420 ? 'average load voltage against α' : 'average load voltage against firing angle α', g1.left + 8, g1.top + 16, COL.i);
+      tag(full ? 'conduction angle of each SCR pair' : 'conduction angle of the SCR', g2.left + 8, g2.top + 16, COL.v);
+      tag(g0.pw < 420 ? 'dashed: closed form' : 'dashed: closed form · pink: this setting', g0.left + g0.pw - 8, g0.pw < 420 ? g1.top + 34 : g1.top + 16, COL.th, 'right');
+      cursors(g0);
+      const atA = (c: number) => { const k = Math.round(c * (SW.xs.length - 1)); return `α ${dec(SW.xs[k], '°')}: ${fmt(SW.vavg[k], 'V')}, ${fmt(SW.cond[k], '°')}`; };
+      return [['C1', atA(cur[0])], ['C2', atA(cur[1])]] as [string, string][];
+    }
+
+    // ---------- IGBT against MOSFET ----------
+    const WIN = 300e-9, PRE = 30e-9;
+    const winSamples = (w: any, t0: number) => {
+      const ts: number[] = [];
+      for (let k = 0; k <= 600; k++) ts.push(t0 + (k / 600) * WIN);
+      for (const sg of w.segs) for (const e of [sg[0], sg[1]]) for (const sh of [-w.T, 0, w.T]) { const t = e + sh; if (t > t0 && t < t0 + WIN) ts.push(t - 1e-15, t + 1e-15); }
+      ts.sort((a, b) => a - b);
+      return ts.map((t) => { const u = ((t % w.T) + w.T) % w.T; return { t: t - t0, ...waveAt(w, u) }; });
+    };
+    const edges = () => ({ ion: winSamples(A.wI, -PRE), ioff: winSamples(A.wI, A.wI.ton + A.wI.DT - PRE), mon: winSamples(A.wM, -PRE), moff: winSamples(A.wM, A.wM.ton + A.wM.DT - PRE) });
+    function drawIgbtScope(g0: any) {
+      const E = edges(), V = P.Vbus, I = P.Iload, ic = A.wM.ic, vTop = niceMax(V * 1.05), iTop = niceMax((I + ic) * 1.05), pTop = niceMax(V * (I + ic) * 1.05);
+      const wide = g0.pw >= 560, gapX = 56, top = 0.74;
+      const cells: any[] = [];
+      const defs = [['ion', 'IGBT turn on', A.th.igbt.Eon], ['ioff', 'IGBT turn off', A.th.igbt.Eoff], ['mon', 'MOSFET turn on', A.th.mos.Eon], ['moff', 'MOSFET turn off', A.th.mos.Eoff]];
+      defs.forEach(([key, name, en], j) => {
+        let g: any;
+        if (wide) { const r = Math.floor(j / 2), c = j % 2, cw = (g0.pw - gapX) / 2; g = { ...part(g0, r * (top / 2) + (r ? 0.04 : 0), (r + 1) * (top / 2) - (r ? 0 : 0.02)) }; g.left = g0.left + c * (cw + gapX); g.pw = cw; }
+        else g = part(g0, j * (top / 4) + (j ? 0.02 : 0), (j + 1) * (top / 4));
+        cells.push({ g, key, name, en });
+      });
+      cells.forEach(({ g, key, name, en }) => {
+        grid(g, 10, 2);
+        const s = (E as any)[key], X = (t: number) => g.left + (t / WIN) * g.pw, Yv = (v: number) => g.top + g.ph - (v / vTop) * g.ph, Yi = (i: number) => g.top + g.ph - (i / iTop) * g.ph, Yp = (p: number) => g.top + g.ph - (p / pTop) * g.ph;
+        ctx.save(); ctx.beginPath(); ctx.rect(g.left, g.top, g.pw, g.ph); ctx.clip();
+        ctx.fillStyle = 'rgba(244,114,182,0.35)'; ctx.beginPath(); ctx.moveTo(X(s[0].t), Yp(0)); s.forEach((q: any) => ctx.lineTo(X(q.t), Yp(q.p))); ctx.lineTo(X(s[s.length - 1].t), Yp(0)); ctx.closePath(); ctx.fill(); ctx.restore();
+        line(s.map((q: any) => [X(q.t), Yv(q.v)] as [number, number]), COL.v, 2, [], g);
+        line(s.map((q: any) => [X(q.t), Yi(q.i)] as [number, number]), COL.i, 2, [], g);
+        label(dec(vTop, 'V'), g.left - 6, g.top + 10, '#94A3B8', 'right'); label('0', g.left - 6, g.top + g.ph, '#94A3B8', 'right');
+        tag(`${name}: ${fmt(en, 'J')}`, g.left + 6, g.top + 14, '#E2E8F0');
+        ctx.strokeStyle = COL.cur; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.2;
+        cur.forEach((c) => { const x = g.left + c * g.pw; ctx.beginPath(); ctx.moveTo(x, g.top); ctx.lineTo(x, g.top + g.ph); ctx.stroke(); });
+        ctx.setLineDash([]);
+      });
+      // Stacked bars: conduction and switching loss of each device on a stepped scale.
+      const gb = part(g0, top + 0.07, 1), tot = Math.max(A.th.igbt.tot, A.th.mos.tot), wTop = niceMax(tot * 1.1), Xw = (w: number) => gb.left + (w / wTop) * gb.pw, bh = Math.min(22, gb.ph / 2 - 8);
+      [['IGBT', A.sim.igbt], ['MOSFET', A.sim.mos]].forEach(([nm, d]: any, j) => {
+        const y = gb.top + 6 + j * (bh + 10);
+        ctx.fillStyle = COL.i; ctx.fillRect(Xw(0), y, Xw(d.cond) - Xw(0), bh);
+        ctx.fillStyle = COL.g; ctx.fillRect(Xw(d.cond), y, Xw(d.cond + d.sw) - Xw(d.cond), bh);
+        label(nm, gb.left - 6, y + bh / 2 + 4, '#E2E8F0', 'right');
+        const txt = fmt(d.tot, 'W'), tw = ctx.measureText(txt).width, xe = Xw(d.tot) + 6;
+        label(txt, xe + tw > gb.left + gb.pw ? Xw(d.tot) - 6 : xe, y + bh / 2 + 4, xe + tw > gb.left + gb.pw ? '#0E1828' : '#E2E8F0', xe + tw > gb.left + gb.pw ? 'right' : 'left');
+      });
+      label('0', gb.left, g0.H - 10, '#94A3B8', 'left'); label(dec(wTop, 'W'), gb.left + gb.pw, g0.H - 10, '#94A3B8', 'right');
+      label(g0.pw < 420 ? 'cyan: cond · pink: sw' : 'loss · cyan: conduction · pink: switching', gb.left + gb.pw / 2, g0.H - 10, '#CBD5E1', 'center');
+      const at = (arr: any[], t: number) => { let k = 0; while (k < arr.length - 1 && arr[k + 1].t <= t) k++; return arr[k]; };
+      const rd = (c: number) => { const t = c * WIN; return `${fmt(t - PRE, 's')} from edge: IGBT ${fmt(at(E.ion, t).p, 'W')} on, ${fmt(at(E.ioff, t).p, 'W')} off; MOSFET ${fmt(at(E.mon, t).p, 'W')} on, ${fmt(at(E.moff, t).p, 'W')} off`; };
+      return [['C1 power', rd(cur[0])], ['C2 power', rd(cur[1])]] as [string, string][];
+    }
+    function drawIgbtSweep(g0: any) {
+      const g1 = part(g0, 0, 0.44), g2 = part(g0, 0.56, 1), L2 = Math.log10(200), Xf = (f: number) => g1.left + ((Math.log10(f) - 3) / L2) * g1.pw, Xi = (i: number) => g2.left + (i / 40) * g2.pw;
+      grid(g1, 1, 4); grid(g2, 8, 4);
+      ctx.strokeStyle = '#1E293B'; ctx.beginPath(); [2e3, 5e3, 1e4, 2e4, 5e4, 1e5].forEach((f) => { ctx.moveTo(Xf(f), g1.top); ctx.lineTo(Xf(f), g1.top + g1.ph); }); ctx.stroke();
+      const Y1 = axis(g1, niceMax(Math.max(...SW.si, ...SW.sm) * 1.05), 'W'), Y2 = axis(g2, niceMax(Math.max(...SW.csi, ...SW.csm) * 1.05), 'W');
+      const pf = (ys: number[], c: string, w: number, dash: number[]) => line(SW.f.map((f: number, k: number) => [Xf(f), Y1(ys[k])] as [number, number]), c, w, dash, g1);
+      const pc = (ys: number[], c: string, w: number, dash: number[]) => line(SW.cur.map((x: number, k: number) => [Xi(x), Y2(ys[k])] as [number, number]), c, w, dash, g2);
+      pf(SW.si, COL.v, 2.4, []); pf(SW.sm, COL.i, 2.4, []); pf(SW.ti, COL.th, 1.2, [6, 5]); pf(SW.tm, COL.th, 1.2, [6, 5]);
+      pc(SW.csi, COL.v, 2.4, []); pc(SW.csm, COL.i, 2.4, []); pc(SW.ci, COL.th, 1.2, [6, 5]); pc(SW.cm, COL.th, 1.2, [6, 5]);
+      const fs = A.sim.fstar;
+      if (Number.isFinite(fs) && fs >= 1e3 && fs <= 2e5) { const x = Xf(fs); line([[x, g1.top], [x, g1.top + g1.ph]], COL.il, 1.4, [3, 4], g1); tag(`f* ${fmt(fs, 'Hz')}`, x + 4, g1.top + g1.ph - 8, COL.il, x > g1.left + g1.pw * 0.7 ? 'right' : 'left'); }
+      else tag(Number.isFinite(fs) ? `f* ${fmt(fs, 'Hz')}, ${fs < 1e3 ? 'left' : 'right'} of this axis` : 'no crossover', g1.left + g1.pw - 8, g1.top + 34, COL.il, 'right');
+      dot(Xf(P.fsw), Y1(A.th.igbt.tot), COL.g); dot(Xf(P.fsw), Y1(A.th.mos.tot), COL.g);
+      dot(Xi(P.Iload), Y2(A.th.igbt.tot), COL.g); dot(Xi(P.Iload), Y2(A.th.mos.tot), COL.g);
+      (g0.pw < 420 ? [1e3, 1e4, 1e5] : [1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5]).forEach((f, j) => label(dec(f, 'Hz'), Xf(f), g1.top + g1.ph + 13, '#94A3B8', j === 0 ? 'left' : 'center'));
+      [0, 10, 20, 30, 40].forEach((x, j) => label(`${x} A`, Xi(x), g0.H - 10, '#94A3B8', j === 0 ? 'left' : j === 4 ? 'right' : 'center'));
+      tag(g0.pw < 420 ? 'total loss against fsw' : 'total loss against switching frequency (log scale)', g1.left + 8, g1.top + 16, '#E2E8F0');
+      tag(g0.pw < 420 ? 'total loss against I' : `total loss against load current at ${dec(P.fsw, 'Hz')}`, g2.left + 8, g2.top + 16, '#E2E8F0');
+      tag(g0.pw < 420 ? 'amber IGBT · cyan MOSFET' : 'amber: IGBT · cyan: MOSFET · dashed: closed form', g2.left + g2.pw - 8, g2.top + g2.ph - 26, COL.th, 'right');
+      cursors(g0);
+      const atF = (c: number) => { const k = Math.round(c * (SW.f.length - 1)); return `${fmt(SW.f[k], 'Hz')}: IGBT ${fmt(SW.si[k], 'W')}, MOSFET ${fmt(SW.sm[k], 'W')}`; };
+      const atI = (c: number) => { const k = Math.round(c * (SW.cur.length - 1)); return `${fmt(SW.cur[k], 'A')}: IGBT ${fmt(SW.csi[k], 'W')}, MOSFET ${fmt(SW.csm[k], 'W')}`; };
+      return [['C1 top', atF(cur[0])], ['C2 top', atF(cur[1])], ['C1 bottom', atI(cur[0])], ['C2 bottom', atI(cur[1])]] as [string, string][];
+    }
+
     function draw() {
       const dpr = Math.min(2, devicePixelRatio || 1), g = G();
       canvas.width = g.W * dpr; canvas.height = g.H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = '#0E1828'; ctx.fillRect(0, 0, g.W, g.H);
       if (!A) return;
       ctx.font = '11px "IBM Plex Mono", monospace';
-      const extra = mode === 'dc' ? (tab === 'scope' ? drawDcScope(g) : drawDcSweep(g)) : tab === 'scope' ? drawAcScope(g) : drawAcSweep(g);
+      const fns: any = { dc: [drawDcScope, drawDcSweep], ac: [drawAcScope, drawAcSweep], rect: [drawRectScope, drawRectSweep], igbt: [drawIgbtScope, drawIgbtSweep] };
+      if ((mode === 'rect' || mode === 'igbt') && tab === 'sweep' && !SW) return;
+      const extra = fns[mode][tab === 'scope' ? 0 : 1](g);
       reads(extra);
     }
 
@@ -278,6 +513,24 @@ const title = 'Power switch lab · SCR';
         items.push(['Time constant L/(R + Rd)', fmt(th.tau, 's')], ['On-state voltage VT', th.latched ? fmt(th.v1, 'V') : 'off']);
         items.push(['Current after the step I2', fmt(th.I2, 'A'), th.I2 >= TN1205H.IH ? '#34D399' : '#FCD34D'], ['Dropout after the step', !th.latched ? 'not latched' : th.holds ? 'holds' : fmt(Number.isFinite(ev.tOff) ? ev.tOff - TDROP : 0, 's')]);
         items.push(['SCR loss while on VT·I', th.latched ? fmt(th.v1 * th.i1, 'W') : '0.000 W']);
+      } else if (mode === 'rect') {
+        const m = A.meas, c = A.c, full = P.topo === 'full';
+        items.push(['Mains peak Vm', fmt(A.S.Vm, 'V')], ['Load angle φ = atan(ωL/R)', fmt(c.phi / D2R, '°')]);
+        items.push(['Conduction', !c.fires ? 'none' : c.L === 0 ? 'resistive' : m.cont ? 'continuous' : 'discontinuous', m.cont ? '#34D399' : '#FCD34D']);
+        items.push(['Extinction angle β', Number.isFinite(m.beta) ? fmt(m.beta, '°') : !c.fires ? 'no conduction' : c.L === 0 ? fmt(180, '°') : 'none: current never stops']);
+        items.push(['Average load voltage', fmt(m.vavg, 'V'), COL.i], ['RMS load voltage', fmt(m.vrms, 'V')], ['Average load current', fmt(m.iavg, 'A'), COL.v], ['RMS load current', fmt(m.irms, 'A')]);
+        items.push(['Load power R·Irms²', fmt(m.p, 'W')], ['Current ripple (peak to peak)', fmt(m.ripple, 'A')]);
+        items.push([full ? 'Average current per SCR' : 'SCR average current', fmt(m.scrAvg, 'A')], [full ? 'RMS current per SCR' : 'SCR RMS current', fmt(m.scrRms, 'A')], [full ? 'Conduction angle per pair' : 'SCR conduction angle', fmt(m.cond, '°')]);
+        if (c.fwd) items.push(['Diode average current', fmt(m.dAvg, 'A'), COL.il]);
+      } else if (mode === 'igbt') {
+        const t = A.th, si = A.sim.igbt, sm = A.sim.mos, fs = t.fstar;
+        items.push(['IGBT VCE(sat) at Tj', fmt(t.igbt.vce, 'V')], ['MOSFET RDS(on) at Tj', fmt(t.mos.rds, 'Ω')]);
+        items.push(['IGBT conduction', fmt(si.cond, 'W'), COL.i], ['IGBT switching', fmt(si.sw, 'W'), COL.g], ['IGBT total', fmt(si.tot, 'W'), COL.v]);
+        items.push(['MOSFET conduction', fmt(sm.cond, 'W'), COL.i], ['MOSFET switching', fmt(sm.sw, 'W'), COL.g], ['MOSFET total', fmt(sm.tot, 'W'), COL.i]);
+        items.push(['Crossover f*', Number.isFinite(fs) ? `${fmt(fs, 'Hz')} (${t.lowBelow === 'igbt' ? 'IGBT' : 'MOSFET'} lower below)` : `none: ${t.lowBelow === 'igbt' ? 'IGBT' : 'MOSFET'} lower at every fsw`, COL.il]);
+        items.push(['IGBT ΔTj above case', fmt(si.dT, '°C')], ['MOSFET ΔTj above case', fmt(sm.dT, '°C')]);
+        items.push(['Output power D·V·I', fmt(t.pout, 'W')], ['IGBT loss / output', `${(100 * si.tot / t.pout).toFixed(2)} %`], ['MOSFET loss / output', `${(100 * sm.tot / t.pout).toFixed(2)} %`]);
+        items.push(['Conduction break even VCE(sat)/RDS(on)', fmt(t.iCross, 'A')]);
       } else {
         const m = A.meas;
         items.push(['Mains peak Vm', fmt(A.S.Vm, 'V')], ['Gate current IG', fmt(gateCurrent(P), 'A'), A.c.fires ? '#34D399' : '#FCD34D']);
@@ -297,13 +550,22 @@ const title = 'Power switch lab · SCR';
     function run() {
       setTab(tab);
       const p = params(); P = p; showVals(p);
+      const inMode = (only: string) => only.split(' ').includes(mode);
       inputs.forEach((el) => {
         const only = el.dataset.only; if (!only) return;
-        const act = mode === only;
-        el.disabled = !act; const w = el.closest('label')!; w.classList.toggle('off', !act); w.title = act ? '' : el.dataset.why!;
+        let act = inMode(only), why = el.dataset.why!;
+        if (el.dataset.k === 'fwd' && act && topo === 'full') { act = false; why = 'The freewheel diode option applies to the half wave rectifier; in the full bridge the SCR pairs carry the current'; }
+        el.disabled = !act; const w = el.closest('label')!; w.classList.toggle('off', !act); w.title = act ? '' : why;
       });
+      $$<HTMLElement>('[data-gp]').forEach((x) => (x.style.order = inMode(x.dataset.gp!) ? '' : '60'));
       $$<HTMLButtonElement>('[data-m]').forEach((x) => x.classList.toggle('on', x.dataset.m === mode));
-      $$<HTMLButtonElement>('[data-src]').forEach((x) => { x.classList.toggle('on', x.dataset.src === src); x.disabled = mode !== 'ac'; x.title = mode === 'ac' ? '' : 'The mains source applies to the AC phase control mode'; });
+      const srcOn = mode === 'ac' || mode === 'rect';
+      $$<HTMLButtonElement>('[data-src]').forEach((x) => { x.classList.toggle('on', x.dataset.src === src); x.disabled = !srcOn; x.title = srcOn ? '' : 'The mains source applies to AC phase control and the controlled rectifier'; });
+      $$<HTMLButtonElement>('[data-topo]').forEach((x) => { x.classList.toggle('on', x.dataset.topo === topo); x.disabled = mode !== 'rect'; x.title = mode === 'rect' ? '' : 'The rectifier circuit applies to the controlled rectifier mode'; });
+      const sch = mode === 'rect' ? topo : mode === 'igbt' ? 'leg' : 'scr';
+      $$<SVGElement>('[data-sch]').forEach((x) => x.toggleAttribute('hidden', x.dataset.sch !== sch));
+      $('[data-ttl]').textContent = TITLES[mode];
+      $$<HTMLElement>('[data-note]').forEach((x) => (x.hidden = !x.dataset.note!.split(' ').includes(mode)));
       A = analyse(p);
       const badge = $('[data-badge]');
       let state = '', warn = false;
@@ -318,6 +580,33 @@ const title = 'Power switch lab · SCR';
         $('[data-s="state"]').textContent = A.sim.ev.onEnd ? 'on at 20 ms' : 'off at 20 ms';
         $('[data-tnote]').textContent = 'Closed forms for the R-L loop with VT = Vt0 + Rd·I: the current rises as Ion(1 − e^(−t/τ)) with τ = L/(R + Rd); the SCR latches if that reaches IL when the gate pulse ends, and drops out where the current after the supply step falls below IH.';
         $('[data-hint]').textContent = tab === 'scope' ? 'Gate pulse at 1 ms, supply step at 10 ms. Watch the anode current against the green IL and red IH lines. Drag C1 and C2.' : 'Top: does this pulse width latch? Bottom: how much supply can you remove before the current falls below IH? Dots are this setting.';
+      } else if (mode === 'rect') {
+        const m = A.meas, c = A.c, S = sourceOf(p), full = topo === 'full';
+        state = !c.fires ? 'No conduction at α = 180°' : c.L === 0 ? `Resistive load, fired at ${p.alpha}°` : m.cont ? (c.fwd ? 'Continuous, the diode freewheels' : 'Continuous conduction') : `Discontinuous, β = ${dec(m.beta, '°')}`;
+        warn = !c.fires;
+        const SW2 = JSON.stringify(['rect', p.src, p.topo, p.Rr, p.Lr, p.fwd]);
+        if (tab === 'sweep' && SW2 !== SWkey) { SW = sweepRect(p); SWkey = SW2; }
+        const pre = full ? 'f' : 'h';
+        $(`[data-s="${pre}R"]`).textContent = dec(p.Rr, 'Ω'); $(`[data-s="${pre}L"]`).textContent = p.Lr ? dec(p.Lr, 'H') : 'L = 0';
+        $(`[data-s="${pre}src"]`).textContent = `${S.Vrms} V ${S.f} Hz`;
+        if (full) $('[data-s="fst"]').textContent = `α ${p.alpha}°, T3 T4 at ${p.alpha + 180}°`;
+        else { $('[data-s="ha"]').textContent = `α ${p.alpha}°`; $('[data-s="hst"]').textContent = c.fwd ? 'freewheel diode fitted' : 'no freewheel diode'; ($('[data-s="fwd"]') as SVGElement).style.display = c.fwd ? '' : 'none'; }
+        $('[data-tnote]').textContent = !c.fires
+          ? 'At α = 180° the source is already negative when the gate fires, so nothing conducts and every output is zero.'
+          : c.L === 0 ? `Resistive load: the current follows the voltage and stops at 180°, so Vo = ${full ? 'Vm(1 + cos α)/π' : 'Vm(1 + cos α)/2π'} and the RMS value has a closed form too.`
+          : c.fwd ? 'Freewheel diode: when the source reverses, the diode clamps the load voltage at zero and carries the current, so Vo = Vm(1 + cos α)/2π whatever the inductance. The current decays through the diode until T1 fires again.'
+          : full ? (A.th.cont ? `Continuous conduction because α ≤ φ (${dec(c.phi / D2R, '°')}): each pair conducts for a full 180°, so Vo = 2Vm cos α/π.` : `Discontinuous because α > φ (${dec(c.phi / D2R, '°')}): the current reaches zero at β before the other pair fires, so Vo = Vm(cos α − cos β)/π with β from the transcendental equation.`)
+          : 'Half wave with R-L: the inductor keeps T1 on past 180° until the current reaches zero at β, so the load voltage goes negative for a while and Vo = Vm(cos α − cos β)/2π. β solves sin(β − φ) = sin(α − φ)e^(−(β − α)/tan φ).';
+        $('[data-hint]').textContent = tab === 'scope' ? 'Two mains cycles in periodic steady state. Pink ticks fire T1 (and T2); violet ticks fire T3 and T4. Drag C1 and C2.' : 'Average load voltage and SCR conduction angle as α sweeps from 0 to 180°. Dots are this firing angle.';
+      } else if (mode === 'igbt') {
+        const t = A.th, si = A.sim.igbt, sm = A.sim.mos, dP = si.tot - sm.tot;
+        state = P.Iload > MOSFET.ID100 ? 'MOSFET above its 29 A rating at TC 100 °C' : Math.abs(dP) < 1e-9 ? 'Equal losses' : dP > 0 ? `MOSFET lower by ${dec(dP, 'W')}` : `IGBT lower by ${dec(-dP, 'W')}`;
+        warn = P.Iload > MOSFET.ID100;
+        const SW2 = JSON.stringify(['igbt', p.Vbus, p.Iload, p.duty, p.Tj, tab === 'sweep' ? p.fsw : 0]);
+        if (tab === 'sweep' && SW2 !== SWkey) { SW = sweepIGBT(p); SWkey = SW2; }
+        $('[data-s="lgV"]').textContent = dec(p.Vbus, 'V'); $('[data-s="lgI"]').textContent = `I ${dec(p.Iload, 'A')}`; $('[data-s="lgF"]').textContent = `${dec(p.fsw, 'Hz')}, D ${p.duty.toFixed(2)}, Tj ${p.Tj} °C`;
+        $('[data-tnote]').textContent = 'Closed forms: P = Pcond + Esw·fsw. Simulated: v·i of the piecewise linear switching waveforms integrated over one period (Simpson, dense on every edge); f* by bisection on the integrated totals.';
+        $('[data-hint]').textContent = tab === 'scope' ? 'Turn on and turn off edges in 300 ns windows: yellow voltage, cyan current, pink shaded power (axes on a 1, 2, 5 step). Bars: loss split per device. Drag C1 and C2.' : 'Total loss of each device against switching frequency and against load current. Dots are this setting.';
       } else {
         const m = A.meas;
         state = !A.c.fires ? 'Gate below IGT: no turn on' : m.cond === 0 ? 'No conduction' : !p.ideal && !A.c.latched && m.cond > 0 && A.c.thOff < Math.PI - 0.05 ? 'Gate pulse too short to latch' : m.irms > TN1205H.ITRMS ? 'Above the 12 A RMS rating' : `Firing at ${p.alpha}°`;
@@ -336,7 +625,7 @@ const title = 'Power switch lab · SCR';
       badge.textContent = state; badge.classList.toggle('warn', warn);
       $('[data-acc]').innerHTML = A.rows.map((r: any) => `<tr><td>${r.name}</td><td>${val(r.theory, r.unit)}</td><td>${val(r.sim, r.unit)}</td><td>${errCell(r)}</td><td class="${r.pass ? 'sim-ok' : 'sim-bad'}">${r.pass ? '✓ Pass' : '✗ Fail'}</td></tr>`).join('');
       draw();
-      const qs = new URLSearchParams({ tab, mode, src, ...Object.fromEntries(inputs.map((el) => [el.dataset.k!, el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value])) });
+      const qs = new URLSearchParams({ tab, mode, src, topo, ...Object.fromEntries(inputs.map((el) => [el.dataset.k!, el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value])) });
       history.replaceState(null, '', `#ps=${encodeURIComponent(qs.toString())}`);
     }
 
@@ -346,7 +635,8 @@ const title = 'Power switch lab · SCR';
     $$<HTMLButtonElement>('[data-tab]').forEach((x) => x.addEventListener('click', () => { tab = x.dataset.tab!; schedule(); }));
     $$<HTMLButtonElement>('[data-m]').forEach((x) => x.addEventListener('click', () => { mode = x.dataset.m!; schedule(); }));
     $$<HTMLButtonElement>('[data-src]').forEach((x) => x.addEventListener('click', () => { src = x.dataset.src!; schedule(); }));
-    $('[data-reset]').addEventListener('click', () => { mode = D.mode; src = D.src; inputs.forEach((el) => { if (el.type === 'checkbox') el.checked = el.dataset.def === '1'; else el.value = el.dataset.def!; }); cur = [0.25, 0.75]; schedule(); });
+    $$<HTMLButtonElement>('[data-topo]').forEach((x) => x.addEventListener('click', () => { topo = x.dataset.topo!; schedule(); }));
+    $('[data-reset]').addEventListener('click', () => { mode = D.mode; src = D.src; topo = D.topo; inputs.forEach((el) => { if (el.type === 'checkbox') el.checked = el.dataset.def === '1'; else el.value = el.dataset.def!; }); cur = [0.25, 0.75]; schedule(); });
     $('[data-share]').addEventListener('click', async (e) => { const bt = e.currentTarget as HTMLButtonElement; try { await navigator.clipboard.writeText(location.href); bt.textContent = 'Link copied'; } catch { bt.textContent = 'Copy failed'; } setTimeout(() => (bt.textContent = 'Copy link'), 2000); });
     $('[data-csv]').addEventListener('click', () => {
       const f6 = (x: number) => (Number.isFinite(x) ? x.toPrecision(6) : '');
@@ -359,6 +649,25 @@ const title = 'Power switch lab · SCR';
       } else if (mode === 'dc') {
         const o = A.sim.out; rows = ['time_s,supply_V,gate_A,anode_A,load_A,vak_V'];
         o.t.forEach((t: number, k: number) => rows.push([t, o.u[k], o.ig[k], o.ia[k], o.il[k], o.vak[k]].map(f6).join(',')));
+      } else if (mode === 'rect' && tab === 'sweep' && SW) {
+        rows = ['alpha_deg,avg_load_V,avg_closed_form_V,scr_conduction_deg,conduction_closed_form_deg,avg_load_A'];
+        SW.xs.forEach((x: number, k: number) => rows.push([x, SW.vavg[k], SW.tavg[k], SW.cond[k], SW.tcond[k], SW.iavg[k]].map(f6).join(',')));
+      } else if (mode === 'rect') {
+        const s = A.sim; rows = ['angle_deg,time_s,source_V,load_V,load_A,state'];
+        const nm = ['off', 'T1', 'T3', 'diode'];
+        for (let k = 0; k < s.th.length; k++) rows.push([s.th[k] / D2R, (s.th[k] / (2 * Math.PI)) * s.T, s.v[k], s.vo[k], s.i[k]].map(f6).join(',') + `,${nm[s.st[k]]}`);
+      } else if (mode === 'igbt' && tab === 'sweep' && SW) {
+        rows = ['fsw_Hz,igbt_total_W,igbt_closed_form_W,mosfet_total_W,mosfet_closed_form_W'];
+        SW.f.forEach((f: number, k: number) => rows.push([f, SW.si[k], SW.ti[k], SW.sm[k], SW.tm[k]].map(f6).join(',')));
+        rows.push('', 'load_A,igbt_total_W,igbt_closed_form_W,mosfet_total_W,mosfet_closed_form_W');
+        SW.cur.forEach((x: number, k: number) => rows.push([x, SW.csi[k], SW.ci[k], SW.csm[k], SW.cm[k]].map(f6).join(',')));
+      } else if (mode === 'igbt') {
+        const E = edges(); rows = ['edge,time_from_edge_s,igbt_v_V,igbt_i_A,igbt_p_W,mosfet_v_V,mosfet_i_A,mosfet_p_W'];
+        for (const [nm, a, b] of [['turn_on', E.ion, E.mon], ['turn_off', E.ioff, E.moff]] as any[]) for (let k = 0; k <= 600; k++) {
+          const t = (k / 600) * WIN, x = (arr: any[]) => { let j = 0; while (j < arr.length - 1 && arr[j + 1].t <= t) j++; return arr[j]; };
+          const u = x(a), w = x(b); rows.push(`${nm},` + [t - PRE, u.v, u.i, u.p, w.v, w.i, w.p].map(f6).join(','));
+        }
+        const t = A.sim; rows.push('', 'device,conduction_W,switching_W,total_W,delta_Tj_case_K', ['IGBT', t.igbt.cond, t.igbt.sw, t.igbt.tot, t.igbt.dT].map((v: any, j) => (j ? f6(v) : v)).join(','), ['MOSFET', t.mos.cond, t.mos.sw, t.mos.tot, t.mos.dT].map((v: any, j) => (j ? f6(v) : v)).join(','));
       } else if (tab === 'sweep' && SW) {
         rows = ['alpha_deg,avg_V,rms_V,avg_closed_form_V,rms_closed_form_V,avg_ideal_V,rms_ideal_V'];
         SW.xs.forEach((x: number, k: number) => rows.push([x, SW.vavg[k], SW.vrms[k], SW.tavg[k], SW.trms[k], SW.iavg[k], SW.irms[k]].map(f6).join(',')));
@@ -366,7 +675,7 @@ const title = 'Power switch lab · SCR';
         const s = A.sim; rows = ['time_s,angle_deg,mains_V,load_V,vak_V,anode_A,gate'];
         for (let k = 0; k < s.th.length; k++) rows.push([(s.th[k] / (2 * Math.PI)) * s.T, (s.th[k] * 180) / Math.PI, s.v[k], s.vr[k], s.vak[k], s.i[k]].map(f6).join(',') + `,${s.gate[k]}`);
       }
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })); a.download = `scr-${mode}-${tab}.csv`; a.click();
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })); a.download = `${mode === 'rect' ? 'controlled-rectifier' : mode === 'igbt' ? 'igbt-vs-mosfet' : `scr-${mode}`}-${tab}.csv`; a.click();
     });
     $('[data-fs]').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.()));
     root.addEventListener('fullscreenchange', () => setTimeout(draw, 50));
@@ -401,6 +710,8 @@ const title = 'Power switch lab · SCR';
   .tabs.modes .tb { font-weight: 600; }
   .tabs .vt.on { background: #1e3a5f; border-color: #38bdf8; }
   .body { display: flex; flex-wrap: wrap; gap: 16px; }
+  .sim { container-type: inline-size; }
+  @container (max-width: 720px) { .scopewrap { order: -1; } }
   .panel { flex: 1 1 250px; min-width: 0; background: var(--bench-2); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
   .grp { margin: 4px 0 0; font-family: var(--mono); font-size: 12px; color: #94a3b8; text-transform: uppercase; }
   .ctl { display: flex; flex-direction: column; gap: 2px; }
@@ -413,6 +724,10 @@ const title = 'Power switch lab · SCR';
   .opts { display: flex; gap: 6px; flex-wrap: wrap; }
   .off { opacity: 0.45; }
   .sch { width: 100%; max-width: 320px; height: auto; }
+  .sch[hidden] { display: none; }
+  .gp { display: flex; flex-direction: column; gap: 10px; }
+  .schw { order: 50; }
+  .btns { order: 51; }
   .btns { display: flex; gap: 6px; flex-wrap: wrap; }
   .scopewrap { flex: 3 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
   .scope { width: 100%; height: 480px; border-radius: 12px; touch-action: none; cursor: ew-resize; display: block; }
@@ -431,6 +746,7 @@ const title = 'Power switch lab · SCR';
   .sim :global(.sim-ok) { color: #34d399; }
   .sim :global(.sim-bad) { color: #f87171; }
   .note { margin: 12px 0 0; font-size: 12px; color: #64748b; }
+  .note[hidden] { display: none; }
   .note2 { margin: 6px 0 0; font-size: 12px; color: #94a3b8; }
   @media (max-width: 700px) { .scopewrap { order: -1; } .scope { height: 440px; } .sim { padding: 14px; margin-left: -8px; margin-right: -8px; } }
 </style>

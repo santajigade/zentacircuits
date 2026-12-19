@@ -28,8 +28,7 @@ date,slug,url,focus_keyword,group,in_volume,us_volume,kd,notes,status
 2026-12-17,op-amp-cheat-sheet,/tools/op-amp-cheat-sheet/,op amp cheat sheet,downloads,0,70,18,PDF. Configurations with gain formulas; link zentacalculator op amp calculators,published
 2026-12-18,k-map-template,/tools/k-map-template/,k map template,downloads,0,70,21,PDF. Printable blank maps with Gray code labels; link K map calculator,published
 2026-12-18,digital-electronics-mcq,/tools/digital-electronics-mcq/,digital electronics mcq,practice,480,20,23,"30+ questions, reuse quiz component",published
-2026-12-19,vlsi-interview-questions,/tools/vlsi-interview-questions/,vlsi interview questions,practice,480,50,23,40+ questions with answers,planned
-2026-12-19,electronics-mini-projects,/tools/electronics-mini-projects/,electronics mini projects,practice,480,10,7,20 small projects with circuit and parts; distinct from final year list,planned
+2026-12-19,vlsi-interview-questions,/tools/vlsi-interview-questions/,vlsi interview questions,practice,480,50,23,40+ questions with answers,published
 2026-12-20,basic-electronics-mcq,/tools/basic-electronics-mcq/,basic electronics mcq,practice,260,20,17,30+ questions,planned
 2026-12-20,arduino-projects-for-beginners,/tools/arduino-projects-for-beginners/,arduino projects for beginners,practice,260,1600,39,15 projects with wiring and tested code,planned
 2026-12-21,power-electronics-mcq,/tools/power-electronics-mcq/,power electronics mcq,practice,50,20,0,30+ questions,planned
@@ -57,3 +56,4 @@ date,slug,url,focus_keyword,group,in_volume,us_volume,kd,notes,status
 2027-01-01,logic-diagram-generator,/tools/logic-diagram-generator/,logic diagram generator,solvers,30,140,26,"Uses boolean.js, NAND only option",planned
 2027-01-01,inductor-color-code-calculator,/tools/inductor-color-code-calculator/,inductor color code calculator,solvers,90,20,0,Reverse lookup,planned
 2027-01-02,cable-size-chart,/tools/cable-size-chart/,cable size chart,downloads,2400,390,20,"PDF plus XLSX. Copper and aluminium mm2 sizes with current ratings by installation method, taken only from a cited standard or manufacturer catalogue (IS 694 / IEC 60364-5-52); XLSX has a lookup sheet with live formulas; link zentacalculator cable voltage drop and wire resistance",planned
+2027-01-02,electronics-mini-projects,/tools/electronics-mini-projects/,electronics mini projects,practice,480,10,7,20 small projects with circuit and parts; distinct from final year list,planned

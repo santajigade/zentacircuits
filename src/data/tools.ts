@@ -115,6 +115,9 @@ export const TOOLS: Tool[] = [
   { slug: 'digital-electronics-mcq', name: 'Digital Electronics MCQ', short: 'Digital electronics MCQ', sub: 'Scored quiz with explanations', group: 'practice', live: '2026-12-18T00:00:00+05:30',
     blurb: '42 questions from number systems to counters, scored in your browser with a short explanation for every answer.',
     icon: 'M4 4h16v16H4zM7 8h2M11 8h6M7 12h2M11 12h6M7 16h2M11 16h6' },
+  { slug: 'vlsi-interview-questions', name: 'VLSI Interview Questions', short: 'VLSI interview questions', sub: 'Timing, power, layout', group: 'practice', live: '2026-12-19T00:00:00+05:30',
+    blurb: '47 interview questions in six units, from the ASIC flow and setup slack to dynamic power, CTS and latch-up, with checked numbers.',
+    icon: 'M6 6h12v12H6zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4M9.5 9.5h5v5h-5z' },
 ];
 
 const NEW_DAYS = 14; // "New" badge for two weeks after going live

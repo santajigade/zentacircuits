@@ -1,0 +1,89 @@
+---
+import ToolLayout from '../layouts/ToolLayout.astro';
+import QAList from '../components/tools/QAList.astro';
+import { QUESTIONS, UNITS, V } from '../data/practice/vlsi-interview-questions';
+import { num as n, ACTIVITY } from '../sim/vlsi-interview-questions.js';
+const items = QUESTIONS;
+const N = QUESTIONS.length;
+const count = (u: string) => QUESTIONS.filter((q) => q.u === u).length;
+// Worked answers. Every number below comes from the engine through V.
+const ns = (s: number) => n(s * 1e9);
+const mW = (w: number) => n(w * 1e3);
+const faq = [
+  { q: 'What questions are asked in a VLSI interview?', a: 'Most rounds start with the ASIC design flow and then go deep on one area. Expect setup and hold checks with a slack calculation, the dynamic power equation, the back end steps from floorplan to routing, and CMOS latch-up. Many interviewers also ask you to compare full custom and standard cell design.' },
+  { q: 'How should I prepare differently for front end and back end roles?', a: `Front end roles lean on the flow, synthesis, verification, test insertion and timing, so start with the Design flow and Timing units. Back end roles lean on the ${count('pd')} physical design questions: floorplan, power plan, placement, clock tree, routing and IR drop. Both sides ask about power and latch-up.` },
+  { q: 'Are these questions useful for freshers?', a: `Yes. Start with the Design flow, Timing and Power units, which hold ${count('flow') + count('timing') + count('power')} of the ${N} questions. If you can explain the flow, work out slack and fmax, and use the power equation with the right activity factor, you have covered the base of most VLSI rounds.` },
+  { q: 'Are the answers checked?', a: `Every number in the ${N} answers, from setup slack and maximum frequency to dynamic power, site counts and the latch-up stress voltage, is calculated by code each time the site builds, and the build fails if any value changes. The facts come from university course notes and a TI application note, linked in the guide.` },
+];
+---
+<ToolLayout
+  slug="vlsi-interview-questions"
+  title="VLSI Interview Questions with Answers | ZentaCircuits"
+  description={`${N} VLSI interview questions with checked answers: ASIC flow, setup slack, fmax, dynamic power, floorplan, CTS, IR drop, latch-up and standard cells.`}
+  h1="VLSI Interview Questions"
+  lead={`${N} questions from front end and back end VLSI interviews, each with a short model answer and worked numbers. Filter by unit, search a term, or share a link to one question.`}
+  updated="2026-12-19"
+  faq={faq}
+>
+  <QAList slot="tool" items={items} units={UNITS} name={`Browse ${N} VLSI interview questions`} kicker="Free chip design interview practice" placeholder="Search a word, such as slack, IR drop or latch-up" />
+
+  <p class="g-intro">A VLSI interview tests whether you can follow a chip from its specification down to the parasitic thyristor hiding in its substrate. These {N} questions follow that order, and every number in them is computed by code.</p>
+
+  <h2>Practise like it is the real round</h2>
+  <ol class="g-steps">
+    <li><b>Pick the units for your role.</b> The chips above filter the list. A front end candidate starts with the flow and timing, a back end candidate with physical design.</li>
+    <li><b>Answer out loud in under a minute</b>, then open the model answer. Aim for two or three clear sentences.</li>
+    <li><b>Redo every number with a pen.</b> Change one value, such as the clock period or the supply, and work the answer again.</li>
+    <li><b>Keep a list of misses.</b> Copy the link under any answer you got wrong and come back to it the day before the interview.</li>
+  </ol>
+
+  <h2>Front end or back end: what to revise</h2>
+  <div class="g-cards">
+    <div class="g-card c-blue"><b class="h">Front end roles</b><p>RTL design and verification. Know the three stages of the flow, what synthesis and library mapping do, and the test structures: scan chains, ATPG, BIST and JTAG. Read a slack number with confidence.</p></div>
+    <div class="g-card c-green"><b class="h">Back end roles</b><p>Physical design. Explain sites and rows, the four parts of a power plan, the placement cost, clock tree goals, rip up and reroute, IR drop, and why DRC and LVS are different checks.</p></div>
+    <div class="g-card c-amber"><b class="h">Asked on both sides</b><p>Setup slack and fmax, the α C V² f equation with the right activity factor, and latch-up.</p></div>
+  </div>
+  <p>If the transistor level feels rusty, read our <a href="/vlsi/cmos-inverter/">CMOS inverter</a> guide first, since its power and noise margin ideas come back in the Power unit. The <a href="/digital/d-flip-flop/">D flip flop</a> page shows the edge triggered behaviour that every timing question assumes. For gate level basics and the textbook view of setup, hold and metastability, work through the <a href="/tools/digital-electronics-viva-questions/">digital electronics viva questions</a>. If you are also applying to SoC firmware teams, the <a href="/tools/embedded-systems-interview-questions/">embedded systems interview questions</a> cover the software side.</p>
+
+  <h2>Worked numbers interviewers ask for</h2>
+  <p>Each tab is a whiteboard question. The same engine that checks the {N} answers produces every number here.</p>
+  <div class="g-tabs" data-gtabs>
+    <div class="g-tabbar" role="tablist"><button type="button" role="tab">Setup slack and fmax</button><button type="button" role="tab">Dynamic power</button><button type="button" role="tab">Latch-up stress</button></div>
+    <div class="g-panel" role="tabpanel">
+      <p>"The clock period is 2 ns, tCO(max) is 0.3 ns, the logic takes 1.4 ns and setup needs 0.1 ns. Does it pass, and how fast could it run?"</p>
+      <p class="g-math">tSU(avail) = 2 − 0.3 − 1.4 = {ns(V.avail)} ns</p>
+      <p class="g-math">slack = {ns(V.avail)} − 0.1 = {ns(V.slack)} ns</p>
+      <p class="g-math">fmax = 1 / {ns(V.tmin)} ns = {n(V.fmax / 1e6)} MHz</p>
+      <p>Stretch the logic to 1.7 ns and the slack turns to {ns(V.slackSlow)} ns. The formulas are the ones in the <a href="https://people.ece.ubc.ca/~edc/2117.jan2024/lec6.pdf">UBC timing analysis lecture</a>, where fmax is simply the frequency at which slack reaches zero.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>"A logic block switches 1.5 nF at 0.9 V and 800 MHz. Its clock net is 150 pF. Compare their power."</p>
+      <p class="g-math">P = α × C × VDD² × f</p>
+      <p class="g-math">logic: 0.1 × 1.5 nF → {mW(V.pData)} mW</p>
+      <p class="g-math">clock: 1 × 150 pF → {mW(V.pClk)} mW</p>
+      <p class="g-math">logic at 0.8 V: × {n(V.ratio)} = {mW(V.pLow)} mW</p>
+      <p>Both run at 0.9 V and 800 MHz. The clock has a tenth of the capacitance but an activity factor of {ACTIVITY.clock} instead of {ACTIVITY.staticCmos}, so it burns the same power. The activity values and the equation follow the <a href="https://courses.cs.umbc.edu/undergraduate/CMPE315/Spring21/cpatel2/lectures/chap4_lect12_power.pdf">UMBC power dissipation lecture</a>.</p>
+    </div>
+    <div class="g-panel" role="tabpanel">
+      <p>"Your chip's maximum operating supply is 3.6 V. What does the latch-up test put on the supply pin?"</p>
+      <p class="g-math">1.5 × VMAX = 1.5 × 3.6 V = {n(V.lu36)} V</p>
+      <p class="g-math">I/O pins: a current pulse, typically 100 mA</p>
+      <p>Pulses usually last 2 ms to 10 ms, and clock pins are generally left out. <a href="https://www.ti.com/document-viewer/lit/html/SCAA124">TI's latch-up application note</a> summarises these JESD78 levels and explains the parasitic PNP and NPN pair behind the failure.</p>
+    </div>
+  </div>
+  <div class="g-try"><span>Open the full answer in the list above.</span><a class="g-trybtn" data-try href="#id=setup-slack">Setup slack ↑</a><a class="g-trybtn" data-try href="#id=clock-power">Clock power ↑</a><a class="g-trybtn" data-try href="#id=latchup-test">Latch-up test ↑</a><a class="g-trybtn" data-try href="#u=pd">Physical design unit ↑</a><a class="g-trybtn" data-try href="#q=skew">Everything on skew ↑</a></div>
+
+  <h2>Slips that cost marks</h2>
+  <div class="g-cards">
+    <div class="g-card c-red"><b class="h">Leaving out tCO</b><p>Slack starts from the clock period minus the clock to output delay and the logic delay. Skip tCO and a failing path looks like it passes.</p></div>
+    <div class="g-card c-red"><b class="h">α = 0.5 for everything</b><p>0.5 is the most a data signal can reach. Static CMOS logic is closer to 0.1, and only the clock sits at 1.</p></div>
+    <div class="g-card c-red"><b class="h">"Latch-up clears itself"</b><p>It does not. The path stays on after the trigger has gone and usually needs a power cycle.</p></div>
+  </div>
+  <p>The flow questions follow the <a href="https://userpages.cs.umbc.edu/tinoosh/cmpe641/slides/lect01_flow.pdf">UMBC generalised ASIC design flow</a>, from high level design to DRC and LVS. The floorplan, power plan, placement, CTS and routing answers use the <a href="https://www.csl.cornell.edu/courses/ece6745/handouts/ece6745-T09-adv-back-end-v2.pdf">Cornell advanced back-end flow notes</a>, and the comparison of full custom and standard cell design comes from <a href="https://eecs.wsu.edu/~daehyun/teaching/yj/ee466/Misc-VLSI.pdf">WSU's VLSI design style slides</a>.</p>
+
+  <div class="g-quiz">
+    <b>Quick check</b>
+    <p>A block draws {mW(V.quizRef)} mW of dynamic power at 1.0 V. Keep α, C and f the same and drop the supply to 0.8 V. What does it draw now?</p>
+    <details><summary>Show answer</summary><p>Power goes with VDD squared, so it scales by 0.8² = 0.64. The block now draws {mW(V.quiz)} mW, a saving of more than a third from a 20 % cut in voltage.</p></details>
+  </div>
+</ToolLayout>
